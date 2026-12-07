@@ -423,7 +423,7 @@
     await sleep(5);
     busy = false;
     await setRange();
-    window.stuntsWheel.active = true;
+    window.stuntsWheel.active = true; ticking(true);
     const saved = load(mapKey());
     try { map = saved ? JSON.parse(saved) : null; } catch (_) { map = null; }
     if (map && map.v !== MAP_VERSION) map = null;   // (an older setup: set up again)
@@ -434,7 +434,7 @@
   function close() {
     keys.release();
     if (dev) { dev.removeEventListener('inputreport', onReport); }
-    dev = null; lay = null; report = null; window.stuntsWheel.active = false; slotSent[3] = slotSent[4] = '';
+    dev = null; lay = null; report = null; window.stuntsWheel.active = false; ticking(false); slotSent[3] = slotSent[4] = '';
     releaseWheelKeys(); renderMenu();
   }
   // "Disconnect FFB device": the forces stopped, the wheel let go and forgotten (the browser's permission for it given
@@ -808,6 +808,8 @@
     }
     force(clamp(f * gain, -1, 1));
   }
-  setInterval(tick, 4);
+  // (only while a wheel is open: no timer waking the page 250 times a second for nothing)
+  let tickT = 0; const ticking = on => { if (on && !tickT) { lastT = performance.now(); tickT = setInterval(tick, 4); } else if (!on && tickT) { clearInterval(tickT); tickT = 0; } };
+  ticking(!!dev);
   addEventListener('blur', () => { keys.release(); releaseWheelKeys(); if (dev) { force(0); slotAt[3] = slotAt[4] = 0; setCentre(0, performance.now()).then(() => setDamper(0, performance.now())); } });
 })();

@@ -1668,7 +1668,7 @@ void main() {
           if (known) { let bd = 1e18; gw.forEach((v, k) => { const d = (v[0] - w.x) ** 2 + (-v[1] - w.z) ** 2; if (d < bd) { bd = d; idx = k; } }); }
           const surf = this.mem[D + ((st + 0xC2 + idx) & 0xFFFF)], key = ci + ':' + idx;
           const side = new T.Vector3(M[0], M[4], M[8]).normalize().multiplyScalar(Math.min(p.wheelHalf || 4, 8));
-          if (ci === 2) { kerb[idx] = this.matUnder(w); kerbFront[idx] = p.front ? 1 : 0; kerbSurf[idx] = surf; }   // (every wheel, whatever the game says it is on: a corner's kerb lies past the road's edge, and the physics there sees grass)
+          if (ci === 2 && root.stuntsWheel && root.stuntsWheel.active) { kerb[idx] = this.matUnder(w); kerbFront[idx] = p.front ? 1 : 0; kerbSurf[idx] = surf; }   // (every wheel, whatever the game says it is on: a corner's kerb lies past the road's edge, and the physics there sees grass)
           const prev = X.last.get(key);
           if (surf < 2 || surf > 4) { X.last.delete(key); continue; }
           if (prev && prev.p.distanceTo(w) < 6) continue;
