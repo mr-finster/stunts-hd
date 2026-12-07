@@ -407,6 +407,7 @@
             <li>Effects menu (E, or the Effects button on the Options screen): shadows, water reflections, HD explosions, car crumpling, grass, full resolution and antialiasing, each on or off and remembered (thanks, issue 41!).</li>
             <li>Logitech wheels with force feedback, over WebHID (thanks, PR 42!).</li>
             <li>Engine sound: its tone no longer stays changed after the revs drop and rise again (thanks, CommonLoon102!).</li>
+            <li>Cockpit view: no more teal patch on the grass near the camera.</li>
             <li>Lighter on the graphics chip and processor: simpler shadow lookups, the horizon matched with far less work.</li>
           </ul>
           <details><summary>v1.5.22 &middot; Oct 26 2026</summary><ul>

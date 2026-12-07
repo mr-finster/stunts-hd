@@ -119,7 +119,18 @@
         this.scene.add(l, l.target);
       }
       // the ground beyond the track and between hills (flat land is not a shape in the original)
-      const g = new T.CircleGeometry(0.5, 128).rotateX(-Math.PI / 2), n = g.attributes.position.count;   // (a disc: it ends where the horizon stands, all round)
+      // (in rings, each about 1.6 times as wide as the one inside it: as one fan of 128 long thin triangles from the camera out to
+      // the horizon, the position along each was worked out too roughly near the camera, and grass a few car lengths off took
+      // the distance's full haze, a teal patch in the cockpit view, issue 37)
+      const g = (() => { const S = 128, rs = [0]; for (let r = 2 / FAR; r < 0.5; r *= 1.6) rs.push(r); rs.push(0.5);
+        const pos = [0, 0, 0], idx = [];
+        for (let i = 1; i < rs.length; i++) for (let k = 0; k < S; k++) { const a = k / S * 2 * Math.PI; pos.push(rs[i] * Math.cos(a), rs[i] * Math.sin(a), 0); }
+        const at = (i, k) => i === 0 ? 0 : 1 + (i - 1) * S + (k % S);
+        for (let k = 0; k < S; k++) idx.push(0, at(1, k), at(1, k + 1));
+        for (let i = 1; i < rs.length - 1; i++) for (let k = 0; k < S; k++) idx.push(at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k), at(i + 1, k + 1), at(i, k + 1));
+        const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('normal', new T.Float32BufferAttribute(new Float32Array(pos.length).map((_, j) => j % 3 === 2 ? 1 : 0), 3)); geo.setIndex(idx);
+        return geo.rotateX(-Math.PI / 2); })(), n = g.attributes.position.count;   // (a disc: it ends where the horizon stands, all round)
       g.setAttribute('rank', new T.BufferAttribute(new Float32Array(n).fill(-60 * RANKS), 1));   // (behind everything on it: see RANKS)
       g.setAttribute('pat', new T.BufferAttribute(new Float32Array(n).fill(65535), 1));
       this.groundMat = modernMaterial({ vertexColors: false }, 0.14, 0.1);
