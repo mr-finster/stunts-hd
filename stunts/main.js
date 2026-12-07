@@ -627,6 +627,10 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
         for (let y = 0; y < kt; y++) if (solidUp[y] && n.get(scr[y * 320]) < 15) solidUp[y] = 0; } }
     if (DM === 'curve') for (let y = 0; y < 200; y++) dashRow[y] = edge[y] !== 2 && rowKey[y] <= 12 ? 1 : 0;
     for (let y = 0; y < 200; y++) if (race && (edge[y] === 2 || DM === 'curve' && !solidUp[y] || rowKey[y] > 240 || DM === 'hood' || (DM === 'open' || DM === 'both') && rowKey[y] > 12)) { edge[y] = 2; wideRows++; }
+    // (a gap of a few rows between wide ones, the 3D view showing above and below: wide too. A crack of the crash's glass meeting
+    // the picture's edge on a row the Calculating Opponent Time box also crosses was neither see-through at its ends nor mostly,
+    // and the view stopped at the 4:3 frame there: black bars out to the window's sides, issue 37; the dashboard's rows are many)
+    if (race && !dash) for (let y = 1; y < 199; y++) if (edge[y] !== 2 && edge[y - 1] === 2) { let e = y; while (e < 200 && edge[e] !== 2) e++; if (e < 200 && e - y <= 4) { for (let k = y; k < e; k++) { edge[k] = 2; wideRows++; } } y = e; }
     if (wideRows === 200) pts.push('none');
     else {
       // down the left side band by band, then up the right

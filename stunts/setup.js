@@ -410,6 +410,7 @@
             <li>Logitech wheels with force feedback, over WebHID (thanks, PR 42!).</li>
             <li>Engine sound: its tone no longer stays changed after the revs drop and rise again (thanks, CommonLoon102!).</li>
             <li>Cockpit view: no more teal patch on the grass near the camera.</li>
+            <li>Wide screens: no black bars beside the Calculating Opponent Time box after a crash (thanks, dukenukem-king!).</li>
             <li>Lighter on the graphics chip and processor: simpler shadow lookups, the horizon matched with far less work.</li>
           </ul>
           <details><summary>v1.5.22 &middot; Oct 26 2026</summary><ul>
