@@ -154,7 +154,9 @@ class OPL extends AudioWorkletProcessor {
       if (!(this.regs[0xBD] & 0x40)) range >>= 1;
       f += p & 4 ? -range : range;
     }
-    op.acc = (op.acc + ((((f << c.block) >> 1) * op.mult) >> 1)) & 0x7FFFF;
+    // (unrounded, as DOSBox: the chip drops the low bits of each operator's step on its own, so at low revs the engine's
+    // half-rate carrier slid against its modulator and the engine's tone stayed changed once the revs rose again, issue 36)
+    op.acc = (op.acc + (f << c.block) * op.mult / 4) % 0x80000;
     return op.acc >> 9;
   }
   // one sample of the chip: the mixed output
