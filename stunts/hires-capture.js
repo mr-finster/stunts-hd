@@ -331,9 +331,10 @@
     };
 
     // a crash's explosion: in the modern view the page draws its own (hires-view.js, explosions); the
-    // original's 2D animation is left out (its caller pops the arguments)
-    const soe = P.shape_op_explosion;
-    if (opts.world) P.shape_op_explosion = function (r, m, PP, e) { if (opts.keepOriginal) return soe(r, m, PP, e); };
+    // original's 2D animation is left out (its caller pops the arguments); kept with the HD explosions off in the page's
+    // Effects menu (og[3] 1, fx.js)
+    const soe = P.shape_op_explosion, fxI = opts.og ? new Int32Array(opts.og) : null;
+    if (opts.world) P.shape_op_explosion = function (r, m, PP, e) { if (opts.keepOriginal || fxI && Atomics.load(fxI, 3) === 1) return soe(r, m, PP, e); };
 
     // The race clock, speed and camera for the page's own display (opts.hud({ frame, fps, mph, gear, cam }), the page draws
     // them in the screen's corners): the game's clock (intro_draw_text with the clock's string at x 140) is

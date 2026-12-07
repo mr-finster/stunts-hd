@@ -402,12 +402,18 @@
       <span class="info"><button class="lnk" aria-expanded="false">${SIGN.log}Changelog</button>
         <div class="pop">
           <h2>Changelog</h2>
-          <p><b>v1.5.22</b> &middot; Oct 26 2026</p>
+          <p><b>v1.5.23</b> &middot; Dec 7 2026</p>
           <ul>
+            <li>Effects menu (E, or the Effects button on the Options screen): shadows, water reflections, HD explosions, car crumpling, grass, full resolution and antialiasing, each on or off and remembered (thanks, issue 41!).</li>
+            <li>Logitech wheels with force feedback, over WebHID (thanks, PR 42!).</li>
+            <li>Engine sound: its tone no longer stays changed after the revs drop and rise again (thanks, CommonLoon102!).</li>
+            <li>Lighter on the graphics chip and processor: simpler shadow lookups, the horizon matched with far less work.</li>
+          </ul>
+          <details><summary>v1.5.22 &middot; Oct 26 2026</summary><ul>
             <li>Phones and tablets: a Keyboard button where the game asks for a name (a high score, saving or loading a replay or track); tapped, it empties the name for typing afresh, and on Android the page makes room above the keyboard (thanks, brummilab!).</li>
             <li>Car select: the Lamborghini LM-002's roof no longer cut off on the turntable.</li>
             <li>Rewind (Q): the engine is heard again afterwards.</li>
-          </ul>
+          </ul></details>
           <details><summary>v1.5.21 &middot; Oct 23 2026</summary><ul>
             <li>Smooth and sharp: full resolution and antialiasing again, lowered only while the graphics chip can't keep up (and raised again when it can), sharper shadows, water reflections back.</li>
             <li>Much lighter on laptops: the game no longer keeps a processor core busy while it waits, the track is drawn in blocks so the shadows draw only what's near them, and the picture is handed to the browser only when it changed.</li>

@@ -181,12 +181,13 @@ const DASH_COLS = { ANSX: { l: 5, r: 243 }, AUDI: { l: 33, r: 317 }, COUN: { l: 
   LANC: { l: 32, r: 269 }, LM02: { l: 7, r: 316 }, P962: { l: 1, r: 318 }, PC04: { l: 0, r: 244 }, PMIN: { l: 0, r: 310 }, VETT: { l: 42, r: 318 } };
 // H: HD mode or OG mode, the original's own pictures (the worker reads the shared flag; kept for next time)
 const ogFlag = new SharedArrayBuffer(32), ogI = new Int32Array(ogFlag);   // ([0] the look (OG), [1] > 0 while the game reads typed text: a high-score name, a save name;
-// [4]: the dashboard the Replay Menu left, [5..7]: its restart asked about first, see worker.js and qol.js)
+// [3] 1: the original's explosion, the HD one off in the Effects menu (fx.js), [4]: the dashboard the Replay Menu left, [5..7]: its restart asked about first, see worker.js and qol.js)
 const typing = () => Atomics.load(ogI, 1) > 0;
 let OG_MODE = false; try { OG_MODE = localStorage.getItem('stunts-og') === '1'; } catch (_) {}
 const LIGHT = /[?&]light\b/.test(location.search);   // (the realistic light, L: shelved; only with ?light)
 if (view && LIGHT) try { view.giOn = localStorage.getItem('stunts-light') === '1'; } catch (_) { view.giOn = false; }   // (classic unless L turned it on)
 Atomics.store(ogI, 0, OG_MODE ? 1 : 0);   // (no race clock and speed: recording)
+Atomics.store(ogI, 3, window.stuntsFx && !stuntsFx.boom ? 1 : 0);
 const DEBUG = /[?&]debug/.test(location.search);   // original renderer kept, shown half-transparent over the high-res one
 if (DEBUG) canvas.style.opacity = 0.5;
 // Sound: the original AdLib driver (Sound Blaster FM) unless ?pcspeaker or ?nosound
@@ -268,6 +269,8 @@ addEventListener('keyup', e => key(e, false));
 
 // 320x200 shown at 4:3; the 3D view (modern) as wide as the window, the original screen centred over it
 const WIDE = MODERN && !/[?&]narrow/.test(location.search);
+// (?full, or Full resolution in the Effects menu, fx.js)
+const fullRes = () => /[?&]full\b/.test(location.search) || !!(window.stuntsFx && stuntsFx.full);
 const res = { k: (() => { try { const v = +localStorage.getItem('stunts-res'); return v > 0.05 && v <= 1 ? v : 1; } catch (_) { return 1; } })(),
   disp: 16.7, rawAt: 0, n: 0, late: 0, since: 0, upAt: 0 };
 function fit() {
@@ -280,7 +283,7 @@ function fit() {
   // (the 3D view at most about 5.2 million pixels (2880x1800's worth), times the share the graphics chip keeps up with (res.k,
   // below: lowered while pictures come late, raised again when they're on time), never under about half a million; the menus
   // and text stay at the screen's own; ?full: every pixel, always; ?lite: at most about 0.6 million; issue 37)
-  const px = Math.round(gw) * Math.round(240 * s), full = /[?&]full\b/.test(location.search);
+  const px = Math.round(gw) * Math.round(240 * s), full = fullRes();
   const cap = full ? dpr : Math.min(dpr, Math.sqrt((LITE ? 0.6e6 : 5.2e6) / px)), floor = Math.min(cap, Math.sqrt(0.5e6 / px));
   res.kmin = Math.min(1, floor / cap); res.k = Math.max(res.k, res.kmin);
   if (view) view.resize(Math.round(gw), Math.round(240 * s), full ? cap : Math.max(floor, cap * res.k), gw / (320 * s));
@@ -341,7 +344,9 @@ function drawHud(t, race, shown) {
       hudText(c, hud.def, OG_MODE ? 'OFF' : 'ON', m + w + 12 * small, m + 8 * small, small, 'left', 1, 0, '255,247,33'); }
     // (the version, bottom left: the newest in the changelog, and the site's build)
     if (window.StuntsSetup && StuntsSetup.version) hudText(c, hud.def, 'V' + StuntsSetup.version + (/^[0-9a-f]+$/.test(self.stuntsBuild) ? ' ' + self.stuntsBuild.slice(0, 6).toUpperCase() : ''), m, H - m, small, 'left', 0.5);
-    if (shown && LIGHT && !OG_MODE && view.giAvail !== false) { const w2 = hudText(c, hud.def, '(L) LIGHTING', m, m + 19 * small, small, 'left', 0.75); hudText(c, hud.def, view.giOn ? 'REALISTIC' : 'CLASSIC', m + w2 + 12 * small, m + 19 * small, small, 'left', 1, 0, '255,247,33'); }
+    const lit = shown && LIGHT && !OG_MODE && view.giAvail !== false;
+    if (lit) { const w2 = hudText(c, hud.def, '(L) LIGHTING', m, m + 19 * small, small, 'left', 0.75); hudText(c, hud.def, view.giOn ? 'REALISTIC' : 'CLASSIC', m + w2 + 12 * small, m + 19 * small, small, 'left', 1, 0, '255,247,33'); }
+    if (shown && !OG_MODE) hudText(c, hud.def, '(E) EFFECTS', m, m + (lit ? 30 : 19) * small, small, 'left', 0.75);   // (the Effects menu, fx.js)
     return;
   }
   const rw = a => mem[a] | mem[a + 1] << 8;
@@ -377,6 +382,7 @@ function drawHud(t, race, shown) {
   if (CAMS[d.cam]) setting('(C) CAM', CAMS[d.cam]);
   setting('(H) HD MODE', OG_MODE ? 'OFF' : 'ON');
   if (LIGHT && !OG_MODE && view.giAvail !== false) setting('(L) LIGHTING', view.giOn ? 'REALISTIC' : 'CLASSIC');
+  if (!OG_MODE) setting('(E) EFFECTS', '');   // (the Effects menu, fx.js)
   if (rewound) setting('(Q) REWOUND', rewound + ' S');
   // bottom left: the time, its label above, the track's best under it
   // (the ghost's key goes under the best time, when there is a ghost: a lap you finished on this very track)
@@ -501,7 +507,7 @@ function pointerBox() {
 function resTick(t, drew, racing) {
   const raw = t - res.rawAt; res.rawAt = t;
   if (raw > 2 && raw < 40) res.disp = raw < res.disp ? res.disp * 0.8 + raw * 0.2 : res.disp + (raw - res.disp) * 0.002;   // (the screen's interval)
-  if (!drew || !racing || /[?&]full\b/.test(location.search)) { res.n = res.late = 0; res.since = t; return; }
+  if (!drew || !racing || fullRes()) { res.n = res.late = 0; res.since = t; return; }
   const want = res.disp < 10 && !FPS120 ? 2 * res.disp : res.disp, gap = t - (res.drawAt || t); res.drawAt = t;
   if (gap > 0 && gap < 2000) { res.n++; if (gap > want * 1.4) res.late++; }
   if (t - res.since < 1000) return;

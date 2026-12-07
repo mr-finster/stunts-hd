@@ -8,12 +8,17 @@
   const T = root.THREE, H = root.StuntsHires;
   const VCOUNT = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 2, 6, 3];   // primidxcounttab   // vertices per primitive type (11 sphere, 12 wheel)
   const MAXV = 300000;
+  // the HD effects one by one (the Effects menu, fx.js; kept as JSON in localStorage 'stunts-fx'); the address's switches
+  // still win: ?noshadow, ?norefl off whatever is kept, ?grass, ?full on (issue 41)
+  const Q = root.location ? root.location.search : '';
+  const FX = root.stuntsFx = Object.assign({ shadows: true, refl: true, boom: true, crumple: true, grass: false, aa: true, full: false },
+    (() => { try { return JSON.parse(root.localStorage.getItem('stunts-fx')) || {}; } catch (_) { return {}; } })());
 
   class HiresView {
     constructor(canvas, mem, pal, scene, D, S, opts = {}) {
       this.mem = mem; this.pal = pal; this.I = new Int32Array(scene); this.D = D; this.S = S;
       this.modern = !!opts.world;
-      this.r = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, logarithmicDepthBuffer: this.modern });
+      this.r = new T.WebGLRenderer({ canvas, antialias: FX.aa, alpha: true, logarithmicDepthBuffer: this.modern });
       if (this.modern) { this.initModern(opts); return; }
       this.r.setClearColor(0x000000, 0);
       this.scene = new T.Scene();
@@ -39,7 +44,7 @@
       r.setClearColor(0x000000, 0);
       r.outputEncoding = T.sRGBEncoding;
       r.clippingPlanes = [CLIP];
-      r.shadowMap.enabled = !/[?&]noshadow\b/.test(root.location.search); r.shadowMap.type = T.PCFSoftShadowMap;   // (?noshadow, ?flat: to measure what the picture costs, issue 37)   // (filtered, then re-sharpened in getShadow: straight hard edges, no stair steps, no blur)
+      r.shadowMap.enabled = FX.shadows && !/[?&]noshadow\b/.test(Q); r.shadowMap.type = T.PCFSoftShadowMap;   // (?noshadow, ?flat: to measure what the picture costs, issue 37)   // (filtered, then re-sharpened in getShadow: straight hard edges, no stair steps, no blur)
       this.W = new Int32Array(opts.world); this.bgU8 = new Uint8Array(opts.bg); this.worldVer = -1;
       this.cache = new Map(); this.geoCache = new Map();
       this.scene = new T.Scene();
@@ -212,14 +217,25 @@ void main() {
       // layer 1: what the grass map sees (land and track, no cars or sky)
       // (only the ground, the land shapes and flat track pieces: grass grows on under bridges and buildings)
       for (const m of [this.ground, this.dynFlat.mesh]) m.layers.enable(1);
-      this.grass = root.StuntsGrass && /[?&]grass/.test(root.location.search) ? [
-        new root.StuntsGrass(r, this.scene, { R: 900, CELL: 32, PER: 56, FADE: 0.6 }),                                       // dense, near
-        new root.StuntsGrass(r, this.scene, { R: 5200, CELL: 150, PER: 36, SIZE: 2.4, R0: 700, FADE: 0.35, MAPN: 1024, every: 24 }),   // to the horizon
-      ] : null;
-      this.aoPass = !OG && root.StuntsAO && /[?&](ao|full)\b/.test(root.location.search) ?   // (off unless ?ao or ?full: a pass over the whole picture each frame, for little to see, issue 37)
+      this.grass = null; this.applyFx();
+      this.aoPass = !OG && root.StuntsAO && /[?&](ao|full)\b/.test(Q) ?   // (off unless ?ao or ?full: a pass over the whole picture each frame, for little to see, issue 37)
          new root.StuntsAO(r) : null;
       this.seq = -1; this.lastFrame = 0;
       this.prewarm();
+    }
+
+    // The Effects menu's switches (fx.js), live: the shadow maps on or off (every material compiled again: its shader
+    // differs), the grass made the first time it's wanted, then only shown or not
+    applyFx() {
+      if (!this.modern) return;
+      const r = this.r, sh = FX.shadows && !/[?&]noshadow\b/.test(Q);
+      if (r.shadowMap.enabled !== sh) { r.shadowMap.enabled = sh; this.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); }
+      const grass = root.StuntsGrass && (FX.grass || /[?&]grass/.test(Q));
+      if (grass && !this.grass) this.grass = this.grassKept || [
+        new root.StuntsGrass(r, this.scene, { R: 900, CELL: 32, PER: 56, FADE: 0.6 }),                                       // dense, near
+        new root.StuntsGrass(r, this.scene, { R: 5200, CELL: 150, PER: 36, SIZE: 2.4, R0: 700, FADE: 0.35, MAPN: 1024, every: 24 }),   // to the horizon
+      ];
+      if (!grass && this.grass) { for (const g of this.grass) g.mesh.visible = false; this.grassKept = this.grass; this.grass = null; }
     }
 
     // Every shader compiled up front, while the game loads, and again once a track's shapes are in: compiled at
@@ -1189,7 +1205,7 @@ void main() {
       }
       this.dyn.fill(this, draw, ease, true);
       // (a crashed car crumples: see crumple(); its crash as the explosions keep it)
-      for (const o of cars) { const c = this.boomFx && this.boomFx.cars && this.boomFx.cars[this.carIdx && this.carIdx.get(o.ptr)]; const cr = c && race ? { k: Math.min(1, (now - c.t0) / 250), seed: c.seed, dx: c.dx, dz: c.dz } : this.debugCrumple;
+      for (const o of cars) { const c = this.boomFx && this.boomFx.cars && this.boomFx.cars[this.carIdx && this.carIdx.get(o.ptr)]; const cr = c && race && FX.crumple ? { k: Math.min(1, (now - c.t0) / 250), seed: c.seed, dx: c.dx, dz: c.dz } : this.debugCrumple;
         if (!cr) { o.crumple = null; continue; }
         const sh = this.shape(o.ptr, o.paint);
         if (sh.ext == null) { sh.ext = 1; for (const p of sh.prims) if (!p.wheel) for (let k = 0; k < p.tri.length; k += 3) sh.ext = Math.max(sh.ext, Math.abs(p.tri[k]), Math.abs(p.tri[k + 2])); sh.top = 0; for (const p of sh.prims) for (let k = 1; k < p.tri.length; k += 3) sh.top = Math.max(sh.top, p.tri[k]); }
@@ -1385,7 +1401,7 @@ void main() {
       this.ogGhost = null;
       if (this.ogHide) { this.ogGhostDraw(); return true; }   // (OG mode in a race: the 3D layers are invisible, so nothing is drawn: no shadows, reflections or passes; the ghost alone, for the page)
       // (the water's reflection, the whole scene drawn again: every other frame, the last one standing between)
-      if (race && REFL_ON && this.waterInView()) { if ((this.reflN = (this.reflN || 0) + 1) % 2 || !REFL.on.value || this.reflFor !== 'race') { this.reflect(); this.reflFor = 'race'; } } else REFL.on.value = 0;
+      if (race && REFL_ON && FX.refl && this.waterInView()) { if ((this.reflN = (this.reflN || 0) + 1) % 2 || !REFL.on.value || this.reflFor !== 'race') { this.reflect(); this.reflFor = 'race'; } } else REFL.on.value = 0;
       { const cp = this.camPos || new T.Vector3();
         // (the roofs as strips: pieces in a row joined, so a long tunnel takes one slot and the nearest strips cover
         // every tunnel in view; ranked by the camera's or a car's distance to the strip, whichever is nearer: a TV
@@ -2094,7 +2110,7 @@ void main() {
         n++;
       }
       X.g.setDrawRange(0, n * 3); X.g.attributes.position.needsUpdate = true; X.g.attributes.color.needsUpdate = true;
-      X.mesh.visible = n > 0;
+      X.mesh.visible = n > 0 && FX.boom;   // (off in the Effects menu: still worked out, the car crumples as it keeps them; the original's own explosion drawn instead, hires-capture.js)
     }
 
     // the scenery's ground colour (skybox_grd_color, a palette index), linear
@@ -2216,7 +2232,7 @@ void main() {
       this.r.autoClear = false; this.r.clear();
       this.domeMat.uniforms.sunDir.value.copy(sunDir);
       // (the water's reflection seen from this camera, every other frame: not the last race's)
-      if (REFL_ON && this.waterInView()) { if ((this.reflN = (this.reflN || 0) + 1) % 2 || !REFL.on.value || this.reflFor !== 'pv') { this.reflect(); this.reflFor = 'pv'; } } else REFL.on.value = 0;
+      if (REFL_ON && FX.refl && this.waterInView()) { if ((this.reflN = (this.reflN || 0) + 1) % 2 || !REFL.on.value || this.reflFor !== 'pv') { this.reflect(); this.reflFor = 'pv'; } } else REFL.on.value = 0;
       this.r.render(this.domeScene, this.cam);
       if (this.stripOn) this.r.render(this.stripScene, this.skyCam);
       this.giFrame();
