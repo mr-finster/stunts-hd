@@ -45,6 +45,7 @@
       r.outputEncoding = T.sRGBEncoding;
       r.clippingPlanes = [CLIP];
       r.shadowMap.enabled = FX.shadows && !/[?&]noshadow\b/.test(Q); r.shadowMap.type = T.PCFSoftShadowMap;   // (?noshadow, ?flat: to measure what the picture costs, issue 37)   // (filtered, then re-sharpened in getShadow: straight hard edges, no stair steps, no blur)
+      if (!/[?&]shevery\b/.test(Q)) this.shadowSkip();   // (?shevery: every map drawn every picture, as before)
       this.W = new Int32Array(opts.world); this.bgU8 = new Uint8Array(opts.bg); this.worldVer = -1;
       this.cache = new Map(); this.geoCache = new Map();
       this.scene = new T.Scene();
@@ -1898,6 +1899,69 @@ void main() {
       l.shadow.needsUpdate = true;   // (every picture: a steady cost, as the sun's map, issue 37)
     }
 
+    // A shadow map drawn again only when what it holds would change: its light's place and reach, or anything cast into it
+    // (each caster's place, shape, paint, material, whether it shows; a buffer's points compared as they'd be sent, so one
+    // filled again the same changes nothing). Still not drawn now and then: while the camera moves, or within a second of
+    // a map's casters changing, every map is drawn every picture as before (drawn only now and then, the odd picture was
+    // heavy and the motion lurched, issue 37); only when all is still (waiting at the start, paused, a menu) are they kept.
+    shadowSkip() {
+      const r = this.r, sm = r.shadowMap, draw = sm.render.bind(sm), HOLD = 1000, cm = new Float64Array(16), gens = new WeakMap();
+      const N = this.shN = { drawn: 0, kept: 0 };   // (for measuring)
+      let camAt = -1e9;
+      // (an attribute's content as numbered: a new number only when what is sent differs from what was last seen)
+      const gen = (a, n) => {
+        const b = a.isInterleavedBufferAttribute ? a.data : a, A = b.array;
+        let g = gens.get(b); if (!g) gens.set(b, g = { v: -1, n: 0, c: null, len: -1 });
+        if (g.v === b.version) return g.n;
+        g.v = b.version; n = a.isInterleavedBufferAttribute ? A.length : Math.min(n, A.length);
+        let same = g.len === n; if (same) { const c = g.c; for (let i = 0; i < n; i++) if (A[i] !== c[i]) { same = false; break; } }
+        if (!same) { g.n++; if (!g.c || g.c.length < n) g.c = new A.constructor(n); g.c.set(A.subarray(0, n)); g.len = n; }
+        return g.n;
+      };
+      const sig = (L, scene, cam, out) => {
+        let k = 0; const sh = L.shadow, put = x => { out[k++] = x; };
+        sh.updateMatrices(L);   // (as the renderer will: its matrix and frustum)
+        for (const x of sh.matrix.elements) put(x);
+        put(sh.mapSize.x); put(sh.mapSize.y); put(cam.layers.mask); put(sm.type);
+        for (const p of r.clippingPlanes) { put(p.normal.x); put(p.normal.y); put(p.normal.z); put(p.constant); }
+        const F = sh.getFrustum();
+        // (what the renderer's shadow pass draws: visible, in the camera's layers, casting, in the map's frustum)
+        const walk = o => {
+          if (!o.visible) return;
+          if (o.layers.test(cam.layers) && (o.isMesh || o.isLine || o.isPoints) && o.castShadow && (!o.frustumCulled || F.intersectsObject(o))) {
+            const g = o.geometry, d = g.drawRange, n = g.index ? Infinity : d.start + d.count;
+            put(o.id); put(g.id); put(d.start); put(d.count); put(o.isInstancedMesh ? o.count : -1);
+            for (const x of o.matrixWorld.elements) put(x);
+            for (const m of Array.isArray(o.material) ? o.material : [o.material]) { put(m.id); put(m.version); put(m.visible ? 1 : 0); put(m.side); }
+            const dm = o.customDepthMaterial; if (dm) { put(dm.id); put(dm.version); }
+            for (const q of g.groups) { put(q.start); put(q.count); put(q.materialIndex); }
+            for (const a of ['position', 'pat', 'nocast']) { const at = g.attributes[a]; put(at ? gen(at, n * at.itemSize) : -1); }   // (what the depth passes read: depthNoSee)
+            if (g.index) put(gen(g.index, Infinity));
+            if (o.isInstancedMesh) put(gen(o.instanceMatrix, o.count * 16));
+          }
+          for (const c of o.children) walk(c);
+        };
+        walk(scene);
+        out.length = k; return out;
+      };
+      sm.render = (lights, scene, cam) => {
+        if (!sm.enabled || !sm.autoUpdate && !sm.needsUpdate || !lights.length) return draw(lights, scene, cam);
+        const now = performance.now(), go = [];
+        if (cam === this.cam) { const e = cam.matrixWorld.elements; let mv = false; for (let i = 0; i < 16; i++) if (e[i] !== cm[i]) { cm[i] = e[i]; mv = true; } if (mv) camAt = now; }
+        for (const L of lights) {
+          const sh = L.shadow; if (!sh || !sh.autoUpdate && !sh.needsUpdate) continue;
+          const u = L.userData, s = sig(L, scene, cam, u.shNext || (u.shNext = [])), was = u.shSig;
+          let chg = !was || sh.map === null || sh.map !== u.shMap || s.length !== was.length;
+          if (!chg) for (let i = 0; i < s.length; i++) if (s[i] !== was[i]) { chg = true; break; }
+          if (chg) u.shAt = now;
+          if (chg || now - u.shAt < HOLD || now - camAt < HOLD) { go.push(L); u.shNext = was; u.shSig = s; N.drawn++; }
+          else { sh.needsUpdate = false; N.kept++; }
+        }
+        if (go.length) draw(go, scene, cam); else sm.needsUpdate = false;
+        for (const L of go) L.userData.shMap = L.shadow.map;
+      };
+    }
+
     // Your best run on each track, raced again as a see-through ghost car. While you drive, the car's place is
     // kept for every tick of the race clock (state.game_frame: it starts with the throttle); a run that reaches the
     // finish faster than the one kept replaces it (localStorage 'stunts-ghost:TRACK': the frame count, then 12
@@ -2998,8 +3062,9 @@ vec4 giTap( vec3 p ) {
       // (the lights that only cast a shadow (the near map's and the cars', no brightness of their own) not lit with: their
       // shadow is still looked up (getShadow keeps it apart, used below), but the full lighting sum for each, three times a
       // pixel for nothing, is left out)
-      { const L = T.ShaderChunk.lights_fragment_begin, k = L.indexOf('NUM_DIR_LIGHTS > 0'), j = L.indexOf('RE_Direct( directLight, geometry, material, reflectedLight );', k);
-        if (k >= 0 && j > k) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', () => L.slice(0, j) + 'if ( directionalLight.color.r + directionalLight.color.g + directionalLight.color.b > 0.0 ) ' + L.slice(j)); }
+      // (and the face's turn to the sun worked out once, before the lights' shadows are looked up: see ogNdlW)
+      { const L = T.ShaderChunk.lights_fragment_begin.replace('IncidentLight directLight;', 'IncidentLight directLight;\n#if NUM_DIR_LIGHTS > 0\nogNdlW = dot( geometry.normal, directionalLights[ 0 ].direction );\n#endif'), k = L.indexOf('NUM_DIR_LIGHTS > 0 )'), j = L.indexOf('RE_Direct( directLight, geometry, material, reflectedLight );', k);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', () => k >= 0 && j > k ? L.slice(0, j) + 'if ( directionalLight.color.r + directionalLight.color.g + directionalLight.color.b > 0.0 ) ' + L.slice(j) : L); }
       // shadows fade out towards the edge of the shadow map instead of stopping at a hard line
       sh.fragmentShader = sh.fragmentShader.replace('#include <shadowmap_pars_fragment>', () => T.ShaderChunk.shadowmap_pars_fragment.replace(
         'float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowBias, float shadowRadius, vec4 shadowCoord ) {',
@@ -3023,7 +3088,8 @@ float ogShadow4( sampler2D shadowMap, vec2 shadowMapSize, float shadowBias, vec4
 float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowBias, float shadowRadius, vec4 shadowCoord ) {
   vec2 e = abs( shadowCoord.xy / shadowCoord.w - 0.5 ) * 2.0;
   if ( max( e.x, e.y ) >= 1.0 ) return 1.0;   // (outside this map: no shadow from it, and nothing to look up)
-  bool sun = shadowRadius < 1.5, near = !sun && shadowRadius < 2.5;
+${OG ? `  if ( ogNdlW <= 0.02 ) return 1.0;   // (the original look: a face turned from the sun is never shaded by a shadow (ogNdl below), so no map is read for it)
+` : ''}  bool sun = shadowRadius < 1.5, near = !sun && shadowRadius < 2.5;
   // (the baked light's mode: no near map, and the sun's shadow soft, as sunlight is: its edge the softer the further the
   // shadow falls from what casts it; the blockers' average depth first, then that much blur, 16 taps turned per pixel)
   if ( giSoft > 0.5 && near ) return 1.0;
@@ -3065,6 +3131,7 @@ uniform float giSoft; uniform float giTexW;
 #endif`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform sampler2D tRefl; uniform float reflOn; uniform vec3 waterC; uniform vec2 reflRes; uniform float waterY;
+float ogNdlW = 1.0;   // (the face's turn to the sun, set as the lights begin; the shadow lookups and the original look's shading read the same one)
 uniform vec3 depthC; uniform float depthNear; uniform float depthFar; uniform float depthAmt;
 uniform vec4 roofA[${NROOF}]; uniform float roofLo[${NROOF}];
 uniform samplerCube tCarEnv; uniform float carEnvOn; uniform vec3 carEnvSky; uniform float carEnvAmt; uniform vec4 carP[2]; uniform vec4 headP; uniform vec3 headD; uniform vec4 ripple[2]; uniform vec3 sunDirW; uniform sampler2D tCarPic; uniform float carPicOn;
@@ -3077,7 +3144,7 @@ float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
 .replace('vec3 outgoingLight = reflectedLight.directDiffuse', OG ? `// the original look: the palette colour as it is, darker only in a sun shadow (on faces towards the sun)
   float ogNdl = 1.0;
   #if NUM_DIR_LIGHTS > 0
-  ogNdl = dot( geometry.normal, directionalLights[ 0 ].direction );
+  ogNdl = ogNdlW;
   #endif
   // (every shadow the same shade, a car's as the scenery's, and darker again where they overlap (a car's in a bridge's, the two
   // cars'); the scenery's from the near map close by, the sun's further off, mixed across the near map's edge; a car's a
