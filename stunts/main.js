@@ -272,7 +272,7 @@ const WIDE = MODERN && !/[?&]narrow/.test(location.search);
 // (?full, or Full resolution in the Effects menu, fx.js)
 const fullRes = () => /[?&]full\b/.test(location.search) || !!(window.stuntsFx && stuntsFx.full);
 const res = { k: (() => { try { const v = +localStorage.getItem('stunts-res'); return v > 0.05 && v <= 1 ? v : 1; } catch (_) { return 1; } })(),
-  disp: 16.7, rawAt: 0, n: 0, late: 0, since: 0, upAt: 0 };
+  disp: 16.7, rawAt: 0, n: 0, late: 0, since: 0, upAt: 0, slow: 0 };
 function fit() {
   const s = Math.min(innerWidth / 320, innerHeight / 240), gw = WIDE ? Math.max(320 * s, innerWidth) : 320 * s;   // (as wide as the window, 32:9 too)
   for (const c of [canvas, bgCanvas]) { c.style.width = 320 * s + 'px'; c.style.height = 240 * s + 'px'; }
@@ -526,7 +526,13 @@ function resTick(t, drew, racing) {
   if (gap > 0 && gap < 2000) { res.n++; if (gap > want * 1.4) res.late++; }
   if (t - res.since < 1000) return;
   const k0 = res.k;
-  if (res.n && res.late / res.n >= 0.1) { res.k = Math.max(res.kmin || 0.05, res.k * 0.85); res.upAt = t; }
+  // (still late at the lowest resolution, six seconds running: an effect less (stuntsFx.low, hires-view.js: the water's
+  // reflections and grass first, then the shadows), kept; the Effects menu shows it and takes it back. Issue 18)
+  const slow = !!res.n && res.late / res.n >= 0.1, fx = window.stuntsFx;
+  if (slow && res.k <= (res.kmin || 0.05) * 1.001) {
+    if (++res.slow >= 6 && fx && fx.auto !== false && (fx.low | 0) < 2) { fx.low = (fx.low | 0) + 1; res.slow = 0; try { localStorage.setItem('stunts-fx', JSON.stringify(fx)); } catch (_) {} if (view && view.applyFx) view.applyFx(); }
+  } else res.slow = 0;
+  if (slow) { res.k = Math.max(res.kmin || 0.05, res.k * 0.85); res.upAt = t; }
   else if (!res.late && res.k < 1 && t - res.upAt > 2000) { res.k = Math.min(1, res.k * 1.15); res.upAt = t; }
   res.n = res.late = 0; res.since = t;
   if (res.k !== k0) { fit(); try { localStorage.setItem('stunts-res', res.k.toFixed(3)); } catch (_) {} }

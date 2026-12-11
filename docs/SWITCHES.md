@@ -27,7 +27,7 @@ Some notes on reading the tables:
 | `narrow` | none | Keeps the 3D view at 4:3 instead of as wide as the window. | main.js |
 | `dash` | `curve` (default), `flat` | How the dashboard is carried out to the sides in widescreen. `curve` bends it down and off the screen; `flat` is the older flat colours. | main.js |
 | `full` | none | Draws the 3D view at every pixel of the screen, always, with no automatic lowering when the computer falls behind. Same as Full resolution in the Effects menu, which it locks on. With `realistic` it also turns on the `ao` pass. | main.js, fx.js, hires-view.js |
-| `lite` | none | For slow graphics chips: the 3D view is held to about 0.6 million pixels (normally up to about 5.2 million). | main.js |
+| `lite` | none | For slow graphics chips: the 3D view is held to about 0.6 million pixels (normally up to about 5.2 million), with no water reflections or grass. | main.js, hires-view.js |
 | `grass` | none | Turns grass on and locks it on in the Effects menu. | fx.js, hires-view.js |
 | `ao` | none | Adds soft shading in corners and creases (ambient occlusion). Only with `realistic`. Off by default: it costs a pass over the whole picture each frame. | hires-view.js |
 | `aor` | a number, default `16` | The reach of the corner shading used by the baked light. | hires-view.js |
@@ -102,9 +102,6 @@ check whether a new picture or speed problem comes from one of those changes:
 - `dash=hood`, `dash=open`, `dash=both`: the code also checks for these three values (main.js,
   around lines 630 to 670, where `DM` is compared), but no comment says what they are meant to
   look like. Only `curve` and `flat` are described in the source.
-- `lite`: a comment in main.js says it also drops water reflections and ambient occlusion and
-  treats the computer like a phone. In the code as it stands, only the pixel limit above takes
-  effect (hires-view.js stores the flag at line 43 and never reads it).
 - `full` on a phone: a comment in main.js (around line 133) says it also lifts a phone's lower
   drawing limits. The phone flag it clears is likewise stored in hires-view.js and never read, so
   that part appears to do nothing now.

@@ -405,14 +405,18 @@
       <span class="info"><button class="lnk" aria-expanded="false">${SIGN.log}Changelog</button>
         <div class="pop">
           <h2>Changelog</h2>
-          <p><b>v1.5.24</b> &middot; Dec 11 2026</p>
+          <p><b>v1.5.25</b> &middot; Dec 11 2026</p>
           <ul>
+            <li>Walls: the last faint dashed seams down the joints of long elevated-road walls are gone.</li>
+            <li>Slow computers: when pictures still come late at the lowest resolution, effects switch off by themselves (water reflections and grass first, then shadows). The Effects menu shows it, takes it back, and has a switch for it ("Lower when slow").</li>
+          </ul>
+          <details><summary>v1.5.24 &middot; Dec 11 2026</summary><ul>
             <li>Walls: no more thin dark vertical seams where one track piece meets the next (thanks, dukenukem-king!).</li>
             <li>Walls: a likely fix for short green dashes at the horizon's height on some graphics chips.</li>
             <li>Smoother: less work each frame for the shadows, the sky, the on-screen display and the road's rays, and no more slow build-up of graphics memory during a race.</li>
             <li>Faster on most graphics chips: hidden surfaces are skipped before they are shaded, and each shadow map is read once a pixel, not four times. Edges come out a shade cleaner.</li>
             <li>Lighter on the graphics chip: the shadow maps are kept while nothing moves (waiting at the start, paused, a menu), and faces turned from the sun no longer look shadows up.</li>
-          </ul>
+          </ul></details>
           <details><summary>v1.5.23 &middot; Dec 7 2026</summary><ul>
             <li>Effects menu (E, or the Effects button on the Options screen): shadows, water reflections, HD explosions, car crumpling, grass, full resolution and antialiasing, each on or off and remembered (thanks, issue 41!).</li>
             <li>Logitech wheels with force feedback, over WebHID (thanks, PR 42!).</li>

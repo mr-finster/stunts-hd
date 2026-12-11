@@ -11,8 +11,12 @@
   // the HD effects one by one (the Effects menu, fx.js; kept as JSON in localStorage 'stunts-fx'); the address's switches
   // still win: ?noshadow, ?norefl off whatever is kept, ?grass, ?full on (issue 41)
   const Q = root.location ? root.location.search : '';
-  const FX = root.stuntsFx = Object.assign({ shadows: true, refl: true, boom: true, crumple: true, grass: false, aa: true, full: false },
+  const FX = root.stuntsFx = Object.assign({ shadows: true, refl: true, boom: true, crumple: true, grass: false, aa: true, full: false, auto: true, low: 0 },
     (() => { try { return JSON.parse(root.localStorage.getItem('stunts-fx')) || {}; } catch (_) { return {}; } })());
+  // (effects lowered by themselves on a computer that can't keep up, FX.low: 1 no water reflections or grass, 2 no shadows
+  // either; counted up by the page while pictures still come late at the lowest resolution (main.js, resTick), kept with
+  // the other switches, back to none when one is changed in the Effects menu; FX.auto off: never. ?lite: from 1. Issue 18)
+  const fxLow = root.stuntsFxLow = () => FX.full ? 0 : Math.max(/[?&]lite\b/.test(Q) ? 1 : 0, FX.auto !== false ? FX.low | 0 : 0);
 
   class HiresView {
     constructor(canvas, mem, pal, scene, D, S, opts = {}) {
@@ -53,7 +57,7 @@
       { const C = T.ShaderChunk;
         C.logdepthbuf_fragment = C.logdepthbuf_fragment.replace('log2( vFragDepth ) * logDepthBufFC * 0.5', '( vFragDepth >= 1.0 ? log2( vFragDepth ) * logDepthBufFC * 0.5 : 1.0 )');
         if (r.capabilities.isWebGL2 && /[?&]centroid\b/.test(Q)) for (const k of ['logdepthbuf_pars_fragment', 'logdepthbuf_pars_vertex']) C[k] = C[k].replace(/(?<!centroid )varying float vFragDepth;/, 'centroid varying float vFragDepth;'); }
-      r.shadowMap.enabled = FX.shadows && !/[?&]noshadow\b/.test(Q); r.shadowMap.type = T.PCFSoftShadowMap;   // (?noshadow, ?flat: to measure what the picture costs, issue 37)   // (filtered, then re-sharpened in getShadow: straight hard edges, no stair steps, no blur)
+      r.shadowMap.enabled = FX.shadows && fxLow() < 2 && !/[?&]noshadow\b/.test(Q); r.shadowMap.type = T.PCFSoftShadowMap;   // (?noshadow, ?flat: to measure what the picture costs, issue 37)   // (filtered, then re-sharpened in getShadow: straight hard edges, no stair steps, no blur)
       this.shadowHw(!/[?&]shpack\b/.test(Q));   // (the shadow maps as depth textures the graphics chip compares itself, one lookup a map; ?shpack: colour pictures of packed depths, four lookups a map, as before)
       if (!/[?&]shevery\b/.test(Q)) this.shadowSkip();   // (?shevery: every map drawn every picture, as before)
       this.W = new Int32Array(opts.world); this.bgU8 = new Uint8Array(opts.bg); this.worldVer = -1;
@@ -251,9 +255,9 @@ void main() {
     // differs), the grass made the first time it's wanted, then only shown or not
     applyFx() {
       if (!this.modern) return;
-      const r = this.r, sh = FX.shadows && !/[?&]noshadow\b/.test(Q);
+      const r = this.r, sh = FX.shadows && fxLow() < 2 && !/[?&]noshadow\b/.test(Q);
       if (r.shadowMap.enabled !== sh) { r.shadowMap.enabled = sh; this.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); }
-      const grass = root.StuntsGrass && (FX.grass || /[?&]grass/.test(Q));
+      const grass = root.StuntsGrass && (FX.grass && fxLow() < 1 || /[?&]grass/.test(Q));
       if (grass && !this.grass) this.grass = this.grassKept || [
         new root.StuntsGrass(r, this.scene, { R: 900, CELL: 32, PER: 56, FADE: 0.6 }),                                       // dense, near
         new root.StuntsGrass(r, this.scene, { R: 5200, CELL: 150, PER: 36, SIZE: 2.4, R0: 700, FADE: 0.35, MAPN: 1024, every: 24 }),   // to the horizon
@@ -1485,7 +1489,7 @@ void main() {
       this.ogGhost = null;
       if (this.ogHide) { this.ogGhostDraw(); return true; }   // (OG mode in a race: the 3D layers are invisible, so nothing is drawn: no shadows, reflections or passes; the ghost alone, for the page)
       // (the water's reflection, the whole scene drawn again: every other frame, the last one standing between)
-      if (race && REFL_ON && FX.refl && this.waterInView()) { if ((this.reflN = (this.reflN || 0) + 1) % 2 || !REFL.on.value || this.reflFor !== 'race') { this.reflect(); this.reflFor = 'race'; } } else REFL.on.value = 0;
+      if (race && REFL_ON && FX.refl && fxLow() < 1 && this.waterInView()) { if ((this.reflN = (this.reflN || 0) + 1) % 2 || !REFL.on.value || this.reflFor !== 'race') { this.reflect(); this.reflFor = 'race'; } } else REFL.on.value = 0;
       { const cp = this.camPos || new T.Vector3();
         // (the roofs as strips: pieces in a row joined, so a long tunnel takes one slot and the nearest strips cover
         // every tunnel in view; ranked by the camera's or a car's distance to the strip, whichever is nearer: a TV
@@ -2459,7 +2463,7 @@ void main() {
       this.r.autoClear = false; this.r.clear();
       this.domeMat.uniforms.sunDir.value.copy(sunDir);
       // (the water's reflection seen from this camera, every other frame: not the last race's)
-      if (REFL_ON && FX.refl && this.waterInView()) { if ((this.reflN = (this.reflN || 0) + 1) % 2 || !REFL.on.value || this.reflFor !== 'pv') { this.reflect(); this.reflFor = 'pv'; } } else REFL.on.value = 0;
+      if (REFL_ON && FX.refl && fxLow() < 1 && this.waterInView()) { if ((this.reflN = (this.reflN || 0) + 1) % 2 || !REFL.on.value || this.reflFor !== 'pv') { this.reflect(); this.reflFor = 'pv'; } } else REFL.on.value = 0;
       this.r.render(this.domeScene, this.cam);
       if (this.stripOn) this.r.render(this.stripScene, this.skyCam);
       this.giFrame();

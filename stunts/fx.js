@@ -14,20 +14,22 @@
   const save = () => { try { localStorage.setItem('stunts-fx', JSON.stringify(FX)); } catch (_) {} };
   // (each switch: its name, its key in FX, the address's switch that overrules it (and the value it forces), what follows a change)
   const ITEMS = [
-    { label: 'Shadows', k: 'shadows', url: /[?&]noshadow\b/, forced: false },
-    { label: 'Water reflections', k: 'refl', url: /[?&]norefl\b/, forced: false },
+    { label: 'Shadows', k: 'shadows', url: /[?&]noshadow\b/, forced: false, note: () => FX.shadows && low() >= 2 ? ' (auto off)' : '' },
+    { label: 'Water reflections', k: 'refl', url: /[?&]norefl\b/, forced: false, note: () => FX.refl && low() >= 1 ? ' (auto off)' : '' },
     { label: 'HD explosions', k: 'boom', then: () => Atomics.store(ogI, 3, FX.boom ? 0 : 1) },   // (off: the original's own, hires-capture.js)
     { label: 'Car crumpling', k: 'crumple' },
-    { label: 'Grass', k: 'grass', url: /[?&]grass/, forced: true },
+    { label: 'Grass', k: 'grass', url: /[?&]grass/, forced: true, note: () => FX.grass && low() >= 1 ? ' (auto off)' : '' },
     { label: 'Full resolution', k: 'full', url: /[?&]full\b/, forced: true, then: () => fit() },
+    // (effects switched off by themselves while the computer can't keep up, hires-view.js fxLow; any change here starts afresh)
+    { label: 'Lower when slow', k: 'auto' },
     { label: 'Antialiasing', k: 'aa', note: () => FX.aa !== AA0 ? ' (reload)' : '' },   // (the WebGL context's own: only a new one changes it)
     { label: 'Close' },
   ];
-  const AA0 = FX.aa;
+  const AA0 = FX.aa, low = () => window.stuntsFxLow ? window.stuntsFxLow() : 0;
   const on = it => it.url && it.url.test(Q) ? it.forced : FX[it.k];
   function flip(it) {
     if (!it.k || it.url && it.url.test(Q)) return;
-    FX[it.k] = !FX[it.k]; save(); view.applyFx(); if (it.then) it.then();
+    FX[it.k] = !FX[it.k]; FX.low = 0; save(); view.applyFx(); if (it.then) it.then();
   }
   const css = document.createElement('style');
   css.textContent = `

@@ -38,7 +38,7 @@ def take(out, query):
     try:
         time.sleep(1)
         # (the clouds hidden: they drift on their own, no two runs alike)
-        steps = [{'race': True}, {'eval': 'view.cloudMat.visible = false, 9'}, {'wait': 1500}]
+        steps = [{'race': True}, {'eval': 'view.cloudMat.visible = false, stuntsFx.auto = false, 9'}, {'wait': 1500}]
         for i, name in enumerate(CAMS):
             steps += [{'eval': CAM % i}, {'shot': name}]
         f = os.path.join(out, 'steps.json')
