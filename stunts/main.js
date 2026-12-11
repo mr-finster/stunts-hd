@@ -195,7 +195,7 @@ const SOUND = /[?&]nosound/.test(location.search) ? null : /[?&]pcspeaker/.test(
 const audio = SOUND === 'ad' ? new SharedArrayBuffer(512 + 8192 * 16) : null;
 const args = SOUND === 'ad' ? ['/sad'] : SOUND ? [] : ['/ns'];
 // the game's files (your copy, else the developer copy next to the page) and its code, from index.html
-const startGame = gameFiles => (window.stockNames = new Set(Object.keys(gameFiles || {}).map(n => n.toUpperCase())), worker.postMessage(Object.assign(HIRES ? { memory, palette, keys, saved, scene, bg, world: MODERN ? world : null, keepOriginal: DEBUG } : { memory, palette, keys, saved }, { audio, args, prefs, inbox, mouse, gameFiles, code: stuntsBoot.code.url, og: ogFlag })));
+const startGame = gameFiles => (window.stockNames = new Set(Object.keys(gameFiles || {}).map(n => n.toUpperCase())), worker.postMessage(Object.assign(HIRES ? { memory, palette, keys, saved, scene, bg, world: MODERN ? world : null, keepOriginal: DEBUG } : { memory, palette, keys, saved }, { audio, args, prefs, inbox, mouse, gameFiles, code: stuntsBoot.code.url, og: ogFlag, holdCalc: +((/[?&]holdcalc=(\d+)/.exec(location.search) || [])[1] || 0) })));
 startGame(stuntsBoot.files);
 // browsers start audio only after a key press or click
 let actx = null;

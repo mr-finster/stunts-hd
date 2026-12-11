@@ -4,7 +4,7 @@
 importScripts('cpu.js?v=__BUILD__', 'drv86.js?v=__BUILD__', 'dos.js?v=__BUILD__', 'hires-capture.js?v=__BUILD__');   // (the site's version in each address: see index.html)
 
 onmessage = async e => {
-  const { memory, palette, keys, saved, scene, bg, world, keepOriginal, audio, args, prefs, inbox, mouse, gameFiles, code, og } = e.data;
+  const { memory, palette, keys, saved, scene, bg, world, keepOriginal, audio, args, prefs, inbox, mouse, gameFiles, code, og, holdCalc: HOLDCALC } = e.data;
   importScripts(code);   // the game's code, made by the page from your copy (boot.js)
   // your copy of the game (from the welcome screen), else the copy next to the page
   const files = gameFiles ? Object.assign({}, gameFiles) : {};
@@ -248,6 +248,11 @@ onmessage = async e => {
   // "Re-Start Driving" (2) at once, unseen: the game starts the race again as from the menu
   { const sd = StuntsCode.P.show_dialog; if (sd) StuntsCode.P.show_dialog = function (r, m, P, e) {
     if (restartAt && Date.now() - restartAt < 3000 && pc.mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.game_replay_mode] !== 0) { restartAt = 0; m.ret(r, 4, 0); r.ax = 2; return; }
+    // (?holdcalc=ms, to look at it: the Calculating Opponent Time box kept up that long; a fast machine has the time worked
+    // out before the box is seen, issue 37)
+    if (HOLDCALC) { const sp = r.sp, off = pc.rw(r.ss, (sp + 8) & 0xFFFF), seg = pc.rw(r.ss, (sp + 10) & 0xFFFF);
+      let t = ''; for (let i = 0; i < 60; i++) t += String.fromCharCode(pc.rb(seg, (off + i) & 0xFFFF));
+      if (/alculating/.test(t)) { const ret = sd(r, m, P, e); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, HOLDCALC); return ret; } }
     return sd(r, m, P, e);
   }; }
   { const fsd = StuntsCode.P.do_fileselect_dialog; if (fsd) StuntsCode.P.do_fileselect_dialog = function (r, m, P, e) {
