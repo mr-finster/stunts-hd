@@ -54,6 +54,7 @@
         C.logdepthbuf_fragment = C.logdepthbuf_fragment.replace('log2( vFragDepth ) * logDepthBufFC * 0.5', '( vFragDepth >= 1.0 ? log2( vFragDepth ) * logDepthBufFC * 0.5 : 1.0 )');
         if (r.capabilities.isWebGL2 && /[?&]centroid\b/.test(Q)) for (const k of ['logdepthbuf_pars_fragment', 'logdepthbuf_pars_vertex']) C[k] = C[k].replace(/(?<!centroid )varying float vFragDepth;/, 'centroid varying float vFragDepth;'); }
       r.shadowMap.enabled = FX.shadows && !/[?&]noshadow\b/.test(Q); r.shadowMap.type = T.PCFSoftShadowMap;   // (?noshadow, ?flat: to measure what the picture costs, issue 37)   // (filtered, then re-sharpened in getShadow: straight hard edges, no stair steps, no blur)
+      this.shadowHw(/[?&]shhw\b/.test(Q));   // (?shhw, to measure: the shadow maps as depth textures the graphics chip compares itself, one lookup a map; without it, colour pictures of packed depths, four lookups a map, as before)
       if (!/[?&]shevery\b/.test(Q)) this.shadowSkip();   // (?shevery: every map drawn every picture, as before)
       this.W = new Int32Array(opts.world); this.bgU8 = new Uint8Array(opts.bg); this.worldVer = -1;
       this.cache = new Map(); this.geoCache = new Map();
@@ -153,13 +154,14 @@
       this.stage.material.onBeforeCompile = sh => {
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vDisc;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDisc = position.xz;');
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vDisc;')
-          .replace('#include <shadowmap_pars_fragment>', () => T.ShaderChunk.shadowmap_pars_fragment.replace(
+          .replace('#include <shadowmap_pars_fragment>', () => shHw(T.ShaderChunk.shadowmap_pars_fragment.replace(
             'float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowBias, float shadowRadius, vec4 shadowCoord ) {',
             s => s.replace('getShadow', 'getShadowRaw').replace(' {', ';') + `
 float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowBias, float shadowRadius, vec4 shadowCoord ) { return smoothstep( 0.42, 0.58, getShadowRaw( shadowMap, shadowMapSize, shadowBias, shadowRadius, shadowCoord ) ); }
-` + s.replace('getShadow', 'getShadowRaw')))
+` + s.replace('getShadow', 'getShadowRaw'))))
           .replace('gl_FragColor = vec4( color, opacity * ( 1.0 - getShadowMask() ) );', `gl_FragColor = vec4( color, ${OG_SHADOW.toFixed(3)} * ( 1.0 - smoothstep( 0.82, 1.0, length( vDisc ) ) ) * ( 1.0 - getShadowMask() ) );`);
       };
+      this.stage.material.customProgramCacheKey = () => 'stage' + SH_HW;
       this.stage.receiveShadow = true; this.stage.frustumCulled = false; this.stage.matrixAutoUpdate = false;
       this.scene.add(this.stage);
       this.statics = new T.Group(); this.scene.add(this.statics);
@@ -1439,6 +1441,7 @@ void main() {
       this.sun.target.position.copy(focus); this.sun.position.copy(focus).addScaledVector(sunDir, 3 * ext);
       if (sc.right !== ext) { sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.near = ext * 1.2; sc.far = ext * 4.8; sc.updateProjectionMatrix(); }
       SH_RANGE.value = sc.far - sc.near;
+      if (SH_HW && this.sun.shadow.map && !this.sun.shadow.map.shCol !== !low) this.shFree(this.sun);   // (its depths read plainly only in the baked light's mode: made anew with or without its colour picture, see shadowHw)
       GI_U.giSoft.value = low ? 1 : 0; GI_U.giTexW.value = 2 * ext / this.sun.shadow.mapSize.x;
       this.sun.target.updateMatrixWorld(); this.sun.updateMatrixWorld();
       // (drawn every picture, as the near map and the cars' are: drawn only now and then, most pictures were light and the odd one
@@ -1936,6 +1939,83 @@ void main() {
       l.shadow.bias = this.sun.shadow.bias; l.shadow.normalBias = NB;
       l.target.updateMatrixWorld(); l.updateMatrixWorld(); l.userData.parked = false;
       l.shadow.needsUpdate = true;   // (every picture: a steady cost, as the sun's map, issue 37)
+    }
+
+    // The shadow maps as depth pictures, compared by the graphics chip (WebGL2): a map drawn as depths alone, no colour
+    // written, and looked up once where ogShadow4 read four texels, unpacked each and weighed them: the chip compares the
+    // four round the point and weighs them the same way (a comparing sampler, filtered). The renderer knows no such maps,
+    // so each light's is made here before it would make its own: the depth picture stands as the map's picture (what the
+    // shaders are handed), comparing switched on behind the renderer's back. The near map and the sun's: no colour picture
+    // at all; a car's (the height it flies at, getShadow) and the sun's in the baked light's mode (its soft shadows) keep
+    // theirs, packed depths as before, for those plain reads (SH_RAW). Not on WebGL1, nor where the chip's answer to a
+    // small test isn't the weighed one (shProbe), nor with ?shpack: the maps as before.
+    shadowHw(want) {
+      const r = this.r, gl = r.getContext(), sm = r.shadowMap, P = r.properties, draw = sm.render.bind(sm);
+      SH_HW = (r.capabilities.isWebGL2 && this.shProbe()) && !!want;
+      const raw = L => L === this.sun ? SH_RAW.sun : !this.carSuns ? null : L === this.carSuns[0] ? SH_RAW.c0 : L === this.carSuns[1] ? SH_RAW.c1 : null;
+      const col = L => L === this.sun ? GI_U.giSoft.value > 0.5 : L !== this.nearSun;
+      const make = L => {
+        const max = r.capabilities.maxTextureSize, w = Math.min(L.shadow.mapSize.x, max), h = Math.min(L.shadow.mapSize.y, max), prev = r.getRenderTarget(), face = r.getActiveCubeFace(), lev = r.getActiveMipmapLevel();
+        const dt = new T.DepthTexture(w, h, T.FloatType, undefined, undefined, undefined, T.LinearFilter, T.LinearFilter);   // (32-bit floats: compared as they are, no rounding of what is compared to them)
+        const rt = new T.WebGLRenderTarget(w, h, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, format: T.RGBAFormat });
+        dt.name = rt.texture.name = L.name + '.shadowMap';
+        if (col(L)) { rt.depthTexture = dt; r.setRenderTarget(rt); rt.shCol = rt.texture; const u = raw(L); if (u) u.value = rt.shCol; }
+        else {   // (a frame buffer of its own, the depths alone: the renderer makes none without a colour picture)
+          dt.needsUpdate = true; r.initTexture(dt); rt.shFb = P.get(rt).__webglFramebuffer = gl.createFramebuffer(); r.setRenderTarget(rt);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, P.get(dt).__webglTexture, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+        }
+        r.state.bindTexture(gl.TEXTURE_2D, P.get(dt).__webglTexture);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);   // (lit where the point is no further than the texel: step( z, depth ))
+        r.state.unbindTexture(); r.setRenderTarget(prev, face, lev);
+        rt.texture = dt; rt.shHw = true; return rt;
+      };
+      // (a light's map let go, of either kind: made again, as the kind then wanted, the next time it is drawn)
+      this.shFree = L => {
+        const rt = L.shadow.map, u = raw(L); if (u) u.value = null;
+        if (!rt) return;
+        if (rt.shFb) { gl.deleteFramebuffer(rt.shFb); P.remove(rt); rt.texture.dispose(); }
+        else { if (rt.shCol) rt.texture = rt.shCol; rt.dispose(); }
+        L.shadow.map = null; L.shadow.needsUpdate = true;
+      };
+      // (from one kind to the other while running: the maps made anew, the shaders too; for comparing the two)
+      this.shSet = on => {
+        on = !!on && !!this.shOk; if (on === SH_HW) return on;
+        this.scene.traverse(o => { if (o.isLight && o.shadow) this.shFree(o); else if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
+        return SH_HW = on;
+      };
+      sm.render = (lights, scene, cam) => {
+        if (SH_HW && sm.enabled && (sm.autoUpdate || sm.needsUpdate)) for (const L of lights) {
+          const sh = L.shadow; if (!sh || !sh.autoUpdate && !sh.needsUpdate) continue;
+          if (sh.map && (!sh.map.shHw || !sh.map.shCol !== !col(L))) this.shFree(L);
+          if (sh.map === null) sh.map = make(L);
+        }
+        return draw(lights, scene, cam);
+      };
+    }
+
+    // (a test of the chip's comparing sampler: a 2 by 2 depth picture, its left texels near, its right ones far, looked up
+    // across at a depth between: 0 and 1 at the texels' middles, a half and a quarter between them. A chip that answers
+    // otherwise (the texel nearest only: the standard allows it) keeps the maps as before)
+    shProbe() {
+      const r = this.r, gl = r.getContext(), prev = r.getRenderTarget(), ac = r.autoClear, b = new Uint8Array(16);
+      const dt = new T.DepthTexture(2, 2, T.FloatType, undefined, undefined, undefined, T.LinearFilter, T.LinearFilter), nn = { minFilter: T.NearestFilter, magFilter: T.NearestFilter };
+      const a = new T.WebGLRenderTarget(2, 2, nn), out = new T.WebGLRenderTarget(4, 1, nn), g = new T.BufferGeometry(), sc = new T.Scene(), cam = new T.Camera();
+      a.depthTexture = dt; g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+      const m1 = new T.ShaderMaterial({ vertexShader: 'void main() { gl_Position = vec4( position.xy, position.x, 1.0 ); }', fragmentShader: 'void main() { gl_FragColor = vec4( 1.0 ); }' });
+      const m2 = new T.ShaderMaterial({ uniforms: { d: { value: dt } }, vertexShader: 'void main() { gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
+        fragmentShader: 'precision highp sampler2DShadow; uniform sampler2DShadow d;\nvoid main() { float x = gl_FragCoord.x; gl_FragColor = vec4( texture( d, vec3( x < 1.0 ? 0.25 : x < 2.0 ? 0.5 : x < 3.0 ? 0.375 : 0.75, 0.5, 0.5 ) ) ); }' });
+      const mesh = new T.Mesh(g, m1); mesh.frustumCulled = false; sc.add(mesh);
+      let ok = false;
+      try {
+        r.autoClear = true; r.setRenderTarget(a); r.render(sc, cam);
+        r.state.bindTexture(gl.TEXTURE_2D, r.properties.get(dt).__webglTexture);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL); r.state.unbindTexture();
+        mesh.material = m2; r.setRenderTarget(out); r.render(sc, cam); r.readRenderTargetPixels(out, 0, 0, 4, 1, b);
+        ok = gl.getError() === 0 && b[0] <= 2 && Math.abs(b[4] - 128) <= 3 && Math.abs(b[8] - 64) <= 3 && b[12] >= 253;
+      } catch (_) {}
+      this.shProbed = Array.from(b.filter((_, i) => i % 4 === 0));
+      r.setRenderTarget(prev); r.autoClear = ac; a.dispose(); out.dispose(); g.dispose(); m1.dispose(); m2.dispose();
+      return this.shOk = ok;
     }
 
     // A shadow map drawn again only when what it holds would change: its light's place and reach, or anything cast into it
@@ -2796,6 +2876,12 @@ vec4 giTap( vec3 p ) {
   const CAR_SH_R = 400, CAR_SH_N = 2048;   // each car's own shadow map (carSunsAt): its reach either side of the car, its texels
   const NEAR_SH_R = 1200, NEAR_SH_N = 4096, NEAR_AHEAD = 800;   // (4096 again: the track in blocks, it draws only the few round the camera; issue 37)   // the near map round the camera (a race: the scenery's shadows close by crisp), centred this far ahead
   const SH_FADE = { value: new T.Vector2(1e9, 2e9) };   // (a race: the shadows fade out between these distances from the camera, well inside the shadow map's reach)
+  // (the shadow maps as depth pictures the graphics chip compares and filters itself: see shadowHw. A car's map, and in the
+  // baked light's mode the sun's, are also read as plain depths: from their colour pictures, drawn as before)
+  let SH_HW = false;
+  const SH_RAW = { sun: { value: null }, c0: { value: null }, c1: { value: null } };
+  const shHw = s => !SH_HW ? s : 'precision highp sampler2DShadow;\n' + s.replace('uniform sampler2D directionalShadowMap[', 'uniform sampler2DShadow directionalShadowMap[').split('sampler2D shadowMap').join('sampler2DShadow shadowMap').split('sampler2D depths').join('sampler2DShadow depths')
+    .replace('return step( compare, unpackRGBAToDepth( texture2D( depths, uv ) ) );', 'return texture( depths, vec3( uv, compare ) );');   // (the renderer's own filter, the car select's stage: each texel compared at its middle)
   const NROOF = 16, ROOF = { a: { value: Array.from({ length: NROOF }, () => new T.Vector4(1, 1, 0, 0)) }, lo: { value: new Array(NROOF).fill(0) } };   // the nearest tunnel roofs' extents (world x0, z0, x1, z1) and heights: under them, shade
   const CAR_P = { value: [new T.Vector4(), new T.Vector4()] };   // the cars' places (w 1: there): their sun shadows darker close to them   // lines' least width on screen, in the original's pixels (the track preview, seen from far: thinner)
   // water reflections (races): the scene mirrored in the water's level, drawn into a texture each frame; flat
@@ -3093,9 +3179,10 @@ vec4 giTap( vec3 p ) {
   function modernMaterial(o, grain = 0, patch = 0, car = false) {
     const m = new (car ? T.MeshPhysicalMaterial : T.MeshStandardMaterial)(Object.assign({ vertexColors: true, flatShading: true, side: T.DoubleSide, roughness: 0.92, metalness: 0 }, o));
     if (OG) { grain = 0; patch = 0; }
-    m.customProgramCacheKey = () => 'm' + grain + ':' + patch + ':' + car + ':' + !!(o.alphaToCoverage || o.transparent) + ':' + OG + ':' + (o.fog === false);
+    m.customProgramCacheKey = () => 'm' + grain + ':' + patch + ':' + car + ':' + !!(o.alphaToCoverage || o.transparent) + ':' + OG + ':' + (o.fog === false) + ':' + SH_HW;
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, GI_U);
+      sh.uniforms.shRawSun = SH_RAW.sun; sh.uniforms.shRawC0 = SH_RAW.c0; sh.uniforms.shRawC1 = SH_RAW.c1;
       sh.uniforms.sunDirW = SUN_DIR; sh.uniforms.roofA = ROOF.a; sh.uniforms.roofLo = ROOF.lo; sh.uniforms.linePx = LINE_PX; sh.uniforms.carP = CAR_P; sh.uniforms.headP = HEAD.p; sh.uniforms.headD = HEAD.d; sh.uniforms.ripple = RIPPLE; sh.uniforms.tCarPic = CARPIC.tex; sh.uniforms.carPicOn = CARPIC.on; sh.uniforms.shRange = SH_RANGE; sh.uniforms.shFade = SH_FADE; sh.uniforms.tRefl = REFL.tex; sh.uniforms.reflOn = REFL.on; sh.uniforms.waterC = REFL.waterC; sh.uniforms.reflRes = REFL.res; sh.uniforms.waterY = REFL.level; sh.uniforms.depthC = DEPTH.c; sh.uniforms.depthNear = DEPTH.near; sh.uniforms.depthFar = DEPTH.far; sh.uniforms.depthAmt = DEPTH.amt; sh.uniforms.tCarEnv = CARENV.tex; sh.uniforms.carEnvOn = CARENV.on; sh.uniforms.carEnvSky = CARENV.sky; sh.uniforms.carEnvAmt = CARENV.amt; sh.uniforms.zVp = ZVP;
       sh.vertexShader = sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>' + ZBIAS('rank', 'spin > 0.5', '1e-4', 'dot(fn, fn) > 0.25 ? mat3(modelViewMatrix) * zFn : transformedNormal', 'vec3 zFn = fn;\n#ifdef USE_INSTANCING\n  zFn = mat3(instanceMatrix) * fn;\n#endif'))
         .replace('#include <common>', '#include <common>\n' + (ZSLICE ? 'uniform vec2 zVp; ' : '') + 'uniform vec3 sunDirW; uniform float linePx;\nattribute float rank; attribute float pat; attribute float spin; attribute vec3 lofs; attribute float isec; attribute vec2 c2; attribute vec3 f0; attribute vec3 fn; varying float vOne; varying float vRank; varying float vPat; varying float vSpin; varying vec3 vWPos;')
@@ -3132,24 +3219,32 @@ vec4 giTap( vec3 p ) {
       { const L = T.ShaderChunk.lights_fragment_begin.replace('IncidentLight directLight;', 'IncidentLight directLight;\n#if NUM_DIR_LIGHTS > 0\nogNdlW = dot( geometry.normal, directionalLights[ 0 ].direction );\n#endif'), k = L.indexOf('NUM_DIR_LIGHTS > 0 )'), j = L.indexOf('RE_Direct( directLight, geometry, material, reflectedLight );', k);
         sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', () => k >= 0 && j > k ? L.slice(0, j) + 'if ( directionalLight.color.r + directionalLight.color.g + directionalLight.color.b > 0.0 ) ' + L.slice(j) : L); }
       // shadows fade out towards the edge of the shadow map instead of stopping at a hard line
-      sh.fragmentShader = sh.fragmentShader.replace('#include <shadowmap_pars_fragment>', () => T.ShaderChunk.shadowmap_pars_fragment.replace(
+      // (a car's shadow: how far along the sun's ray the car is, for its shadow a little lighter the higher it flies; only
+      // the taps that see the car count, so the edge doesn't come out darker than the middle; m: the map's plain depths)
+      const carD = m => `vec3 sc = shadowCoord.xyz / shadowCoord.w; vec2 tx = 1.5 / shadowMapSize;
+    float d0 = unpackRGBAToDepth( texture2D( ${m}, sc.xy ) ), d1 = unpackRGBAToDepth( texture2D( ${m}, sc.xy + vec2( tx.x, 0.0 ) ) ), d2 = unpackRGBAToDepth( texture2D( ${m}, sc.xy - vec2( tx.x, 0.0 ) ) );
+    float d3 = unpackRGBAToDepth( texture2D( ${m}, sc.xy + vec2( 0.0, tx.y ) ) ), d4 = unpackRGBAToDepth( texture2D( ${m}, sc.xy - vec2( 0.0, tx.y ) ) );
+    float lim = sc.z - 0.0004, s = 0.0, n = 0.0;
+    if ( d0 < lim ) { s += d0; n += 1.0; } if ( d1 < lim ) { s += d1; n += 1.0; } if ( d2 < lim ) { s += d2; n += 1.0; } if ( d3 < lim ) { s += d3; n += 1.0; } if ( d4 < lim ) { s += d4; n += 1.0; }
+    float d = max( 0.0, sc.z - ( n > 0.0 ? s / n : d0 ) ) * shRange;`, sunM = SH_HW ? 'shRawSun' : 'shadowMap';
+      sh.fragmentShader = sh.fragmentShader.replace('#include <shadowmap_pars_fragment>', () => shHw(T.ShaderChunk.shadowmap_pars_fragment.replace(
         'float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowBias, float shadowRadius, vec4 shadowCoord ) {',
         s => s.replace('getShadow', 'getShadowRaw').replace(' {', ';') + `
 // Each map's shadow kept apart (told by their radius, which the soft filter doesn't use: 1 the sun's, 2 the near one, 3 and 4
 // the two cars'): the sun's, reaching far; the near one round the camera, finer (NEAR_SH: the scenery's shadows close by
 // crisp, handing over to the sun's at its edge); each car's own (CAR_SH).
 float ogSunV = 1.0, ogNearV = 1.0, ogNearE = 2.0, ogCarV0 = 1.0, ogCarD0 = 0.0, ogCarV1 = 1.0, ogCarD1 = 0.0;
-uniform float shRange; uniform vec2 shFade; uniform float giSoft; uniform float giTexW;
+uniform float shRange; uniform vec2 shFade; uniform float giSoft; uniform float giTexW;${SH_HW ? ' uniform sampler2D shRawSun; uniform sampler2D shRawC0; uniform sampler2D shRawC1;' : ''}
 // (the map's four texels round the point, weighed by how near each is: made hard again below (smoothstep), its edge runs
 // straight between the texels as the soft filter's did, at a quarter of the soft filter's 16 lookups a map, each a texture
 // read and an unpacking; the shadow maps are much of what a phone's or a laptop's graphics chip spends a frame on)
 float ogShadow4( sampler2D shadowMap, vec2 shadowMapSize, float shadowBias, vec4 shadowCoord ) {
   vec3 sc = shadowCoord.xyz / shadowCoord.w; sc.z += shadowBias;
   if ( sc.z > 1.0 ) return 1.0;
-  vec2 p = sc.xy * shadowMapSize - 0.5, f = fract( p ), ts = 1.0 / shadowMapSize, uv = ( floor( p ) + 0.5 ) * ts;
+${SH_HW ? `  return texture( shadowMap, sc );   // (the same four texels compared and weighed, by the graphics chip, in one lookup: see shadowHw)` : `  vec2 p = sc.xy * shadowMapSize - 0.5, f = fract( p ), ts = 1.0 / shadowMapSize, uv = ( floor( p ) + 0.5 ) * ts;
   float a = step( sc.z, unpackRGBAToDepth( texture2D( shadowMap, uv ) ) ), b = step( sc.z, unpackRGBAToDepth( texture2D( shadowMap, uv + vec2( ts.x, 0.0 ) ) ) );
   float c = step( sc.z, unpackRGBAToDepth( texture2D( shadowMap, uv + vec2( 0.0, ts.y ) ) ) ), d = step( sc.z, unpackRGBAToDepth( texture2D( shadowMap, uv + ts ) ) );
-  return mix( mix( a, b, f.x ), mix( c, d, f.x ), f.y );
+  return mix( mix( a, b, f.x ), mix( c, d, f.x ), f.y );`}
 }
 float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowBias, float shadowRadius, vec4 shadowCoord ) {
   vec2 e = abs( shadowCoord.xy / shadowCoord.w - 0.5 ) * 2.0;
@@ -3164,12 +3259,12 @@ ${OG ? `  if ( ogNdlW <= 0.02 ) return 1.0;   // (the original look: a face turn
     vec3 sc = shadowCoord.xyz / shadowCoord.w; float zr = sc.z + shadowBias, rot = fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) * 6.2831853;
     vec2 tx = 1.0 / shadowMapSize; float bs = 0.0, bn = 0.0;
     for ( int i = 0; i < 12; i ++ ) { float a = float( i ) * 2.39996 + rot, r = sqrt( ( float( i ) + 0.5 ) / 12.0 ) * 60.0;
-      float d = unpackRGBAToDepth( texture2D( shadowMap, sc.xy + vec2( cos( a ), sin( a ) ) * r * tx ) ); if ( d < zr ) { bs += d; bn += 1.0; } }
+      float d = unpackRGBAToDepth( texture2D( ${sunM}, sc.xy + vec2( cos( a ), sin( a ) ) * r * tx ) ); if ( d < zr ) { bs += d; bn += 1.0; } }
     if ( bn < 0.5 ) v = 1.0;
     else {
       float dz = max( 0.0, zr - bs / bn ) * shRange, rad = clamp( dz * 0.022 / giTexW, 1.2, 28.0 ), lit = 0.0;
       for ( int i = 0; i < 16; i ++ ) { float a = float( i ) * 2.39996 + rot, r = sqrt( ( float( i ) + 0.5 ) / 16.0 ) * rad;
-        lit += unpackRGBAToDepth( texture2D( shadowMap, sc.xy + vec2( cos( a ), sin( a ) ) * r * tx ) ) < zr ? 0.0 : 1.0; }
+        lit += unpackRGBAToDepth( texture2D( ${sunM}, sc.xy + vec2( cos( a ), sin( a ) ) * r * tx ) ) < zr ? 0.0 : 1.0; }
       v = lit / 16.0;
     }
   } else v = smoothstep( 0.42, 0.58, ogShadow4( shadowMap, shadowMapSize, shadowBias, shadowCoord ) );   // (the filtered edge's middle, made hard again: it runs straight between the map's texels)
@@ -3178,19 +3273,12 @@ ${OG ? `  if ( ogNdlW <= 0.02 ) return 1.0;   // (the original look: a face turn
   if ( sun ) ogSunV = v;
   else if ( near ) { ogNearV = v; ogNearE = max( e.x, e.y ); }
   else if ( v < 0.999 ) {   // (only in a car's shadow: elsewhere its height above the ground changes nothing)
-    // (a car's shadow: how far along the sun's ray the car is, for its shadow a little lighter the higher it flies; only
-    // the taps that see the car count, so the edge doesn't come out darker than the middle)
-    vec3 sc = shadowCoord.xyz / shadowCoord.w; vec2 tx = 1.5 / shadowMapSize;
-    float d0 = unpackRGBAToDepth( texture2D( shadowMap, sc.xy ) ), d1 = unpackRGBAToDepth( texture2D( shadowMap, sc.xy + vec2( tx.x, 0.0 ) ) ), d2 = unpackRGBAToDepth( texture2D( shadowMap, sc.xy - vec2( tx.x, 0.0 ) ) );
-    float d3 = unpackRGBAToDepth( texture2D( shadowMap, sc.xy + vec2( 0.0, tx.y ) ) ), d4 = unpackRGBAToDepth( texture2D( shadowMap, sc.xy - vec2( 0.0, tx.y ) ) );
-    float lim = sc.z - 0.0004, s = 0.0, n = 0.0;
-    if ( d0 < lim ) { s += d0; n += 1.0; } if ( d1 < lim ) { s += d1; n += 1.0; } if ( d2 < lim ) { s += d2; n += 1.0; } if ( d3 < lim ) { s += d3; n += 1.0; } if ( d4 < lim ) { s += d4; n += 1.0; }
-    float d = max( 0.0, sc.z - ( n > 0.0 ? s / n : d0 ) ) * shRange;
-    if ( shadowRadius < 3.5 ) { ogCarV0 = v; ogCarD0 = d; } else { ogCarV1 = v; ogCarD1 = d; }
+${SH_HW ? `    if ( shadowRadius < 3.5 ) { ${carD('shRawC0')} ogCarV0 = v; ogCarD0 = d; } else { ${carD('shRawC1')} ogCarV1 = v; ogCarD1 = d; }` : `    ${carD('shadowMap')}
+    if ( shadowRadius < 3.5 ) { ogCarV0 = v; ogCarD0 = d; } else { ogCarV1 = v; ogCarD1 = d; }`}
   }
   return v;
 }
-` + s.replace('getShadow', 'getShadowRaw')) + `
+` + s.replace('getShadow', 'getShadowRaw'))) + `
 #ifndef USE_SHADOWMAP
 float ogSunV = 1.0, ogNearV = 1.0, ogNearE = 2.0, ogCarV0 = 1.0, ogCarD0 = 0.0, ogCarV1 = 1.0, ogCarD1 = 0.0;   // (?noshadow: no shadows, the rest as usual)
 uniform float giSoft; uniform float giTexW;
