@@ -368,17 +368,25 @@ function drawHud(t, race, shown) {
   const wrong = mem[D + Sy.state + 0x45D] === 3 && d.cam !== 0 && (t % 800) < 500;
   const rewound = window.qolRewind ? qolRewind.secs : 0;   // (seconds rewound with Q in this race, qol.js: the race marked)
   const time = mm + ':' + (ss < 10 ? '0' : '') + ss.toFixed(2), key = time + '|' + wrong + '|' + OG_MODE + '|' + view.giOn + '|' + d.mph + '|' + d.cam + '|' + hc.width + '|' + track + '|' + gear + '|' + best + '|' + (view.ghostAvail ? view.ghostOn : 'x') + '|' + rewound;
-  if (hud.drawn === key) return; hud.drawn = key;
+  if (hud.drawn === key) return; const was = hud.drawn; hud.drawn = key;
   // (u: one pixel of the font for the labels; the numbers larger. All in proportion to the picture's height, in
   // between whole pixels too: the text shrinks with a smaller window, down to the font's own size)
   const c = hc.getContext('2d'), H = hc.height, u = Math.max(1, H / 340), small = Math.max(1, u * 0.75);
   const tu = u * 1.5, su = u * 2.3, m = Math.round(H * 0.04), base = H - m, base2 = H - Math.round(m * 0.6);   // (base2: the ghost, gear and speed sit a little lower)
-  c.clearRect(0, 0, hc.width, H);
+  // (laid out first, each text's dots' extent found without drawing them (put); then only the texts that changed are cleared and
+  // drawn again: the clock moves nearly every frame, and the whole display, dot by dot, was thousands of fills each time. The
+  // rest stay as they are; all of it drawn afresh when two would overlap, so the pixels are the same either way)
+  // (each text's extent and width kept: the same ones come every frame)
+  const items = [], memo = hud.memo && hud.memo.f === hud.def && hud.memo.size < 500 ? hud.memo : (hud.memo = Object.assign(new Map(), { f: hud.def }));
+  const put = (...a) => { const k = a.join('|'); let e = memo.get(k);
+    if (!e) { const b = [1e9, 1e9, -1e9, -1e9], rec = { fillRect(x, y, w, h) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x + w); b[3] = Math.max(b[3], y + h); } };
+      e = { w: hudText(rec, hud.def, ...a), b }; memo.set(k, e); }
+    items.push({ k, a, b: e.b }); return e.w; };
   // top left: the camera, and the key that changes it (C: the next one)
   // (each: the key in brackets and the setting's name dim, its value white: (C) CAM CHASE, (H) HD MODE ON, (G) GHOST OFF)
   const CAMS = ['IN CAR', 'HIGH', 'CHASE', 'TV'];
   let ly = m + 8 * small;
-  const setting = (label, value) => { const w = hudText(c, hud.def, label, m, ly, small, 'left', 0.75); hudText(c, hud.def, value, m + w + 12 * small, ly, small, 'left', 1, 0, '255,247,33'); ly += 11 * small; };
+  const setting = (label, value) => { const w = put(label, m, ly, small, 'left', 0.75); put(value, m + w + 12 * small, ly, small, 'left', 1, 0, '255,247,33'); ly += 11 * small; };
   if (CAMS[d.cam]) setting('(C) CAM', CAMS[d.cam]);
   setting('(H) HD MODE', OG_MODE ? 'OFF' : 'ON');
   if (LIGHT && !OG_MODE && view.giAvail !== false) setting('(L) LIGHTING', view.giOn ? 'REALISTIC' : 'CLASSIC');
@@ -388,18 +396,24 @@ function drawHud(t, race, shown) {
   // (the ghost's key goes under the best time, when there is a ghost: a lap you finished on this very track)
   const showGhost = view.ghostAvail, gl = showGhost ? 11 * small : 0;
   const tb = base - gl - 8 * small - 4 * u;
-  hudText(c, hud.def, time, m, tb, tu, 'left', 1);
-  hudText(c, hud.def, 'RECORD ' + best, m, base - gl, small, 'left', 0.75);   // (the track's record: its high score table, whoever set it)
-  if (showGhost) { const w = hudText(c, hud.def, '(G) GHOST', m, base2, small, 'left', 0.75); hudText(c, hud.def, view.ghostOn ? 'ON' : 'OFF', m + w + 12 * small, base2, small, 'left', 1, 0, '255,247,33'); }
-  if (wrong) hudText(c, hud.def, 'WRONG WAY', hc.width / 2, H * 0.3, u * 2.4, 'center', 1);
+  put(time, m, tb, tu, 'left', 1);
+  put('RECORD ' + best, m, base - gl, small, 'left', 0.75);   // (the track's record: its high score table, whoever set it)
+  if (showGhost) { const w = put('(G) GHOST', m, base2, small, 'left', 0.75); put(view.ghostOn ? 'ON' : 'OFF', m + w + 12 * small, base2, small, 'left', 1, 0, '255,247,33'); }
+  if (wrong) put('WRONG WAY', hc.width / 2, H * 0.3, u * 2.4, 'center', 1);
   // top right: the track, as large as the settings on the left and level with their first line
-  if (track) hudText(c, hud.def, track, hc.width - m, m + 8 * small, small, 'right', 1);
+  if (track) put(track, hc.width - m, m + 8 * small, small, 'right', 1);
   // bottom right: the speed, large, its unit beside it, the gear under
   const hasGear = gear >= 1 && gear <= 6;
-  if (hasGear) hudText(c, hud.def, 'GEAR ' + gear, hc.width - m, base2, small, 'right', 0.75);
+  if (hasGear) put('GEAR ' + gear, hc.width - m, base2, small, 'right', 0.75);
   const sb = hasGear ? base2 - 8 * small - 4 * u : base2;
-  const uw = hudText(c, hud.def, 'MPH', hc.width - m, sb - su + u, u, 'right', 0.75);
-  hudText(c, hud.def, String(d.mph), hc.width - m - uw - 6 * u, sb, su, 'right', 1);
+  const uw = put('MPH', hc.width - m, sb - su + u, u, 'right', 0.75);
+  put(String(d.mph), hc.width - m - uw - 6 * u, sb, su, 'right', 1);
+  const old = hud.items && hud.items.on === was ? hud.items : null, keys = new Set(items.map(e => e.k)), had = new Set(old ? old.map(e => e.k) : []);
+  const hit = (p, q) => p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3];
+  const kept = old ? old.filter(e => keys.has(e.k)) : [], gone = old ? old.filter(e => !keys.has(e.k)) : [], fresh = items.filter(e => !had.has(e.k));
+  if (!old || gone.concat(fresh).some(e => kept.some(q => hit(e.b, q.b)))) { c.clearRect(0, 0, hc.width, H); for (const e of items) hudText(c, hud.def, ...e.a); }
+  else { for (const e of gone) if (e.b[2] > e.b[0]) c.clearRect(e.b[0], e.b[1], e.b[2] - e.b[0], e.b[3] - e.b[1]); for (const e of fresh) hudText(c, hud.def, ...e.a); }
+  items.on = key; hud.items = items;
 }
 addEventListener('resize', fit); fit();
 

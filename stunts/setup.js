@@ -408,6 +408,7 @@
           <p><b>v1.5.24</b> &middot; Dec 11 2026</p>
           <ul>
             <li>Walls: no more thin dark vertical seams where one track piece meets the next (thanks, dukenukem-king!).</li>
+            <li>Smoother: less work each frame for the shadows, the sky, the on-screen display and the road's rays, and no more slow build-up of graphics memory during a race.</li>
           </ul>
           <details><summary>v1.5.23 &middot; Dec 7 2026</summary><ul>
             <li>Effects menu (E, or the Effects button on the Options screen): shadows, water reflections, HD explosions, car crumpling, grass, full resolution and antialiasing, each on or off and remembered (thanks, issue 41!).</li>

@@ -95,7 +95,7 @@
       // what the original drew is shown (its facing tests hide the inside of buildings the camera is in);
       // whole shapes cast the shadows
       this.dyn.mesh.castShadow = false;
-      this.dynShadow = new DynBuf(new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: T.DoubleSide })); this.dynShadow.mesh.castShadow = true; this.dynShadow.noSee = 'upright';
+      this.dynShadow = new DynBuf(new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: T.DoubleSide })); this.dynShadow.mesh.castShadow = true; this.dynShadow.noSee = 'upright'; this.dynShadow.posOnly = true;
       // (drawn into the shadow maps only: in the views it wrote nothing, but every vertex of it was worked all the same. Its count
       // zeroed for a view's draw (onBeforeRender, which three.js calls for the views, not for a shadow map's), put back after; issue 37)
       { const m = this.dynShadow.mesh; m.onBeforeRender = (r, sc, c, g) => { g.userData.keepN = g.drawRange.count; g.drawRange.count = 0; }; m.onAfterRender = (r, sc, c, g) => { g.drawRange.count = g.userData.keepN; }; }   // (see-through faces standing up cast no shadow: a fence's or grate's shadow is its solid frame; lying flat facing up, a bridge's deck, they do)
@@ -104,7 +104,7 @@
       // (whose texels, over its reach, rounded a car's shadow and stepped its edges as it moved); the cars cast only into
       // these (drawn into them on their own, see carSunsAt), and the cars' own lights add no light
       if (this.carShadow === 'crisp') {
-        this.dynCarSh = new DynBuf(new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: T.DoubleSide }), 20000); this.dynCarSh.mesh.castShadow = true; this.dynCarSh.noSee = true; this.dynCarSh.mesh.layers.set(5);
+        this.dynCarSh = new DynBuf(new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: T.DoubleSide }), 20000); this.dynCarSh.mesh.castShadow = true; this.dynCarSh.noSee = true; this.dynCarSh.posOnly = true; this.dynCarSh.mesh.layers.set(5);
         this.scene.add(this.dynCarSh.mesh);
         this.carSuns = [0, 1].map(i => {
           const l = new T.DirectionalLight(0xffffff, 0); l.castShadow = true; l.shadow.mapSize.set(CAR_SH_N, CAR_SH_N); l.shadow.autoUpdate = false; l.shadow.radius = 3 + i; l.layers.enable(5);
@@ -1136,7 +1136,9 @@ void main() {
           // means the memory now holds something else, as when a race ends and the game loads other shapes there)
           if (!was || key.split(':').slice(0, 4).join(':') !== was.split(':').slice(0, 4).join(':')) continue;
           const g = this.shapeGeo(gr.hi, paint, gr.layer);
-          if (g) im.geometry = withSec(g, gr.isec, gr.sphere);
+          // (each paint's geometry made once and kept, as the sails' turns: a new one at each change of paint piled up on the
+          // GPU, a vertex array and a geometry more each time)
+          if (g) { const sg = gr.secOf || (gr.secOf = new WeakMap()); if (!sg.has(g)) sg.set(g, withSec(g, gr.isec, gr.sphere)); im.geometry = sg.get(g); }
         }
         this.viewSectors();
       }
@@ -1261,7 +1263,6 @@ void main() {
         const skyKey = this.seq + ':' + b + ':' + L + ':' + R + ':' + Tt + ':' + B + ':' + cut + ':' + ph;
         if (skyKey !== this.skyKey) { this.skyKey = skyKey;
         const d = this.skyData, pal = this.pal;
-        d.fill(0);
         // the plain sky: in each column, from the top down, the colours of the picture's top row and other
         // bright sky blues (the lighter bands near the horizon), up to the first hill, building or tree
         const skyIs = new Uint8Array(256), top = b * 64000 + Math.max(0, Tt) * 320, cnt = new Uint16Array(256);
@@ -1269,6 +1270,10 @@ void main() {
         let sky = 0; for (let i = 1; i < 256; i++) if (cnt[i] > cnt[sky]) sky = i;
         for (let i = 0; i < 256; i++) { const r_ = pal[i * 3] / 63, g_ = pal[i * 3 + 1] / 63, b_ = pal[i * 3 + 2] / 63; if (b_ >= g_ * 0.95 && b_ > r_ + 0.12 && (r_ + g_ + b_) / 3 > 0.45) skyIs[i] = 1; }
         const y1 = Math.min(200, B, cut);
+        // (the picture itself made only when the sky quad is drawn (below): the horizon's panorama or strip mostly covers it, and
+        // it was worked out and thrown away a game frame)
+        this.skyPaint = () => {
+        d.fill(0);
         for (let x = Math.max(0, L); x < Math.min(320, R); x++) {
           let open = true;
           for (let y = Math.max(0, Tt); y < y1; y++) {
@@ -1281,11 +1286,12 @@ void main() {
         }
         // the bottom row continued a little (the ground covers it): no filtered seam at the horizon
         for (let y = y1; y < Math.min(200, y1 + 3) && y1 > 0; y++) d.copyWithin((199 - y) * 1280, (199 - (y1 - 1)) * 1280, (200 - (y1 - 1)) * 1280);
+        this.skyTex.needsUpdate = true; };
         // a clear day's sky: deep blue overhead, pale near the horizon (warmer when the track's sky is)
         const sc0 = new T.Color(pal[sky * 3] / 63, pal[sky * 3 + 1] / 63, pal[sky * 3 + 2] / 63), warm = Math.max(0, sc0.r - sc0.b);
         this.domeMat.uniforms.zenith.value.setRGB(0.24 + warm * 0.3, 0.5, 0.88).convertSRGBToLinear();
         this.domeMat.uniforms.horizon.value.setRGB(0.78 + warm * 0.2, 0.88, 0.97).convertSRGBToLinear();
-        this.skyTex.needsUpdate = true; this.skyIdx = sky; this.skySc0 = sc0; }
+        this.skyIdx = sky; this.skySc0 = sc0; }
         const sky = this.skyIdx, sc0 = this.skySc0;
         this.dome.position.copy(this.camPos); this.dome.visible = true;
         this.skyQuad.position.set(nN.x - nF.x, nN.y - nF.y, 0); this.skyQuad.visible = true;
@@ -1433,7 +1439,7 @@ void main() {
         else { du.zenith.value.setRGB(0.01, 0.02, 0.07).convertSRGBToLinear(); du.horizon.value.setRGB(0.06, 0.1, 0.24).convertSRGBToLinear(); }
       }
       if (this.dome.visible) { this.domeMat.uniforms.sunDir.value.copy(this.sun.position).sub(this.sun.target.position).normalize(); this.r.render(this.domeScene, this.cam); }
-      if (this.skyQuad.visible) this.r.render(this.skyScene, this.skyCam);
+      if (this.skyQuad.visible) { if (this.skyPaint) { this.skyPaint(); this.skyPaint = null; } this.r.render(this.skyScene, this.skyCam); }
       if (this.bandOn) this.r.render(this.bandScene, this.skyCam);
       if (this.stripOn) this.r.render(this.stripScene, this.skyCam);
       this.giFrame();
@@ -2831,8 +2837,13 @@ vec4 giTap( vec3 p ) {
   // a static shape's geometry with its own per-instance sector attribute (the shape's attributes shared)
   // (an instanced mesh for a block of the track: culled by its sphere round its copies (geometry.boundingSphere, world space);
   // rays tested against each copy with the shape's own sphere, as three.js does for one)
+  const CHUNK_S = new T.Sphere();
   class ChunkMesh extends T.InstancedMesh {
-    raycast(rc, out) { const g = this.geometry, s = g.boundingSphere; g.boundingSphere = g.ownSphere || null; try { super.raycast(rc, out); } finally { g.boundingSphere = s; } }
+    raycast(rc, out) { const g = this.geometry, s = g.boundingSphere;
+      // (a ray that misses the whole chunk's sphere misses every piece in it: not tried piece by piece, as the tyre marks' and
+      // the camera's rays down did with every piece of the track, several times a frame)
+      if (s && g.ownSphere && s !== g.ownSphere && !rc.ray.intersectsSphere(CHUNK_S.copy(s).applyMatrix4(this.matrixWorld))) return;
+      g.boundingSphere = g.ownSphere || null; try { super.raycast(rc, out); } finally { g.boundingSphere = s; } }
   }
   function withSec(g, isec, sphere) {
     const n = new T.BufferGeometry();
@@ -3269,7 +3280,7 @@ float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
     }
     fill(view, objs, ease, onlyDrawn) {
       let v = 0, nSolid = 0;
-      const P = this.pos, Cc = this.col, split = Array.isArray(this.mesh.material) && !this.solid;
+      const po = this.posOnly, P = this.pos, Cc = this.col, split = Array.isArray(this.mesh.material) && !this.solid;
       // (split: solid faces first, then the stippled ones, drawn see-through by the second material)
       for (const pass of split ? [0, 1] : [-1]) {
       if (pass === 1) nSolid = v;
@@ -3316,6 +3327,7 @@ float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
             P[j] = M[0] * x + M[1] * y + M[2] * z + M[3];
             P[j + 1] = M[4] * x + M[5] * y + M[6] * z + M[7];
             P[j + 2] = M[8] * x + M[9] * y + M[10] * z + M[11];
+            if (po) continue;   // (a shadow's caster: its places alone, see posOnly)
             const cc = wc ? wc[p.wheelPart[k / 3]] : c;
             this.one[v] = this.solid || (!NOSEC && (o.varA & p.cull2)) ? 0 : p.one;
             if (!(p.f3 && this.one[v])) this.fn[j] = this.fn[j + 1] = this.fn[j + 2] = 0; else { const [a, n] = p.f3; this.f0[j] = M[0] * a[0] + M[1] * a[1] + M[2] * a[2] + M[3]; this.f0[j + 1] = M[4] * a[0] + M[5] * a[1] + M[6] * a[2] + M[7]; this.f0[j + 2] = M[8] * a[0] + M[9] * a[1] + M[10] * a[2] + M[11]; this.fn[j] = M[0] * n[0] + M[1] * n[1] + M[2] * n[2]; this.fn[j + 1] = M[4] * n[0] + M[5] * n[1] + M[6] * n[2]; this.fn[j + 2] = M[8] * n[0] + M[9] * n[1] + M[10] * n[2]; }
@@ -3356,7 +3368,7 @@ float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
         this.upload(v, split ? null : view.seq + ':' + objs.map(o => o.ptr + '/' + o.paint).join(','));
         return;
       }
-      for (let i = 0; i + 2 < v; i += 3) {
+      if (!po) for (let i = 0; i + 2 < v; i += 3) {
         const a = i * 3, b = a + 3, c = a + 6;
         const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
         let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1;
@@ -3365,6 +3377,8 @@ float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
       }
       this.upload(v, split ? null : view.seq + ':' + objs.map(o => o.ptr + '/' + o.paint).join(','));
     }
+    // (posOnly: a buffer only ever drawn into shadow maps (dynShadow, dynCarSh): the depth pass reads its places alone, so its
+    // colours, normals and the rest are neither worked out nor sent, a car's 3000 vertices' worth a frame)
     // only the v vertices in use go to the GPU (the buffers hold 200,000: sent whole, some 17 MB a buffer, every frame)
     // (colour, rank and pattern change only with the game's picture and its objects' order: sent again only for a new one, another
     // order or another count (the same picture's cars in another order, and the opponent's colour flashed on yours); the
@@ -3372,7 +3386,7 @@ float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
     upload(v, seq) {
       const g = this.geo; g.setDrawRange(0, v);
       const same = seq != null && seq === this.upSeq && v === this.upV; this.upSeq = seq; this.upV = v;
-      for (const k of same ? ['position', 'normal', 'spin', 'lofs', 'f0', 'fn'] : ['position', 'color', 'normal', 'rank', 'pat', 'spin', 'lofs', 'f0', 'fn']) {
+      for (const k of this.posOnly ? ['position'] : same ? ['position', 'normal', 'spin', 'lofs', 'f0', 'fn'] : ['position', 'color', 'normal', 'rank', 'pat', 'spin', 'lofs', 'f0', 'fn']) {
         const a = g.attributes[k]; a.updateRange.offset = 0; a.updateRange.count = Math.max(1, v) * a.itemSize; a.needsUpdate = true;
       }
     }
