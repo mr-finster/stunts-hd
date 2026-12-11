@@ -44,6 +44,15 @@
       r.setClearColor(0x000000, 0);
       r.outputEncoding = T.sRGBEncoding;
       r.clippingPlanes = [CLIP];
+      // (a far face seen edge-on, the land at the horizon: a pixel it only partly covers takes its depth at the pixel's middle,
+      // past the face's edge, where the distance worked back from the corners runs to nothing or below, and the logarithm of
+      // that is whatever the graphics chip makes of it: on some, in front of everything, and the far land's colour stood as
+      // short dashes on a near wall, at the horizon's height (issue 37). What isn't a distance is drawn as far as can be: past
+      // such an edge is past the face's own horizon. ?centroid: the distance taken inside the face as well (it moves the
+      // decals' edges by a shade, so not as a rule))
+      { const C = T.ShaderChunk;
+        C.logdepthbuf_fragment = C.logdepthbuf_fragment.replace('log2( vFragDepth ) * logDepthBufFC * 0.5', '( vFragDepth >= 1.0 ? log2( vFragDepth ) * logDepthBufFC * 0.5 : 1.0 )');
+        if (r.capabilities.isWebGL2 && /[?&]centroid\b/.test(Q)) for (const k of ['logdepthbuf_pars_fragment', 'logdepthbuf_pars_vertex']) C[k] = C[k].replace(/(?<!centroid )varying float vFragDepth;/, 'centroid varying float vFragDepth;'); }
       r.shadowMap.enabled = FX.shadows && !/[?&]noshadow\b/.test(Q); r.shadowMap.type = T.PCFSoftShadowMap;   // (?noshadow, ?flat: to measure what the picture costs, issue 37)   // (filtered, then re-sharpened in getShadow: straight hard edges, no stair steps, no blur)
       if (!/[?&]shevery\b/.test(Q)) this.shadowSkip();   // (?shevery: every map drawn every picture, as before)
       this.W = new Int32Array(opts.world); this.bgU8 = new Uint8Array(opts.bg); this.worldVer = -1;

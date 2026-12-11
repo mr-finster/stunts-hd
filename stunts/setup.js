@@ -408,6 +408,7 @@
           <p><b>v1.5.24</b> &middot; Dec 11 2026</p>
           <ul>
             <li>Walls: no more thin dark vertical seams where one track piece meets the next (thanks, dukenukem-king!).</li>
+            <li>Walls: a likely fix for short green dashes at the horizon's height on some graphics chips.</li>
             <li>Smoother: less work each frame for the shadows, the sky, the on-screen display and the road's rays, and no more slow build-up of graphics memory during a race.</li>
             <li>Lighter on the graphics chip: the shadow maps are kept while nothing moves (waiting at the start, paused, a menu), and faces turned from the sun no longer look shadows up.</li>
           </ul>
