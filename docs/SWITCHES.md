@@ -1,0 +1,110 @@
+# Address switches
+
+The page reads a number of switches from its address. Add them after a `?` at the end of the
+address, for example `…/stunts/?perf`. To use more than one, join them with `&`:
+`…/stunts/?perf&noshadow`. A switch that takes a value is written `name=value`, for example
+`?vol=0.3`. Reload the page after changing the address.
+
+These switches are there for testing and for tracking down problems. They are not settings: none is
+promised to stay, and any may change or go without notice. What most players want is in the game's
+own menus and in the Effects menu.
+
+Some notes on reading the tables:
+
+- "HD view" means the normal picture. `?classic` and `?lowres` replace it, and most of the picture
+  switches below do nothing with them.
+- "Baked light" is a shelved lighting mode: it is only there with `?light`, and only once turned on
+  with the L key.
+- The "Where" column names the file that reads the switch.
+
+## Look and quality
+
+| Switch | Values | What it does | Where |
+| --- | --- | --- | --- |
+| `classic` | none | Draws the original's look in high resolution: its drawing order, flat colours and view distance. Not widescreen, and no Effects menu. | main.js |
+| `lowres` | none | Turns the high-resolution 3D view off altogether: the game's own 320x200 picture, as in 1990. | main.js |
+| `realistic` | none | The "realistic" look in place of the default original colours: lighting, textures, glossy cars and haze. | hires-view.js |
+| `narrow` | none | Keeps the 3D view at 4:3 instead of as wide as the window. | main.js |
+| `dash` | `curve` (default), `flat` | How the dashboard is carried out to the sides in widescreen. `curve` bends it down and off the screen; `flat` is the older flat colours. | main.js |
+| `full` | none | Draws the 3D view at every pixel of the screen, always, with no automatic lowering when the computer falls behind. Same as Full resolution in the Effects menu, which it locks on. With `realistic` it also turns on the `ao` pass. | main.js, fx.js, hires-view.js |
+| `lite` | none | For slow graphics chips: the 3D view is held to about 0.6 million pixels (normally up to about 5.2 million). | main.js |
+| `grass` | none | Turns grass on and locks it on in the Effects menu. | fx.js, hires-view.js |
+| `ao` | none | Adds soft shading in corners and creases (ambient occlusion). Only with `realistic`. Off by default: it costs a pass over the whole picture each frame. | hires-view.js |
+| `aor` | a number, default `16` | The reach of the corner shading used by the baked light. | hires-view.js |
+| `light` | none | Brings back the shelved baked light: the L key then switches lighting between Classic and Realistic. | main.js |
+| `sunel` | degrees, default `30` | How high the sun stands while the baked light is on in a race. Lower gives longer shadows. | hires-view.js |
+| `carsh` | `crisp`, `map` | How the cars' shadows are made in a race. `crisp`: each car has its own sharp shadow map (default). `map`: the sun's map, like the scenery (default with `realistic`). | hires-view.js |
+| `noslope` | none | Hills are no longer lightened or darkened by their angle to the sun, as in the original. | hires-view.js |
+| `nodepth` | none | Turns off the fading of far scenery towards the horizon's colour. | hires-view.js |
+| `hdsky` | none | Uses high-definition horizon panoramas where there are any. Off by default: they are made from the game's files and are not on the site. | hires-view.js |
+| `smoothsky` | none | Enlarges the horizon's pictures with a smoothing filter (Scale2x) so diagonals are smooth instead of blocky. | hires-view.js |
+| `skystrip` | none | Draws the horizon as a flat strip across the screen, the way the original does. | hires-view.js |
+| `tod` | `dusk`, `night` | A mock-up of other times of day: a colour tint over the 3D view and matching sky colours, and headlights at night. | main.js, hires-view.js |
+| `reflall` | none | Makes water a full mirror at every angle, instead of reflecting mostly at shallow angles. | hires-view.js |
+| `pv` | three numbers: `tilt,shift,zoom`, default `0.19,-0.1,0.96` | Tries another camera framing for the track preview. | hires-view.js |
+| `nohud` | none | Hides the page's race display (time, speed and camera in the screen's corners). | main.js |
+| `pagehud` | none | Shows an older speed and gear readout drawn by the page while driving without the dashboard. | qol.js |
+
+## Performance testing
+
+| Switch | Values | What it does | Where |
+| --- | --- | --- | --- |
+| `perf` | none | Shows the performance readout from the start: frames a second, the slowest frame, the game's own frame rate and the 3D view's size. Meant for phones, which have no key for it. It stays on for later visits until turned off with its key. | qol.js |
+| `fps120` | none | On screens faster than 100 Hz the page normally draws every other frame. This draws them all. | main.js |
+| `noshadow` | none | Turns shadows off and locks them off in the Effects menu. | hires-view.js, fx.js |
+| `norefl` | none | Turns water reflections off and locks them off in the Effects menu. | hires-view.js, fx.js |
+| `flat` | none | Draws everything in plain colours with no lighting or shadow work, to measure what the rest of the picture costs. | hires-view.js |
+| `zslice` | a whole number; `?zslice` alone means `4` | How the HD view sorts near from far. Default (no switch): one plain depth range. `zslice=K`: the view drawn in K depth ranges, farthest first. **`zslice=0` is the old path**: the logarithmic depth written for every pixel, as before the default changed. | hires-view.js |
+| `shpack` | none | **Old path.** Shadow maps in the old format (colour pictures of packed depths, four lookups a map) instead of depth textures the graphics chip compares itself. | hires-view.js |
+| `shevery` | none | **Old path.** Every shadow map is redrawn every frame, instead of skipping redraws. | hires-view.js |
+| `holdcalc` | milliseconds, default `0` (off) | Keeps the "Calculating Opponent Time" box on screen that long, so it can be looked at. A fast computer finishes before it is seen. | main.js (passed to worker.js) |
+
+## Diagnosing picture problems
+
+| Switch | Values | What it does | Where |
+| --- | --- | --- | --- |
+| `debug` | none | Keeps the original renderer's picture and shows it half see-through over the high-resolution one, to compare the two. | main.js (passed to worker.js, hires-capture.js) |
+| `centroid` | none | Changes where in a pixel the logarithmic depth is measured, for a fault that showed as short dashes at the horizon. Only matters together with `zslice=0`. | hires-view.js |
+| `nb` | a number, default `1.2` | How far shadow maps are offset along a surface's facing direction. Changes how tightly shadows touch what casts them. | hires-view.js |
+| `gidebug` | `1`, `2` or `3` | Shows the baked light's own data in place of the picture: `1` its shading, `2` its bounced colour, `3` its fourth channel. | hires-view.js |
+| `gapviz` | none | Paints the sky magenta and leaves the horizon's pictures out, to show what is visible through a gap in the scenery. Used by `tools/gaps.py`. | hires-view.js |
+| `nocull` | none | Draws both sides of every surface (no back-face culling). | hires-view.js |
+| `nosec` | none | Applies the "is it facing the camera" test everywhere, ignoring the per-shape exceptions. | hires-view.js |
+| `flipcull` | none | Reverses which side of a surface counts as facing the camera. | hires-view.js |
+
+## Sound and input
+
+| Switch | Values | What it does | Where |
+| --- | --- | --- | --- |
+| `nosound` | none | Starts the game with no sound at all. | main.js |
+| `pcspeaker` | none | Uses the game's PC speaker sound instead of the default AdLib (Sound Blaster FM) music and effects. `nosound` wins if both are given. | main.js |
+| `vol` | `0.1` to `1` | Sets the sound volume at the start, in place of the volume remembered from last time. | main.js, qol.js |
+| `nomouse` | none | Tells the game no mouse is connected. | main.js |
+
+## Other
+
+| Switch | Values | What it does | Where |
+| --- | --- | --- | --- |
+| `setup` | none | Shows the welcome screen again and asks for your copy of the game afresh, ignoring the copy kept in this browser. The switch removes itself from the address afterwards. | index.html |
+| `welcome` | none | Desktop app only: shows the welcome screen even when you chose to skip it. The app's Welcome Screen menu uses this. | index.html |
+
+## Old-path fallbacks
+
+Three switches bring back how things worked before recent changes to the defaults. Use them to
+check whether a new picture or speed problem comes from one of those changes:
+
+- `zslice=0`: the old logarithmic depth.
+- `shpack`: the old shadow map format.
+- `shevery`: shadow maps redrawn every frame.
+
+## Not sure
+
+- `dash=hood`, `dash=open`, `dash=both`: the code also checks for these three values (main.js,
+  around lines 630 to 670, where `DM` is compared), but no comment says what they are meant to
+  look like. Only `curve` and `flat` are described in the source.
+- `lite`: a comment in main.js says it also drops water reflections and ambient occlusion and
+  treats the computer like a phone. In the code as it stands, only the pixel limit above takes
+  effect (hires-view.js stores the flag at line 43 and never reads it).
+- `full` on a phone: a comment in main.js (around line 133) says it also lifts a phone's lower
+  drawing limits. The phone flag it clears is likewise stored in hires-view.js and never read, so
+  that part appears to do nothing now.
