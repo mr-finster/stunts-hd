@@ -12,8 +12,8 @@
   const parity = v => { v &= 0xFF; v ^= v >> 4; v ^= v >> 2; v ^= v >> 1; return !(v & 1); };
 
   class Drv86 {
-    constructor(pc, { onWrite = () => {}, onSample = () => {} } = {}) {
-      this.pc = pc; this.onWrite = onWrite; this.onSample = onSample;
+    constructor(pc, { onWrite = () => {}, onSample = () => {}, onMidi = () => {} } = {}) {
+      this.pc = pc; this.onWrite = onWrite; this.onSample = onSample; this.onMidi = onMidi; this.mpu = [];
       this.index = 0; this.timer = 0; this.status = 0; this.hooks = null;
     }
     // known routines of AD15.DRV, recognised by their first bytes
@@ -24,7 +24,10 @@
       if (at(0xAEA, [0x50, 0x2E, 0x89, 0x3E, 0xD7, 0x0C])) this.hooks[0xAEA] = 'sample';
       if (at(0xBEB, [0x50, 0x57, 0x1E])) this.hooks[0xBEB] = 'unhook';
       this.hookSeg = cs;
-      this.known = !!(this.hooks[0x4F6] && this.hooks[0xAEA]);   // AD15.DRV; other drivers are not run
+      // (MT15.DRV, the Roland MT-32's, chosen with /smt: told by its MPU-401 command port, mov dx, 331h; run as it is, its
+      // MIDI bytes handed to onMidi. Nothing plays them yet: the page starts the game with /sad. Issue 13)
+      this.mt = false; for (let o = 0; o < 0x700 && !this.mt; o++) this.mt = at(o, [0xBA, 0x31, 0x03]);
+      this.known = !!(this.hooks[0x4F6] && this.hooks[0xAEA]) || this.mt;   // AD15.DRV or MT15.DRV; other drivers are not run
     }
 
     // run the far procedure at cs:ip; returns when it executes the retf back to the caller's frame
@@ -171,7 +174,8 @@
           case 0xCA: case 0xCB: {
             const n = op === 0xCA ? f16() : 0;
             if (r.sp === sp0) { r.sp = (r.sp + n) & 0xFFFF; return; }   // back to the game (callfar pops the frame)
-            throw new Error('sound driver: unexpected far return at ' + cs.toString(16) + ':' + ip.toString(16));
+            // (a far return inside the driver: MT15.DRV calls its own far routines with push cs, call near)
+            { const nip = pop(), ncs = pop(); if (ncs !== cs) throw new Error('sound driver: unexpected far return at ' + cs.toString(16) + ':' + ip.toString(16)); ip = nip; r.sp = (r.sp + n) & 0xFFFF; break; }
           }
           case 0xD0: case 0xD1: case 0xD2: case 0xD3: {
             const k = modrm(), w = op & 1, n = op & 2 ? r.cx & 0x1F : 1, v = pc.sh(r, ld(w), n, w ? 16 : 8, SH[k]);
@@ -228,7 +232,11 @@
 
     // the OPL2 at its base port (388h): index, data, and a status register whose timers expire at once
     // (enough for the driver's detection)
+    // (and for MT15.DRV an MPU-401 at 330h: a command at 331h (reset, then UART mode) is answered FEh at 330h; the status at
+    // 331h says always ready to take a byte (bit 6 clear) and whether an answer waits (bit 7 clear); bytes written to 330h
+    // are the MIDI stream)
     out(port, v, cs) {
+      if (this.mt) { if (port === 0x331) this.mpu.push(0xFE); else if (port === 0x330) this.onMidi(v); return; }
       const base = this.base(cs);
       if (port === base) { this.index = v; return; }
       if (port === base + 1) {
@@ -237,7 +245,8 @@
       }
       // PIT and PIC writes belong to the replaced sample player: not passed on
     }
-    inp(port, cs) { return port === this.base(cs) ? this.status : 0xFF; }
+    inp(port, cs) { if (this.mt) return port === 0x331 ? (this.mpu.length ? 0x3F : 0xBF) : port === 0x330 && this.mpu.length ? this.mpu.shift() : 0xFF;
+      return port === this.base(cs) ? this.status : 0xFF; }
     base(cs) { return this.pc.rw(cs, 0x972) || 0x388; }
 
     // the sample player's arguments: es:di samples, dx:ax count, cx rate (Hz), bx plays (0: loop)

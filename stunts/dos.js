@@ -412,6 +412,7 @@
       if (typeof StuntsDrv86 !== 'undefined' && !this.drv) this.drv = new StuntsDrv86(this, {
         onWrite: (a, v) => this.onOpl && this.onOpl(a, v, this.inIrq && this.tickTime ? this.tickTime : this.now()),
         onSample: s => this.onSample && this.onSample(s, this.inIrq && this.tickTime ? this.tickTime : this.now()),
+        onMidi: b => this.onMidi && this.onMidi(b, this.inIrq && this.tickTime ? this.tickTime : this.now()),
       });
       if (!this.drv || !this.drv.supports(seg)) {
         const base = this.rw(this.C.DSEG, this.C.SYM.audiodriverbinary);
