@@ -54,7 +54,7 @@
         C.logdepthbuf_fragment = C.logdepthbuf_fragment.replace('log2( vFragDepth ) * logDepthBufFC * 0.5', '( vFragDepth >= 1.0 ? log2( vFragDepth ) * logDepthBufFC * 0.5 : 1.0 )');
         if (r.capabilities.isWebGL2 && /[?&]centroid\b/.test(Q)) for (const k of ['logdepthbuf_pars_fragment', 'logdepthbuf_pars_vertex']) C[k] = C[k].replace(/(?<!centroid )varying float vFragDepth;/, 'centroid varying float vFragDepth;'); }
       r.shadowMap.enabled = FX.shadows && !/[?&]noshadow\b/.test(Q); r.shadowMap.type = T.PCFSoftShadowMap;   // (?noshadow, ?flat: to measure what the picture costs, issue 37)   // (filtered, then re-sharpened in getShadow: straight hard edges, no stair steps, no blur)
-      this.shadowHw(/[?&]shhw\b/.test(Q));   // (?shhw, to measure: the shadow maps as depth textures the graphics chip compares itself, one lookup a map; without it, colour pictures of packed depths, four lookups a map, as before)
+      this.shadowHw(!/[?&]shpack\b/.test(Q));   // (the shadow maps as depth textures the graphics chip compares itself, one lookup a map; ?shpack: colour pictures of packed depths, four lookups a map, as before)
       if (!/[?&]shevery\b/.test(Q)) this.shadowSkip();   // (?shevery: every map drawn every picture, as before)
       this.W = new Int32Array(opts.world); this.bgU8 = new Uint8Array(opts.bg); this.worldVer = -1;
       this.cache = new Map(); this.geoCache = new Map();
@@ -996,7 +996,7 @@ void main() {
       q.copy(F.q).invert();
     }
 
-    // ?zslice=K (prototype): a plain depth buffer, no depth written by the fragment shaders (the GPU tests depth before
+    // A plain depth buffer (?zslice=0: the logarithmic one, as before; ?zslice=K: K ranges), no depth written by the fragment shaders (the GPU tests depth before
     // shading again), the log depth's precision kept by drawing the view in K depth ranges, farthest first, the depth
     // cleared between (each range a ratio of FAR / NEAR ** (1 / K) from near to far end); the decals' depth bias (ZBIAS)
     // moved to the vertex shader, the same displacement as the log depth's
@@ -2910,7 +2910,7 @@ vec4 giTap( vec3 p ) {
   // its shape (coplanar faces of one shape: the later one, painted later by the original, wins by a fixed hair; by
   // the slope it pulled faces seen edge-on, a car's underside, through the bumper in front of it)
   const RANKS = 4096, TIE_D = 2e-7;
-  const ZSLICE = root.location ? +((/[?&]zslice(?:=(\d+))?/.exec(root.location.search) || [0, 0])[1] ?? 4) : 0;   // (prototype: see zWrap)
+  const ZSLICE = root.location ? (m => !m ? 1 : m[1] != null ? +m[1] : 4)(/[?&]zslice(?:=(\d+))?/.exec(root.location.search)) : 0;   // (see zWrap; one range as a rule, ?zslice=K more, ?zslice=0 the logarithmic depth written per pixel, as before)
   const ZVP = { value: new T.Vector2(1, 1) };   // the size of what is drawn into (zWrap): the bias's slope per pixel
   // the decals' depth bias without the log depth (zWrap): as the log depth's d0 - rk * (0.6 * min(fwidth(d0), cl) + 1e-5) - ti * TIE_D, where
   // d0 = log2(1 + w) / log2(FAR + 1), by the same displacement in distance, w * exp(-c * log2(FAR + 1) * ln 2), here in the vertex:
