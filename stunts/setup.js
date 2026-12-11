@@ -405,15 +405,18 @@
       <span class="info"><button class="lnk" aria-expanded="false">${SIGN.log}Changelog</button>
         <div class="pop">
           <h2>Changelog</h2>
-          <p><b>v1.5.23</b> &middot; Dec 7 2026</p>
+          <p><b>v1.5.24</b> &middot; Dec 11 2026</p>
           <ul>
+            <li>Walls: no more thin dark vertical seams where one track piece meets the next (thanks, dukenukem-king!).</li>
+          </ul>
+          <details><summary>v1.5.23 &middot; Dec 7 2026</summary><ul>
             <li>Effects menu (E, or the Effects button on the Options screen): shadows, water reflections, HD explosions, car crumpling, grass, full resolution and antialiasing, each on or off and remembered (thanks, issue 41!).</li>
             <li>Logitech wheels with force feedback, over WebHID (thanks, PR 42!).</li>
             <li>Engine sound: its tone no longer stays changed after the revs drop and rise again (thanks, CommonLoon102!).</li>
             <li>Cockpit view: no more teal patch on the grass near the camera.</li>
             <li>Wide screens: no black bars beside the Calculating Opponent Time box after a crash (thanks, dukenukem-king!).</li>
             <li>Lighter on the graphics chip and processor: simpler shadow lookups, the horizon matched with far less work.</li>
-          </ul>
+          </ul></details>
           <details><summary>v1.5.22 &middot; Oct 26 2026</summary><ul>
             <li>Phones and tablets: a Keyboard button where the game asks for a name (a high score, saving or loading a replay or track); tapped, it empties the name for typing afresh, and on Android the page makes room above the keyboard (thanks, brummilab!).</li>
             <li>Car select: the Lamborghini LM-002's roof no longer cut off on the turntable.</li>

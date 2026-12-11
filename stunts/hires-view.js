@@ -2351,7 +2351,9 @@ void main() {
         const P = idx.map(i => V[i]);
         if (!P.some(p => !p)) {
           if ((type >= 3 && type <= 10) || type === 13) { const Pw = weld(P, faceVerts); for (let k = 1; k < Pw.length - 1; k++) tri.push(Pw[0], Pw[k], Pw[k + 1]); }
-          else if (type === 2) line(tri, P[0], P[1], lofs, Math.min(2.5, Math.max(LINE_W, ext * 0.008)));
+          else if (type === 2 && !(!wheels && [0, 2].some(k => P.every(p => { const a = Math.abs(p[k]), e = Math.round(a / 512) * 512; return e >= 512 && Math.abs(a - e) <= 6; })))) line(tri, P[0], P[1], lofs, Math.min(2.5, Math.max(LINE_W, ext * 0.008)));
+          // (a track piece's line along the very edge of its tile, as a wall's end: the piece beside it ends there too, the wall
+          // runs on unbroken, and the line, widened to its least width on screen, stood as a dark seam down every joint, issue 37)
           else if (type === 11) sphere(tri, P[0], dist(P[0], P[1]) / 2);   // (the distance is the sphere's width: the original draws it about half that each way, preRender_sphere)
           else if (type === 12) { wheel = []; wheelPart = []; wheelPart.front = idx.every(j => j >= 8 && j < 20); wheelR = dist(P[0], P[1]); cylinder(tri, P[0], P[3], wheelR, wheel, P[1], P[2], wheelPart); }   // (vertices 8..19: the front wheels the game steers, sub_204AE)
           else if (type === 1) line(tri, P[0], P[0], lofs, Math.min(2.5, Math.max(LINE_W, ext * 0.008)));
