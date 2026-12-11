@@ -2167,8 +2167,11 @@ void main() {
       if (flag === 3 && !G.run.done && G.run.m.length > 20) {
         G.run.done = true;
         // (kept when its official time is the best: the finish frame and the penalty for any part of the track skipped)
-        const n = G.run.m.length, score = n + (this.rw(S.state + 330) || 0);
-        if (!G.best || score < G.score) {
+        // (not a run taken up again from an earlier moment, with the page's rewind (Q) or the Replay Menu's Continue Driving:
+        // the game marks it continued (byte_43966 & 2) and keeps its time out of the high scores, and no ghost comes of it
+        // either; issue 18)
+        const n = G.run.m.length, score = n + (this.rw(S.state + 330) || 0), continued = S.byte_43966 != null && (this.mem[D + S.byte_43966] & 2) !== 0;
+        if (!continued && (!G.best || score < G.score)) {
           const out = new Float32Array(1 + n * 12); out[0] = n;
           let last = G.run.m.find(x => x) || new Array(12).fill(0);
           for (let i = 0; i < n; i++) { if (G.run.m[i]) last = G.run.m[i]; out.set(last, 1 + i * 12); }
