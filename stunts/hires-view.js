@@ -3186,7 +3186,7 @@ vec4 giTap( vec3 p ) {
       sh.uniforms.sunDirW = SUN_DIR; sh.uniforms.roofA = ROOF.a; sh.uniforms.roofLo = ROOF.lo; sh.uniforms.linePx = LINE_PX; sh.uniforms.carP = CAR_P; sh.uniforms.headP = HEAD.p; sh.uniforms.headD = HEAD.d; sh.uniforms.ripple = RIPPLE; sh.uniforms.tCarPic = CARPIC.tex; sh.uniforms.carPicOn = CARPIC.on; sh.uniforms.shRange = SH_RANGE; sh.uniforms.shFade = SH_FADE; sh.uniforms.tRefl = REFL.tex; sh.uniforms.reflOn = REFL.on; sh.uniforms.waterC = REFL.waterC; sh.uniforms.reflRes = REFL.res; sh.uniforms.waterY = REFL.level; sh.uniforms.depthC = DEPTH.c; sh.uniforms.depthNear = DEPTH.near; sh.uniforms.depthFar = DEPTH.far; sh.uniforms.depthAmt = DEPTH.amt; sh.uniforms.tCarEnv = CARENV.tex; sh.uniforms.carEnvOn = CARENV.on; sh.uniforms.carEnvSky = CARENV.sky; sh.uniforms.carEnvAmt = CARENV.amt; sh.uniforms.zVp = ZVP;
       sh.vertexShader = sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>' + ZBIAS('rank', 'spin > 0.5', '1e-4', 'dot(fn, fn) > 0.25 ? mat3(modelViewMatrix) * zFn : transformedNormal', 'vec3 zFn = fn;\n#ifdef USE_INSTANCING\n  zFn = mat3(instanceMatrix) * fn;\n#endif'))
         .replace('#include <common>', '#include <common>\n' + (ZSLICE ? 'uniform vec2 zVp; ' : '') + 'uniform vec3 sunDirW; uniform float linePx;\nattribute float rank; attribute float pat; attribute float spin; attribute vec3 lofs; attribute float isec; attribute vec2 c2; attribute vec3 f0; attribute vec3 fn; varying float vOne; varying float vRank; varying float vPat; varying float vSpin; varying vec3 vWPos;')
-        .replace('#include <logdepthbuf_vertex>', `#include <logdepthbuf_vertex>\nvRank = rank; vPat = pat; vSpin = spin; vOne = 0.0;\nif (dot(fn, fn) > 0.25) { vec4 p0 = vec4(f0, 1.0); vec3 n0 = fn;\n#ifdef USE_INSTANCING\np0 = instanceMatrix * p0; n0 = mat3(instanceMatrix) * n0;\n#endif\nvec4 e0 = modelViewMatrix * p0; vOne = (dot(mat3(modelViewMatrix) * n0, -e0.xyz) > 0.0) == ${ONE_FRONT ? 'false' : 'true'} && ${NOCULL ? 'false' : 'true'} ? 1.0 : 0.0; }\n#ifdef USE_INSTANCING\nif (isec > 0.5) { float b = 32.0 - isec; float w = b < 16.0 ? c2.x : c2.y; if (mod(floor(w / exp2(mod(b, 16.0))), 2.0) > 0.5) vOne = 0.0; }\n#endif\n`)
+        .replace('#include <logdepthbuf_vertex>', `#include <logdepthbuf_vertex>\nvRank = rank; vPat = pat; vSpin = spin; vOne = 0.0;\nif (dot(fn, fn) > 0.25) { vec4 p0 = vec4(f0, 1.0); vec3 n0 = fn;\n#ifdef USE_INSTANCING\np0 = instanceMatrix * p0; n0 = mat3(instanceMatrix) * n0;\n#endif\nvec4 e0 = modelViewMatrix * p0; vOne = (dot(mat3(modelViewMatrix) * n0, -e0.xyz) > 0.0) == ${ONE_FRONT ? 'false' : 'true'} && ${NOCULL ? 'false' : 'true'} ? 1.0 : 0.0; if (vOne > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }\n#ifdef USE_INSTANCING\nif (isec > 0.5) { float b = 32.0 - isec; float w = b < 16.0 ? c2.x : c2.y; if (mod(floor(w / exp2(mod(b, 16.0))), 2.0) > 0.5) vOne = 0.0; }\n#endif\n`)
         // lines (cables, letters on signs, a car's strokes): their built width, shrinking with distance, but
         // never under 0.3 of the original's pixels on screen (its pixel: 1/230 of a radian, its race projection),
         // nearby
@@ -3217,7 +3217,9 @@ vec4 giTap( vec3 p ) {
       // pixel for nothing, is left out)
       // (and the face's turn to the sun worked out once, before the lights' shadows are looked up: see ogNdlW)
       { const L = T.ShaderChunk.lights_fragment_begin.replace('IncidentLight directLight;', 'IncidentLight directLight;\n#if NUM_DIR_LIGHTS > 0\nogNdlW = dot( geometry.normal, directionalLights[ 0 ].direction );\n#endif'), k = L.indexOf('NUM_DIR_LIGHTS > 0 )'), j = L.indexOf('RE_Direct( directLight, geometry, material, reflectedLight );', k);
-        sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', () => k >= 0 && j > k ? L.slice(0, j) + 'if ( directionalLight.color.r + directionalLight.color.g + directionalLight.color.b > 0.0 ) ' + L.slice(j) : L); }
+        sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', () => k >= 0 && j > k ? L.slice(0, j) + (OG ? 'if ( false ) ' : 'if ( directionalLight.color.r + directionalLight.color.g + directionalLight.color.b > 0.0 ) ') + L.slice(j) : L); }
+      // (the original look takes nothing from that sum at all (its colour is the palette's, see ogNdl below): none worked out,
+      // the sun's neither, nor the baked light's share of it)
       // shadows fade out towards the edge of the shadow map instead of stopping at a hard line
       // (a car's shadow: how far along the sun's ray the car is, for its shadow a little lighter the higher it flies; only
       // the taps that see the car count, so the edge doesn't come out darker than the middle; m: the map's plain depths)
@@ -3426,7 +3428,7 @@ float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
     #endif
   }`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-  if ( giOn > 0.5 ) {
+  if ( ${OG ? 'false' : 'giOn > 0.5'} ) {
     // (the face's own normal, turned to the camera: flat shading's, from the screen; the volume read a little out from
     // the face, a texel's size, so not from inside what it is on)
     vec3 nW = normalize( inverseTransformDirection( normal, viewMatrix ) );
