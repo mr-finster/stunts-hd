@@ -302,7 +302,7 @@ void main() {
       // next piece goes on at that height (a slope up a hill into a hilltop ramp, a ramp's top into an elevated deck), the
       // one overhanging floated over the other's last bit of climb, and the inside of the hill showed under its lip as a
       // hairline of sky. Each piece's edges: their height at the tile's boundary, and whether its surface climbs to it.
-      const edges = new Map(), noLap = new Map(), gc = new Map(), v3 = new T.Vector3(), Rm = new T.Matrix4();
+      const edges = new Map(), noLap = new Map(), gc = new Map(), v3 = new T.Vector3(), Rm = new T.Matrix4(), ends = new Map(), buried = new Map();
       const geoOf = (hi, paint, layer) => { const k = hi + ':' + paint + ':' + layer; if (!gc.has(k)) gc.set(k, this.shapeGeo(hi, Math.max(0, paint), layer)); return gc.get(k); };
       for (let i = 0; i < n; i++) {
         const o = H_.WHDR + i * H_.WENT, g = geoOf(W[o], W[o + 2], W[o + 7] ? LAYER : 0);
@@ -331,23 +331,50 @@ void main() {
           }
           const key = e.ax + ':' + e.B + ':' + e.lat; if (!edges.has(key)) edges.set(key, []); edges.get(key).push(e);
         }
+        // (and its end faces: the polygons lying flat in a tile's boundary plane, each known by its rank attribute's value;
+        // their extent along the boundary and in height, their area, and whether one-sided, a solid's skin; see below)
+        const rk = g.getAttribute('rank'), fn = g.getAttribute('fn'), mineE = new Map();
+        for (let k = 0; k + 2 < vs.length; k += 3) for (const ax of [0, 2]) {
+          const t = [vs[k], vs[k + 1], vs[k + 2]], B = Math.round(t[0][ax] / 1024) * 1024, side = Math.sign(B - (ax ? cz : cx));
+          if (!side || t.some(p => Math.abs(p[ax] - B) > 6)) continue;
+          const id = rk.getX(k), key = ax + ':' + B + ':' + id;
+          const c = mineE.get(key) || { i, id, plane: ax + ':' + B, side, one: Math.hypot(fn.getX(k), fn.getY(k), fn.getZ(k)) > 0.5, b: [1e9, -1e9, 1e9, -1e9], area: 0 };
+          for (const p of t) { c.b[0] = Math.min(c.b[0], p[2 - ax]); c.b[1] = Math.max(c.b[1], p[2 - ax]); c.b[2] = Math.min(c.b[2], p[1]); c.b[3] = Math.max(c.b[3], p[1]); }
+          const [a, b, d] = t.map(p => [p[2 - ax], p[1]]); c.area += Math.abs((b[0] - a[0]) * (d[1] - a[1]) - (d[0] - a[0]) * (b[1] - a[1])) / 2;
+          mineE.set(key, c);
+        }
+        for (const c of mineE.values()) if (c.area > 1) { if (!ends.has(c.plane)) ends.set(c.plane, []); ends.get(c.plane).push(c); }
       }
       for (const list of edges.values()) for (const a of list) for (const b of list)
         if (a.i !== b.i && a.side === -b.side && Math.abs(a.h - b.h) < 15 && (a.inc || b.inc)) {
           const L = noLap.get(a.i) || []; if (!L.some(q => q.ax === a.ax && q.B === a.B)) L.push({ ax: a.ax, B: a.B, h: a.h, lat: a.lat }); noLap.set(a.i, L);
         }
       this.noLap = noLap;   // (for checking)
+      // an end face buried in the next piece is not drawn: where an elevated road runs on, each piece's end wall stands
+      // (the overlap: a little way) inside the next one, hidden behind that one's side wall but touching it all down one
+      // edge. With multisampling a pixel's samples on that edge can take the hidden face (its depth there read off the
+      // face's plane at the pixel's centre, past the edge, where the plane comes out in front of the wall: the software
+      // renderer does; no depth bias cures it, the further off the more it would take): a pixel-wide dashed seam in the
+      // end face's darker brown down every joint of a long wall (issue 37). Buried: within the rectangle of a one-sided
+      // end face of the piece across the boundary; an end standing open (an elevated road's, next to a bridge) is kept
+      for (const list of ends.values()) for (const a of list) for (const b of list)
+        if (a.i !== b.i && a.side === -b.side && b.one && b.area > 0.98 * (b.b[1] - b.b[0]) * (b.b[3] - b.b[2]) && a.b[0] > b.b[0] - 6 && a.b[1] < b.b[1] + 6 && a.b[2] > b.b[2] - 6 && a.b[3] < b.b[3] + 6) {
+          if (!buried.has(a.i)) buried.set(a.i, new Set()); buried.get(a.i).add(a.id); }
+      this.buried = buried;   // (for checking)
       // each shape's copies in blocks of 8x8 tiles, each block a mesh of its own with a sphere round its copies: the views and
       // the shadow maps draw only the blocks they reach (one mesh for the whole track was drawn whole into every one; issue 37)
       const chunks = [];
       for (const gr of groups.values()) {
         const by = new Map();
-        for (const o of gr.list) { const ck = Math.floor(W[o + 3] / 8192) + ',' + Math.floor(-W[o + 5] / 8192); if (!by.has(ck)) by.set(ck, []); by.get(ck).push(o); }
-        for (const list of by.values()) chunks.push({ hi: gr.hi, paint: gr.paint, layer: gr.layer, list });
+        // (the copies with the same end faces buried together: one geometry without them)
+        for (const o of gr.list) { const cut = buried.get((o - H_.WHDR) / H_.WENT), ck = Math.floor(W[o + 3] / 8192) + ',' + Math.floor(-W[o + 5] / 8192) + ':' + (cut ? [...cut].sort((a, b) => a - b).join('.') : '');
+          if (!by.has(ck)) by.set(ck, { cut, list: [] }); by.get(ck).list.push(o); }
+        for (const { cut, list } of by.values()) chunks.push({ hi: gr.hi, paint: gr.paint, layer: gr.layer, list, cut });
       }
       for (const gr of chunks) {
-        const geo = this.shapeGeo(gr.hi, Math.max(0, gr.paint), gr.layer);
-        if (!geo) continue;
+        const whole = this.shapeGeo(gr.hi, Math.max(0, gr.paint), gr.layer);
+        if (!whole) continue;
+        const geo = gr.cut ? withoutFaces(whole, gr.cut) : whole;
         if (!geo.boundingSphere) geo.computeBoundingSphere();
         { const c = new T.Vector3(); for (const o of gr.list) c.add(v3.set(W[o + 3], W[o + 4], -W[o + 5])); c.divideScalar(gr.list.length);
           let rr = 0; for (const o of gr.list) rr = Math.max(rr, c.distanceTo(v3.set(W[o + 3], W[o + 4], -W[o + 5])));
@@ -3059,6 +3086,22 @@ vec4 giTap( vec3 p ) {
       // the camera's rays down did with every piece of the track, several times a frame)
       if (s && g.ownSphere && s !== g.ownSphere && !rc.ray.intersectsSphere(CHUNK_S.copy(s).applyMatrix4(this.matrixWorld))) return;
       g.boundingSphere = g.ownSphere || null; try { super.raycast(rc, out); } finally { g.boundingSphere = s; } }
+  }
+  // a shape's geometry without some of its faces, told by their rank attribute's values (a track piece's end faces buried
+  // in the next piece, buildWorld); kept with the shape's, made once for each set
+  const CUTS = new WeakMap();
+  function withoutFaces(g, ids) {
+    const key = [...ids].sort((a, b) => a - b).join('.'), made = CUTS.get(g) || new Map(); CUTS.set(g, made);
+    if (made.has(key)) return made.get(key);
+    const rk = g.getAttribute('rank'), keep = [], n = new T.BufferGeometry();
+    for (let v = 0; v < rk.count; v++) if (!ids.has(rk.getX(v))) keep.push(v);
+    for (const k in g.attributes) { const a = g.attributes[k], s = a.itemSize, arr = new a.array.constructor(keep.length * s);
+      keep.forEach((v, j) => { for (let c = 0; c < s; c++) arr[j * s + c] = a.array[v * s + c]; }); n.setAttribute(k, new T.BufferAttribute(arr, s, a.normalized)); }
+    const before = at => { let c = 0; while (c < keep.length && keep[c] < at) c++; return c; };
+    for (const gr of g.groups) n.addGroup(before(gr.start), before(gr.start + gr.count) - before(gr.start), gr.materialIndex);
+    if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox();
+    n.userData = g.userData; n.boundingSphere = g.boundingSphere; n.boundingBox = g.boundingBox;   // (the whole shape's: its extent, as its other copies')
+    made.set(key, n); return n;
   }
   function withSec(g, isec, sphere) {
     const n = new T.BufferGeometry();
