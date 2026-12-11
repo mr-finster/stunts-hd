@@ -18,8 +18,8 @@
     constructor(canvas, mem, pal, scene, D, S, opts = {}) {
       this.mem = mem; this.pal = pal; this.I = new Int32Array(scene); this.D = D; this.S = S;
       this.modern = !!opts.world;
-      this.r = new T.WebGLRenderer({ canvas, antialias: FX.aa, alpha: true, logarithmicDepthBuffer: this.modern });
-      if (this.modern) { this.initModern(opts); return; }
+      this.r = new T.WebGLRenderer({ canvas, antialias: FX.aa, alpha: true, logarithmicDepthBuffer: this.modern && !ZSLICE });
+      if (this.modern) { if (ZSLICE) this.zWrap(this.r); this.initModern(opts); return; }
       this.r.setClearColor(0x000000, 0);
       this.scene = new T.Scene();
       this.cam = new T.Camera();
@@ -994,6 +994,33 @@ void main() {
       q.copy(F.q).invert();
     }
 
+    // ?zslice=K (prototype): a plain depth buffer, no depth written by the fragment shaders (the GPU tests depth before
+    // shading again), the log depth's precision kept by drawing the view in K depth ranges, farthest first, the depth
+    // cleared between (each range a ratio of FAR / NEAR ** (1 / K) from near to far end); the decals' depth bias (ZBIAS)
+    // moved to the vertex shader, the same displacement as the log depth's
+    zWrap(r) {
+      const draw = r.render.bind(r), sz = new T.Vector2();
+      r.render = (sc, cam) => {
+        const K = ZSLICE, E = Array.from({ length: K + 1 }, (_, i) => NEAR * (FAR / NEAR) ** (i / K));
+        const rt = r.getRenderTarget(); if (rt) ZVP.value.set(rt.width, rt.height); else ZVP.value.copy(r.getDrawingBufferSize(sz));
+        if (sc !== this.scene || (cam !== this.cam && cam !== this.reflCam) || K < 2) return draw(sc, cam);
+        const e = cam.projectionMatrix.elements, z10 = e[10], z14 = e[14], inv = cam.projectionMatrixInverse.clone(), sm = r.shadowMap.autoUpdate;
+        const bg = this.bgDyn && this.bgDyn.mesh, bgv = bg && bg.visible;
+        try {
+          // (the background, drawn without depth test, first and alone over the whole range: its shapes stand at any distance, and
+          // cut by a range's near and far planes they lost what lay in the others; no shadow maps drawn with it)
+          if (bgv) { const vis = sc.children.map(c => c.visible); sc.children.forEach(c => { c.visible = c === bg || c.isLight || (c.visible && !c.isMesh && !c.isGroup); });
+            r.shadowMap.autoUpdate = false; draw(sc, cam); r.shadowMap.autoUpdate = sm; sc.children.forEach((c, i) => { c.visible = vis[i]; }); bg.visible = false; }
+          for (let i = K - 1; i >= 0; i--) {
+            const n = i ? E[i] * (1 - 1e-4) : E[0], f = E[i + 1];   // (each range a hair into the next nearer one: no crack between)
+            e[10] = (f + n) / (n - f); e[14] = 2 * f * n / (n - f); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+            if (i < K - 1) { r.clearDepth(); r.shadowMap.autoUpdate = false; }   // (the shadow maps once)
+            draw(sc, cam);
+          }
+        } finally { e[10] = z10; e[14] = z14; cam.projectionMatrixInverse.copy(inv); r.shadowMap.autoUpdate = sm; if (bg) bg.visible = bgv; }
+      };
+    }
+
     renderModern(now, keep) {
       const I = this.I, seq = I[1], Wd = this.W;
       (this.shapeMemo || (this.shapeMemo = new Map())).clear();   // (shapes looked up once a frame: see shape)
@@ -1633,6 +1660,7 @@ void main() {
         // (each mark one rank over the surface it lies on, through the same depth bias as that surface: the ground is drawn
         // well behind everything on it, so a mark at its true depth showed through what should hide it)
         g.setAttribute('rank', new T.BufferAttribute(new Float32Array(MARKS * 6), 1).setUsage(T.DynamicDrawUsage));
+        if (ZSLICE) g.setAttribute('normal', new T.BufferAttribute(new Float32Array(MARKS * 18).fill(1), 3).setUsage(T.DynamicDrawUsage));   // (each mark's plane: its depth bias, see ZBIAS)
         // (and each pixel darkened once, however many marks overlap there (the stencil marks it): where the front and rear wheels
         // ran in one groove, or short segments met, the marks were darker, first off the road most of all)
         const mm = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false, side: T.DoubleSide,
@@ -1641,8 +1669,9 @@ void main() {
         // it lay right in front of the camera; footOn, the car's turn (footR) and place (footT), its half size (footH))
         const FOOT = this.markFoot = { footOn: { value: 0 }, footR: { value: new T.Matrix3() }, footT: { value: new T.Vector3() }, footH: { value: new T.Vector2() } };
         mm.onBeforeCompile = sh => {
-          Object.assign(sh.uniforms, FOOT);
-          sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float rank; varying float vRank; varying vec3 vMW;').replace('#include <logdepthbuf_vertex>', '#include <logdepthbuf_vertex>\nvRank = rank; vMW = position;');
+          Object.assign(sh.uniforms, FOOT); sh.uniforms.zVp = ZVP;
+          sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float rank; varying float vRank; varying vec3 vMW;' + (ZSLICE ? ' uniform vec2 zVp;' : ''))
+            .replace('#include <fog_vertex>', '#include <fog_vertex>' + ZBIAS('rank', 'false', null, 'normalMatrix * normal')).replace('#include <logdepthbuf_vertex>', '#include <logdepthbuf_vertex>\nvRank = rank; vMW = position;');
           sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRank; varying vec3 vMW; uniform float footOn; uniform mat3 footR; uniform vec3 footT; uniform vec2 footH;')
             .replace('void main() {', 'void main() {\n  if (footOn > 0.5) { vec3 l = footR * (vMW - footT); if (abs(l.x) < footH.x && abs(l.z) < footH.y) discard; }')
             .replace('#include <logdepthbuf_fragment>', `#include <logdepthbuf_fragment>
@@ -1722,11 +1751,12 @@ void main() {
           const o9 = X.head * 18;
           [a0, a1, b1, a0, b1, b0].forEach((v, k) => { P[o9 + k * 3] = v.x; P[o9 + k * 3 + 1] = v.y; P[o9 + k * 3 + 2] = v.z; });
           const RK = X.g.attributes.rank.array, rk = Math.max(prev.g.rank, g.rank); for (let k = 0; k < 6; k++) RK[X.head * 6 + k] = rk;
+          if (ZSLICE) { const nn = b1.clone().sub(a0).cross(a1.clone().sub(b0)).normalize(), N = X.g.attributes.normal.array; for (let k = 0; k < 6; k++) nn.toArray(N, o9 + k * 3); }
           X.head = (X.head + 1) % MARKS; X.n = Math.min(MARKS, X.n + 1); added = true;
           X.last.set(key, { p: w, g });
         }
       }
-      if (added) { X.g.attributes.position.needsUpdate = true; X.g.attributes.rank.needsUpdate = true; X.g.setDrawRange(0, X.n * 6); X.mesh.visible = true; }
+      if (added) { X.g.attributes.position.needsUpdate = true; X.g.attributes.rank.needsUpdate = true; if (ZSLICE) X.g.attributes.normal.needsUpdate = true; X.g.setDrawRange(0, X.n * 6); X.mesh.visible = true; }
       this.wheelMat = kerb; this.wheelFront = kerbFront; this.wheelSurf = kerbSurf; this.wheelMatAt = performance.now();
     }
 
@@ -2794,6 +2824,32 @@ vec4 giTap( vec3 p ) {
   // its shape (coplanar faces of one shape: the later one, painted later by the original, wins by a fixed hair; by
   // the slope it pulled faces seen edge-on, a car's underside, through the bumper in front of it)
   const RANKS = 4096, TIE_D = 2e-7;
+  const ZSLICE = root.location ? +((/[?&]zslice(?:=(\d+))?/.exec(root.location.search) || [0, 0])[1] ?? 4) : 0;   // (prototype: see zWrap)
+  const ZVP = { value: new T.Vector2(1, 1) };   // the size of what is drawn into (zWrap): the bias's slope per pixel
+  // the decals' depth bias without the log depth (zWrap): as the log depth's d0 - rk * (0.6 * min(fwidth(d0), cl) + 1e-5) - ti * TIE_D, where
+  // d0 = log2(1 + w) / log2(FAR + 1), by the same displacement in distance, w * exp(-c * log2(FAR + 1) * ln 2), here in the vertex:
+  // a perspective depth z_ndc = A + B / w moves by B * (exp(..) - 1) / w, affine on the screen (exact for the constant part); the
+  // slope part from the face's plane (zN, through mvPosition), as fwidth(d0) of that plane. Orthographic (the baked light's
+  // depth map): the window depth itself moved, as the log depth's gl_FragCoord.z was
+  const ZL = (Math.log2(FAR + 1) * Math.LN2).toFixed(6);   // (the log depth's unit as a relative distance)
+  const ZBIAS = (rank, spin, cl, nrm, pre = '') => !ZSLICE ? '' : `
+#ifndef USE_LOGDEPTHBUF
+{ ${pre}
+  float zRk = floor((${rank} + 0.5) / ${RANKS}.0), zTi = ${rank} - zRk * ${RANKS}.0;
+  vec3 zN = normalize(${nrm}); vec2 zS = 2.0 / (zVp * vec2(projectionMatrix[0][0], projectionMatrix[1][1])); float zG = dot(abs(zN.xy), zS);
+  if (${spin}) {} else if (projectionMatrix[2][3] < -0.5) {
+    // (the slope part: the log depth's rk * 0.6 * min(fwidth(d0), cl) varies over a face, and per vertex it can't be followed
+    // (a decal and its base, triangulated apart, took different shares and the decal sank); here one value per plane,
+    // the face's depth slope where it is nearest the eye (zG, G * w at w = its distance), never more than the clamp: the
+    // same for a decal and the face under it, a whole rank between them)
+    float zSl = ${cl == null ? 'zG' : `min(zG, ${cl} * ${ZL})`};
+    gl_Position.z += projectionMatrix[3][2] * (exp(clamp((zRk * 1e-5 + zTi * ${TIE_D}) * ${ZL} + zRk * 0.6 * zSl, -20.0, 20.0)) - 1.0);
+  } else {
+    float zFw = 0.5 * abs(projectionMatrix[2][2]) * zG / max(abs(zN.z), 1e-9);
+    gl_Position.z -= 2.0 * (zRk * (0.6 * ${cl == null ? 'zFw' : `min(zFw, ${cl})`} + 1e-5) + zTi * ${TIE_D}) * gl_Position.w;
+  }
+}
+#endif`;
   const GAME_FRAME = 36452 - 36132;   // offset of state.game_frame
   // palette colour -> linear, a little more saturated (punchier than the VGA palette)
   // The look: by default the original's (its palette colours exactly, flat, unlit, no textures or haze, its
@@ -3040,8 +3096,9 @@ vec4 giTap( vec3 p ) {
     m.customProgramCacheKey = () => 'm' + grain + ':' + patch + ':' + car + ':' + !!(o.alphaToCoverage || o.transparent) + ':' + OG + ':' + (o.fog === false);
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, GI_U);
-      sh.uniforms.sunDirW = SUN_DIR; sh.uniforms.roofA = ROOF.a; sh.uniforms.roofLo = ROOF.lo; sh.uniforms.linePx = LINE_PX; sh.uniforms.carP = CAR_P; sh.uniforms.headP = HEAD.p; sh.uniforms.headD = HEAD.d; sh.uniforms.ripple = RIPPLE; sh.uniforms.tCarPic = CARPIC.tex; sh.uniforms.carPicOn = CARPIC.on; sh.uniforms.shRange = SH_RANGE; sh.uniforms.shFade = SH_FADE; sh.uniforms.tRefl = REFL.tex; sh.uniforms.reflOn = REFL.on; sh.uniforms.waterC = REFL.waterC; sh.uniforms.reflRes = REFL.res; sh.uniforms.waterY = REFL.level; sh.uniforms.depthC = DEPTH.c; sh.uniforms.depthNear = DEPTH.near; sh.uniforms.depthFar = DEPTH.far; sh.uniforms.depthAmt = DEPTH.amt; sh.uniforms.tCarEnv = CARENV.tex; sh.uniforms.carEnvOn = CARENV.on; sh.uniforms.carEnvSky = CARENV.sky; sh.uniforms.carEnvAmt = CARENV.amt;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 sunDirW; uniform float linePx;\nattribute float rank; attribute float pat; attribute float spin; attribute vec3 lofs; attribute float isec; attribute vec2 c2; attribute vec3 f0; attribute vec3 fn; varying float vOne; varying float vRank; varying float vPat; varying float vSpin; varying vec3 vWPos;')
+      sh.uniforms.sunDirW = SUN_DIR; sh.uniforms.roofA = ROOF.a; sh.uniforms.roofLo = ROOF.lo; sh.uniforms.linePx = LINE_PX; sh.uniforms.carP = CAR_P; sh.uniforms.headP = HEAD.p; sh.uniforms.headD = HEAD.d; sh.uniforms.ripple = RIPPLE; sh.uniforms.tCarPic = CARPIC.tex; sh.uniforms.carPicOn = CARPIC.on; sh.uniforms.shRange = SH_RANGE; sh.uniforms.shFade = SH_FADE; sh.uniforms.tRefl = REFL.tex; sh.uniforms.reflOn = REFL.on; sh.uniforms.waterC = REFL.waterC; sh.uniforms.reflRes = REFL.res; sh.uniforms.waterY = REFL.level; sh.uniforms.depthC = DEPTH.c; sh.uniforms.depthNear = DEPTH.near; sh.uniforms.depthFar = DEPTH.far; sh.uniforms.depthAmt = DEPTH.amt; sh.uniforms.tCarEnv = CARENV.tex; sh.uniforms.carEnvOn = CARENV.on; sh.uniforms.carEnvSky = CARENV.sky; sh.uniforms.carEnvAmt = CARENV.amt; sh.uniforms.zVp = ZVP;
+      sh.vertexShader = sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>' + ZBIAS('rank', 'spin > 0.5', '1e-4', 'dot(fn, fn) > 0.25 ? mat3(modelViewMatrix) * zFn : transformedNormal', 'vec3 zFn = fn;\n#ifdef USE_INSTANCING\n  zFn = mat3(instanceMatrix) * fn;\n#endif'))
+        .replace('#include <common>', '#include <common>\n' + (ZSLICE ? 'uniform vec2 zVp; ' : '') + 'uniform vec3 sunDirW; uniform float linePx;\nattribute float rank; attribute float pat; attribute float spin; attribute vec3 lofs; attribute float isec; attribute vec2 c2; attribute vec3 f0; attribute vec3 fn; varying float vOne; varying float vRank; varying float vPat; varying float vSpin; varying vec3 vWPos;')
         .replace('#include <logdepthbuf_vertex>', `#include <logdepthbuf_vertex>\nvRank = rank; vPat = pat; vSpin = spin; vOne = 0.0;\nif (dot(fn, fn) > 0.25) { vec4 p0 = vec4(f0, 1.0); vec3 n0 = fn;\n#ifdef USE_INSTANCING\np0 = instanceMatrix * p0; n0 = mat3(instanceMatrix) * n0;\n#endif\nvec4 e0 = modelViewMatrix * p0; vOne = (dot(mat3(modelViewMatrix) * n0, -e0.xyz) > 0.0) == ${ONE_FRONT ? 'false' : 'true'} && ${NOCULL ? 'false' : 'true'} ? 1.0 : 0.0; }\n#ifdef USE_INSTANCING\nif (isec > 0.5) { float b = 32.0 - isec; float w = b < 16.0 ? c2.x : c2.y; if (mod(floor(w / exp2(mod(b, 16.0))), 2.0) > 0.5) vOne = 0.0; }\n#endif\n`)
         // lines (cables, letters on signs, a car's strokes): their built width, shrinking with distance, but
         // never under 0.3 of the original's pixels on screen (its pixel: 1/230 of a radian, its race projection),
