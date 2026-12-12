@@ -3,7 +3,7 @@
 // paused under it, as when the page loses the focus) or by its button on the game's Options screen, below the Wheel's;
 // worked with the mouse, a finger, the keys (arrows, Enter, Esc or E again) or a gamepad (d-pad, A, B). Each switch is
 // live but antialiasing (the WebGL context's own: after a reload), kept as JSON in localStorage 'stunts-fx'; the
-// address's switches (?noshadow, ?norefl, ?grass, ?full) still win.
+// address's switches (?noshadow, ?norefl, ?full) still win.
 // Uses the page's globals: view, mem, ogI, key, fit, hud, OG_MODE, typing, hudFont, hudText (main.js) and stuntsFx (hires-view.js).
 'use strict';
 (function () {
@@ -19,7 +19,6 @@
     { label: 'Water reflections', k: 'refl', url: /[?&]norefl\b/, forced: false, note: () => FX.refl && low() >= 1 ? ' (auto off)' : '' },
     { label: 'HD explosions', k: 'boom', then: () => Atomics.store(ogI, 3, FX.boom ? 0 : 1) },   // (off: the original's own, hires-capture.js)
     { label: 'Car crumpling', k: 'crumple' },
-    { label: 'Grass', k: 'grass', url: /[?&]grass/, forced: true, note: () => FX.grass && low() >= 1 ? ' (auto off)' : '' },
     { label: 'Full resolution', k: 'full', url: /[?&]full\b/, forced: true, then: () => fit() },
     // (effects switched off by themselves while the computer can't keep up, hires-view.js fxLow; any change here starts afresh)
     { label: 'Lower when slow', k: 'auto' },

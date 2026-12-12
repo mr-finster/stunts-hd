@@ -27,8 +27,8 @@ Some notes on reading the tables:
 | `narrow` | none | Keeps the 3D view at 4:3 instead of as wide as the window. | main.js |
 | `dash` | `curve` (default), `flat` | How the dashboard is carried out to the sides in widescreen. `curve` bends it down and off the screen; `flat` is the older flat colours. | main.js |
 | `full` | none | Draws the 3D view at every pixel of the screen, always, with no automatic lowering when the computer falls behind. Same as Full resolution in the Effects menu, which it locks on. With `realistic` it also turns on the `ao` pass. | main.js, fx.js, hires-view.js |
-| `lite` | none | For slow graphics chips: the 3D view is held to about 0.6 million pixels (normally up to about 5.2 million), with no water reflections or grass. | main.js, hires-view.js |
-| `grass` | none | Turns grass on and locks it on in the Effects menu. | fx.js, hires-view.js |
+| `lite` | none | For slow graphics chips: the 3D view is held to about 0.6 million pixels (normally up to about 5.2 million), with no water reflections. | main.js, hires-view.js |
+| `grass` | none | Turns grass on: an experiment, no longer in the Effects menu. | hires-view.js |
 | `ao` | none | Adds soft shading in corners and creases (ambient occlusion). Only with `realistic`. Off by default: it costs a pass over the whole picture each frame. | hires-view.js |
 | `aor` | a number, default `16` | The reach of the corner shading used by the baked light. | hires-view.js |
 | `light` | none | Brings back the shelved baked light: the L key then switches lighting between Classic and Realistic. | main.js |

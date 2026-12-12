@@ -259,7 +259,7 @@ void main() {
       if (!this.modern) return;
       const r = this.r, sh = FX.shadows && fxLow() < 2 && !/[?&]noshadow\b/.test(Q);
       if (r.shadowMap.enabled !== sh) { r.shadowMap.enabled = sh; this.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); }
-      const grass = root.StuntsGrass && (FX.grass && fxLow() < 1 || /[?&]grass/.test(Q));
+      const grass = root.StuntsGrass && /[?&]grass/.test(Q);   // (an experiment kept behind its switch: taken out of the Effects menu, it did not look right)
       if (grass && !this.grass) this.grass = this.grassKept || [
         new root.StuntsGrass(r, this.scene, { R: 1200, CELL: 32, PER: 56, FADE: 0.5 }),                                       // dense, near
         new root.StuntsGrass(r, this.scene, { R: 5200, CELL: 150, PER: 72, SIZE: 2.4, R0: 800, FADE: 0.35, MAPN: 1024, every: 24, GROW: true }),   // to the horizon
