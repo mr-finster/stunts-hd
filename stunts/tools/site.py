@@ -31,6 +31,11 @@ for f in PAGE:
         open(dst, 'w').write(open(os.path.join(SRC, f)).read().replace('__BUILD__', BUILD))
         subprocess.run(['node', os.path.join(STRIP, 'strip.mjs'), dst, dst] + (['--keep-strings'] if f == 'translate.js' else []), check=True)
     else: shutil.copy(os.path.join(SRC, f), dst)
+# the other versions' maps (issue 10), when your own copies of them are in vendor/versions/: made afresh (tools/vermaps.js)
+# and served beside map.json, with maps.json, the list boot.js picks from; none: only Stunts 1.1 runs, as before
+if os.path.isdir(os.path.join(ROOT, 'vendor', 'versions')): subprocess.run(['node', os.path.join(HERE, 'vermaps.js')], check=True)
+else: open(os.path.join(SRC, 'maps.json'), 'w').write('{}')
+for f in ['maps.json'] + [e['file'] for e in json.load(open(os.path.join(SRC, 'maps.json'))).values()]: shutil.copy(os.path.join(SRC, f), os.path.join(OUT, 'stunts', f))
 # the welcome page's font (Press Start 2P, OFL), and the trailer when there is one (media/: trailer.mp4, poster.jpg),
 # made from the montage, kept out of git (tv.mp4, the old silent loop, is left out)
 shutil.copy(os.path.join(SRC, 'logo.webp'), os.path.join(OUT, 'stunts', 'logo.webp'))   # (the welcome page's title)
@@ -58,7 +63,7 @@ export async function onRequest(ctx) {
 # SharedArrayBuffer (the game's memory, shared with its worker) needs the page cross-origin isolated
 open(os.path.join(OUT, '_headers'), 'w').write(
     '/*\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n  X-Content-Type-Options: nosniff\n'
-    '/stunts/*.js\n  Cache-Control: public, max-age=300\n/stunts/map.json\n  Cache-Control: public, max-age=300\n'
+    '/stunts/*.js\n  Cache-Control: public, max-age=300\n/stunts/map.json\n  Cache-Control: public, max-age=300\n/stunts/map*.json\n  Cache-Control: public, max-age=300\n'
     '/stunts/\n  Cache-Control: no-cache\n/stunts/index.html\n  Cache-Control: no-cache\n')   # (the page itself always asked after: it names the version)
 open(os.path.join(OUT, '_redirects'), 'w').write('/ /stunts/ 302\n')
 # (a 404 page: without one, Pages answers every unknown path with index.html, as for a single-page app)

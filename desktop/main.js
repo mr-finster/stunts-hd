@@ -64,12 +64,13 @@ ipcMain.handle('pick-game', async (e, kind) => {
 
 // map.json (the names and places the game's code is translated by, from the Restunts disassembly) isn't in the app's
 // download: the first time, it comes from the site, as it does for the website, and is kept beside the app's settings
-const MAP_URL = 'https://stunts-recomp.pages.dev/stunts/map.json';
-async function mapJson() {
-  const keep = path.join(app.getPath('userData'), 'map-' + app.getVersion() + '.json');
+const MAP_URL = 'https://stunts-recomp.pages.dev/stunts/';
+// (name: map.json, or, issue 10, maps.json, the list of the other versions' maps, and one of those, map-<id>.json)
+async function mapJson(name) {
+  const keep = path.join(app.getPath('userData'), name.replace(/\.json$/, '') + '-' + app.getVersion() + '.json');
   if (fs.existsSync(keep)) return fs.readFileSync(keep);
-  const r = await fetch(MAP_URL);
-  if (!r.ok) throw new Error('map.json: ' + r.status);
+  const r = await fetch(MAP_URL + name);
+  if (!r.ok) throw new Error(name + ': ' + r.status);
   const b = Buffer.from(await r.arrayBuffer());
   try { fs.writeFileSync(keep, b); } catch (_) {}
   return b;
@@ -81,9 +82,10 @@ function serve() {
     let p = decodeURIComponent(u.pathname);
     if (p.endsWith('/')) p += 'index.html';
     const f = path.normalize(path.join(SITE, p));
-    if (p === '/stunts/map.json' && !fs.existsSync(f)) {
-      try { return new Response(await mapJson(), { headers: Object.assign({ 'Content-Type': 'application/json' }, ISOLATED) }); }
-      catch (e) { log('map.json fetch failed', String(e)); return new Response('map.json could not be fetched: connect to the internet once, then start again', { status: 503 }); }
+    const mj = /^\/stunts\/(map(?:s|-[a-z0-9]+)?\.json)$/.exec(p);
+    if (mj && !fs.existsSync(f)) {
+      try { return new Response(await mapJson(mj[1]), { headers: Object.assign({ 'Content-Type': 'application/json' }, ISOLATED) }); }
+      catch (e) { log(mj[1] + ' fetch failed', String(e)); if (mj[1] !== 'map.json') return new Response('Not found', { status: 404 }); return new Response('map.json could not be fetched: connect to the internet once, then start again', { status: 503 }); }
     }
     if (!f.startsWith(SITE + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) return new Response('Not found', { status: 404 });
     return new Response(fs.readFileSync(f), { headers: Object.assign({ 'Content-Type': TYPES[path.extname(f).toLowerCase()] || 'application/octet-stream' }, ISOLATED) });

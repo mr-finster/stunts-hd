@@ -637,6 +637,8 @@ function main() {
     else if (k === 'sum') continue;
     else out[k] = MAP[k];
   }
+  // (and which program this map is for: the page picks a version's map by it, boot.js; MAPXFER_NAME: the version's name there)
+  if (!same) { ver.img = sha(T.img); if (process.env.MAPXFER_NAME) ver.name = process.env.MAPXFER_NAME; }
   if (Object.keys(ver).length) out.ver = ver;
 
   // ---- the translation with the candidate map (its checksum becomes the candidate's "sum")

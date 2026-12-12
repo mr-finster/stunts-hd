@@ -1,6 +1,10 @@
 # nothing from the game: bring your own copy
 /stunts/gen/
 /stunts/map.json
+/stunts/map-*.json
+/stunts/map-*.txt
+/stunts/maps.json
+/vendor/versions/
 /stunts/tracks/
 /stunts/media/
 /vendor/restunts/

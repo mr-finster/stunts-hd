@@ -638,7 +638,7 @@
     const STOCK = new Set(['ANSX', 'AUDI', 'COUN', 'FGTO', 'JAGU', 'LANC', 'LM02', 'P962', 'PC04', 'PMIN', 'VETT']);
     const mine = files => {
       const n = Object.keys(files), tracks = n.filter(k => k.endsWith('.TRK')).length, cars = n.filter(k => /^CAR(.{4})\.RES$/.test(k) && !STOCK.has(k.slice(3, 7))).length;
-      return `Your game: Stunts 1.1 &middot; ${tracks} track${tracks === 1 ? '' : 's'}${cars ? ` &middot; ${cars} add-on car${cars === 1 ? '' : 's'}` : ''}`;
+      return `Your game: ${(files['MCGA.COD'] && OTHER[files['MCGA.COD'].length]) || 'Stunts 1.1'} &middot; ${tracks} track${tracks === 1 ? '' : 's'}${cars ? ` &middot; ${cars} add-on car${cars === 1 ? '' : 's'}` : ''}`;
     };
     const armed = files => {
       up.hidden = true; open.hidden = true; start.hidden = false; again.hidden = false;
@@ -673,7 +673,12 @@
       const names = Object.keys(files), miss = missing(files);
       const tracks = names.filter(n => n.endsWith('.TRK')).length, replays = names.filter(n => n.endsWith('.RPL')).length;
       // (another release named first: Stunts 1.0 has other file names, and the list of what's missing told nothing)
-      if (files['MCGA.COD'] && OTHER[files['MCGA.COD'].length]) { say(`<span class="bad">This copy is another version of the game.</span>${which(files)}`); return; }
+      // (issue 10: unless this site has that version's map, boot.js: then it is built and runs as 1.1 does)
+      if (files['MCGA.COD'] && OTHER[files['MCGA.COD'].length]) {
+        let ok = false;
+        if (check && !miss.length) { say('Building the game from your copy…'); try { await check(files); ok = true; } catch (_) {} if (me !== latest) return; }
+        if (!ok) { say(`<span class="bad">This copy is another version of the game.</span>${which(files)}`); return; }
+      }
       if (miss.length) {
         say(`<span class="bad">That doesn't look like the whole game: missing ${miss.slice(0, 6).join(', ')}${miss.length > 6 ? ` and ${miss.length - 6} more` : ''}.</span> Zip the full Stunts 1.1 folder and try again.</span>${collect.names && collect.names.some(k => k.endsWith('.D4D') || /4D[ _-]?SPORTS/.test(k)) ? which(files) : ''}`);
         return;

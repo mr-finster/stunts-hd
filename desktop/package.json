@@ -37,6 +37,8 @@
         "filter": [
           "**/*",
           "!stunts/map.json",
+          "!stunts/map-*.json",
+          "!stunts/maps.json",
           "!stunts/media/**",
           "!_headers",
           "!_redirects",

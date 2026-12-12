@@ -1236,7 +1236,7 @@ void main() {
       if (race) for (const i of [2, 3]) for (const f of [4, 6]) carPtrs.add(this.rw(this.S.trkObjectList + i * 14 + f));
       for (const o of cur.objs) {
         if ((o.flags & 3) === 3) { (this.isCloud(o) ? clouds : back).push(o); continue; }
-        if (race && TRUCK.includes(o.ptr)) continue;   // the truck the car starts in: left out   // horizon decoration (sky shapes)
+        if (race && o.ptr === this.S.game3dshapes + 111 * 22) continue;   // the truck the car starts in: left out (its shape the 111th of game3dshapes, 0x7FD6 in 1.1)   // horizon decoration (sky shapes)
         if (race && this.wkey) {
           // the static instance of this shape at (nearly) the same place: the captured one replaces it
           let hit = null, bd = 64;
@@ -2951,7 +2951,6 @@ vec4 giTap( vec3 p ) {
   const ROW_ASPECT = 230 / 155;
   const SMOOTH_ANGLE = 38;  // degrees: car body faces bending less than this are shaded as one curved surface
   const CAR_Y = 7.35;       // height of a car's origin over the road while it drives on it
-  const TRUCK = [0x7fd6];   // its shape (game3dshapes are at fixed places in the data segment)
   // the rank attribute: a face's decal rank (over the face it lies on, by its depth slope) times RANKS, plus its place in
   // its shape (coplanar faces of one shape: the later one, painted later by the original, wins by a fixed hair; by
   // the slope it pulled faces seen edge-on, a car's underside, through the bumper in front of it)
