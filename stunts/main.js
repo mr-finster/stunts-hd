@@ -362,11 +362,12 @@ function drawHud(t, race, shown) {
     return;
   }
   const rw = a => mem[a] | mem[a + 1] << 8;
-  const d = { frame: rw(D + Sy.state + 320), fps: rw(D + Sy.framespersec) || 20, mph: Math.round(rw(D + Sy.state + 0x152 + 0x2C) / 256), cam: mem[D + Sy.cameramode] };
+  const VO = StuntsOff(StuntsCode);   // (issue 10: where another version has these fields; hires-capture.js)
+  const d = { frame: rw(D + Sy.state + 320), fps: (Sy.framespersec != null && rw(D + Sy.framespersec)) || 20, mph: Math.round(rw(D + Sy.state + 0x152 + VO.cs(0x2C)) / 256), cam: mem[D + Sy.cameramode] };
   const secs = d.frame / d.fps, mm = Math.floor(secs / 60), ss = secs - mm * 60;
   hc.hidden = !on; if (!on) { hud.drawn = null; return; }
   const str = (a, n) => { let s = ''; for (let i = 0; i < n && mem[D + a + i]; i++) s += String.fromCharCode(mem[D + a + i]); return s; };
-  const track = str(Sy.gameconfig + 13, 9).toUpperCase(), gear = mem[D + Sy.state + 0x152 + 0xBE];
+  const track = str(Sy.gameconfig + 13, 9).toUpperCase(), gear = mem[D + Sy.state + 0x152 + VO.cs(0xBE)];
   // the track's record from its high score file (7 records of 52 bytes, the time at +0x32 in frames; 0xFFFF: none), shown
   // as the game shows times, m:ss.ss. The file, not the game's table in memory: the game reads that only for the results
   // after a race, so in a race it still held another track's, or nothing yet
@@ -377,7 +378,7 @@ function drawHud(t, race, shown) {
   const bs = bestF === 0xFFFF ? null : bestF / 20, best = bs == null ? '-:--.--' : Math.floor(bs / 60) + ':' + (bs % 60 < 10 ? '0' : '') + (bs % 60).toFixed(2);
   // the game's own "Wrong Way" (state+0x45D = 3, set whenever you drive against the track) is drawn by the game only in the
   // in-car view; in the others the page shows it, flashing
-  const wrong = mem[D + Sy.state + 0x45D] === 3 && d.cam !== 0 && (t % 800) < 500;
+  const wrong = mem[D + Sy.state + VO.gs(0x45D)] === 3 && d.cam !== 0 && (t % 800) < 500;
   const rewound = window.qolRewind ? qolRewind.secs : 0;   // (seconds rewound with Q in this race, qol.js: the race marked)
   const time = mm + ':' + (ss < 10 ? '0' : '') + ss.toFixed(2), key = time + '|' + wrong + '|' + OG_MODE + '|' + view.giOn + '|' + d.mph + '|' + d.cam + '|' + hc.width + '|' + track + '|' + gear + '|' + best + '|' + (view.ghostAvail ? view.ghostOn : 'x') + '|' + rewound;
   if (hud.drawn === key) return; const was = hud.drawn; hud.drawn = key;

@@ -17,7 +17,7 @@
   const BUF = HDR + MAX * ENT + 1 + ORD + ORD * PTS;
 
   function install(pc, C, scene, bg, opts = {}) {
-    const P = C.P, D = C.DSEG, S = C.SYM;
+    const P = C.P, D = C.DSEG, S = C.SYM, VO = root.StuntsOff(C);
     // (OG mode, the page's H: the original draws its own pictures again, read at every use)
     if (opts.og) {   // (the page's keys H, G, F are not typed letters: while the game reads text, the page leaves them to it)
       const tI = new Int32Array(opts.og);
@@ -138,7 +138,7 @@
     const uf = P.update_frame;
     P.update_frame = function (r, m, PP, e) {
       // the see-through 3D window needs full-frame copies, not the dirty-rectangle mode init_main may pick
-      pc.ww(D, S.slow_video_mgmt, 0); pc.ww(D, S.slow_video_mgmt_copy, 0);
+      if (S.slow_video_mgmt != null) { pc.ww(D, S.slow_video_mgmt, 0); pc.ww(D, S.slow_video_mgmt_copy, 0); }   // (issue 10: December 1990 has no such switch, it always copies whole frames)
       if (ogKeyed) ogRestore();   // (never left see-through into another frame)
       loose = false; beginFrame(); ogRect = null;
       if (opts.world) buildWorld();
@@ -151,6 +151,10 @@
     // loc_25801 with [bp-4] != 0 when it was drawn (after the direction masks, facing test, clipping, and
     // skipping decals whose base polygon was hidden). The translator puts a probe there.
     const VCOUNT = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 2, 6, 3];   // primidxcounttab
+    // (the variables read from the two procedures' frames, by their place in 1.1; issue 10: another version's map says
+    // where its own frames have them, StuntsOff below)
+    const F_MAT2 = VO.bp('transformed_shape_op', -1066), F_VEC = VO.bp('transformed_shape_op', -20), F_DRAWN = VO.bp('transformed_shape_op', -4);
+    const F_CULL1 = VO.bp('transformed_shape_op', -1116), F_CULL2 = VO.bp('transformed_shape_op', -10), F_CAM = VO.bp('update_frame', -88);
     const ends = new Map();   // shape -> Map(end offset of primitive -> index)
     let curShape = 0, curO = -1, primBase = 0, matSeen = false;
     function primEnds(ptr) {
@@ -178,13 +182,13 @@
       if (curO < 0) return;
       if (label === 'loc_250A3') {
         // the shape's transform as used for its vertices (these locals are reused later in the call)
-        for (let i = 0; i < 9; i++) I[curO + 2 + i] = s16(pc.rw(r.ss, (r.bp - 1066 + i * 2) & 0xFFFF));
-        for (let i = 0; i < 3; i++) I[curO + 11 + i] = s16(pc.rw(r.ss, (r.bp - 20 + i * 2) & 0xFFFF));
+        for (let i = 0; i < 9; i++) I[curO + 2 + i] = s16(pc.rw(r.ss, (r.bp + F_MAT2 + i * 2) & 0xFFFF));
+        for (let i = 0; i < 3; i++) I[curO + 11 + i] = s16(pc.rw(r.ss, (r.bp + F_VEC + i * 2) & 0xFFFF));
         matSeen = true;
         return;
       }
       const i = primEnds(curShape).get(pc.rw(D, S.transshapeprimptr));
-      if (i !== undefined && i < 256 && pc.rw(r.ss, (r.bp - 4) & 0xFFFF)) I[curO + 18 + (i >> 5)] |= 1 << (i & 31);
+      if (i !== undefined && i < 256 && pc.rw(r.ss, (r.bp + F_DRAWN) & 0xFFFF)) I[curO + 18 + (i >> 5)] |= 1 << (i & 31);
     };
 
     const ts = P.transformed_shape_op;
@@ -196,7 +200,7 @@
         // camera rotation as the shapes see it (mat_temp); in the race also update_frame's cam_pos ([bp-88])
         camSeen = true;
         const base = 16 + buf * BUF;
-        if (!loose) { for (let i = 0; i < 3; i++) I[base + 10 + i] = s16(pc.rw(r.ss, (r.bp - 88 + i * 2) & 0xFFFF)); I[base + 13] = 1; }
+        if (!loose) { for (let i = 0; i < 3; i++) I[base + 10 + i] = s16(pc.rw(r.ss, (r.bp + F_CAM + i * 2) & 0xFFFF)); I[base + 13] = 1; }
         I[base + 15] = pc.rb(D, S.cameramode);   // (the camera this frame is drawn with: the page plays a little behind, and a key may have changed it since)
         for (let i = 0; i < 9; i++) Iw[buf * 9 + i] = s16(pc.rw(D, S.mat_temp + i * 2));
       }
@@ -225,14 +229,14 @@
       I[o] = pc.rw(D, (tsp + 6) & 0xFFFF);                       // shapeptr (SHAPE3D in dseg)
       I[o + 1] = pc.rb(D, (tsp + 19) & 0xFFFF);                  // paint job
       if (!matSeen) {   // returned before loc_250A3: take the locals as they are
-        for (let i = 0; i < 9; i++) I[o + 2 + i] = s16(pc.rw(r.ss, (bp - 1066 + i * 2) & 0xFFFF));  // var_mat2
-        for (let i = 0; i < 3; i++) I[o + 11 + i] = s16(pc.rw(r.ss, (bp - 20 + i * 2) & 0xFFFF));   // var_vec
+        for (let i = 0; i < 9; i++) I[o + 2 + i] = s16(pc.rw(r.ss, (bp + F_MAT2 + i * 2) & 0xFFFF));  // var_mat2
+        for (let i = 0; i < 3; i++) I[o + 11 + i] = s16(pc.rw(r.ss, (bp + F_VEC + i * 2) & 0xFFFF));   // var_vec
       }
       I[o + 14] = pc.rb(D, (tsp + 18) & 0xFFFF);                 // ts_flags
       I[o + 15] = pc.rb(D, S.select_rect_param);                  // vertices halved when set
       // view-direction masks for the per-primitive cull tables: var_45C (cull1) and var_A (cull2)
-      I[o + 16] = pc.rd(r.ss, (bp - 1116) & 0xFFFF) | 0;
-      I[o + 17] = pc.rd(r.ss, (bp - 10) & 0xFFFF) | 0;
+      I[o + 16] = pc.rd(r.ss, (bp + F_CULL1) & 0xFFFF) | 0;
+      I[o + 17] = pc.rd(r.ss, (bp + F_CULL2) & 0xFFFF) | 0;
       const cb = 16 + buf * BUF;
       for (let i = 0; i < 3; i++) { I[o + 26 + i] = s16(pc.rw(D, (tsp + i * 2) & 0xFFFF)) + (loose ? 0 : I[cb + 10 + i]); I[o + 29 + i] = s16(pc.rw(D, (tsp + 10 + i * 2) & 0xFFFF)); }
       n++;
@@ -347,7 +351,7 @@
       const sp = r.sp, str = pc.rw(r.ss, sp + 4), x = pc.rw(r.ss, sp + 6);
       if (str === S.resID_byte1 && x === 0x8C && !pc.rb(D, S.dashb_toggle) && !pc.rb(D, S.game_replay_mode)) {
         const st = S.state + 0x152;
-        opts.hud({ frame: pc.rw(D, S.state + 320), fps: pc.rw(D, S.framespersec) || 20, mph: Math.round(pc.rw(D, st + 0x2C) / 256), gear: pc.rb(D, st + 0xBE), cam: pc.rb(D, S.cameramode) });
+        opts.hud({ frame: pc.rw(D, S.state + 320), fps: (S.framespersec != null && pc.rw(D, S.framespersec)) || 20, mph: Math.round(pc.rw(D, st + VO.cs(0x2C)) / 256), gear: pc.rb(D, st + VO.cs(0xBE)), cam: pc.rb(D, S.cameramode) });   // (issue 10: a version without the frame-rate choice runs 20 a second)
         return;
       }
       return idt(r, m, PP, e);
@@ -407,5 +411,19 @@
 
   const BYTES = 4 * (16 + 2 * BUF + 18);
   const WMAX = 8192, WHDR = 4, WENT = 8, WBYTES = 4 * (WHDR + WMAX * WENT);
+  // (issue 10, other versions of the game: the page's own numbers into the game's records (the car's gear at 0xBE of
+  // its state, the opponent's car 0xD0 after the player's) are Stunts 1.1's. An older version lays the records out
+  // otherwise; its map says where (VER.off, made by tools/mapxfer.js: for each such record [1.1 offset from which,
+  // how much lower or higher]). StuntsOff(C).gs(o) and .cs(o) turn a 1.1 offset into the game state and into a car's
+  // state into this version's, .car is the length of a car's state; for 1.1 they change nothing)
+  root.StuntsOff = function (C) {
+    const off = (C && C.VER && C.VER.off) || {};
+    const f = T => { const l = off[T]; return !l || !l.length ? o => o : o => { let d = 0; for (const [a, x] of l) { if (a <= o) d = x; else break; } return o + d; }; };
+    // (.bp(name, o): a procedure's own variable at [bp+o] in 1.1, in this version's frame: VER.stk lists the ones
+    // read here that are elsewhere in this version, [1.1 offset, this version's])
+    const stk = (C && C.VER && C.VER.stk) || {};
+    const bp = (name, o) => { const e = (stk[name] || []).find(x => x[0] === o); return e ? e[1] : o; };
+    return { gs: f('GAMESTATE'), cs: f('CARSTATE'), gi: f('GAMEINFO'), bp, car: C && C.STRUCTS && C.STRUCTS.CARSTATE ? C.STRUCTS.CARSTATE.size : 0xD0 };
+  };
   root.StuntsHires = { install, KEY, MAX, ENT, HDR, BUF, BYTES, ORD, PTS, WMAX, WHDR, WENT, WBYTES };
 })(typeof window !== 'undefined' ? window : globalThis);

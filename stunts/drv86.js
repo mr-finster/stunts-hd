@@ -23,11 +23,31 @@
       if (at(0x4F6, [0x50, 0x51, 0xF7, 0xD8])) this.hooks[0x4F6] = 'delay';
       if (at(0xAEA, [0x50, 0x2E, 0x89, 0x3E, 0xD7, 0x0C])) this.hooks[0xAEA] = 'sample';
       if (at(0xBEB, [0x50, 0x57, 0x1E])) this.hooks[0xBEB] = 'unhook';
+      // (issue 10, other versions of the game: Stunts 1.0 and 4D Sports Driving of December 1990 have an older
+      // AD15.DRV, the same routines at other places. Where 1.1's are not at 1.1's offsets they are looked for by what
+      // they are: the sample player by its first instructions (push ax; mov cs:[..], di; mov cs:[..], es), the routine
+      // that puts the timer back after it (push ax, push di, push ds, mov ax, cs:[..]), the volume table by the
+      // player's "mov al, cs:[si+table]; inc dx; out dx, al", the chip's port by a "mov dx, cs:[word]" whose word is
+      // 388h. The older driver has no delay routine to replace: it waits inside its register write, on timer 2,
+      // which out() and inp() below count down for it)
+      this.baseOff = 0x972; this.tabOff = 0xCF3; this.byContent = false;
+      if (!this.hooks[0xAEA]) {
+        const find = (bytes, from) => { for (let o = from; o < 0x1000; o++) if (at(o, bytes)) return o; return -1; };
+        const rw = o => m[((cs << 4) + o) & 0xFFFFF] | m[((cs << 4) + o + 1) & 0xFFFFF] << 8;
+        const sm = find([0x50, 0x2E, 0x89, 0x3E], 0), un = sm >= 0 && at(sm + 6, [0x2E, 0x8C, 0x06]) ? find([0x50, 0x57, 0x1E, 0x2E, 0xA1], sm) : -1;
+        let tab = -1, base = -1;
+        if (un >= 0) {
+          for (let o = sm; o < 0x1000 && tab < 0; o++) if (at(o, [0x2E, 0x8A, 0x84]) && at(o + 5, [0x42, 0xEE])) tab = rw(o + 3);
+          for (let o = 0; o < 0x1000 && base < 0; o++) if (at(o, [0x2E, 0x8B, 0x16]) && rw(rw(o + 3)) === 0x388) base = rw(o + 3);
+        }
+        if (tab >= 0 && base >= 0) { this.hooks[sm] = 'sample'; this.hooks[un] = 'unhook'; this.baseOff = base; this.tabOff = tab; this.byContent = true; }
+      }
+      this.pit = 0xFFFF; this.pitLatch = 0xFFFF; this.pitHi = false;
       this.hookSeg = cs;
       // (MT15.DRV, the Roland MT-32's, chosen with /smt: told by its MPU-401 command port, mov dx, 331h; run as it is, its
       // MIDI bytes handed to onMidi. Nothing plays them yet: the page starts the game with /sad. Issue 13)
       this.mt = false; for (let o = 0; o < 0x700 && !this.mt; o++) this.mt = at(o, [0xBA, 0x31, 0x03]);
-      this.known = !!(this.hooks[0x4F6] && this.hooks[0xAEA]) || this.mt;   // AD15.DRV or MT15.DRV; other drivers are not run
+      this.known = !!(this.hooks[0x4F6] && this.hooks[0xAEA]) || this.mt || this.byContent;   // AD15.DRV (1.1's, or an older one) or MT15.DRV; other drivers are not run
     }
 
     // run the far procedure at cs:ip; returns when it executes the retf back to the caller's frame
@@ -237,6 +257,10 @@
     // are the MIDI stream)
     out(port, v, cs) {
       if (this.mt) { if (port === 0x331) this.mpu.push(0xFE); else if (port === 0x330) this.onMidi(v); return; }
+      // (timer 2, for the older AD15.DRV's wait: a value written starts it from the top, a latch command (80h at 43h)
+      // takes its count and a little time passes)
+      if (port === 0x42) { this.pit = 0xFFFF; return; }
+      if (port === 0x43 && (v & 0xF0) === 0x80) { this.pitLatch = this.pit; this.pitHi = false; this.pit = (this.pit - 0x100) & 0xFFFF; return; }
       const base = this.base(cs);
       if (port === base) { this.index = v; return; }
       if (port === base + 1) {
@@ -246,14 +270,15 @@
       // PIT and PIC writes belong to the replaced sample player: not passed on
     }
     inp(port, cs) { if (this.mt) return port === 0x331 ? (this.mpu.length ? 0x3F : 0xBF) : port === 0x330 && this.mpu.length ? this.mpu.shift() : 0xFF;
+      if (port === 0x42) { const v = this.pitHi ? this.pitLatch >> 8 : this.pitLatch & 0xFF; this.pitHi = !this.pitHi; return v; }
       return port === this.base(cs) ? this.status : 0xFF; }
-    base(cs) { return this.pc.rw(cs, 0x972) || 0x388; }
+    base(cs) { return this.pc.rw(cs, this.baseOff) || 0x388; }
 
     // the sample player's arguments: es:di samples, dx:ax count, cx rate (Hz), bx plays (0: loop)
     sample(r, cs) {
       const n = r.ax, rate = r.cx, plays = r.bx, start = ((r.es << 4) + r.di) & 0xFFFFF;
       const tab = new Uint8Array(256);
-      for (let i = 0; i < 256; i++) tab[i] = this.pc.mem[((cs << 4) + 0xCF3 + i) & 0xFFFFF];
+      for (let i = 0; i < 256; i++) tab[i] = this.pc.mem[((cs << 4) + this.tabOff + i) & 0xFFFFF];
       this.onSample({ data: this.pc.mem.slice(start, start + n), rate, plays, tab });
     }
   }

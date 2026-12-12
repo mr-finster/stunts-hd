@@ -107,12 +107,12 @@ function run(rpl, junk) {
     ww(SYM.run_game_random, call('get_kevinrandom') << 3);
     wb(SYM.replaybar_toggle, 1); wb(SYM.is_in_replay, 0); wb(SYM.idle_expired, 0); wb(SYM.cameramode, 0);
     wb(SYM.game_replay_mode, 2); wb(SYM.is_in_replay, 1);
-    if (RENDER) { wb(SYM.replaybar_toggle, 0); wb(SYM.detail_level, 0); ww(SYM.slow_video_mgmt, 1); ww(SYM.slow_video_mgmt_copy, 1); }
+    if (RENDER) { wb(SYM.replaybar_toggle, 0); wb(SYM.detail_level, 0); if (SYM.slow_video_mgmt != null) { ww(SYM.slow_video_mgmt, 1); ww(SYM.slow_video_mgmt_copy, 1); } }
     if (call('setup_player_cars') !== 0) throw new HostExit('setup_player_cars: out of memory');
     wb(SYM.kbormouse, 0); wb(SYM.byte_449E6, 0); wb(SYM.byte_449DA, 1);
     call('set_frame_callback');
     wb(SYM.game_replay_mode_copy, 0xFF); wb(SYM.byte_44346, 0); wb(SYM.byte_4432A, 0); wb(SYM.byte_46467, 0); wb(SYM.dashb_toggle, 0);
-    wb(SYM.cameramode, RENDER ? (+process.env.CAM || 1) - 1 : 0); wb(SYM.game_replay_mode, 2); ww(SYM.word_44DCA, 500); ww(SYM.framespersec, 20);
+    wb(SYM.cameramode, RENDER ? (+process.env.CAM || 1) - 1 : 0); wb(SYM.game_replay_mode, 2); ww(SYM.word_44DCA, 500); if (SYM.framespersec != null) ww(SYM.framespersec, 20);   // (issue 10: December 1990 has no frame-rate choice, and no such variable)
     const rw0 = SYM.rect_windshield;
     if (RENDER) { wb(SYM.followOpponentFlag, 0); ww(rw0, 0); ww(rw0 + 2, 320); ww(rw0 + 4, 0); ww(rw0 + 6, 200); call('set_projection', 35, 200 / 6 | 0, 320, 200); }
     call('restore_gamestate', 0);

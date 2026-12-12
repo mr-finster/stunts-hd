@@ -40,11 +40,13 @@
   const PS = S.state + 0x152;                     // state.playerstate (struct CARSTATE, 208 bytes)
   const GAME_FRAME = S.state + 320;               // state.game_frame
   // CARSTATE offsets (restunts gamestate.h)
-  const C_STEER = 0x20, C_SPEED = 0x2C, C_SLIDEYAW = 0x3E, C_DEMAND = 0x44, C_GRIPSUM = 0x46;
-  const C_SUSP = 0x54, C_SURFALL = 0xC1, C_SURF = 0xC2, C_SLIDING = 0xC7, C_CRASH = 0xC9, C_SOUND = 0xCF;
+  // (issue 10: 1.1's numbers; StuntsOff, hires-capture.js, says where another version has the same fields)
+  const VO = StuntsOff(StuntsCode), cs = VO.cs;
+  const C_STEER = cs(0x20), C_SPEED = cs(0x2C), C_SLIDEYAW = cs(0x3E), C_DEMAND = cs(0x44), C_GRIPSUM = cs(0x46);
+  const C_SUSP = cs(0x54), C_SURFALL = cs(0xC1), C_SURF = cs(0xC2), C_SLIDING = cs(0xC7), C_CRASH = cs(0xC9), C_SOUND = cs(0xCF);
   const SND_SKID = 2 | 4, SND_WALL = 16, SND_LANDING = 32;
   const SURF_DIRT = 2, SURF_ICE = 3, SURF_GRASS = 4;
-  const OBJ_FROM = 0x2FE, OBJ_TO = 0x3F4;           // GAMESTATE: the knocked-down objects' lists and their count
+  const OBJ_FROM = VO.gs(0x2FE), OBJ_TO = VO.gs(0x3F4);           // GAMESTATE: the knocked-down objects' lists and their count
   const STEER_MAX = 240;                          // the game's steering angle limit
 
   const r8 = o => mem[D + (o & 0xFFFF)], r16 = o => r8(o) | (r8(o + 1) << 8), s16 = v => (v << 16) >> 16, s8 = v => (v << 24) >> 24;
@@ -211,7 +213,7 @@
     else { mem[a] = v & 0xFF; mem[a + 1] = (v >> 8) & 0xFF; }
   }
   function steerDirect(tgt) {
-    const fps = r16(S.framespersec) || 20;
+    const fps = (S.framespersec != null && r16(S.framespersec)) || 20;
     const rate = RATE20[(r16(PS + C_SPEED) >> 12) & 15] * (fps === 10 ? 2 : 1);
     const t = Math.round(clamp(tgt, -STEER_MAX, STEER_MAX));
     if (Math.abs(t) <= rate) { keys.set('ArrowRight', false); keys.set('ArrowLeft', false); writeSteer(0); return; }

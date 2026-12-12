@@ -15,6 +15,7 @@
 'use strict';
 (function () {
   const D = StuntsCode.DSEG << 4, S = StuntsCode.SYM, PS = S.state + 0x152;   // state.playerstate
+  const cs = StuntsOff(StuntsCode).cs;   // (issue 10: where another version has a field of the car's state; hires-capture.js)
   const r8 = o => mem[D + (o & 0xFFFF)], r16 = o => r8(o) | (r8(o + 1) << 8);
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const store = (key, v) => { try { localStorage.setItem(key, v); return true; } catch (_) { return false; } };
@@ -317,7 +318,7 @@
       // when let go, so the key is held until the car's steering angle (playerstate.car_steeringAngle) reaches
       // the stick's share of full lock, then let go, as a player feathers it
       const steer = dp.l ? -1 : dp.r ? 1 : Math.abs(x) < 0.15 ? 0 : x;
-      const ang = (r16(PS + 0x20) << 16) >> 16, tgt = steer * STEER_FULL;
+      const ang = (r16(PS + cs(0x20)) << 16) >> 16, tgt = steer * STEER_FULL;
       const full = Math.abs(steer) >= 0.92;
       const own = !!r8(S.byte_3FE00);   // (the game reading the joystick itself: steering and pedals are its, not keys as well)
       pad.set('ArrowRight', !own && steer > 0 && (full || ang < tgt - 6));
@@ -464,7 +465,7 @@
       // (Q held: winding back runs as the Replay Menu does, the replay mode on for a moment; they stay, Q stays held)
       const race = view && view.raceView && (rwHeld || (r8(S.game_replay_mode) === 0 && (racing() || (shown && age < 2000))));
       const on = used && !!race && !document.getElementById('setup');
-      root.classList.toggle('auto', !!r8(PS + 0xcc));   // (gears up and down only with the manual gearbox)
+      root.classList.toggle('auto', !!r8(PS + cs(0xcc)));   // (gears up and down only with the manual gearbox)
       root.classList.toggle('noopp', !r8(S.gameconfig + 6));   // (the opponent's view only when racing one: game_opponenttype)
       if (shown) paint();   // (a state an icon shows changed: the camera, the look; paint() does nothing otherwise)
       if (on === shown) return;
@@ -596,7 +597,7 @@
     const show = view && view.raceView && performance.now() - (view.lastFrame || 0) < 400 && !r8(S.dashb_toggle) && r8(S.game_replay_mode) === 0;   // (driving: not over a replay's panel)
     if (!show) { if (hud.style.display !== 'none') hud.style.display = 'none'; return; }
     const rc = screenCanvas.getBoundingClientRect(), h = rc.height;
-    const mph = Math.round(r16(PS + 0x2c) / 256), gear = r8(PS + 0xbe), auto = r8(PS + 0xcc);
+    const mph = Math.round(r16(PS + cs(0x2c)) / 256), gear = r8(PS + cs(0xbe)), auto = r8(PS + cs(0xcc));
     hud.style.display = 'block';
     hud.style.right = (innerWidth - rc.right + h * 0.03) + 'px'; hud.style.bottom = (innerHeight - rc.bottom + h * 0.03) + 'px';
     hud.style.fontSize = Math.round(h * 0.055) + 'px';

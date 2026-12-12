@@ -211,7 +211,7 @@ onmessage = async e => {
   let rewinding = false;
   function rewind(r, m, P, seconds) {
     const GS = StuntsCode.STRUCTS.GAMESTATE.fields, GI = StuntsCode.STRUCTS.GAMEINFO.fields, fr = SY.state + GS.game_frame;
-    const now = pc.rw(D, fr), fps = pc.rw(D, SY.framespersec) || 20, to = Math.max(0, now - seconds * fps);
+    const now = pc.rw(D, fr), fps = (SY.framespersec != null && pc.rw(D, SY.framespersec)) || 20, to = Math.max(0, now - seconds * fps);
     rewinding = true; const irq = pc.inIrq; pc.inIrq = true;   // (the timer held off while it winds back: in the replay its tick would end the race)
     try {
       pc.wb(D, SY.game_replay_mode, 2);   // (the recorded keys, as a replay plays)

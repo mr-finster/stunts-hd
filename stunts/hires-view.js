@@ -21,6 +21,8 @@
   class HiresView {
     constructor(canvas, mem, pal, scene, D, S, opts = {}) {
       this.mem = mem; this.pal = pal; this.I = new Int32Array(scene); this.D = D; this.S = S;
+      // (issue 10: where another version has the fields of the game's records: hires-capture.js, StuntsOff)
+      this.O = typeof StuntsOff === 'function' && typeof StuntsCode !== 'undefined' ? StuntsOff(StuntsCode) : { gs: o => o, cs: o => o, car: 0xD0 };
       this.modern = !!opts.world;
       this.r = new T.WebGLRenderer({ canvas, antialias: FX.aa, alpha: true, logarithmicDepthBuffer: this.modern && !ZSLICE });
       if (this.modern) { if (ZSLICE) this.zWrap(this.r); this.initModern(opts); return; }
@@ -889,7 +891,7 @@ void main() {
       if (!m[D + cfg + 6]) return;
       const hi = this.rw(this.S.trkObjectList + 3 * 14 + 4), lo = this.rw(this.S.trkObjectList + 3 * 14 + 6);
       if (!hi) return;
-      const st = this.S.state + 0x222, rl = o => { const a = D + ((st + o) & 0xFFFF); return m[a] | (m[a + 1] << 8) | (m[a + 2] << 16) | (m[a + 3] << 24); };
+      const st = this.S.state + this.O.gs(0x222), rl = o => { const a = D + ((st + o) & 0xFFFF); return m[a] | (m[a + 1] << 8) | (m[a + 2] << 16) | (m[a + 3] << 24); };
       const x = rl(0) / 64, y = rl(4) / 64, z = -rl(8) / 64;
       for (const o of f.objs) if ((o.ptr === hi || o.ptr === lo) && Math.hypot(o.Wm[3] - x, o.Wm[11] - z) < 300) return;
       const yaw = this.s16(this.rw(st + 24)) * 2 * Math.PI / 1024, c = Math.cos(yaw), s = Math.sin(yaw);
@@ -919,7 +921,7 @@ void main() {
       if (!f.cam) return;
       const m = this.mem, D = this.D << 4;
       const rl = a => { a = D + (a & 0xFFFF); return m[a] | (m[a + 1] << 8) | (m[a + 2] << 16) | (m[a + 3] << 24); };
-      for (const [idx, st] of [[2, this.S.state + 338], [3, this.S.state + 546]]) {
+      for (const [idx, st] of [[2, this.S.state + 338], [3, this.S.state + this.O.gs(546)]]) {
         const ptrs = [4, 6].map(k => this.rw(this.S.trkObjectList + idx * 14 + k));
         const x = rl(st) / 64, y = rl(st + 4) / 64, z = -rl(st + 8) / 64;
         let best = null, bd = 6 * 6;   // (only when it is clearly this frame's car)
@@ -1081,7 +1083,7 @@ void main() {
         // (1000 / framespersec, corrected slowly by how fast frames really come): a frame drawn again without
         // the game moving on (before the start: ~200 a second) replaces the last, a frame missed counts double.
         // How late frames arrive against these timestamps is tracked near its upper envelope (see the clock).
-        const gf = this.rw(this.S.state + GAME_FRAME), Pn = 1000 / (this.rw(this.S.framespersec) || 20);
+        const gf = this.rw(this.S.state + GAME_FRAME), Pn = 1000 / ((this.S.framespersec != null && this.rw(this.S.framespersec)) || 20);
         const steps = last && last.gf != null ? (gf - last.gf) & 0xFFFF : -1;
         f.gf = gf;
         if (f.cam) f.st = [this.carFromState(2), this.carFromState(3)], f.me = f.st[0];   // (read with the frame's clock: the cars' places when not drawn, for the ghost and the tyre marks)
@@ -1228,7 +1230,7 @@ void main() {
         const dts = Math.min(0.1, Math.max(0, (now - (this.steerT || now)) / 1000)); this.steerT = now;
         for (const ci of [2, 3]) {
           for (const f of [4, 6]) this.carIdx.set(this.rw(this.S.trkObjectList + ci * 14 + f), ci);
-          const raw = this.s16(this.rw(this.S.state + 0x152 + (ci - 2) * 0xD0 + 0x20)); this.steerRaw[ci] = raw;
+          const raw = this.s16(this.rw(this.S.state + 0x152 + (ci - 2) * this.O.car + this.O.cs(0x20))); this.steerRaw[ci] = raw;
           const target = (raw >> 1) * 2 * Math.PI / 1024;
           if (!race || this.raceReset) this.steerS[ci] = target;   // (outside races, and at a new start: no easing carried over from the last one)
           else this.steerS[ci] += (target - this.steerS[ci]) * (1 - Math.exp(-dts / 0.06));
@@ -1751,7 +1753,7 @@ void main() {
       const gcf = this.S.gameconfig;
       for (const ci of [2, 3]) {
         if (ci === 3 && !this.mem[D + gcf + 6]) continue;   // (no opponent)
-        const st = this.S.state + 0x152 + (ci - 2) * 0xD0;
+        const st = this.S.state + 0x152 + (ci - 2) * this.O.car;
         const o = cars.find(c => this.carIdx && this.carIdx.get(c.ptr) === ci);
         const c = this.cur.st && this.cur.st[ci - 2], q = this.prev && this.prev.st && this.prev.st[ci - 2];
         const M = o ? ease(o) : c && q ? c.map((v, k) => q[k] + (v - q[k]) * this.easeA) : c;   // (not drawn: eased between frames as a drawn car is)
@@ -1766,7 +1768,7 @@ void main() {
         // (which of the game's four wheels each drawn one is: the nearest of the game's own wheel places, car_whlWorldCrds1
         // at +0x74, whose order car_surfaceWhl at +0xC2 follows; guessed from the shape's sides, one wheel on the grass
         // marked the one on the road)
-        const gw = [0, 1, 2, 3].map(k => { const a = st + 0x74 + k * 6, s16 = v => (v << 16) >> 16; return [s16(this.rw(a)), s16(this.rw(a + 4))]; });
+        const gw = [0, 1, 2, 3].map(k => { const a = st + this.O.cs(0x74) + k * 6, s16 = v => (v << 16) >> 16; return [s16(this.rw(a)), s16(this.rw(a + 4))]; });
         const known = gw.some(v => v[0] || v[1]);
         for (const p of sh.prims) {
           if (!p.wheelCtr) continue;
@@ -1775,7 +1777,7 @@ void main() {
           const w = new T.Vector3(M[0] * x + M[1] * y + M[2] * z + M[3], M[4] * x + M[5] * y + M[6] * z + M[7], M[8] * x + M[9] * y + M[10] * z + M[11]);
           let idx = (p.front ? 0 : 2) + (c[0] < 0 ? 0 : 1);
           if (known) { let bd = 1e18; gw.forEach((v, k) => { const d = (v[0] - w.x) ** 2 + (-v[1] - w.z) ** 2; if (d < bd) { bd = d; idx = k; } }); }
-          const surf = this.mem[D + ((st + 0xC2 + idx) & 0xFFFF)], key = ci + ':' + idx;
+          const surf = this.mem[D + ((st + this.O.cs(0xC2) + idx) & 0xFFFF)], key = ci + ':' + idx;
           const side = new T.Vector3(M[0], M[4], M[8]).normalize().multiplyScalar(Math.min(p.wheelHalf || 4, 8));
           if (ci === 2 && root.stuntsWheel && root.stuntsWheel.active) { kerb[idx] = this.matUnder(w); kerbFront[idx] = p.front ? 1 : 0; kerbSurf[idx] = surf; }   // (every wheel, whatever the game says it is on: a corner's kerb lies past the road's edge, and the physics there sees grass)
           const prev = X.last.get(key);
@@ -2169,7 +2171,7 @@ void main() {
       const meW = me ? me.Wm : cur.me, who = me || { ptr: this.rw(S.trkObjectList + 2 * 14 + 4), paint: this.mem[D + S.gameconfig + 4] };
       HEAD.p.value.w = 0;
       if (TOD === 'night' && me) { const M = me.Wm; HEAD.p.value.set(M[3], M[7] + 60, M[11], 1); HEAD.d.value.set(-M[2], -M[6] - 0.05, -M[10]).normalize(); }
-      const gf = cur.gf, flag = this.mem[D + ((S.state + 0x152 + 0xC9) & 0xFFFF)];
+      const gf = cur.gf, flag = this.mem[D + ((S.state + 0x152 + this.O.cs(0xC9)) & 0xFFFF)];
       // this run: started again (the clock went back), recorded tick by tick, kept if it finished fastest
       // (a restart (the clock back near 0): a new run; driving on from an earlier moment in the replay screen: the run
       // cut back to there and recorded on from it)
@@ -2215,7 +2217,7 @@ void main() {
     // roll), for when the car isn't drawn: yours from the in-car camera, the opponent's far off. (Matched against the drawn
     // car: within a hundredth on the rotation; the shape's origin 6.44 units under the car's place.) ci: 2 yours, 3 theirs.
     carFromState(ci) {
-      const D = this.D << 4, st = this.S.state + 0x152 + (ci - 2) * 0xD0, m = this.mem, b = o => m[D + ((st + o) & 0xFFFF)];
+      const D = this.D << 4, st = this.S.state + 0x152 + (ci - 2) * this.O.car, m = this.mem, b = o => m[D + ((st + o) & 0xFFFF)];
       const l32 = o => b(o) | b(o + 1) << 8 | b(o + 2) << 16 | b(o + 3) << 24, s16 = o => ((b(o) | b(o + 1) << 8) << 16) >> 16, K = Math.PI / 512;
       // (read while the game runs on: read again till two readings agree, never a value half written)
       const read = () => [l32(0), l32(4), l32(8), s16(0x18), s16(0x1A), s16(0x1C)];
@@ -2297,7 +2299,7 @@ void main() {
       X.splash = X.splash || {};
       if (race) for (const ci of [2, 3]) {
         // (car_crashBmpFlag: 1 a crash, the original's cracked windscreen; 2 sinking in water; 3 the race over: only 1 explodes)
-        const st = this.S.state + 0x152 + (ci - 2) * 0xD0, flag = this.mem[D + ((st + 0xC9) & 0xFFFF)], crashed = flag === 1;
+        const st = this.S.state + 0x152 + (ci - 2) * this.O.car, flag = this.mem[D + ((st + this.O.cs(0xC9)) & 0xFFFF)], crashed = flag === 1;
         const rl = o => { const a = D + ((st + o) & 0xFFFF); return this.mem[a] | (this.mem[a + 1] << 8) | (this.mem[a + 2] << 16) | (this.mem[a + 3] << 24); };
         if (flag === 2) {   // into the water: a splash, once (white and water-blue triangles thrown up, falling back)
           if (!X.splash[ci]) {

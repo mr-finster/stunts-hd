@@ -14,7 +14,11 @@
   const COD_11 = 48899;   // (Stunts 1.1's MCGA.COD, dated 13 March 1991)
   // the other releases, told apart by the size of their MCGA.COD (the Stunts wiki's downloads): named, when they're picked
   const OTHER = { 42978: 'Stunts 1.0 (October 1990)', 70850: '4D Sports Driving (December 1990)', 48719: '4D Sports Driving (February 1991)' };
-  const missing = files => NEED.filter(n => !files[n]).concat(files['GAME.EXE'] || PROGRAM.every(n => files[n]) ? [] : PROGRAM.filter(n => !files[n]));
+  // (issue 10: Stunts 1.0's own file set. It has no alpine scenery, and its opponents' files are OPP1.RES to OPP6.RES,
+  // not packed .PRE files; everything else it reads is on the list above. December 1990 and February 1991 have 1.1's set)
+  const NEED_10 = NEED.filter(n => n !== 'ALPINE.PVS' && !/^OPP\d\.PRE$/.test(n)).concat([1, 2, 3, 4, 5, 6].map(i => `OPP${i}.RES`));
+  const needOf = files => files['MCGA.COD'] && files['MCGA.COD'].length === 42978 ? NEED_10 : NEED;
+  const missing = files => needOf(files).filter(n => !files[n]).concat(files['GAME.EXE'] || PROGRAM.every(n => files[n]) ? [] : PROGRAM.filter(n => !files[n]));
   const KEEP = /\.(RES|P3S|3SH|PVS|VSH|XVS|PES|ESH|PRE|FNT|TRK|RPL|DRV|VCE|SFX|KMS|PLB|TD|HIG)$|^GAME\.EXE$|^EGA\.CMN$|^MCGA\.(HDR|DIF|COD)$/;   // (what the game reads, and its program; the rest is left out. 3SH, VSH, XVS, ESH: the unpacked forms the game also takes, as added cars often come: without them it asked for the disk again and again)
 
   // ---- stored files (IndexedDB: survives reloads, stays on this computer) ----

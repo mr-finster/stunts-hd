@@ -47,7 +47,12 @@
     // (issue 10, other versions of the game: a map carried over to another version by tools/mapxfer.js has "ver",
     // what the host does by number in 1.1: patch, bytes of the program to change before it is read (the
     // copy-protection question off, which exefile.js does for 1.1 at its own place), and bss, the part of the data
-    // segment the C start-up clears. The 1.1 map has no "ver" and its translation is as it was, byte for byte.)
+    // segment the C start-up clears. The 1.1 map has no "ver" and its translation is as it was, byte for byte.
+    // An older version's "ver" also says what it lacks and where it differs, for the page (StuntsCode.VER): absent, the
+    // procedures of 1.1 it does not have (stubs here, that nothing in it reaches); nosym, the variables it does not
+    // have (left out of SYM); off, the records laid out otherwise ([1.1 offset from which, how much lower or higher],
+    // read through StuntsOff in hires-capture.js); stk, the variables in a procedure's frame the page reads that are
+    // elsewhere in its frame.)
     const VER = MAP.ver || null;
     let IMG = prog.img;
     if (VER && VER.patch) { IMG = IMG.slice(); for (const [a, v] of VER.patch) IMG[a] = v; }

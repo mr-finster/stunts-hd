@@ -76,7 +76,9 @@
   // MCGA (VGA) build written over it, then the MCGA code
   function combine(hdr, cmn, dif, cod) {
     const exe = new Uint8Array(imageSize(hdr)), hs = u16(hdr, 8) * 16;
-    exe.set(hdr.subarray(0, 30)); exe.set(cmn.subarray(0, exe.length - hs), hs);
+    // (the whole header, not its first 30 bytes: Stunts 1.0's program is not packed a second time, and its
+    // relocations are in the header (issue 10); the later versions' headers have none, theirs come with the unpacker)
+    exe.set(hdr.subarray(0, Math.min(hdr.length, hs))); exe.set(cmn.subarray(0, exe.length - hs), hs);
     const body = exe.subarray(hs);
     // each record: a word (bit 15: four bytes, else two; the rest: how far on from the last), then the bytes
     let pos = -1, i = 0;

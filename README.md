@@ -140,7 +140,7 @@ with WebGL at display resolution, interpolated between the game's own frames.
 | --- | --- |
 | `stunts/translate.js`, `x86dec.js`, `exefile.js` | decode GAME.EXE and translate it to JavaScript, with `map.json` |
 | `stunts/tools/mkmap.py` | builds `map.json` (names and places only) from the Restunts disassembly |
-| `stunts/tools/mapxfer.js`, `vermaps.js` | carry `map.json` over to another version of the game (your own copy, unzipped in `vendor/versions/<name>/`): `map-<name>.json` and `maps.json`, the list the page picks from. In progress: 4D Sports Driving (February 1991) |
+| `stunts/tools/mapxfer.js`, `vermaps.js` | carry `map.json` over to another version of the game (your own copy, unzipped in `vendor/versions/<name>/`): `map-<name>.json` and `maps.json`, the list the page picks from. 4D Sports Driving of February 1991 and of December 1990 come out whole; Stunts 1.0 does not yet, and is left out |
 | `stunts/tools/asm2js.py` | the same translation, offline, for development |
 | `stunts/cpu.js`, `dos.js`, `drv86.js`, `worker.js` | the emulated PC; the game runs in a worker |
 | `stunts/opl-worklet.js` | OPL2 FM synthesis in an AudioWorklet |
