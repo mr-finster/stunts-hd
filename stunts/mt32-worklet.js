@@ -29,7 +29,7 @@ class StuntsMt32 extends AudioWorkletProcessor {
     this.buf = x.mt_alloc(128 * 8); this.sx = x.mt_alloc(2048); this.x = x;
   }
   // one byte of the driver's stream: a SysEx message whole, a channel message when its data is in (running status);
-  // real-time bytes, the driver's stray FFh among them, are dropped
+  // real-time bytes are dropped, and after the driver's stray FFh the data up to the next status byte
   byte(b) {
     const x = this.x;
     if (this.syx) {
@@ -38,7 +38,11 @@ class StuntsMt32 extends AudioWorkletProcessor {
       return;
     }
     if (b === 0xF0) { this.syx = [b]; return; }
-    if (b >= 0xF1) return;
+    // (FFh: the driver's own, sent where a channel's status byte would stand when it has no channel to name. Whatever
+    // data follows it belongs to no message: taken with the last status still running, the title began with a stuck
+    // note at the top of the keyboard, a thin whistle for seven seconds. The other real-time bytes pass unnoticed)
+    if (b === 0xFF || (b >= 0xF1 && b < 0xF8)) { this.run = 0; this.d = []; return; }
+    if (b >= 0xF8) return;
     if (b & 0x80) { this.run = b; this.d = []; return; }
     const k = LEN[this.run >> 4]; if (!k) return;
     this.d.push(b);
