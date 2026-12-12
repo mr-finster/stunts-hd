@@ -740,16 +740,26 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   // (and only while the 3D view shows through in this very frame, or in OG mode: leaving car select or a race for the
   // high scores, the last 3D picture is kept a few frames more, and the settings line lingered over the next screen)
   { const now3d = live && (keyed || og); drawHud(t, now3d && view.raceView && !NOHUD, now3d); }
-  // (3D side by side, V: the race display once in each half, squeezed as the picture is, on a canvas of its own laid over
-  // the display's, which is hidden meanwhile; a 3D screen stretches each half back to full width)
-  { const hc = document.getElementById('hud'); let h2 = document.getElementById('hud2');
-    const sbs = window.stuntsStereo === 2 && !OG_MODE && live && view.raceView && !hc.hidden;
+  // (3D side by side, V: what lies over the 3D view (the dashboard and the game's own picture, the side fills, the race
+  // display) once in each half, squeezed as the 3D picture is, on a canvas of its own laid over them; they are hidden
+  // meanwhile. A 3D screen stretches each half back to full width)
+  { const over = ['sides', 'screen', 'hud'].map(id => document.getElementById(id)); let h2 = document.getElementById('hud2');
+    const sbs = window.stuntsStereo === 2 && !OG_MODE && live && view.raceView;
     if (sbs) {
-      if (!h2) { h2 = document.createElement('canvas'); h2.id = 'hud2'; h2.style.cssText = hc.style.cssText; hc.after(h2); }
-      if (h2.width !== hc.width || h2.height !== hc.height) { h2.width = hc.width; h2.height = hc.height; }
-      h2.style.width = hc.style.width; h2.style.height = hc.style.height; h2.hidden = false; hc.style.visibility = 'hidden';
-      const c2 = h2.getContext('2d'), w = hc.width >> 1; c2.clearRect(0, 0, h2.width, h2.height); c2.drawImage(hc, 0, 0, w, hc.height); c2.drawImage(hc, w, 0, w, hc.height);
-    } else { if (h2) h2.hidden = true; if (hc.style.visibility) hc.style.visibility = ''; } }
+      const g = glCanvas.getBoundingClientRect(), dpr = devicePixelRatio || 1, W = Math.round(g.width * dpr), H = Math.round(g.height * dpr);
+      if (!h2) { h2 = document.createElement('canvas'); h2.id = 'hud2'; h2.style.cssText = 'pointer-events: none; z-index: 3'; document.getElementById('hud').after(h2); }
+      if (h2.width !== W || h2.height !== H) { h2.width = W; h2.height = H; }
+      h2.style.width = g.width + 'px'; h2.style.height = g.height + 'px'; h2.hidden = false;
+      const c2 = h2.getContext('2d'); c2.clearRect(0, 0, W, H);
+      for (const el of over) {
+        if (el.hidden || !el.width || !el.height || getComputedStyle(el).display === 'none') continue;
+        el.style.visibility = 'visible';   // (measured as it lies)
+        const r = el.getBoundingClientRect(), x = (r.left - g.left) * dpr, y = (r.top - g.top) * dpr, w = r.width * dpr, h = r.height * dpr;
+        c2.imageSmoothingEnabled = getComputedStyle(el).imageRendering !== 'pixelated';
+        for (const half of [0, W / 2]) c2.drawImage(el, half + x / 2, y, w / 2, h);
+        el.style.visibility = 'hidden';
+      }
+    } else { if (h2 && !h2.hidden) { h2.hidden = true; for (const el of over) el.style.visibility = ''; } } }
   if (frame.shot) { frame.shot = false; screenshot(); }
   requestAnimationFrame(frame);
 }
@@ -760,7 +770,7 @@ function screenshot() {
   const out = document.createElement('canvas'); out.width = W; out.height = H;
   const c = out.getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
   // (in the order they show: the 3D view's over the picture in OG mode, where it holds only the ghost)
-  const layers = [...document.querySelectorAll('canvas#bg, canvas#gl, canvas#sides, canvas#screen, canvas#hud')].sort((a, b) => (+getComputedStyle(a).zIndex || 0) - (+getComputedStyle(b).zIndex || 0));
+  const layers = [...document.querySelectorAll('canvas#bg, canvas#gl, canvas#sides, canvas#screen, canvas#hud, canvas#hud2')].sort((a, b) => (+getComputedStyle(a).zIndex || 0) - (+getComputedStyle(b).zIndex || 0));
   for (const el of layers) {
     const st = getComputedStyle(el);
     if (el.hidden || st.display === 'none' || st.visibility === 'hidden' || +st.opacity === 0 || !el.width || !el.height) continue;
