@@ -60,6 +60,8 @@ onmessage = async e => {
   if (audio) {
     const RING = 8192, I = new Int32Array(audio, 0, 2), R = new Uint8Array(audio, 8, 256), F = new Float64Array(audio, 512, RING * 2), T0 = performance.timeOrigin;
     pc.onOpl = (a, v, t) => { R[a] = v; const w = I[0], j = (w % RING) * 2; F[j] = T0 + t; F[j + 1] = (a << 8) | v; Atomics.store(I, 0, w + 1); };
+    // (the MT-32 driver's MIDI bytes, with /smt: the same ring, told apart by 10000h; mt32-worklet.js, issue 13)
+    pc.onMidi = (b, t) => { const w = I[0], j = (w % RING) * 2; F[j] = T0 + t; F[j + 1] = 0x10000 | b; Atomics.store(I, 0, w + 1); };
   }
   // the chase camera (C) starts straight behind the car, a little lower than the original's default
   pc.ww(StuntsCode.DSEG, StuntsCode.SYM.custom_camera_azimuth_angle, 512);

@@ -10,7 +10,7 @@
 # it in their browser (boot.js) with map.json, the names and places tools/mkmap.py takes from the Restunts disassembly.
 import json, os, shutil, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); SRC = os.path.dirname(HERE); ROOT = os.path.dirname(SRC); OUT = os.path.join(ROOT, 'dist')
-PAGE = ['index.html', 'main.js', 'boot.js', 'x86dec.js', 'exefile.js', 'translate.js', 'map.json', 'setup.js', 'qol.js', 'fx.js', 'lgffb.js', 'cpu.js', 'drv86.js', 'dos.js', 'worker.js', 'opl-worklet.js',
+PAGE = ['index.html', 'main.js', 'boot.js', 'x86dec.js', 'exefile.js', 'translate.js', 'map.json', 'setup.js', 'qol.js', 'fx.js', 'lgffb.js', 'cpu.js', 'drv86.js', 'dos.js', 'worker.js', 'opl-worklet.js', 'mt32-worklet.js',
         'hires-capture.js', 'hires-geom.js', 'hires-ghost.js', 'hires-material.js', 'hires-dynbuf.js', 'hires-view.js', 'hires-grass.js', 'hires-ao.js', 'manifest.webmanifest']
 import json
 if not json.load(open(os.path.join(SRC, 'map.json'))).get('sum'):
@@ -37,6 +37,8 @@ shutil.copy(os.path.join(SRC, 'logo.webp'), os.path.join(OUT, 'stunts', 'logo.we
 if os.path.isdir(os.path.join(SRC, 'media')): shutil.copytree(os.path.join(SRC, 'media'), os.path.join(OUT, 'stunts', 'media'), ignore=lambda d, names: [] if os.path.basename(d) == 'readme' else [n for n in names if n not in ('trailer.mp4', 'poster.jpg', 'og.png', 'og.jpg', 'favicon.png', 'apple-touch-icon.png', 'readme')])   # (only what the page uses, and the public README's montage (media/readme/, linked from there; not in git): the rest of media/ is the montage's working files)
 else: print('no media/: the welcome page shows the title in place of the trailer')
 shutil.copy(os.path.join(ROOT, 'vendor', 'three', 'three.min.js'), os.path.join(OUT, 'vendor', 'three', 'three.min.js'))
+# (the MT-32 emulator, with its licence and how it was built: vendor/mt32emu/README.md)
+shutil.copytree(os.path.join(ROOT, 'vendor', 'mt32emu'), os.path.join(OUT, 'vendor', 'mt32emu'))
 os.makedirs(os.path.join(ROOT, 'functions'), exist_ok=True)
 REF = os.environ.get('STUNTS_REF_URL') or (open(os.path.join(ROOT, '.refhit-url')).read().strip() if os.path.exists(os.path.join(ROOT, '.refhit-url')) else '')
 if REF: open(os.path.join(ROOT, 'functions', '_refhit.js'), 'w').write('''// The page pings /_refhit on its OWN origin; this passes the reading to the collector

@@ -201,7 +201,12 @@
     return { added, bad, full, taken: go ? [] : taken };
   }
   addEventListener('dragover', e => { e.preventDefault(); });
-  addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer && e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]); });
+  // (the MT-32's two ROM files dropped on the page: kept in this browser (setup.js), for ?mt32; anything else as before. Issue 13)
+  addEventListener('drop', async e => { e.preventDefault(); if (!e.dataTransfer || !e.dataTransfer.files.length) return;
+    const all = [...e.dataTransfer.files], roms = all.filter(f => f.size === 65536 || f.size === 524288), rest = all.filter(f => !roms.includes(f));
+    if (roms.length && window.StuntsSetup) { const now = await StuntsSetup.storeRoms(await Promise.all(roms.map(async f => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) }))));
+      if (now) say(now.control && now.pcm ? 'MT-32 ROMs kept: add ?mt32 to the address' : 'MT-32: now the ' + (now.control ? 'PCM' : 'control') + ' ROM'); }
+    if (rest.length) addFiles(rest); });
 
   const panel = document.createElement('div');
   panel.style.cssText = 'position:fixed;right:12px;top:12px;max-height:80vh;overflow:auto;min-width:240px;padding:10px 12px;background:rgba(10,10,14,.92);color:#eee;font:13px ui-monospace,Menlo,monospace;border:1px solid #444;border-radius:6px;z-index:11;display:none';

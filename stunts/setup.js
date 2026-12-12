@@ -26,6 +26,22 @@
   async function store(files) { const d = await db(); await new Promise((res, rej) => { const t = d.transaction('files', 'readwrite'); t.objectStore('files').put(files, 'game'); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
   async function forget() { const d = await db(); await new Promise(res => { const t = d.transaction('files', 'readwrite'); t.objectStore('files').delete('game'); t.oncomplete = res; t.onerror = res; }); }
 
+  // ---- the MT-32's ROMs (issue 13): your own two files, kept beside the game's (the same store, their own key) and never
+  // sent anywhere. Told by their sizes: the control ROM 64 KB, the PCM ROM 512 KB; the emulator itself says whether
+  // it knows them (mt32-worklet.js)
+  async function loadRoms() {
+    try { const d = await db(); return await new Promise(res => { const r = d.transaction('files').objectStore('files').get('mt32'); r.onsuccess = () => res(r.result && r.result.control && r.result.pcm ? r.result : null); r.onerror = () => res(null); }); }
+    catch (_) { return null; }
+  }
+  // (files: [{ name, data }]; what is kept afterwards, both ROMs or one so far, or null when none of them is a ROM)
+  async function storeRoms(files) {
+    const got = {}; for (const f of files) { if (f.data.length === 65536) got.control = f.data; else if (f.data.length === 524288) got.pcm = f.data; }
+    if (!got.control && !got.pcm) return null;
+    const d = await db(), old = await new Promise(res => { const r = d.transaction('files').objectStore('files').get('mt32'); r.onsuccess = () => res(r.result || {}); r.onerror = () => res({}); }), now = Object.assign({}, old, got);
+    await new Promise((res, rej) => { const t = d.transaction('files', 'readwrite'); t.objectStore('files').put(now, 'mt32'); t.oncomplete = res; t.onerror = () => rej(t.error); });
+    return now;
+  }
+
   // ---- a zip, read in the browser (stored and deflated entries; the browser's own decompressor) ----
   async function unzip(buf) {
     const u = new Uint8Array(buf), v = new DataView(buf), out = {};
@@ -408,6 +424,7 @@
           <p><b>v1.5.25</b> &middot; Dec 11 2026</p>
           <ul>
             <li>Walls: the last faint dashed seams down the joints of long elevated-road walls are gone.</li>
+            <li>Roland MT-32 music, a first version (thanks, vrbandwagon!): drop your own two MT-32 ROM files (MT32_CONTROL.ROM, MT32_PCM.ROM) on the game once, then add ?mt32 to the address. The ROMs stay in your browser. The game's own MT-32 driver plays, through the Munt emulator.</li>
             <li>Slow computers: when pictures still come late at the lowest resolution, effects switch off by themselves (water reflections and grass first, then shadows). The Effects menu shows it, takes it back, and has a switch for it ("Lower when slow").</li>
           </ul>
           <details><summary>v1.5.24 &middot; Dec 11 2026</summary><ul>
@@ -763,6 +780,6 @@
       addEventListener('keydown', esc);
     });
   }
-  root.StuntsSetup = { load, store, forget, show, collect, complete: files => !missing(files).length,
+  root.StuntsSetup = { load, store, forget, show, collect, loadRoms, storeRoms, complete: files => !missing(files).length,
     version: (/<b>v([\d.]+)<\/b>/.exec(HTML) || [])[1] || '' };   // (the newest in the changelog)
 })(self);

@@ -191,9 +191,15 @@ Atomics.store(ogI, 3, window.stuntsFx && !stuntsFx.boom ? 1 : 0);
 const DEBUG = /[?&]debug/.test(location.search);   // original renderer kept, shown half-transparent over the high-res one
 if (DEBUG) canvas.style.opacity = 0.5;
 // Sound: the original AdLib driver (Sound Blaster FM) unless ?pcspeaker or ?nosound
-const SOUND = /[?&]nosound/.test(location.search) ? null : /[?&]pcspeaker/.test(location.search) ? 'pc' : 'ad';
-const audio = SOUND === 'ad' ? new SharedArrayBuffer(512 + 8192 * 16) : null;
-const args = SOUND === 'ad' ? ['/sad'] : SOUND ? [] : ['/ns'];
+// (?mt32: the game's Roland MT-32 driver, played by an MT-32 emulator with your own ROMs (drop the two ROM files on the
+// page once: qol.js); only with the ROMs kept in this browser and the MT-32's files in your copy of the game, else the
+// AdLib as ever. Issue 13)
+const MT_FILES = ['MT15.DRV', 'MT32.PLB', 'MTENG1.VCE', 'MTSKIDMS.VCE'];
+const MT32 = /[?&]mt32\b/.test(location.search) && stuntsBoot.mt32 && (!stuntsBoot.files || MT_FILES.every(n => stuntsBoot.files[n])) ? stuntsBoot.mt32 : null;
+const SOUND = /[?&]nosound/.test(location.search) ? null : /[?&]pcspeaker/.test(location.search) ? 'pc' : MT32 ? 'mt' : 'ad';
+const audio = SOUND === 'ad' || SOUND === 'mt' ? new SharedArrayBuffer(512 + 8192 * 16) : null;
+const args = SOUND === 'ad' ? ['/sad'] : SOUND === 'mt' ? ['/smt'] : SOUND ? [] : ['/ns'];
+window.stuntsMt32 = { asked: /[?&]mt32\b/.test(location.search), on: SOUND === 'mt', state: SOUND === 'mt' ? 'waiting' : 'off' };   // (for the page's note, qol.js, and for checking)
 // the game's files (your copy, else the developer copy next to the page) and its code, from index.html
 const startGame = gameFiles => (window.stockNames = new Set(Object.keys(gameFiles || {}).map(n => n.toUpperCase())), worker.postMessage(Object.assign(HIRES ? { memory, palette, keys, saved, scene, bg, world: MODERN ? world : null, keepOriginal: DEBUG } : { memory, palette, keys, saved }, { audio, args, prefs, inbox, mouse, gameFiles, code: stuntsBoot.code.url, og: ogFlag, holdCalc: +((/[?&]holdcalc=(\d+)/.exec(location.search) || [])[1] || 0) })));
 startGame(stuntsBoot.files);
@@ -202,10 +208,16 @@ let actx = null;
 async function startAudio() {
   if (!audio || actx) { if (actx && actx.state !== 'running') actx.resume(); return; }
   actx = new AudioContext({ latencyHint: 'interactive' });
-  await actx.audioWorklet.addModule('opl-worklet.js?v=__BUILD__');
-  const node = new AudioWorkletNode(actx, 'stunts-opl', { numberOfInputs: 0, outputChannelCount: [2] });
+  await actx.audioWorklet.addModule((SOUND === 'mt' ? 'mt32-worklet.js' : 'opl-worklet.js') + '?v=__BUILD__');
+  const node = new AudioWorkletNode(actx, SOUND === 'mt' ? 'stunts-mt32' : 'stunts-opl', { numberOfInputs: 0, outputChannelCount: [2] });
   node.connect(actx.destination);
   node.port.postMessage({ sab: audio });
+  if (SOUND === 'mt') {   // (the emulator and your two ROMs: handed to the synthesiser, which says whether it took them)
+    node.port.onmessage = e => { stuntsMt32.state = e.data.ready ? 'playing' : 'failed: ' + e.data.error; if (e.data.error) console.error('MT-32: ' + e.data.error); };
+    try { const r = await fetch('../vendor/mt32emu/mt32emu.wasm?v=__BUILD__'); if (!r.ok) throw new Error('the emulator is missing'); node.port.postMessage({ wasm: await r.arrayBuffer(), roms: [MT32.control, MT32.pcm] }); }
+    catch (e) { stuntsMt32.state = 'failed: ' + e.message; console.error('MT-32: ' + e.message); }
+  }
+  window.stuntsAudioNode = node;
   if (window.qolAudio) qolAudio(node);   // (remembered volume, mute)
   const vol = /[?&]vol=([\d.]+)/.exec(location.search); if (vol) node.port.postMessage({ vol: +vol[1] });   // ?vol=0.1 .. 1
   // the worker stamps writes with epoch milliseconds; tell the synthesiser how they map to its clock
