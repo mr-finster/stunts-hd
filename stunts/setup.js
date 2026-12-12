@@ -425,6 +425,7 @@
           <p><b>v1.5.25</b> &middot; Dec 11 2026</p>
           <ul>
             <li>Walls: the last faint dashed seams down the joints of long elevated-road walls are gone.</li>
+            <li>4D Sports Driving (February 1991), the European release, runs too: a first version, so tell me what goes wrong. Open its folder or zip as you would Stunts 1.1's. Other versions don't run yet.</li>
             <li>Tyre marks on the grass start at the wheels again: they were hidden near the car, and at speed on a slow computer they stopped behind it.</li>
             <li>Roland MT-32 music, a first version (thanks, vrbandwagon!): drop your own two MT-32 ROM files (MT32_CONTROL.ROM, MT32_PCM.ROM) on the game once, then turn on MT-32 music in the Effects menu (E) and reload. The ROMs stay in your browser. The game's own MT-32 driver plays, through the Munt emulator.</li>
             <li>Slow computers: when pictures still come late at the lowest resolution, effects switch off by themselves (water reflections and grass first, then shadows). The Effects menu shows it, takes it back, and has a switch for it ("Lower when slow").</li>

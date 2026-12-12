@@ -35,6 +35,7 @@ for f in PAGE:
 # and served beside map.json, with maps.json, the list boot.js picks from; none: only Stunts 1.1 runs, as before
 if os.path.isdir(os.path.join(ROOT, 'vendor', 'versions')): subprocess.run(['node', os.path.join(HERE, 'vermaps.js')], check=True)
 else: open(os.path.join(SRC, 'maps.json'), 'w').write('{}')
+if not json.load(open(os.path.join(SRC, 'maps.json'))): print('NOTE: no other version in vendor/versions/: this site takes Stunts 1.1 only (the changelog says 4D Sports Driving, February 1991, runs)')
 for f in ['maps.json'] + [e['file'] for e in json.load(open(os.path.join(SRC, 'maps.json'))).values()]: shutil.copy(os.path.join(SRC, f), os.path.join(OUT, 'stunts', f))
 # the welcome page's font (Press Start 2P, OFL), and the trailer when there is one (media/: trailer.mp4, poster.jpg),
 # made from the montage, kept out of git (tv.mp4, the old silent loop, is left out)
