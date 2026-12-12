@@ -91,10 +91,13 @@ void main() {
   vec4 m = texture2D(heightMap, vec2(xz.x - mapOrigin.x, xz.y - mapOrigin.y) * vec2(1.0, MAPFLIP) / mapSize + 0.5);
   float d = distance(xz, camPos.xz);
   float s = h1(xz);
-  float keep = step(0.5, m.a) * (1.0 - smoothstep(${(R * FADE).toFixed(1)}, ${R.toFixed(1)}, d)) * smoothstep(${(R0 * 0.85).toFixed(1)}, ${(R0 * 1.15 + 0.001).toFixed(1)}, d);
-  // (GROW: a far layer's blades smaller where it begins, growing with distance to their full size: at its inner edge
-  // they stood as a band of few, large blades between the near layer's small ones and the distance)
-  float grow = ${GROW ? `mix(0.45, 1.0, smoothstep(${R0.toFixed(1)}, ${(R * 0.45).toFixed(1)}, d))` : '1.0'};
+  // (a layer ends, and a far one begins, by leaving blades out at random, more and more of them, not by shrinking them all:
+  // shrunk, the near layer's last blades looked farther off than the far layer's first, full-sized ones beyond them)
+  float keep = step(0.5, m.a) * step(h1(xz + 5.3), (1.0 - smoothstep(${(R * FADE).toFixed(1)}, ${R.toFixed(1)}, d)) * smoothstep(${(R0 * 0.85).toFixed(1)}, ${(R0 * 1.15 + 0.001).toFixed(1)}, d));
+  // (GROW: a far layer's blades the near layer's size where it begins, then growing in step with the distance, so they
+  // stay about as large on screen, up to their full size: full-sized from the start, they stood as a band of few, large
+  // blades that looked nearer than the small ones in front of them)
+  float grow = ${GROW ? `clamp(d / ${R0.toFixed(1)}, 1.0, ${SIZE.toFixed(2)}) / ${SIZE.toFixed(2)}` : '1.0'};
   float hgt = (5.0 + 7.0 * s) * ${SIZE.toFixed(2)} * keep * grow;
   vFar = smoothstep(${(R * 0.2).toFixed(1)}, ${R.toFixed(1)}, d);
   float wdt = (0.9 + 0.5 * h1(xz + 3.1)) * ${(SIZE * 1.2).toFixed(2)} * grow;
