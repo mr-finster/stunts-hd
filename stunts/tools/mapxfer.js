@@ -35,9 +35,11 @@
 // only by a procedure's first instructions to a longer procedure that is there, and looks on for where the procedure
 // lines up best; lines a procedure written otherwise up as a whole, loosely (alignWhole); ends the code after a call
 // that does not come back; gives a procedure of this version's own its segment's file and a jump where it runs on;
-// and takes a few places by hand (HINTS, by the program's checksum, each with why). MAPXFER_SEG=<1.1 paragraph>
-// prints who says where a segment is, MAPXFER_SIM=<lo,hi,lo,hi> where else the procedures of a range line up,
-// MAPXFER_DBG=1 the review.
+// takes a few places by hand (HINTS, by the program's checksum, each with why); gives a piece of a code segment's
+// data the length it has in this version (seg012's table of slopes is four times as long in 1.0); and leaves a
+// field out of a record where a field that is read has its place (1.0 has no car_gearratioshr8).
+// MAPXFER_SEG=<1.1 paragraph> prints who says where a segment is, MAPXFER_SIM=<lo,hi,lo,hi> where else the procedures
+// of a range line up, MAPXFER_DBG=1 the review.
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const ROOT = path.join(__dirname, '..');
@@ -831,9 +833,17 @@ function main(FORCE, round = 0) {
         if (nx != null && nx !== pv) structNotes.push(T + '.' + F[i][0] + ': no instruction reads it; it lies between a shift of ' + pv + ' and one of ' + nx + ': taken as ' + sh[i]);
       }
       let ch = 0; F.forEach(([n], i) => { if (sh[i]) { structsT[T].fields[n][0] += sh[i]; ch++; } });
+      // (issue 10, Stunts 1.0: a field nobody reads that comes out on the very place of a field matched instructions do
+      // read is not in this version: its place is the other's. 1.0's car state has no car_gearratioshr8, it shifts
+      // car_gearratio by 8 where it needs it (update_car_speed: mov ax, [bx+30h] / mov cl, 8 / shr ax, cl where 1.1
+      // reads [bx+32h]), and car_knob_x is at 50 there; and neither 1.0 nor December 1990, which run at 20 frames a
+      // second only, has game_framespersec in the game's settings, where game_recordedframes is. Such a field is left
+      // out of this version's record, so nothing reads another field under its name)
+      F.forEach(([n, f], i) => { if (cnt[i] || !sh.some(x => x) || ST[f[2]]) return; const at = structsT[T].fields[n][0], by = F.find(([m], j) => j !== i && cnt[j] && structsT[T].fields[m] && structsT[T].fields[m][0] === at);
+        if (by) { delete structsT[T].fields[n]; structNotes.push(T + '.' + n + ': not in this version: no instruction reads it, and ' + by[0] + ', which ' + cnt[F.indexOf(by)] + ' place' + (cnt[F.indexOf(by)] === 1 ? '' : 's') + ' of matched instructions read, is where it would be (' + at + ')'); } });
       // (its length: where the next field of the record that holds it starts; else by its last field)
       let size = ST[T].size + sh[F.length - 1];
-      for (const U of Object.keys(ST)) { const G = Object.entries(ST[U].fields).sort((x, y) => x[1][0] - y[1][0]); G.forEach(([n, f], i) => { if (f[2] === T && i + 1 < G.length && V.has(U) && G[i + 1][1][0] - f[0] === ST[T].size) { const d = structsT[U].fields[G[i + 1][0]][0] - structsT[U].fields[n][0]; if (d > 0 && d !== ST[T].size) size = d; } }); }
+      for (const U of Object.keys(ST)) { const G = Object.entries(ST[U].fields).sort((x, y) => x[1][0] - y[1][0]); G.forEach(([n, f], i) => { if (f[2] === T && i + 1 < G.length && V.has(U) && G[i + 1][1][0] - f[0] === ST[T].size && structsT[U].fields[G[i + 1][0]]) { const d = structsT[U].fields[G[i + 1][0]][0] - structsT[U].fields[n][0]; if (d > 0 && d !== ST[T].size) size = d; } }); }
       if (ch || size !== ST[T].size) { structsT[T].size = size; for (const U of Object.keys(ST)) for (const f of Object.values(structsT[U].fields)) if (f[2] === T && f[1] === ST[T].size) f[1] = size;
         structNotes.unshift(T + ': ' + ch + ' of ' + F.length + ' fields elsewhere, ' + ST[T].size + ' -> ' + size + ' bytes (' + cnt.filter(x => x).length + ' fields read by matched instructions)'); }
     }
@@ -1067,7 +1077,14 @@ function main(FORCE, round = 0) {
     const nd = { size: off(d.size), copy: [], fill: d.fill.map(([o, n, v]) => [off(o), n, v]), fix: d.fix.map(([o, b]) => [off(o), b.slice()]) };
     let differ = 0, unsure = 0;
     for (const [o, a, n] of d.copy) {
-      const m = dAddr(a); nd.copy.push([base != null && a - o === base ? m.t - baseT : off(o), m.t, n]);
+      // (issue 10, Stunts 1.0: a piece can be longer in this version. Its seg012 has the table of slopes that
+      // draw_line_related reads (cs:[bx+9E4h]) for lines up to 100 long, 9904 bytes, where 1.1 has it up to 50, 2454:
+      // with 1.1's length the rows from 50 on were left empty, every edge that long came out with no slope, and the
+      // original's own picture (OG mode, the track menu's overview) had polygons torn at the screen's edges. A piece
+      // whose start and whose end (what follows it in 1.1) are both placed for sure is as long as lies between them)
+      const m = dAddr(a), e2 = dAddr(a + n), n2 = m.sure && e2.sure && e2.t > m.t && e2.t - m.t !== n ? e2.t - m.t : n;
+      if (n2 !== n) csNotes.push('segment ' + seg + ' (' + (fileOfSeg.get(+seg) || '?') + '): the piece at ' + hx(a) + ' (' + n + ' bytes in 1.1) is ' + n2 + ' bytes here, at ' + hx(m.t) + ': what follows it in 1.1 is at ' + hx(e2.t));
+      nd.copy.push([base != null && a - o === base ? m.t - baseT : off(o), m.t, n2]);
       if (!m.sure) unsure++;
       if (Buffer.compare(Buffer.from(S.img.subarray(a, a + n)), Buffer.from(T.img.subarray(m.t, m.t + n)))) differ++;
     }
@@ -1171,7 +1188,7 @@ function main(FORCE, round = 0) {
     if (missing.length && !same) ver.absent = missing.filter(q => !reached.get(q.name).length).map(q => q.name);
     // (and where the fields of the records are, for the page's own numbers: each record laid out otherwise as a list
     // of [1.1 offset from which, how much lower or higher], the records inside it counted in)
-    const flat = (T, base, baseT, out) => { for (const [n, f] of Object.entries(MAP.structs[T].fields).sort((x, y) => x[1][0] - y[1][0])) { const ft = structsT[T].fields[n][0]; if (MAP.structs[f[2]]) flat(f[2], base + f[0], baseT + ft, out); else out.push([base + f[0], baseT + ft - base - f[0]]); } return out; };
+    const flat = (T, base, baseT, out) => { for (const [n, f] of Object.entries(MAP.structs[T].fields).sort((x, y) => x[1][0] - y[1][0])) { if (!structsT[T].fields[n]) continue; const ft = structsT[T].fields[n][0]; if (MAP.structs[f[2]]) flat(f[2], base + f[0], baseT + ft, out); else out.push([base + f[0], baseT + ft - base - f[0]]); } return out; };
     const off = {};
     for (const T of Object.keys(MAP.structs)) { const l = flat(T, 0, 0, []), br = []; let d = 0; for (const [o, x] of l) if (x !== d) { br.push([o, x]); d = x; } if (br.length || structsT[T].size !== MAP.structs[T].size) off[T] = br; }
     if (Object.keys(off).length) ver.off = off;

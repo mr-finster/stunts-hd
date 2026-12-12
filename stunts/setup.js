@@ -612,7 +612,12 @@
     if (note) say(note);
     // the game stopped itself last time (see worker.js): why, instead of just the welcome page again
     { let why = null; try { why = sessionStorage.getItem('stunts-stopped'); sessionStorage.removeItem('stunts-stopped'); } catch (_) {}
-      if (why) say(`<span class="bad">The game stopped: ${why.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c])}.</span> An add-on car or track in your copy may be too big for it: try another.`); }
+      // (issue 10: a file the game asked for and the copy does not have is said as that, not as a car or track too big.
+      // The Stunts 1.0 download has no ALPINE.PVS, and its own SKIDS track, or Alpine picked as a track's horizon, asks
+      // for it: the original stops there with "alpine FILE ERROR" too)
+      const lost = why && /^(\S+?)\.\w+ FILE ERROR$/i.exec(why), esc = t => t.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c]);
+      if (lost) say(`<span class="bad">The game stopped: it asked for a file your copy doesn't have, <code>${esc(lost[1].toUpperCase())}</code> (as the original does: "${esc(why)}").</span> The track or car that needs it can't be used with this copy.`);
+      else if (why) say(`<span class="bad">The game stopped: ${esc(why)}.</span> An add-on car or track in your copy may be too big for it: try another.`); }
     let latest = 0;
     // a good set in (from a zip just now, or kept from last time): the big button starts the game; the welcome screen
     // stays up till then (its links, Support me), and a small link loads a different copy
@@ -691,11 +696,17 @@
       // (issue 10: unless this site has that version's map, boot.js: then it is built and runs as 1.1 does)
       if (files['MCGA.COD'] && OTHER[files['MCGA.COD'].length]) {
         let ok = false;
-        if (check && !miss.length) { say('Building the game from your copy…'); try { await check(files); ok = true; } catch (_) {} if (me !== latest) return; }
-        if (!ok) { say(`<span class="bad">This copy is another version of the game.</span>${which(files)}`); return; }
+        // (issue 10: a copy of a version that does run here with a file missing is told which file, as a 1.1 copy is,
+        // not that its version does not run: the program alone says whether this site has its map)
+        if (check && (files['GAME.EXE'] || PROGRAM.every(n => files[n]))) { say('Building the game from your copy…'); try { await check(files); ok = true; } catch (_) {} if (me !== latest) return; }
+        // (and one with a part of its program missing, which cannot be built to see: told what is missing when this
+        // site has that version on offer, StuntsBoot.others)
+        let offered = false;
+        if (!ok && miss.length && root.StuntsBoot && root.StuntsBoot.others) { try { offered = (await root.StuntsBoot.others()).includes(OTHER[files['MCGA.COD'].length]); } catch (_) {} if (me !== latest) return; }
+        if (!ok && !offered) { say(`<span class="bad">This copy is another version of the game.</span>${which(files)}`); return; }
       }
       if (miss.length) {
-        say(`<span class="bad">That doesn't look like the whole game: missing ${miss.slice(0, 6).join(', ')}${miss.length > 6 ? ` and ${miss.length - 6} more` : ''}.</span> Zip the full Stunts 1.1 folder and try again.</span>${collect.names && collect.names.some(k => k.endsWith('.D4D') || /4D[ _-]?SPORTS/.test(k)) ? which(files) : ''}`);
+        say(`<span class="bad">That doesn't look like the whole game: missing ${miss.slice(0, 6).join(', ')}${miss.length > 6 ? ` and ${miss.length - 6} more` : ''}.</span> Zip the full ${(files['MCGA.COD'] && OTHER[files['MCGA.COD'].length]) || 'Stunts 1.1'} folder and try again.</span>${collect.names && collect.names.some(k => k.endsWith('.D4D') || /4D[ _-]?SPORTS/.test(k)) ? which(files) : ''}`);
         return;
       }
       if (check) {
@@ -704,7 +715,13 @@
         if (me !== latest) return;
       }
       try { await store(files); } catch (_) {}
-      say(`<span class="ok">✓ Found the game: ${names.length} files, ${tracks} track${tracks === 1 ? '' : 's'}${replays ? `, ${replays} replay${replays === 1 ? '' : 's'}` : ''}.</span>`);
+      // (issue 10: a track whose scenery the copy has no picture for stops the game when it is picked, as in the original
+      // ("alpine FILE ERROR"). The Stunts 1.0 download has no ALPINE.PVS, and its own SKIDS track asks for it: said here,
+      // before it is met. A track's scenery is its byte 900: desert, tropical, alpine, city, country)
+      const SCENERY = ['DESERT', 'TROPICAL', 'ALPINE', 'CITY', 'COUNTRY'], hasPic = n => ['PVS', 'VSH', 'XVS', 'PES', 'ESH'].some(x => files[n + '.' + x]);
+      const noPic = names.filter(n => n.endsWith('.TRK') && files[n].length > 900 && SCENERY[files[n][900]] && !hasPic(SCENERY[files[n][900]]));
+      const noPicNote = noPic.length ? ` <small>${noPic.slice(0, 4).map(n => n.slice(0, -4)).join(', ')}${noPic.length > 4 ? ' and others' : ''}: the scenery ${noPic.length === 1 ? 'it uses' : 'they use'} (${[...new Set(noPic.map(n => SCENERY[files[n][900]] + '.PVS'))].join(', ')}) is not in this copy, and the game stops when ${noPic.length === 1 ? 'it is' : 'one is'} picked.</small>` : '';
+      say(`<span class="ok">✓ Found the game: ${names.length} files, ${tracks} track${tracks === 1 ? '' : 's'}${replays ? `, ${replays} replay${replays === 1 ? '' : 's'}` : ''}.</span>${noPicNote}`);
       armed(files); start.focus();
       if (host) say('');   // (the app says it in its own line: your game, under the button)
     }

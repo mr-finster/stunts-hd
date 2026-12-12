@@ -142,6 +142,15 @@
       if (ogKeyed) ogRestore();   // (never left see-through into another frame)
       loose = false; beginFrame(); ogRect = null;
       ufRect = pc.rw(r.ss, (r.sp + 6) & 0xFFFF);   // (its second argument, the view's rectangle, which 1.1 hands on to skybox_op)
+      // (issue 10, Stunts 1.0: its update_frame always draws by changed rectangles, what 1.1 does only with its
+      // slow-video switch, which is turned off above: the sky is painted, and the frame copied to the screen, only
+      // where this frame's and the last frame's rectangles are (the lists rectptr_unk and rectptr_unk2 point to, one
+      // per screen page; a camera that moved puts the whole view there itself). The original's own picture drawn over
+      // a view the page had made see-through (H in a race, and a paused race drawn again in the original look) kept
+      // the see-through holes wherever nothing had changed. So the original draws every frame whole here: the view's
+      // rectangle is put first in both lists, as the game does after the camera moved)
+      if (NOSKY && opts.keepOriginal && S.rectptr_unk != null && S.rectptr_unk2 != null && ufRect)
+        for (const l of [pc.rw(D, S.rectptr_unk), pc.rw(D, S.rectptr_unk2)]) if (l) for (let i = 0; i < 8; i += 2) pc.ww(D, (l + i) & 0xFFFF, pc.rw(D, (ufRect + i) & 0xFFFF));
       if (opts.world) buildWorld();
       try { uf(r, m, PP, e); } finally { inFrame = false; }
       if (!ogKeyed && ogMarked) { B.fill(0, 256000, 320000); ogMarked = false; }
