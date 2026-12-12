@@ -10,7 +10,7 @@
   class Grass {
     // R: radius, CELL: cell size, PER: blades per cell, SIZE: blade scale, R0: inner radius (nothing inside),
     // MAPN: height map texels
-    constructor(renderer, scene, { R = 820, CELL = 32, PER = 60, SIZE = 1, R0 = 0, FADE = 0.3, MAPN = 512, every = 6 } = {}) {
+    constructor(renderer, scene, { R = 820, CELL = 32, PER = 60, SIZE = 1, R0 = 0, FADE = 0.3, MAPN = 512, every = 6, GROW = false } = {}) {
       const MAPW = 2 * R + 2 * CELL;
       Object.assign(this, { R, CELL, MAPW, every });
       this.r = renderer;
@@ -67,7 +67,7 @@ void main() {
       this.mat = new T.ShaderMaterial({
         side: T.DoubleSide,
         uniforms: {
-          heightMap: { value: this.target.texture }, MAPFLIP: { value: 1 }, mapOrigin: { value: new T.Vector2() }, mapSize: { value: MAPW },
+          heightMap: { value: this.target.texture }, MAPFLIP: { value: -1 }, mapOrigin: { value: new T.Vector2() }, mapSize: { value: MAPW },
           origin: { value: new T.Vector2() }, camPos: { value: new T.Vector3() }, time: { value: 0 },
           sunDir: { value: new T.Vector3(0, 1, 0) }, sunColor: { value: new T.Color(1, 1, 1) }, skyColor: { value: new T.Color(0.5, 0.6, 0.7) },
           fogColor: { value: new T.Color() }, fogNear: { value: 9000 }, fogFar: { value: 110000 }, logDepthBufFC: { value: 1 },
@@ -85,13 +85,19 @@ void main() {
   if (r1 > 0.5) lo = lo.yx;
   if (r2 > 0.5) lo.x = 1.0 - lo.x;
   vec2 xz = cw + lo * ${CELL.toFixed(1)};
+  // (MAPFLIP -1: the map's camera looks down with north at the top, so the picture's rows run against z. It was 1: the map
+  // was read mirrored north to south about the camera, so beside a road running east to west the grass stood on the road
+  // on one side and short of it on the other, and no hill had any, its blades set at the height of the ground opposite)
   vec4 m = texture2D(heightMap, vec2(xz.x - mapOrigin.x, xz.y - mapOrigin.y) * vec2(1.0, MAPFLIP) / mapSize + 0.5);
   float d = distance(xz, camPos.xz);
   float s = h1(xz);
   float keep = step(0.5, m.a) * (1.0 - smoothstep(${(R * FADE).toFixed(1)}, ${R.toFixed(1)}, d)) * smoothstep(${(R0 * 0.85).toFixed(1)}, ${(R0 * 1.15 + 0.001).toFixed(1)}, d);
-  float hgt = (5.0 + 7.0 * s) * ${SIZE.toFixed(2)} * keep;
+  // (GROW: a far layer's blades smaller where it begins, growing with distance to their full size: at its inner edge
+  // they stood as a band of few, large blades between the near layer's small ones and the distance)
+  float grow = ${GROW ? `mix(0.45, 1.0, smoothstep(${R0.toFixed(1)}, ${(R * 0.45).toFixed(1)}, d))` : '1.0'};
+  float hgt = (5.0 + 7.0 * s) * ${SIZE.toFixed(2)} * keep * grow;
   vFar = smoothstep(${(R * 0.2).toFixed(1)}, ${R.toFixed(1)}, d);
-  float wdt = (0.9 + 0.5 * h1(xz + 3.1)) * ${(SIZE * 1.2).toFixed(2)};
+  float wdt = (0.9 + 0.5 * h1(xz + 3.1)) * ${(SIZE * 1.2).toFixed(2)} * grow;
   float a = s * 6.2831853;
   vec2 dir = vec2(cos(a), sin(a));
   float t = position.y;

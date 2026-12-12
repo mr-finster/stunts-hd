@@ -262,7 +262,7 @@ void main() {
       const grass = root.StuntsGrass && (FX.grass && fxLow() < 1 || /[?&]grass/.test(Q));
       if (grass && !this.grass) this.grass = this.grassKept || [
         new root.StuntsGrass(r, this.scene, { R: 900, CELL: 32, PER: 56, FADE: 0.6 }),                                       // dense, near
-        new root.StuntsGrass(r, this.scene, { R: 5200, CELL: 150, PER: 36, SIZE: 2.4, R0: 700, FADE: 0.35, MAPN: 1024, every: 24 }),   // to the horizon
+        new root.StuntsGrass(r, this.scene, { R: 5200, CELL: 150, PER: 72, SIZE: 2.4, R0: 700, FADE: 0.35, MAPN: 1024, every: 24, GROW: true }),   // to the horizon
       ];
       if (!grass && this.grass) { for (const g of this.grass) g.mesh.visible = false; this.grassKept = this.grass; this.grass = null; }
     }
