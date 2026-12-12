@@ -141,6 +141,7 @@
       if (S.slow_video_mgmt != null) { pc.ww(D, S.slow_video_mgmt, 0); pc.ww(D, S.slow_video_mgmt_copy, 0); }   // (issue 10: December 1990 has no such switch, it always copies whole frames)
       if (ogKeyed) ogRestore();   // (never left see-through into another frame)
       loose = false; beginFrame(); ogRect = null;
+      ufRect = pc.rw(r.ss, (r.sp + 6) & 0xFFFF);   // (its second argument, the view's rectangle, which 1.1 hands on to skybox_op)
       if (opts.world) buildWorld();
       try { uf(r, m, PP, e); } finally { inFrame = false; }
       if (!ogKeyed && ogMarked) { B.fill(0, 256000, 320000); ogMarked = false; }
@@ -155,6 +156,16 @@
     // where its own frames have them, StuntsOff below)
     const F_MAT2 = VO.bp('transformed_shape_op', -1066), F_VEC = VO.bp('transformed_shape_op', -20), F_DRAWN = VO.bp('transformed_shape_op', -4);
     const F_CULL1 = VO.bp('transformed_shape_op', -1116), F_CULL2 = VO.bp('transformed_shape_op', -10), F_CAM = VO.bp('update_frame', -88);
+    // (issue 10, Stunts 1.0: its transformed_shape_op is an older writing of 1.1's. It keeps where the next primitive
+    // starts in its own frame, not in the data segment (its map: VER.inframe, read off its bp), and it puts each
+    // polygon into the sorted list itself where 1.1 calls insert_newest_poly_in_poly_linked_list_40ED6: the polygon a
+    // drawn primitive is about to get is noted at the probe at the primitive's end instead (NOINS). Nor has its
+    // update_frame a skybox_op: it draws the sky in line, and what follows the sky's drawing there is done on the
+    // way into get_a_poly_info, the next thing it calls (NOSKY))
+    const ABSENT = (C.VER && C.VER.absent) || [], NOINS = ABSENT.includes('insert_newest_poly_in_poly_linked_list_40ED6'), NOSKY = ABSENT.includes('skybox_op');
+    const PRIMF = VO.inframe('transshapeprimptr');
+    const primPtr = bp => PRIMF != null ? pc.rw(pc.r.ss, (bp + PRIMF) & 0xFFFF) : pc.rw(D, S.transshapeprimptr);
+    let ufRect = 0;
     const ends = new Map();   // shape -> Map(end offset of primitive -> index)
     let curShape = 0, curO = -1, primBase = 0, matSeen = false;
     function primEnds(ptr) {
@@ -173,7 +184,7 @@
     const ins = P.insert_newest_poly_in_poly_linked_list_40ED6;
     P.insert_newest_poly_in_poly_linked_list_40ED6 = function (r, m, PP, e) {
       if (inFrame && curO >= 0) {
-        const idx = pc.rw(D, S.polyinfonumpolys), pi = primEnds(curShape).get(pc.rw(D, S.transshapeprimptr));
+        const idx = pc.rw(D, S.polyinfonumpolys), pi = primEnds(curShape).get(primPtr(0));
         if (idx < ORD && pi !== undefined) polyMap[idx] = (n << 8) | pi;
       }
       return ins(r, m, PP, e);
@@ -187,8 +198,9 @@
         matSeen = true;
         return;
       }
-      const i = primEnds(curShape).get(pc.rw(D, S.transshapeprimptr));
-      if (i !== undefined && i < 256 && pc.rw(r.ss, (r.bp + F_DRAWN) & 0xFFFF)) I[curO + 18 + (i >> 5)] |= 1 << (i & 31);
+      const i = primEnds(curShape).get(primPtr(r.bp)), drawn = pc.rw(r.ss, (r.bp + F_DRAWN) & 0xFFFF);
+      if (i !== undefined && i < 256 && drawn) I[curO + 18 + (i >> 5)] |= 1 << (i & 31);
+      if (NOINS && inFrame && drawn && i !== undefined) { const idx = pc.rw(D, S.polyinfonumpolys); if (idx < ORD) polyMap[idx] = (n << 8) | i; }   // (the polygon it is about to put into the list)
     };
 
     const ts = P.transformed_shape_op;
@@ -301,12 +313,15 @@
     };
 
     const sky = P.skybox_op;
-    P.skybox_op = function (r, m, PP, e) {
-      const rect = pc.rw(r.ss, (r.sp + 6) & 0xFFFF);           // arg 2: RECTANGLE*
-      sky(r, m, PP, e);
+    function skyDone(rect) {   // (the sky and horizon are drawn: kept as the background, the view made see-through)
       if (inFrame && !loose) ogRect = [s16(pc.rw(D, rect)), s16(pc.rw(D, rect + 2)), s16(pc.rw(D, rect + 4)), s16(pc.rw(D, rect + 6))];
       if (!inFrame || loose || opts.keepOriginal) return;
       toBackground(s16(pc.rw(D, rect)), s16(pc.rw(D, rect + 2)), s16(pc.rw(D, rect + 4)), s16(pc.rw(D, rect + 6)));
+    }
+    P.skybox_op = function (r, m, PP, e) {
+      const rect = pc.rw(r.ss, (r.sp + 6) & 0xFFFF);           // arg 2: RECTANGLE*
+      sky(r, m, PP, e);
+      skyDone(rect);
     };
 
     // The track menu's overview. Modern view: instead of the original's picture, the whole track in 3D (the
@@ -359,6 +374,7 @@
 
     const gp = P.get_a_poly_info;
     P.get_a_poly_info = function (r, m, PP, e) {
+      if (NOSKY && inFrame && !loose && !ogRect && ufRect) skyDone(ufRect);
       if (inFrame) {
         // the order get_a_poly_info would paint in: walk the sorted list from its head (entry 400)
         const o = 16 + buf * BUF + HDR + MAX * ENT, cnt = Math.min(pc.rw(D, S.polyinfonumpolys), ORD);
@@ -423,7 +439,10 @@
     // read here that are elsewhere in this version, [1.1 offset, this version's])
     const stk = (C && C.VER && C.VER.stk) || {};
     const bp = (name, o) => { const e = (stk[name] || []).find(x => x[0] === o); return e ? e[1] : o; };
-    return { gs: f('GAMESTATE'), cs: f('CARSTATE'), gi: f('GAMEINFO'), bp, car: C && C.STRUCTS && C.STRUCTS.CARSTATE ? C.STRUCTS.CARSTATE.size : 0xD0 };
+    // (.inframe(name): a variable 1.1 keeps in the data segment that this version keeps in a procedure's frame:
+    // its [bp+number] there, VER.inframe; null where it is in the data segment, as in 1.1)
+    const inf = (C && C.VER && C.VER.inframe) || {}, inframe = name => inf[name] ? inf[name][1] : null;
+    return { gs: f('GAMESTATE'), cs: f('CARSTATE'), gi: f('GAMEINFO'), bp, inframe, car: C && C.STRUCTS && C.STRUCTS.CARSTATE ? C.STRUCTS.CARSTATE.size : 0xD0 };
   };
   root.StuntsHires = { install, KEY, MAX, ENT, HDR, BUF, BYTES, ORD, PTS, WMAX, WHDR, WENT, WBYTES };
 })(typeof window !== 'undefined' ? window : globalThis);

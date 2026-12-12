@@ -52,7 +52,8 @@
     // procedures of 1.1 it does not have (stubs here, that nothing in it reaches); nosym, the variables it does not
     // have (left out of SYM); off, the records laid out otherwise ([1.1 offset from which, how much lower or higher],
     // read through StuntsOff in hires-capture.js); stk, the variables in a procedure's frame the page reads that are
-    // elsewhere in its frame.)
+    // elsewhere in its frame; inframe, the variables 1.1 keeps in the data segment that this version keeps in a
+    // procedure's frame (Stunts 1.0: [procedure, its bp+number]).)
     const VER = MAP.ver || null;
     let IMG = prog.img;
     if (VER && VER.patch) { IMG = IMG.slice(); for (const [a, v] of VER.patch) IMG[a] = v; }

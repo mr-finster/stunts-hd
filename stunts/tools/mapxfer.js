@@ -28,6 +28,16 @@
 // records (structs) and the code segments' data again where they differ; and writes into "ver" what this version
 // lacks (absent, nosym) and where the page's own numbers are (off, stk). The report says each of these, and for every
 // procedure not found whether anything placed can reach it. MAPXFER_PAIRS=file writes every matched instruction pair.
+// For Stunts 1.0 (issue 10), whose seg012 has its sprite routines in another order, compiled with another prologue,
+// and whose renderer is an older writing, the tool also: sets a start right where the calls of placed procedures say
+// a procedure is elsewhere than the first place it fitted, and places everything again with that given (the review,
+// FORCE); takes a call to one of 1.1's far-jump thunks as a say for the procedure behind it; leaves a start found
+// only by a procedure's first instructions to a longer procedure that is there, and looks on for where the procedure
+// lines up best; lines a procedure written otherwise up as a whole, loosely (alignWhole); ends the code after a call
+// that does not come back; gives a procedure of this version's own its segment's file and a jump where it runs on;
+// and takes a few places by hand (HINTS, by the program's checksum, each with why). MAPXFER_SEG=<1.1 paragraph>
+// prints who says where a segment is, MAPXFER_SIM=<lo,hi,lo,hi> where else the procedures of a range line up,
+// MAPXFER_DBG=1 the review.
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const ROOT = path.join(__dirname, '..');
@@ -59,6 +69,13 @@ function sigOf(d) {
   const s = d.op + ' ' + d.args.map(a => a.replace(NUMRE, '#').replace(/\[((?:bx|si|di)(?:\+(?:si|di))?)-#\]/, '[$1+#]')).join(',') + (d.rel != null ? ' R' : '') + (d.far ? ' F' : '');
   let v = sigIds.get(s); if (v == null) { v = sigIds.size + 1; sigIds.set(s, v); } return v;
 }
+// (issue 10, Stunts 1.0: the same instruction with a variable kept elsewhere: Stunts 1.0's transformed_shape_op has
+// in its own frame ([bp-682h]) what 1.1 has in the data segment ([610Ch]). The loose signature takes the two for one)
+function sigLoose(d) {
+  const s = 'L ' + d.op + ' ' + d.args.map(a => a.replace(NUMRE, '#').replace(/\[bp[+-]#\]|\[#\]/, 'M').replace(/\[((?:bx|si|di)(?:\+(?:si|di))?)-#\]/, '[$1+#]')).join(',') + (d.rel != null ? ' R' : '') + (d.far ? ' F' : '');
+  let v = sigIds.get(s); if (v == null) { v = sigIds.size + 1; sigIds.set(s, v); } return v;
+}
+const sameKinds = (A, B) => A.length === B.length && A.every((o, k) => o.kind === B[k].kind);
 const numOf = t => /h$/.test(t) ? parseInt(t.slice(0, -1), 16) : parseInt(t, 10);
 // the numbers of one instruction, each with what it is: 'mem' ([1234h]: a place in the data), 'idx' ([bx+1234h]: a
 // table in the data, or a field), 'stk' ([bp+6]), 'imm' (a plain number); seg: its segment prefix if it has one
@@ -79,7 +96,27 @@ function operands(d) {
   return out;
 }
 
-function main() {
+// (issue 10, Stunts 1.0: a few procedures cannot be told by the program's order and the first place they fit: this
+// version links seg012's sprite routines in another order, has them compiled with another prologue, and has many
+// that look alike (the three ways into each drawing routine). HINTS says where such a one is, by the program's
+// checksum: [1.1 name, this version's address, why]. Keep it short: what the calls themselves say is found by the
+// tool (see "starts set right" below), and only what no call says belongs here.)
+// An entry's first word says what it places: a procedure of 1.1 (its start), a code label of 1.1 (the instruction it
+// is on: the page's probes), a data symbol of 1.1 (its place in the data segment), or "symbol@procedure" (a variable
+// that 1.1 keeps in the data segment and this version in that procedure's frame: its [bp+number], written to
+// ver.inframe for the page).
+const HINTS = {
+  // Stunts 1.0 (October 1990). Its transformed_shape_op is an older writing of 1.1's (1324 instructions for 1386, a
+  // third of them the same in the same order): its working variables are in its own frame, and it puts each polygon
+  // into the sorted list itself, at its end, where 1.1 calls insert_newest_poly_in_poly_linked_list_40ED6.
+  edf522c957c42296: [
+    ['loc_250A3', 0x142AA, "the page's probe after the shape's matrix and the two cull masks are made: in 1.1 the line after var_A is set (mov [bp+var_A+2], dx; loc_250A3:); here var_A is [bp-0Eh], set at 142A4/142A7, and 142AA is where both ways on from there meet. Lined up loosely the label came out three instructions later, on one arm of a branch"],
+    ['loc_25801', 0x14762, "the page's probe at the end of every primitive: in 1.1 'mov ax, transshapeprimptr / mov transshapeprimitives, ax ... cmp [bp+var_4], 0'; here the same lines with the frame's own variables: mov ax, [bp-14h] / mov [bp-424h], ax ... cmp [bp-8], 0 (14762..14770)"],
+    ['transshapeprimptr@transformed_shape_op', -0x14, "where the next primitive starts, read by the page at loc_25801: 1.1 keeps it in the data segment; here it is made at 1459C..145A8 (the primitive's start + its vertex count + the paint jobs + 2, as in 1.1) and kept in [bp-14h]:[bp-12h]"],
+    ['poly_linked_list_40ED6', 0x5596, "the sorted list of polygons the page walks in get_a_poly_info: here transformed_shape_op writes it itself, at 14F7B..14F92 (mov bx, polyinfonumpolys / shl bx, 1 / mov [bx+5596h], ax, the lines of 1.1's insert_newest_poly), and its 400th word, 58B6, is 1.1's word_411F6, the head, as in 1.1. No instruction that lined up reads it, and the one number that 'confirmed' it elsewhere (538h in main) is not an address"],
+  ],
+};
+function main(FORCE, round = 0) {
   const [mapF, srcF, tgtF, outF, repF] = process.argv.slice(2);
   if (!outF) { console.error('usage: node tools/mapxfer.js <map.json> <1.1 files or GAME.EXE> <other version files or GAME.EXE> <out map.json> [report.txt]'); process.exit(2); }
   const MAP = JSON.parse(fs.readFileSync(mapF, 'utf8')), S = loadProg(srcF), T = loadProg(tgtF);
@@ -103,6 +140,9 @@ function main() {
   const td = a => { let d = tdc.get(a); if (!d) { d = dec(T.img, a); tdc.set(a, d); } return d; };
   const bySig = new Map();
   for (let a = 0; a < NT; a++) { let l = bySig.get(tsig[a]); if (!l) bySig.set(tsig[a], l = []); l.push(a); }
+  // (the signatures the lining up goes by: the strict ones, or for one procedure at a time the loose ones)
+  let TS = tsig, LOOSE = false, tsigL = null; const SG = x => LOOSE ? (x.sigL || (x.sigL = sigLoose(x.d))) : x.sig;
+  const loosely = f => { if (!tsigL) { tsigL = new Int32Array(NT); for (let a = 0; a < NT; a++) tsigL[a] = sigLoose(td(a)); } TS = tsigL; LOOSE = true; try { return f(); } finally { TS = tsig; LOOSE = false; } };
   const gapAfter = (q, i) => q.ins[i + 1].a - (q.ins[i].a + q.ins[i].len);   // (bytes that are not instructions: tables, padding)
   // the whole procedure at t0, instruction for instruction with the same gaps -> its instructions' places, or null
   // (padding: the compiler puts a nop before some labels to keep them on even addresses, so where the code has
@@ -110,15 +150,15 @@ function main() {
   // still the same code)
   const NOP = sigOf(dec(new Uint8Array([0x90, 0x90]), 0));
   function step(q, i, t) {   // (where the i-th instruction is, given the one before it ended at t; -1: not there)
-    const g = i ? gapAfter(q, i - 1) : 0, sg = q.ins[i].sig;
-    if (t + g >= 0 && t + g < NT && tsig[t + g] === sg) return t + g;
+    const g = i ? gapAfter(q, i - 1) : 0, sg = SG(q.ins[i]);
+    if (t + g >= 0 && t + g < NT && TS[t + g] === sg) return t + g;
     if (!i || sg === NOP) return -1;
-    if (g === 0 && T.img[t] === 0x90 && tsig[t + 1] === sg) return t + 1;
-    if (g === 1 && S.img[q.ins[i].a - 1] === 0x90 && tsig[t] === sg) return t;
+    if (g === 0 && T.img[t] === 0x90 && TS[t + 1] === sg) return t + 1;
+    if (g === 1 && S.img[q.ins[i].a - 1] === 0x90 && TS[t] === sg) return t;
     // (issue 10: two such bytes in 1.1 and none here. A jump the assembler made short after leaving room for a near
     // one is followed by two nops; December 1990's run_game has a short one from the start before loc_21D2C, and the
     // three instructions there, the page's own camera at the start of a replay among them, were not lined up)
-    if (g === 2 && S.img[q.ins[i].a - 1] === 0x90 && S.img[q.ins[i].a - 2] === 0x90 && tsig[t] === sg) return t;
+    if (g === 2 && S.img[q.ins[i].a - 1] === 0x90 && S.img[q.ins[i].a - 2] === 0x90 && TS[t] === sg) return t;
     return -1;
   }
   function tryAt(q, t0) {
@@ -132,12 +172,12 @@ function main() {
   function chain(q, i, t, k) {   // (k instructions from the i-th match at t)
     for (let j = 0; j < k; j++) {
       if (j) { t = step(q, i + j, t); if (t < 0) return false; }
-      else if (t < 0 || t >= NT || tsig[t] !== q.ins[i].sig) return false;
+      else if (t < 0 || t >= NT || TS[t] !== SG(q.ins[i])) return false;
       t += tlen[t];
     }
     return true;
   }
-  for (const q of coded) q.cand = (bySig.get(q.ins[0].sig) || []).filter(t => tryAt(q, t));
+  for (const q of coded) { q.cand = (bySig.get(q.ins[0].sig) || []).filter(t => tryAt(q, t)); q.whole = q.cand.length; }
 
   // ---- where 1.1 addresses are in the other program, as said by matched instructions: jump and call targets, far
   // calls, jump tables read through cs (votes: 1.1 address -> other address -> how many say so)
@@ -151,27 +191,41 @@ function main() {
   function offVotes() {   // (cast once the segment's value in this version is known)
     for (let i = offPending.length - 1; i >= 0; i--) { const [sa, ps, off, off1] = offPending[i], b = best(segVotes, ps); if (!b || ps * 16 + off1 !== sa) continue; vote(votes, sa, b.v * 16 + off); offPending.splice(i, 1); }
   }
+  // (issue 10, Stunts 1.0: 1.1 reaches some procedures of other segments through a far jump in seg012 (the
+  // file_load_shape2d_*_thunk ones); Stunts 1.0 has no such jumps and calls the procedures themselves. A call to a
+  // thunk in 1.1 that lines up with a call to a place that is no far jump here says where the procedure behind the
+  // thunk is, and which segment it is in: not the thunk, and not seg012)
+  const thunkTo = new Map();
+  for (const q of coded) if (q.ins.length === 1 && q.ins[0].d.op === 'jmp' && q.ins[0].d.far) thunkTo.set(q.start, q.ins[0].d.far[0] * 16 + q.ins[0].d.far[1]);
+  const behind = (sa, tb) => { if (!thunkTo.has(sa) || tb < 0 || tb >= NT) return null; const d = td(tb); return d.op === 'jmp' && d.far ? null : thunkTo.get(sa); };
   const tCalls = new Set();   // (where this version's calls go, from every placed instruction)
   const tblSites = [];   // (jumps through a table in the code segment: [1.1 instruction, other instruction])
+  const SEGDBG = process.env.MAPXFER_SEG ? parseInt(process.env.MAPXFER_SEG, 16) : null;   // (debugging: who says where a segment of 1.1 is)
   function castVotes(q, from = 0) {
+    if (SEGDBG != null) { const before = new Map(segVotes.get(SEGDBG) || []); castVotes0(q, from); for (const [v, c] of segVotes.get(SEGDBG) || []) if (c !== (before.get(v) || 0)) console.log('[seg]', hx(SEGDBG, 4), '->', hx(v, 4), '+' + (c - (before.get(v) || 0)), 'by', q.name, 'at', hx(q.t0)); return; }
+    castVotes0(q, from);
+  }
+  function castVotes0(q, from = 0) {
     for (let i = from; i < q.ins.length; i++) {
       const t = q.tmap[i]; if (t == null) continue;
       const s = q.ins[i], a = s.d, b = td(t);
       if (a.rel != null && b.rel != null) vote(votes, a.rel, b.rel);
       { const ta = a.rel != null ? a.rel : a.far ? a.far[0] * 16 + a.far[1] : null, tb = b.rel != null ? b.rel : b.far ? b.far[0] * 16 + b.far[1] : null; if (ta != null && tb != null && (MAP.a2l[ta] == null || q.p.items[s.k].length > 2)) notOurs.add(tb); }   // (a place the 1.1 map itself has no procedure at)
-      if (a.far && b.far) { vote(votes, a.far[0] * 16 + a.far[1], b.far[0] * 16 + b.far[1]); vote(segVotes, a.far[0], b.far[0]); }
+      const thx = a.far && b.far ? behind(a.far[0] * 16 + a.far[1], b.far[0] * 16 + b.far[1]) : null;
+      if (thx != null) { vote(votes, thx, b.far[0] * 16 + b.far[1]); if (paraS(thx) != null) vote(segVotes, paraS(thx), b.far[0]); }
+      else if (a.far && b.far) { vote(votes, a.far[0] * 16 + a.far[1], b.far[0] * 16 + b.far[1]); vote(segVotes, a.far[0], b.far[0]); }
       // (relocated words: segment values, at the same place counted from the instruction's end)
-      for (let k = 1; k < s.len; k++) if (SREL.has(s.a + k) && TREL.has(t + b.len - (s.len - k))) {
+      if (thx == null) for (let k = 1; k < s.len; k++) if (SREL.has(s.a + k) && TREL.has(t + b.len - (s.len - k))) {
         const u = t + b.len - (s.len - k); vote(segVotes, S.img[s.a + k] | S.img[s.a + k + 1] << 8, T.img[u] | T.img[u + 1] << 8);
       }
       if (a.op === 'jmp' && a.indirect && /cs:\[\w+\+/.test(a.args[0])) tblSites.push([s.a, t]);
       // (issue 10: a place in the code segment's own data that the instruction reads through cs: where 1.1 has it
       // and where this version has it)
-      { const A = operands(a), B = operands(b), ps = paraS(s.a); if (ps != null && A.length === B.length) A.forEach((o, k) => { if (o.seg === 'cs' && (o.kind === 'idx' || o.kind === 'mem') && o.v >= 0x40) csRefs.push([ps * 16 + o.v, ps, B[k].v]); }); }
+      { const A = operands(a), B = operands(b), ps = paraS(s.a); if (ps != null && sameKinds(A, B)) A.forEach((o, k) => { if (o.seg === 'cs' && (o.kind === 'idx' || o.kind === 'mem') && o.v >= 0x40) csRefs.push([ps * 16 + o.v, ps, B[k].v]); }); }
       // (issue 10: an instruction the map gives as text with "offset name": a procedure handed on as a number. This
       // version's number there is where that procedure is in its segment: a say as good as a call's)
       const it = q.p.items[s.k], mo = it.length > 2 && /\boffset\s+([A-Za-z_]\w*)\s*$/.exec(it[2]);
-      if (mo && nameSa.has(mo[1]) && !/byte ptr/.test(it[2])) { const A = operands(a), B = operands(b), k = A.findIndex(x => x.kind === 'imm' && x.v >= 0x40); if (k >= 0 && A.length === B.length && paraS(nameSa.get(mo[1])) != null) offPending.push([nameSa.get(mo[1]), paraS(nameSa.get(mo[1])), B[k].v, A[k].v]); }
+      if (mo && nameSa.has(mo[1]) && !/byte ptr/.test(it[2])) { const A = operands(a), B = operands(b), k = A.findIndex(x => x.kind === 'imm' && x.v >= 0x40); if (k >= 0 && sameKinds(A, B) && paraS(nameSa.get(mo[1])) != null) offPending.push([nameSa.get(mo[1]), paraS(nameSa.get(mo[1])), B[k].v, A[k].v]); }
     }
     // (issue 10, object files linked in another order: a procedure of 1.1's own segment is called there with
     // "push cs, call near"; where this version has it in another segment the call is a far one, and the two do not
@@ -187,17 +241,42 @@ function main() {
         let lo = -1; for (let k = i - 1; k >= 0 && lo < 0; k--) if (q.tmap[k] != null) lo = q.tmap[k];
         const hi = j < n ? q.tmap[j] : Infinity;
         const A = q.ins.slice(i, j).filter(s => isCall(s.d)), B = ad.filter(t => t > lo && t < hi).map(td).filter(isCall);
-        if (A.length && A.length === B.length) A.forEach((s, k) => vote(gapVotes, tg(s.d), tg(B[k])));
+        if (A.length && A.length === B.length) A.forEach((s, k) => { const x = behind(tg(s.d), tg(B[k])); vote(gapVotes, x != null ? x : tg(s.d), tg(B[k])); });
         i = j;
       }
     }
   }
   const place = (q, tmap, exact) => { q.tmap = tmap; q.exact = exact; q.t0 = tmap.find(x => x != null); if (q.added && q.added.length && (q.t0 == null || q.added[0] < q.t0)) q.t0 = Math.min(...q.added); let e = null; tmap.forEach(x => { if (x != null) e = x + tlen[x]; }); q.tEnd = Math.max(e, q.tExtra || 0); castVotes(q); };
 
+  // ---- starts set right (issue 10, Stunts 1.0). The placing below goes by the program's order and takes the first
+  // place that fits; where the calls of placed procedures say afterwards that a procedure starts elsewhere (the
+  // review after the placing), the whole placing is done again with that start given: FORCE, name -> address, with
+  // the hand-made HINTS for this program in it from the start. A procedure given so is placed first, lined up from
+  // its address (as it is there, under its name, if hardly anything lines up), is no neighbour to go by for the
+  // others (it may be out of the program's order), and its bytes are no one else's.
+  const hints = same ? [] : HINTS[sha(T.img).slice(0, 16)] || [];
+  if (!FORCE) { FORCE = new Map(); for (const [n, a] of hints) if (coded.some(q => q.name === n)) FORCE.set(n, a); }
+  const forced = [];   // ([start, end] of each)
+  const inForced = t => forced.some(([a, b]) => t >= a && t < b), forcedAfter = t => { let h = NT; for (const [a] of forced) if (a > t && a < h) h = a; return h; };
+  {
+    const starts = [...FORCE.values()].filter(x => x >= 0).sort((x, y) => x - y);
+    for (const q of coded) {
+      const t0 = FORCE.get(q.name); if (t0 == null) continue;
+      if (t0 < 0) { q.cand = []; q.gone = 'the only places it fits are inside other procedures'; continue; }   // (set so by the review)
+      const ex = tryAt(q, t0); let hi = NT; for (const a of starts) if (a > t0 && a < hi) hi = a;
+      if (ex) { q.moved = true; place(q, ex, true); forced.push([t0, q.tEnd]); continue; }
+      let al = align(q, t0, Math.min(hi, t0 + 3 * (q.end - q.start) + 400), false), how = 'the calls of placed procedures (the first place it fitted was not it)';
+      if (al.matched < Math.max(1, q.ins.length * 0.3)) { al = { tmap: new Array(q.ins.length).fill(null), added: [], notes: [], matched: 0 }; tail(t0, Math.min(hi, t0 + 3 * (q.end - q.start) + 400), al.added, al.notes); how += '; WRITTEN ANEW in this version'; }
+      if (!al.matched && !al.added.length) continue;
+      q.added = al.added; q.notes = al.notes; q.how = how; q.tExtra = al.added.length ? Math.max(...al.added.map(x => x + tlen[x])) : 0; q.moved = true;
+      place(q, al.tmap, false); forced.push([t0, q.tEnd]);
+    }
+    if (forced.length) for (const q of coded) if (!q.tmap) q.cand = q.cand.filter(t => !inForced(t));
+  }
   // ---- placing: first the long procedures found exactly once, in order (the longest run of them that keeps the
   // order: a stray match elsewhere is dropped)
   {
-    const A = coded.filter(q => q.ins.length >= 6 && q.cand.length === 1), L = A.map(() => 1), P = A.map(() => -1);
+    const A = coded.filter(q => !q.tmap && q.ins.length >= 6 && q.cand.length === 1), L = A.map(() => 1), P = A.map(() => -1);
     let bi = -1;
     for (let i = 0; i < A.length; i++) { for (let j = 0; j < i; j++) if (A[j].cand[0] < A[i].cand[0] && L[j] + 1 > L[i]) { L[i] = L[j] + 1; P[i] = j; } if (bi < 0 || L[i] > L[bi]) bi = i; }
     for (let i = bi; i >= 0; i = P[i]) place(A[i], tryAt(A[i], A[i].cand[0]), true);
@@ -216,7 +295,13 @@ function main() {
       again = false;
       for (const q of coded) {
         if (q.tmap || !q.cand.length) continue;
-        const [lo, hi] = windowOf(q), c = q.cand.filter(t => t >= lo && t < hi);
+        let [lo, hi] = windowOf(q), c = q.cand.filter(t => t >= lo && t < hi);
+        // (issue 10, Stunts 1.0: a thunk is one far jump, and far jumps are found all over; it is only where its jump
+        // goes to the procedure behind it, once that one is placed)
+        if (thunkTo.has(q.start)) { const X = coded.find(x => x.start === thunkTo.get(q.start)); if (X) c = X.tmap ? c.filter(t => { const d = td(t); return d.far && d.far[0] * 16 + d.far[1] === X.t0; }) : []; }
+        // (nor is a procedure inside one that is placed: of the many that look alike, one "fitted" on the first
+        // lines of another way into sprite_putimage_transparent, which has its ways in within it)
+        if (c.length && q.whole > 1) c = c.filter(t => !coded.some(x => x.tmap && x.exact && t >= x.t0 && t < x.tEnd));
         if (!c.length) continue;
         const v = best(votes, q.start), prev = coded[q.idx - 1], next = coded[q.idx + 1];
         let t = null;
@@ -249,7 +334,7 @@ function main() {
     const n = q.ins.length, tmap = new Array(n).fill(null), added = [], notes = [];
     let i = 0, t = t0;
     while (i < n) {
-      const u = i ? step(q, i, t) : (tsig[t] === q.ins[0].sig ? t : -1);
+      const u = i ? step(q, i, t) : (TS[t] === SG(q.ins[0]) ? t : -1);
       if (u >= 0 && u < hi) { tmap[i] = u; t = u + tlen[u]; i++; continue; }
       // (1.1 has a table here, not padding: the other version's is taken to be as long, and if nothing lines up
       // after that, to be of another length or gone)
@@ -262,7 +347,7 @@ function main() {
           for (let di = 0; di < n - i && (!b || di < b.cost); di++) {
             const k = Math.min(K, n - (i + di));
             for (let j = 0; j < U.length && (!b || di + j < b.cost); j++)
-              if (tsig[U[j]] === q.ins[i + di].sig && chain(q, i + di, U[j], k)) { b = { di, j, U, st, cost: di + j }; break; }
+              if (TS[U[j]] === SG(q.ins[i + di]) && chain(q, i + di, U[j], k)) { b = { di, j, U, st, cost: di + j }; break; }
           }
           if (b) break;
         }
@@ -279,6 +364,31 @@ function main() {
     if (ownTail && (i < n || (nx && nx.start - q.end <= 2))) tail(t, hi, added, notes);
     return { tmap, added, notes, matched: tmap.filter(x => x != null).length };
   }
+  // (issue 10, Stunts 1.0: a place found only by a procedure's first instructions must look like a start: after a
+  // return, a jump or padding, or where a call goes. 1.1's do_mer_restext, which Stunts 1.0 does not have, "fitted"
+  // on a dialog call in the middle of load_tracks_menu_shapes and took 1500 of its instructions with it)
+  const startLike = t => t < 3 || [0xC3, 0xCB, 0xCF, 0x90, 0x00].includes(T.img[t - 1]) || T.img[t - 2] === 0xEB || [0xE9, 0xC2, 0xCA].includes(T.img[t - 3]) || tCalls.has(t) || segsLike.has(t);
+  const segsLike = new Set();
+  // (issue 10, Stunts 1.0: a procedure written otherwise in this version. The lining up above goes forward and takes
+  // the nearest place where a run matches again; in a procedure whose parts were moved about or rewritten in between
+  // (Stunts 1.0's transformed_shape_op is an older writing of 1.1's, with its working variables in its own frame)
+  // it loses its way after the first rewritten stretch. Here the two are lined up as wholes: the longest sequence of
+  // instructions both have in the same order (by the loose signatures), of which only runs of three or more one
+  // after the other in both are kept. Asked only where the forward lining up found less than a third.)
+  function alignWhole(q, t0, hi) {
+    const U = []; for (let u = t0; u < hi && U.length < 6000;) { const d = td(u); if (d.bad) { u++; continue; } U.push(u); u += d.len; }
+    let e = U.length; while (e && !/^(ret[nf]?|iret|jmp)$/.test(td(U[e - 1]).op)) e--; U.length = e;
+    const n = q.ins.length, m = U.length, tmap = new Array(n).fill(null), notes = [];
+    if (!m || n * m > 3e7) return { tmap, added: [], notes, matched: 0 };
+    if (!tsigL) loosely(() => 0);
+    const A = q.ins.map(x => x.sigL || (x.sigL = sigLoose(x.d))), B = U.map(u => tsigL[u]), W = m + 1, L = new Uint16Array((n + 1) * W);
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i * W + j] = A[i] === B[j] ? L[(i + 1) * W + j + 1] + 1 : Math.max(L[(i + 1) * W + j], L[i * W + j + 1]);
+    const pr = []; for (let i = 0, j = 0; i < n && j < m;) { if (A[i] === B[j] && L[i * W + j] === L[(i + 1) * W + j + 1] + 1) { pr.push([i, j]); i++; j++; } else if (L[(i + 1) * W + j] >= L[i * W + j + 1]) i++; else j++; }
+    for (let k = 0; k < pr.length;) { let e2 = k + 1; while (e2 < pr.length && pr[e2][0] === pr[e2 - 1][0] + 1 && pr[e2][1] === pr[e2 - 1][1] + 1) e2++; if (e2 - k >= 3) for (let x = k; x < e2; x++) tmap[pr[x][0]] = U[pr[x][1]]; k = e2; }
+    const got = new Set(tmap.filter(x => x != null)), added = U.filter(u => !got.has(u));
+    return { tmap, added, notes, matched: got.size };
+  }
+  const WHOLE = '; lined up as a WHOLE, loosely (written otherwise in this version: a variable in the data in 1.1 and in the frame here counts as the same)';
   // changed procedures, in the program's order: each starts where a call into it says, else right after the one
   // before it (the same gap), else at the first place between its neighbours where its first instructions are
   const missing = [];
@@ -291,19 +401,36 @@ function main() {
       if (v && v.v >= lo && v.v < hi) { t0 = v.v; how = 'a call'; }
       else if (prev && prev.tmap) {
         const g = prev.tEnd + (q.start - prev.end);
-        for (const d of [0, 1, -1, 2, -2]) if (t0 == null && g + d >= lo && g + d < hi && chain(q, 0, g + d, Math.min(3, q.ins.length))) { t0 = g + d; how = 'the procedure before it'; }
+        for (const d of [0, 1, -1, 2, -2]) if (t0 == null && g + d >= lo && g + d < hi && !inForced(g + d) && chain(q, 0, g + d, Math.min(3, q.ins.length))) { t0 = g + d; how = 'the procedure before it'; }
       }
-      if (t0 == null && hi - lo < 40000) for (let t = lo; t < hi && t0 == null; t++) if (chain(q, 0, t, Math.min(4, q.ins.length))) { t0 = t; how = 'its first instructions'; }
-      if (t0 == null) continue;
+      if (t0 == null && hi - lo < 40000) for (let t = lo; t < hi && t0 == null; t++) if (chain(q, 0, t, Math.min(4, q.ins.length)) && startLike(t) && !inForced(t)) { t0 = t; how = 'its first instructions'; }
+      if (t0 == null || inForced(t0)) continue;
+      // (issue 10, Stunts 1.0: a start that no call says is only the first place where the procedure's first
+      // instructions are, and many procedures start alike. Where another procedure of 1.1 that is not placed yet
+      // and lies between the same placed neighbours lines up better from that place, the place is left to it (1.1's
+      // seven-instruction nopsub_33006 took preRender_sphere's start); and where this procedure lines up better
+      // from a later start-like place before the next placed one, that one is its start (Stunts 1.0 has a procedure
+      // of its own right before shape_op_explosion that starts as it does))
+      if (how !== 'a call') {
+        const score = (x, t) => align(x, t, Math.min(hi, forcedAfter(t), t + 3 * (x.end - x.start) + 400), false).matched, mine = score(q, t0);
+        let rival = false;
+        const lead = (x, t) => { let n = 0; while (n < x.ins.length && n < 24 && chain(x, 0, t, n + 1)) n++; return n; }, ml = lead(q, t0);   // (how many of its first instructions are there, one after the other)
+        if (ml < Math.min(24, q.ins.length)) for (let k = q.idx + 1; k < coded.length && !(coded[k].tmap && !coded[k].moved) && !rival; k++) { const x = coded[k]; if (!x.tmap && !x.gone && x.ins.length > q.ins.length && lead(x, t0) > Math.max(5, ml)) rival = true; }
+        if (rival) { q.wait = (q.wait || 0) + 1; if (q.wait < 3) continue; }
+        let bt = t0, bs = mine;
+        for (let t = t0 + 1; t < Math.min(hi, t0 + 4096) && mine < q.ins.length; t++) if (chain(q, 0, t, Math.min(3, q.ins.length)) && startLike(t) && !inForced(t)) { const sc = score(q, t); if (sc > bs) { bs = sc; bt = t; } }
+        if (bt !== t0) { t0 = bt; how += ', and where it lines up best'; }
+      }
       // (the bytes up to the next procedure are this one's own when the next one of 1.1 is placed right there)
       // (and it ends no later than where a call says a following one, not placed yet, starts)
-      let end = hi;
+      let end = Math.min(hi, forcedAfter(t0));
       for (let k = q.idx + 1; k < coded.length && !coded[k].tmap; k++) {
         const w = best(votes, coded[k].start); if (w && w.v > t0 && w.v < end) end = w.v;
         if (coded[k].ins.length >= 6 && coded[k].cand.length === 1 && coded[k].cand[0] > t0 && coded[k].cand[0] < end) end = coded[k].cand[0];   // (or where a following one is found whole)
       }
       const nx = coded[q.idx + 1], nv = nx && best(votes, nx.start), ownTail = !nx || (((nx.tmap && nx.t0 === end) || (nv && nv.v === end)) && end - t0 < 3 * (q.end - q.start) + 400);
       let al = align(q, t0, end, ownTail);
+      if (al.matched < Math.max(1, q.ins.length * 0.3) && q.ins.length >= 40) { const l = alignWhole(q, t0, end); if (l.matched >= q.ins.length * 0.3 && l.matched > al.matched) { al = l; how += WHOLE; } }
       if (al.matched < Math.max(1, q.ins.length * 0.3)) {
         // (hardly anything lines up: written anew in this version. Where a call says it starts and the next one is
         // placed, its instructions are taken as they are, under its name)
@@ -390,6 +517,7 @@ function main() {
         }
         if (t0 == null) continue;
         let al = align(q, t0, nextStart(t0), false);
+        if (al.matched < Math.max(1, q.ins.length * 0.3) && q.ins.length >= 40) { const l = alignWhole(q, t0, nextStart(t0)); if (l.matched >= q.ins.length * 0.3 && l.matched > al.matched) { al = l; how += WHOLE; } }
         if (al.matched < Math.max(1, q.ins.length * 0.3)) {
           // (hardly anything lines up where calls from matched instructions say it starts: written anew in this
           // version, and its instructions are taken as they are, to the last return before the next start)
@@ -403,7 +531,36 @@ function main() {
       }
     }
   }
+  // ---- the review (issue 10, Stunts 1.0): what the calls say against what was placed. A procedure that most calls
+  // of placed procedures put at another place than it was given (or that was given none), and that lines up there
+  // about as well, is set there, and the placing is done again from the start with it given (FORCE above).
+  if (!same && round < 6) {
+    const fix = new Map(FORCE);
+    for (const q of coded) {
+      if (fix.has(q.name) || thunkTo.has(q.start)) continue;
+      const vs = best(votes, q.start), v = vs || (q.tmap && /call/.test(q.how || '') ? null : best(gapVotes, q.start));
+      if (!v || v.n * 2 <= v.tot || (q.tmap && q.t0 === v.v) || v.v < 0 || v.v >= NT || inForced(v.v)) continue;
+      const n = q.ins.length, cur = q.tmap ? q.tmap.filter(x => x != null).length : 0;
+      const sc = tryAt(q, v.v) ? n : align(q, v.v, Math.min(NT, v.v + 3 * (q.end - q.start) + 400), false).matched;
+      if (process.env.MAPXFER_DBG) console.log('[review]', q.name, 'placed', q.tmap ? hx(q.t0) + ' (' + cur + ' of ' + n + (q.exact ? ', exact' : '') + ')' : 'nowhere', 'calls say', hx(v.v), '(' + v.n + ' of ' + v.tot + (vs ? '' : ', weaker') + ') lines up', sc);
+      // (one found whole at one place only in all the program stays there; one of several that look alike goes where
+      // the calls say; a changed one moves only to where more of it lines up)
+      if (sc >= Math.max(2, n * 0.5) && (q.exact ? q.whole > 1 : sc > cur)) fix.set(q.name, v.v);
+    }
+    // (and one of several that look alike, placed where a longer procedure found whole was placed over it afterwards,
+    // is not there: 1.1's nopsub_33B98 on one of the ways into sprite_putimage_transparent)
+    for (const q of coded) if (q.tmap && q.exact && q.whole > 1 && !fix.has(q.name) && coded.some(x => x !== q && x.tmap && x.exact && x.ins.length > q.ins.length && q.t0 >= x.t0 && q.t0 < x.tEnd)) fix.set(q.name, -1);
+    if (fix.size > FORCE.size) return main(fix, round + 1);
+  }
   for (const q of coded) if (!q.tmap) missing.push(q);
+  if (process.env.MAPXFER_SIM) {   // (debugging: where else each procedure of a range lines up best)
+    const [lo1, hi1, lo2, hi2] = process.env.MAPXFER_SIM.split(',').map(x => parseInt(x, 16)), PB = sigOf(dec(new Uint8Array([0x55, 0x8B, 0xEC]), 0)), starts = [];
+    for (let t = lo2; t < hi2; t++) if (tsig[t] === PB && T.img[t + 1] === 0x8B && T.img[t + 2] === 0xEC) starts.push(t);
+    for (const q of coded) if (q.start >= lo1 && q.start < hi1) {
+      const sc = starts.map(t => [align(q, t, Math.min(hi2, t + 3 * (q.end - q.start) + 400), false).matched, t]).sort((x, y) => y[0] - x[0]).slice(0, 4);
+      console.log('[sim]', q.name.padEnd(36), hx(q.start), String(q.ins.length).padStart(4), q.tmap ? (q.exact ? 'exact ' : 'chg   ') + hx(q.t0) : 'MISSING    ', ' best:', sc.map(x => hx(x[1]) + ':' + x[0]).join(' '), ' as a whole:', sc.slice(0, 1).map(x => hx(x[1]) + ':' + alignWhole(q, x[1], Math.min(hi2, x[1] + 3 * (q.end - q.start) + 400)).matched).join(' '));
+    }
+  }
 
   // ---- every matched instruction: 1.1 address -> other address; any other address goes by the nearest matched
   // instruction before it (and is "sure" when the nearest after it says the same)
@@ -449,7 +606,7 @@ function main() {
   // no procedure of 1.1 becomes a procedure of its own, named by its place (zz_ver_XXXXX).
   // (this version's segments: 1.1's, moved, and one more for each segment value its far calls use that is none
   // of those: a procedure of 1.1 can be in a segment of its own here)
-  const segsT = MAP.segs.map(([s0, pp, f]) => { const P = paraT(pp); let t = mapAddr(s0).t; if (t < P * 16 - 15 && P * 16 < NT) t = P * 16; return [t, P, f]; });   // (a start more than a paragraph before the segment's own value is its neighbour's guess)
+  const segsT = MAP.segs.map(([s0, pp, f]) => { const P = paraT(pp); let t = mapAddr(s0).t; if (t < P * 16 - 15 && P * 16 < NT) t = P * 16; if (t > P * 16 + 15 && segVotes.has(pp)) t = P * 16; return [t, P, f]; });   // (issue 10, Stunts 1.0: nor is one more than a paragraph after it, where the relocated words say what its value is: its first procedure was found elsewhere, or not at all)   // (a start more than a paragraph before the segment's own value is its neighbour's guess)
   const segNew = [];
   const ownB = new Int32Array(NT).fill(-1), holders = [];
   const mark = (h, t) => { const n = tlen[t]; for (let k = 0; k < n; k++) ownB[t + k] = h.hid; h.set.add(t); };
@@ -487,19 +644,26 @@ function main() {
       const c = td(before[k]), j = k ? td(before[k - 1]) : null;
       if (c.op !== 'cmp' || !/^0?[0-9A-F]+h$|^\d+$/.test(c.args[1])) continue;
       const v = numOf(c.args[1]);
-      for (let i = k - 1; i >= 0; i--) { const x = td(before[i]); if (x.op === 'ja' || x.op === 'jnbe') lim = v + 1; else if (x.op === 'jnb' || x.op === 'jae' || x.op === 'jnc') lim = v; if (lim != null) break; }
+      // (issue 10, Stunts 1.0: or the compare lets the good ones through, "cmp ax, 4Ah / jbe": build_track_object's
+      // table of 75 was read as 64, and the race stopped at the first track piece past the 64th kind)
+      for (let i = k - 1; i >= 0; i--) { const x = td(before[i]); if (x.op === 'ja' || x.op === 'jnbe' || (i === k - 1 && (x.op === 'jbe' || x.op === 'jna'))) lim = v + 1; else if (x.op === 'jnb' || x.op === 'jae' || x.op === 'jnc' || (i === k - 1 && (x.op === 'jb' || x.op === 'jnae' || x.op === 'jc'))) lim = v; if (lim != null) break; }
     }
     rec.n = lim != null ? lim : rec.n1; rec.how = lim != null ? 'the compare before the jump' : 'as many as 1.1';
-    if (!rec.n) { rec.n = 64; rec.how = 'to the first word that is no place in the code'; }
+    if (!rec.n) { rec.n = 512; rec.how = 'to the first word that is no place in the code'; }   // (not 64: a table can be longer, and it ends at the first word that is no place in its procedure, or at an instruction)
     rec.targets = [];
     for (let e = 0; e < rec.n; e++) {
       const w = ta + e * 2, tg = P * 16 + (T.img[w] | T.img[w + 1] << 8);
-      if (h.set.has(w) || tg >= NT || (ownB[tg] >= 0 && ownB[tg] !== h.hid) || td(tg).bad) { h.fnotes.push('the table at ' + hx(ta) + ' has ' + e + ' entries that are places in this procedure, not the ' + rec.n + ' expected (' + rec.how + ')'); rec.n = e; break; }
+      if (h.set.has(w) || tg >= NT || (ownB[tg] >= 0 && ownB[tg] !== h.hid) || td(tg).bad) { if (rec.n === 512) { rec.n = e; break; } h.fnotes.push('the table at ' + hx(ta) + ' has ' + e + ' entries that are places in this procedure, not the ' + rec.n + ' expected (' + rec.how + ')'); rec.n = e; break; }
       rec.targets.push(tg);
     }
     for (let k = 0; k < rec.n * 2; k++) if (ownB[ta + k] < 0) ownB[ta + k] = -2;   // (a table's bytes are not code)
     h.tables.push(rec); tablesT.push(rec); return rec;
   }
+  // (issue 10, Stunts 1.0: a call that does not come back ends the code as a return does. 1.1 says which procedures
+  // those are: the ones a procedure of 1.1 ends on a call to (fatal_error; after sprite_make_wnd's call to it come the
+  // window table's bytes, which read as a thousand instructions))
+  const noReturnT = new Set();
+  for (const q of coded) { const l = q.ins[q.ins.length - 1].d; if (l.op !== 'call') continue; const sa = l.rel != null ? l.rel : l.far ? l.far[0] * 16 + l.far[1] : null, c = sa != null && coded.find(x => x.start === sa); if (c && c.tmap) noReturnT.add(c.t0); }
   // (following the code from a place: every instruction up to a return or a jump, and on from every jump's target)
   function flow(h, start) {
     const work = [start], got = [];
@@ -515,6 +679,7 @@ function main() {
         if (tblJmp(d)) { const rec = tableOf(h, u); if (rec) for (const tg of rec.targets) work.push(tg); }
         if (d.op === 'call' && (d.rel != null || d.far)) tCalls.add(d.rel != null ? d.rel : d.far[0] * 16 + d.far[1]);
         if (/^(ret[nf]?|iret|jmp)$/.test(d.op)) break;
+        if (d.op === 'call' && noReturnT.has(d.rel != null ? d.rel : d.far ? d.far[0] * 16 + d.far[1] : -1)) break;
         u += d.len;
       }
     }
@@ -532,7 +697,7 @@ function main() {
     if (!sure.length && old.length) more.push(...flow(q, old[0]));
     for (const t of sure) {
       const d = td(t);
-      if (!/^(ret[nf]?|iret|jmp)$/.test(d.op)) more.push(...flow(q, t + d.len));
+      if (!/^(ret[nf]?|iret|jmp)$/.test(d.op) && !(d.op === 'call' && noReturnT.has(d.rel != null ? d.rel : d.far ? d.far[0] * 16 + d.far[1] : -1))) more.push(...flow(q, t + d.len));
       if (d.rel != null && d.op !== 'call' && ownB[d.rel] === -1 && !tCalls.has(d.rel)) more.push(...flow(q, d.rel));
       if (tblJmp(d)) { const rec = tableOf(q, t); if (rec) for (const tg of rec.targets) more.push(...flow(q, tg)); }
     }
@@ -568,7 +733,7 @@ function main() {
   for (const q of coded) if (q.tmap) q.ins.forEach((s, i) => {
     const t = q.tmap[i]; if (t == null) return;
     if (q.p.items[s.k].length > 2) return;   // (given as text in the map: its number is a code address, or already named)
-    const A = operands(s.d), B = operands(td(t)); if (A.length !== B.length) return;
+    const A = operands(s.d), B = operands(td(t)); if (!sameKinds(A, B)) return;
     let rel = false; for (let k = 0; k < s.len; k++) if (SREL.has(s.a + k)) rel = true;
     A.forEach((o, k) => {
       const w = B[k].v;
@@ -594,6 +759,9 @@ function main() {
     for (const [m, how] of [[dv[i], 'confirmed'], [dvIn[i], 'confirmed inside']]) { let b = null, tot = 0; for (const [d, e] of m) { tot += e.n; if (!b || e.w > b.w) b = { d, w: e.w, n: e.n }; } if (b) return { d: b.d, n: b.n, w: b.w, against: tot - b.n, how }; }
     return null;
   });
+  // (issue 10, Stunts 1.0: a symbol's place given by hand, HINTS above, where no instruction that lined up says it)
+  const hinted = [];
+  for (const [n, a, why] of hints) { const i = dnames.findIndex(x => x[0] === n); if (i >= 0) { dshift[i] = { d: a - dnames[i][1], n: 0, w: 99, against: 0, how: 'confirmed by hand (HINTS in tools/mapxfer.js)' }; hinted.push([n, hx(a, 4), why]); } }
   // (one stray vote against well-confirmed neighbours on both sides is a number that only looks like an address)
   for (let i = 0; i < dnames.length; i++) {
     const c = dshift[i]; if (!c || c.w > 1) continue;   // (one plain number only: [1234h] in an instruction is not doubted)
@@ -637,7 +805,7 @@ function main() {
     const inst = Object.entries(MAP.dtype || {}).filter(([n, t]) => ST[t] && MAP.dsym[n] != null).map(([n, t]) => ({ n, t, a: MAP.dsym[n], b: dsymT[n], size: ST[t].size })).sort((x, y) => x.a - y.a);
     for (const q of coded) if (q.tmap) q.ins.forEach((s, i) => {
       const t = q.tmap[i]; if (t == null || q.p.items[s.k].length > 2) return;
-      const A = operands(s.d), B = operands(td(t)); if (A.length !== B.length) return;
+      const A = operands(s.d), B = operands(td(t)); if (!sameKinds(A, B)) return;
       let rel = false; for (let k = 0; k < s.len; k++) if (SREL.has(s.a + k)) rel = true; if (rel) return;
       A.forEach((o, k) => {
         if (o.kind === 'stk' || o.seg === 'es' || o.seg === 'cs' || (o.kind === 'idx' && o.v < 0x400) || (o.kind === 'imm' && o.v < 0x400)) return;
@@ -692,6 +860,9 @@ function main() {
     }
     for (const n of pend) labNote.set(n, 'at the end of its procedure');
   }
+  // (issue 10, Stunts 1.0: a label's place given by hand, HINTS above: the page's probes in a procedure written
+  // otherwise, where no lining up can say which instruction is the one)
+  for (const [n, a, why] of hints) if (labelSa.has(n) && !coded.some(q => q.name === n) && holders[ownB[a]] && holders[ownB[a]].set.has(a)) { labT.set(n, a); labLine.set(n, a); labNote.delete(n); hinted.push([n, hx(a), why]); }
   for (const [n, sa] of labelSa) if (!labT.has(n) && !labNote.has(n)) {   // (procedure names, and labels on data in the code segments)
     const q = procs.find(x => x.name === n);
     if (q && q.ins.length) { if (q.tmap) labT.set(n, q.t0); continue; }
@@ -706,7 +877,7 @@ function main() {
   function overrideText(text, sa, ta) {
     if (ta == null) return text;
     const A = operands(sd(sa)), B = operands(td(ta)); let out = text;
-    if (A.length === B.length) A.forEach((o, k) => { if (o.v !== B[k].v && o.v >= 0x40) out = out.replace(new RegExp('(?<![\\w$])0?' + o.v.toString(16).toUpperCase() + 'h(?!\\w)', 'i'), (/^[A-F]/.test(B[k].v.toString(16).toUpperCase()) ? '0' : '') + B[k].v.toString(16).toUpperCase() + 'h'); });
+    if (sameKinds(A, B)) A.forEach((o, k) => { if (o.v !== B[k].v && o.v >= 0x40) out = out.replace(new RegExp('(?<![\\w$])0?' + o.v.toString(16).toUpperCase() + 'h(?!\\w)', 'i'), (/^[A-F]/.test(B[k].v.toString(16).toUpperCase()) ? '0' : '') + B[k].v.toString(16).toUpperCase() + 'h'); });
     return out;
   }
   for (const q of procs) {
@@ -753,7 +924,9 @@ function main() {
       const t = q.tmap[kToI.get(k)];
       if (t == null) { if (it.length > 2) overrides.push([p.name, it[1], it[2], null, 'its instruction is not in this version']); return; }
       let item = ['i', t];
-      if (it.length > 2) { const tx = overrideText(it[2], it[1], t); overrides.push([p.name, it[1], tx, t, '']); item = ['i', t, tx]; }
+      // (a text of 1.1 stays only on the same instruction: one that lined up loosely has its variable elsewhere here)
+      if (it.length > 2 && tsig[t] !== q.ins[kToI.get(k)].sig) overrides.push([p.name, it[1], it[2], null, 'its instruction is another here (lined up loosely)']);
+      else if (it.length > 2) { const tx = overrideText(it[2], it[1], t); overrides.push([p.name, it[1], tx, t, '']); item = ['i', t, tx]; }
       at.set(t, { pre: pend, item }); pend = [];
     });
     for (const t of q.added) if (!at.has(t)) at.set(t, { pre: [], item: ['i', t] });
@@ -771,11 +944,18 @@ function main() {
   }
 
   // (this version's own procedures: their instructions as they are)
-  for (const h of newProcs) outProcs.push(h.o = { name: h.name, kind: h.far ? 'far' : 'near', file: 'ver.asm', next: null, items: [...h.set].sort((x, y) => x - y).map(t => ['i', t]) });
+  // (issue 10, Stunts 1.0: such a procedure is in one of the program's segments, and takes that segment's file: what
+  // it reads through cs (seg012's sprite record, its line table) is that segment's data, as for its neighbours)
+  const fileAt = a => { let f = 'ver.asm'; for (const [s0, , ff] of segsT) if (s0 <= a) f = ff; return /^seg\d+\.asm$/.test(f) ? f : 'ver.asm'; };
+  for (const h of newProcs) outProcs.push(h.o = { name: h.name, kind: h.far ? 'far' : 'near', file: fileAt(h.t0), next: null, items: [...h.set].sort((x, y) => x - y).map(t => ['i', t]) });
   // ---- the address -> label list, then a new label for every jump or call target that has none
   const a2lT = {}, itemAt = new Map();
   outProcs.forEach(o => o.items.forEach((it, k) => { if (it[0] === 'i') itemAt.set(it[1], o); }));
   for (const [sa, n] of Object.entries(MAP.a2l)) { const t = labT.get(n); if (t != null && a2lT[t] == null) a2lT[t] = n; }
+  // (issue 10, Stunts 1.0: a procedure's start is called by the procedure's name. 1.1 names the padding byte before
+  // update_rpm_from_speed (algn_19DC5); Stunts 1.0 has no padding there, the name landed on the procedure's first
+  // byte, and the two far calls to it were calls to a name that is no code)
+  for (const q of coded) if (q.tmap && q.t0 != null && a2lT[q.t0] !== q.name && !coded.some(x => x.name === a2lT[q.t0])) { const lines = new Set(); for (const x of procs) for (const it of x.p.items) if (it[0] === 't') { const n = isLabel(it[1]); if (n) lines.add(n); } if (!lines.has(a2lT[q.t0]) && labT.get(q.name) === q.t0) a2lT[q.t0] = q.name; }
   for (const h of newProcs) a2lT[h.t0] = h.name;
   const newLabels = [], nowhere = [];
   for (const o of outProcs) for (let k = 0; k < o.items.length; k++) {
@@ -790,6 +970,14 @@ function main() {
     host.items.splice(hk, 0, ['t', n + ':']); if (host === o && hk <= k) k++;
   }
 
+  // (issue 10, Stunts 1.0: a procedure of this version's own that runs on into another's code (the three
+  // instructions Stunts 1.0 has before polyinfo_reset) ends with a jump there, written as a line: without it the
+  // translation returned where the code goes on)
+  for (const h of newProcs) if (h.into != null) {
+    let lab = a2lT[h.into]; const host = itemAt.get(h.into);
+    if (lab == null && host) { lab = 'new_' + hx(h.into); a2lT[h.into] = lab; newLabels.push([host.name, h.into]); host.items.splice(host.items.findIndex(x => x[0] === 'i' && x[1] === h.into), 0, ['t', lab + ':']); }
+    if (lab != null) h.o.items.push(['t', '    jmp ' + lab]);
+  }
   // (issue 10: this version's own jump tables, written as lines: a label for every entry, new where there is none)
   const tables = [];
   for (const rec of tablesT) {
@@ -994,7 +1182,7 @@ function main() {
     for (const [name, offs] of Object.entries(FRAMES)) {
       const q = coded.find(x => x.name === name); if (!q || !q.tmap) { frameNotes.push(name + ': NOT FOUND, the page cannot read ' + offs.join(', ')); continue; }
       const v = new Map();
-      q.ins.forEach((x, i) => { const t = q.tmap[i]; if (t == null) return; const A = operands(x.d), B = operands(td(t)); if (A.length !== B.length) return;
+      q.ins.forEach((x, i) => { const t = q.tmap[i]; if (t == null) return; const A = operands(x.d), B = operands(td(t)); if (!sameKinds(A, B)) return;
         A.forEach((o, k) => { if (o.kind !== 'stk') return; const sg = y => /bp-/.test(y) ? -1 : 1, a1 = x.d.args.find(y => /\[bp[+-]/.test(y)), b1 = td(t).args.find(y => /\[bp[+-]/.test(y)); if (!a1 || !b1) return; const p1 = o.v * sg(a1), p2 = B[k].v * sg(b1); if (!v.has(p1)) v.set(p1, new Map()); v.get(p1).set(p2, (v.get(p1).get(p2) || 0) + 1); }); });
       const known = [...v].map(([a, m]) => [a, [...m].sort((x, y) => y[1] - x[1])[0][0], [...m.values()].reduce((x, y) => x + y, 0)]).sort((x, y) => x[0] - y[0]);
       for (const o of offs) {
@@ -1005,6 +1193,8 @@ function main() {
       }
     }
     if (Object.keys(stk).length && !same) ver.stk = stk;
+    // (a variable 1.1 keeps in the data segment and this version in a procedure's frame, HINTS above: for the page)
+    for (const [n, a, why] of hints) { const m = /^(\w+)@(\w+)$/.exec(n); if (!m) continue; if (!ver.inframe) ver.inframe = {}; ver.inframe[m[1]] = [m[2], a]; hinted.push([n, '[bp' + (a < 0 ? '' : '+') + a + ']', why]); frameNotes.push(m[1] + ': in the frame of ' + m[2] + ' at [bp' + (a < 0 ? '' : '+') + a + '] here (by hand: HINTS)'); if (!nosym.includes(m[1]) && MAP.dsym[m[1]] != null) nosym.push(m[1]); ver.nosym = nosym; }
   }
 
   // ---- room for the code segments' data (issue 10): each segment's block has a number of its own (codeseg_of), a
@@ -1116,6 +1306,9 @@ function main() {
     for (const n of q.notes) say('      ' + n);
   }
   say('');
+  for (const [n, a, why] of hints) if (coded.some(q => q.name === n)) hinted.push([n, hx(a), why]);
+  if (hinted.length) { say('PLACED BY HAND (' + hinted.length + ': HINTS in tools/mapxfer.js, for this program)'); for (const [n, a, why] of hinted) say('  ' + n.padEnd(44) + a + '  ' + why); say(''); }
+  { const auto = [...FORCE].filter(([n]) => !hints.some(h => h[0] === n)); if (auto.length) { say('STARTS SET RIGHT BY THE CALLS (' + auto.length + '): the first place these fitted was not where the calls of placed procedures go'); for (const [n, a] of auto) say('  ' + n.padEnd(44) + (a < 0 ? 'nowhere: the only places it fits are inside other procedures' : hx(a))); say(''); } }
   say('PROCEDURES NOT FOUND (' + missing.length + ')');
   for (const q of missing) say('  ' + q.name.padEnd(44) + hx(q.start) + '  ' + q.ins.length + ' instructions' + (q.gone ? '  (' + q.gone + ')' : q.cand.length ? '  (found whole at ' + q.cand.length + ' places, none settled)' : ''));
   for (const q of missing) if (reached.get(q.name).length) { say('  REACHED: ' + q.name); for (const w of reached.get(q.name)) say('      ' + w); }
@@ -1180,7 +1373,7 @@ function main() {
   // the two instructions are not the same after all)
   { const diff = new Map(); let all = 0;
     for (const q of coded) if (q.tmap) q.ins.forEach((s, i) => {
-      const t = q.tmap[i]; if (t == null) return; const A = operands(s.d), B = operands(td(t)); if (A.length !== B.length) return;
+      const t = q.tmap[i]; if (t == null) return; const A = operands(s.d), B = operands(td(t)); if (!sameKinds(A, B)) return;
       A.forEach((o, k) => { if (o.kind !== 'idx' || o.v >= 0x400) return; all++; if (B[k].v === o.v) return; const key = q.name; if (!diff.has(key)) diff.set(key, []); diff.get(key).push(hx(s.a) + ' ' + s.d.op + ' ' + s.d.args.join(', ') + '  |  ' + hx(t) + ' ' + td(t).args.join(', ')); });
     });
     // (and the stack: the page reads some procedures' own variables from their frames (transformed_shape_op's
@@ -1188,7 +1381,7 @@ function main() {
     // says the frame is laid out otherwise)
     { const sd2 = new Map(); let alls = 0;
       for (const q of coded) if (q.tmap) q.ins.forEach((s, i) => {
-        const t = q.tmap[i]; if (t == null) return; const A = operands(s.d), B = operands(td(t)); if (A.length !== B.length) return;
+        const t = q.tmap[i]; if (t == null) return; const A = operands(s.d), B = operands(td(t)); if (!sameKinds(A, B)) return;
         A.forEach((o, k) => { if (o.kind !== 'stk') return; alls++; if (B[k].v === o.v) return; if (!sd2.has(q.name)) sd2.set(q.name, []); sd2.get(q.name).push(hx(s.a) + ' ' + s.d.op + ' ' + s.d.args.join(', ') + '  |  ' + hx(t) + ' ' + td(t).args.join(', ')); });
       });
       say('');

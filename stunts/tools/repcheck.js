@@ -100,7 +100,10 @@ function run(rpl, junk) {
     for (let i = 0; i < 0x70A; i++) pc.wb(as, ao + i, pc.rb(es, eo + i));
     for (let i = 0; i < 0x51; i++) { pc.wb(as, ao + 0x70A + i, rb(SYM.byte_3B80C + i)); pc.wb(as, ao + 0x75B + i, rb(SYM.byte_3B85E + i)); }
     call('track_setup');
-    const cvx = call('mmgr_alloc_resbytes', str('cvx'), 22400, 0); ww(SYM.cvxptr, cvx); ww(SYM.cvxptr + 2, r.dx);
+    // (issue 10, Stunts 1.0: it has no mmgr_alloc_resbytes; its main asks mmgr_alloc_pages for the 20 kept states in
+    // paragraphs, 538h for its 1068-byte state, where 1.1 asks for 22400 bytes)
+    const noBytes = C.VER && (C.VER.absent || []).includes('mmgr_alloc_resbytes');
+    const cvx = noBytes ? call('mmgr_alloc_pages', str('cvx'), Math.ceil(GS.size * 20 / 16) + 1) : call('mmgr_alloc_resbytes', str('cvx'), 22400, 0); ww(SYM.cvxptr, cvx); ww(SYM.cvxptr + 2, r.dx);
     call('init_game_state', 0xFFFF);
     // run_game's own start
     ww(SYM.word_449EA, 0xFFFF);
