@@ -77,7 +77,7 @@ Some notes on reading the tables:
 | Switch | Values | What it does | Where |
 | --- | --- | --- | --- |
 | `nosound` | none | Starts the game with no sound at all. | main.js |
-| `mt32` | none | Roland MT-32 music and sounds in place of the AdLib's: the game's own MT-32 driver, played by an MT-32 emulator. Needs your own two MT-32 ROM files, dropped on the game's page once (they are kept in the browser), and the MT-32 files in your copy of the game. Without them: AdLib as usual. | index.html, main.js |
+| `mt32` | none | Roland MT-32 music and sounds in place of the AdLib's: the game's own MT-32 driver, played by an MT-32 emulator. Same as MT-32 music in the Effects menu, which shows once the ROMs are kept. Needs your own two MT-32 ROM files, dropped on the game's page once (they are kept in the browser), and the MT-32 files in your copy of the game. Without them: AdLib as usual. | index.html, main.js |
 | `pcspeaker` | none | Uses the game's PC speaker sound instead of the default AdLib (Sound Blaster FM) music and effects. `nosound` wins if both are given. | main.js |
 | `vol` | `0.1` to `1` | Sets the sound volume at the start, in place of the volume remembered from last time. | main.js, qol.js |
 | `nomouse` | none | Tells the game no mouse is connected. | main.js |

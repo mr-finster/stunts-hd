@@ -39,6 +39,7 @@
     if (!got.control && !got.pcm) return null;
     const d = await db(), old = await new Promise(res => { const r = d.transaction('files').objectStore('files').get('mt32'); r.onsuccess = () => res(r.result || {}); r.onerror = () => res({}); }), now = Object.assign({}, old, got);
     await new Promise((res, rej) => { const t = d.transaction('files', 'readwrite'); t.objectStore('files').put(now, 'mt32'); t.oncomplete = res; t.onerror = () => rej(t.error); });
+    if (now.control && now.pcm) try { localStorage.setItem('stunts-mt32-roms', '1'); } catch (_) {}   // (for the Effects menu: its MT-32 switch shows once both are kept)
     return now;
   }
 
@@ -424,7 +425,7 @@
           <p><b>v1.5.25</b> &middot; Dec 11 2026</p>
           <ul>
             <li>Walls: the last faint dashed seams down the joints of long elevated-road walls are gone.</li>
-            <li>Roland MT-32 music, a first version (thanks, vrbandwagon!): drop your own two MT-32 ROM files (MT32_CONTROL.ROM, MT32_PCM.ROM) on the game once, then add ?mt32 to the address. The ROMs stay in your browser. The game's own MT-32 driver plays, through the Munt emulator.</li>
+            <li>Roland MT-32 music, a first version (thanks, vrbandwagon!): drop your own two MT-32 ROM files (MT32_CONTROL.ROM, MT32_PCM.ROM) on the game once, then turn on MT-32 music in the Effects menu (E) and reload. The ROMs stay in your browser. The game's own MT-32 driver plays, through the Munt emulator.</li>
             <li>Slow computers: when pictures still come late at the lowest resolution, effects switch off by themselves (water reflections and grass first, then shadows). The Effects menu shows it, takes it back, and has a switch for it ("Lower when slow").</li>
           </ul>
           <details><summary>v1.5.24 &middot; Dec 11 2026</summary><ul>

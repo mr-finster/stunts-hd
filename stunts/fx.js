@@ -13,6 +13,7 @@
   const racing = () => view.raceView && performance.now() - (view.lastFrame || 0) < 400 && mem[D + S.game_replay_mode] === 0;
   const save = () => { try { localStorage.setItem('stunts-fx', JSON.stringify(FX)); } catch (_) {} };
   // (each switch: its name, its key in FX, the address's switch that overrules it (and the value it forces), what follows a change)
+  const HAS_ROMS = (() => { try { return localStorage.getItem('stunts-mt32-roms') === '1'; } catch (_) { return false; } })(), MT0 = !!(window.stuntsMt32 && stuntsMt32.on);
   const ITEMS = [
     { label: 'Shadows', k: 'shadows', url: /[?&]noshadow\b/, forced: false, note: () => FX.shadows && low() >= 2 ? ' (auto off)' : '' },
     { label: 'Water reflections', k: 'refl', url: /[?&]norefl\b/, forced: false, note: () => FX.refl && low() >= 1 ? ' (auto off)' : '' },
@@ -22,6 +23,9 @@
     { label: 'Full resolution', k: 'full', url: /[?&]full\b/, forced: true, then: () => fit() },
     // (effects switched off by themselves while the computer can't keep up, hires-view.js fxLow; any change here starts afresh)
     { label: 'Lower when slow', k: 'auto' },
+    // (the Roland MT-32's music in place of the AdLib's, once your two ROM files are kept in this browser (dropped on the
+    // page, qol.js): the game picks its sound driver as it starts, so after a reload. Issue 13)
+    ...(HAS_ROMS ? [{ label: 'MT-32 music', k: 'mt32', url: /[?&]mt32\b/, forced: true, note: () => !!FX.mt32 !== MT0 ? ' (reload)' : '' }] : []),
     { label: 'Antialiasing', k: 'aa', note: () => FX.aa !== AA0 ? ' (reload)' : '' },   // (the WebGL context's own: only a new one changes it)
     { label: 'Close' },
   ];

@@ -205,7 +205,7 @@
   addEventListener('drop', async e => { e.preventDefault(); if (!e.dataTransfer || !e.dataTransfer.files.length) return;
     const all = [...e.dataTransfer.files], roms = all.filter(f => f.size === 65536 || f.size === 524288), rest = all.filter(f => !roms.includes(f));
     if (roms.length && window.StuntsSetup) { const now = await StuntsSetup.storeRoms(await Promise.all(roms.map(async f => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) }))));
-      if (now) say(now.control && now.pcm ? 'MT-32 ROMs kept: add ?mt32 to the address' : 'MT-32: now the ' + (now.control ? 'PCM' : 'control') + ' ROM'); }
+      if (now) say(now.control && now.pcm ? 'MT-32 ROMs kept: turn on MT-32 music in Effects (E) after a reload' : 'MT-32: now the ' + (now.control ? 'PCM' : 'control') + ' ROM'); }
     if (rest.length) addFiles(rest); });
 
   const panel = document.createElement('div');

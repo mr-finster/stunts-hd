@@ -195,11 +195,11 @@ if (DEBUG) canvas.style.opacity = 0.5;
 // page once: qol.js); only with the ROMs kept in this browser and the MT-32's files in your copy of the game, else the
 // AdLib as ever. Issue 13)
 const MT_FILES = ['MT15.DRV', 'MT32.PLB', 'MTENG1.VCE', 'MTSKIDMS.VCE'];
-const MT32 = /[?&]mt32\b/.test(location.search) && stuntsBoot.mt32 && (!stuntsBoot.files || MT_FILES.every(n => stuntsBoot.files[n])) ? stuntsBoot.mt32 : null;
+const MT32 = stuntsBoot.mt32 && (!stuntsBoot.files || MT_FILES.every(n => stuntsBoot.files[n])) ? stuntsBoot.mt32 : null;
 const SOUND = /[?&]nosound/.test(location.search) ? null : /[?&]pcspeaker/.test(location.search) ? 'pc' : MT32 ? 'mt' : 'ad';
 const audio = SOUND === 'ad' || SOUND === 'mt' ? new SharedArrayBuffer(512 + 8192 * 16) : null;
 const args = SOUND === 'ad' ? ['/sad'] : SOUND === 'mt' ? ['/smt'] : SOUND ? [] : ['/ns'];
-window.stuntsMt32 = { asked: /[?&]mt32\b/.test(location.search), on: SOUND === 'mt', state: SOUND === 'mt' ? 'waiting' : 'off' };   // (for the page's note, qol.js, and for checking)
+window.stuntsMt32 = { asked: /[?&]mt32\b/.test(location.search) || !!stuntsBoot.mt32, on: SOUND === 'mt', state: SOUND === 'mt' ? 'waiting' : 'off' };   // (for the page's note, qol.js, and for checking)
 // the game's files (your copy, else the developer copy next to the page) and its code, from index.html
 const startGame = gameFiles => (window.stockNames = new Set(Object.keys(gameFiles || {}).map(n => n.toUpperCase())), worker.postMessage(Object.assign(HIRES ? { memory, palette, keys, saved, scene, bg, world: MODERN ? world : null, keepOriginal: DEBUG } : { memory, palette, keys, saved }, { audio, args, prefs, inbox, mouse, gameFiles, code: stuntsBoot.code.url, og: ogFlag, holdCalc: +((/[?&]holdcalc=(\d+)/.exec(location.search) || [])[1] || 0) })));
 startGame(stuntsBoot.files);
