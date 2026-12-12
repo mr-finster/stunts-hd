@@ -439,7 +439,9 @@
       if (sym('crtsp2') != null) this.ww(C.DSEG, sym('crtsp2'), r.sp);
       if (sym('word_3ED74') != null) this.ww(C.DSEG, sym('word_3ED74'), 0xFFFF);
       if (sym('crtpspseg') != null) this.ww(C.DSEG, sym('crtpspseg'), this.psp);
-      this.mem.fill(0, (C.DSEG << 4) + 0x55CA, (C.DSEG << 4) + 0xAD20 - 64);
+      // (issue 10: another version's map carries its own range, C.VER.bss, read from its start-up code; 1.1 has none)
+      const bss = (C.VER && C.VER.bss) || [0x55CA, 0xAD20];
+      this.mem.fill(0, (C.DSEG << 4) + bss[0], (C.DSEG << 4) + bss[1] - 64);
       // C runtime initialisers (loc_2CD28 in start)
       const L = C.LABELS.loc_2CD28;
       this.call(r, this.P, L[0], 4, L[1]);

@@ -44,7 +44,13 @@
   }
 
   function translateAll(prog, MAP) {
-    const IMG = prog.img;
+    // (issue 10, other versions of the game: a map carried over to another version by tools/mapxfer.js has "ver",
+    // what the host does by number in 1.1: patch, bytes of the program to change before it is read (the
+    // copy-protection question off, which exefile.js does for 1.1 at its own place), and bss, the part of the data
+    // segment the C start-up clears. The 1.1 map has no "ver" and its translation is as it was, byte for byte.)
+    const VER = MAP.ver || null;
+    let IMG = prog.img;
+    if (VER && VER.patch) { IMG = IMG.slice(); for (const [a, v] of VER.patch) IMG[a] = v; }
     const STRUCTS = MAP.structs, CONSTS = MAP.consts, DSYM = MAP.dsym, DSIZE = MAP.dsize, DTYPE = MAP.dtype;
     const CSDATA = MAP.csym, CSTYPE = MAP.cstype || {}, CODESEG_OF = MAP.codeseg_of, PROBES = new Set(MAP.probes);
     const DSEG = 0x1000, CODESEG = 0xF000;
@@ -467,7 +473,8 @@
     outp.push(`const CODE = ${J(Object.fromEntries(Object.entries(CODE_SYMS).map(([k, v]) => [v, k])))};`);
     outp.push(`const STRUCTS = ${J(Object.fromEntries(Object.entries(STRUCTS).map(([k, v]) => [k, { size: v.size, fields: Object.fromEntries(Object.entries(v.fields).map(([fk, fv]) => [fk, fv[0]])) }])))};`);
     outp.push(procsJs.join('\n'));
-    outp.push('root.StuntsCode = { P, DSEG, CODESEG, DSEG_IMAGE, SYM, CODE, GLAB, LABELS, STRUCTS, CSDATA, CSYM };\n})(typeof window !== "undefined" ? window : globalThis);\n');
+    if (VER) outp.push(`const VER = ${J(VER)};`);
+    outp.push('root.StuntsCode = { P, DSEG, CODESEG, DSEG_IMAGE, SYM, CODE, GLAB, LABELS, STRUCTS, CSDATA, CSYM' + (VER ? ', VER' : '') + ' };\n})(typeof window !== "undefined" ? window : globalThis);\n');
     return { source: outp.join('\n'), errors, procs: procsJs.length };
   }
   root.StuntsTranslate = translateAll;
