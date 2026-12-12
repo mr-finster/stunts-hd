@@ -238,9 +238,12 @@ onmessage = async e => {
   // Off for now (2026-10-15): it changed the physics replays recorded in DOS were made with; kept to turn back on
   const BUMPFIX = false;
   { const ug = StuntsCode.P.update_grip; if (BUMPFIX && ug) StuntsCode.P.update_grip = function (r, m, P, e) {
+    // (issue 10: the two fields by their names in the car's state, not by number; Feb 1991's update_grip is the same
+    // routine compiled tighter, its first argument and these fields where 1.1 has them)
+    const CSF = StuntsCode.STRUCTS.CARSTATE.fields, WA = CSF.car_36MwhlAngle, AZ = CSF.car_angle_z;
     const cs = pc.rw(r.ss, (r.sp + 4) & 0xFFFF), ret = ug(r, m, P, e), Dg = StuntsCode.DSEG;
-    let w = pc.rw(Dg, cs + 54); if (w > 32767) w -= 65536;
-    if (w < 0 && w > -16 && pc.rw(Dg, cs + 62) === 0 && !pc.rb(Dg, StuntsCode.SYM.is_in_replay)) pc.ww(Dg, cs + 54, (-((-w * 15) >> 4)) & 0xFFFF);
+    let w = pc.rw(Dg, cs + WA); if (w > 32767) w -= 65536;
+    if (w < 0 && w > -16 && pc.rw(Dg, cs + AZ) === 0 && !pc.rb(Dg, StuntsCode.SYM.is_in_replay)) pc.ww(Dg, cs + WA, (-((-w * 15) >> 4)) & 0xFFFF);
     return ret;
   }; }
   // a track the page has just added (or the one to show after a delete): the track menu's More Tracks is pressed for it

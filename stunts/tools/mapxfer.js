@@ -329,6 +329,17 @@ function main() {
     segMap.set(+vs, m.t >> 4); segNotes.push(name + ': no relocated word in a matched instruction, placed by its neighbours at ' + hx(m.t >> 4, 4) + (m.t & 15 ? ' (not on a paragraph: wrong)' : ''));
   }
   const paraT = p => segMap.has(p) ? segMap.get(p) : p;
+  // (a segment of 1.1 can go by a second value in the other version: Feb 1991 has kb_shift_checking1, the first
+  // procedure of seg018, a paragraph before the rest (2671:000E, the others from 2672:0000), and the one relocated
+  // word with that value, the callback call_read_line hands to read_line, was left a bare number: the high-score
+  // name could not be typed (a far call to 2671:0500, not code). A value the relocated words of matched
+  // instructions give a segment besides its own, that is no segment's own, is that segment's too)
+  const segAlso = new Map();
+  { const own = new Set(segMap.values());
+    for (const [vs, name] of Object.entries(MAP.segname)) for (const [v, c] of segVotes.get(+vs) || []) if (v !== segMap.get(+vs)) {
+      if (own.has(v) || (segAlso.has(v) && segAlso.get(v) !== name)) segNotes.push(name + ': ' + c + ' relocated word' + (c === 1 ? '' : 's') + ' with ' + hx(v, 4) + ', another segment\'s value: left as the map has it');
+      else { segAlso.set(v, name); segNotes.push(name + ': also goes by ' + hx(v, 4) + ' in this version (' + c + ' relocated word' + (c === 1 ? '' : 's') + '): named in the map too'); }
+    } }
   const dsegT = paraT(dsegS);
   // (jump tables read through cs: the table's address, from the instruction's own number)
   for (const [sa, ta] of tblSites) {
@@ -633,7 +644,7 @@ function main() {
     else if (k === 'csym') out.csym = csymT;
     else if (k === 'a2l') out.a2l = a2lT;
     else if (k === 'segs') out.segs = MAP.segs.map(([s0, pp, f]) => [mapAddr(s0).t, paraT(pp), f]);
-    else if (k === 'segname') { out.segname = {}; for (const [v, n] of Object.entries(MAP.segname)) out.segname[paraT(+v)] = n; }
+    else if (k === 'segname') { out.segname = {}; for (const [v, n] of Object.entries(MAP.segname)) out.segname[paraT(+v)] = n; for (const [v, n] of segAlso) out.segname[v] = n; }
     else if (k === 'sum') continue;
     else out[k] = MAP[k];
   }

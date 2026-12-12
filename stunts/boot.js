@@ -33,5 +33,6 @@
     made = { url: URL.createObjectURL(new Blob([out.source], { type: 'text/javascript' })), procs: out.procs, from: exe || files , version: other ? other.name : 'Stunts 1.1' };
     return made;
   }
-  root.StuntsBoot = { code };
+  // (others(): the names of the other versions on offer, for the welcome screen)
+  root.StuntsBoot = { code, others: () => getOthers().then(o => Object.values(o).map(e => e.name)) };
 })(self);

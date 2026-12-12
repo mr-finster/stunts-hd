@@ -383,7 +383,7 @@
           <h2>You need</h2>
           <ol>
             <li>Find your Stunts folder: the one with <code>STUNTS.EXE</code>, <code>GAME1.P3S</code>, <code>MAIN.RES</code> and friends (Stunts 1.1).</li>
-            <li><b>Which copy?</b> Stunts 1.1: its <code>MCGA.COD</code> is ${COD_11.toLocaleString('en')} bytes, dated 13 March 1991. 4D Sports Driving (the European release) and other versions don't run yet.</li>
+            <li><b>Which copy?</b> Stunts 1.1: its <code>MCGA.COD</code> is ${COD_11.toLocaleString('en')} bytes, dated 13 March 1991. <span class="su-vers">4D Sports Driving (the European release) and other versions don't run yet.</span></li>
             <li><b>New to Stunts?</b> You need your own copy of Stunts 1.1. To learn more about the game and its community, visit <a href="https://zak.stunts.hu/" target="_blank" rel="noopener">ZakStunts</a> or the <a href="https://wiki.stunts.hu/" target="_blank" rel="noopener">Stunts Wiki</a>.</li>
             <li>Already have it as a zip? Use that as it is. If not, zip the whole folder. Any layout works: files in subfolders, or loose at the top.</li>
             <li><b>Your tracks too:</b> any <code>.TRK</code> tracks (and <code>.RPL</code> replays) in the zip show up in the game's track menu.</li>
@@ -416,7 +416,7 @@
         <div class="pop">
           <h2>Known issues</h2>
           <ul>
-            <li><b>Only Stunts 1.1</b> runs: other versions are turned away for now.</li>
+            <li class="su-vers"><b>Only Stunts 1.1</b> runs: other versions are turned away for now.</li>
           </ul>
         </div></span>
       <span class="info"><button class="lnk" aria-expanded="false">${SIGN.log}Changelog</button>
@@ -586,6 +586,13 @@
   function show(onReady, note, check, ready) {
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     const el = document.createElement('div'); el.id = 'setup'; el.innerHTML = HTML; document.body.appendChild(el);
+    // (issue 10: the other versions this site has a map for, boot.js: named where the page says which copies run)
+    if (root.StuntsBoot && StuntsBoot.others) StuntsBoot.others().then(names => {
+      if (!names.length) return;
+      const v = el.querySelectorAll('.su-vers'), list = names.join(', ');
+      if (v[0]) v[0].textContent = `${list} run${names.length === 1 ? 's' : ''} too, newly: tell me what goes wrong. Other versions don't run yet.`;
+      if (v[1]) v[1].innerHTML = `<b>Stunts 1.1</b> and, newly, ${list} run: other versions are turned away for now.`;
+    }).catch(() => {});
     const status = el.querySelector('#su-status'), input = el.querySelector('#su-file'), tv = el.querySelector('#su-tv');
     tv.onerror = () => tv.remove();   // (no trailer next to the page: the title shows)
     // the trailer fetched whole and played from memory: the host answers no byte ranges, and without them the
@@ -656,7 +663,7 @@
     // European release, has a different program; the size of MCGA.COD tells the versions apart)
     const which = files => {
       const cod = files['MCGA.COD'], size = cod ? cod.length : 0, n = collect.names || [];
-      if (OTHER[size]) return `<br><small>This is <b>${OTHER[size]}</b>: only Stunts 1.1 runs here for now.</small>`;
+      if (OTHER[size]) return `<br><small>This is <b>${OTHER[size]}</b>: it doesn't run here yet.</small>`;
       const eu = n.some(k => k.endsWith('.D4D') || /4D[ _-]?SPORTS/.test(k));
       // (the size only when it tells: the same size as 1.1's means a changed copy, and a GAME.EXE alone has none)
       const sz = size && size !== COD_11 ? `: its <code>MCGA.COD</code> is ${COD_11.toLocaleString('en')} bytes, yours is ${size.toLocaleString('en')}` : size ? ': this one looks like it but has been changed' : '';
