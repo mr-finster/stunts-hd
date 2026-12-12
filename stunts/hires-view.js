@@ -1691,6 +1691,8 @@ void main() {
       const X = this.marks || (this.marks = (() => {
         const g = new T.BufferGeometry();
         g.setAttribute('position', new T.BufferAttribute(new Float32Array(MARKS * 18), 3).setUsage(T.DynamicDrawUsage));
+        // (the slope part clamped as the surfaces' own is (1e-4, see modernMaterial): unclamped, a mark on the plain, which is
+        // 60 ranks back, was pushed back further than the plain itself and hidden near the camera: the marks began well behind the car)
         // (each mark one rank over the surface it lies on, through the same depth bias as that surface: the ground is drawn
         // well behind everything on it, so a mark at its true depth showed through what should hide it)
         g.setAttribute('rank', new T.BufferAttribute(new Float32Array(MARKS * 6), 1).setUsage(T.DynamicDrawUsage));
@@ -1705,12 +1707,12 @@ void main() {
         mm.onBeforeCompile = sh => {
           Object.assign(sh.uniforms, FOOT); sh.uniforms.zVp = ZVP;
           sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float rank; varying float vRank; varying vec3 vMW;' + (ZSLICE ? ' uniform vec2 zVp;' : ''))
-            .replace('#include <fog_vertex>', '#include <fog_vertex>' + ZBIAS('rank', 'false', null, 'normalMatrix * normal')).replace('#include <logdepthbuf_vertex>', '#include <logdepthbuf_vertex>\nvRank = rank; vMW = position;');
+            .replace('#include <fog_vertex>', '#include <fog_vertex>' + ZBIAS('rank', 'false', '1e-4', 'normalMatrix * normal')).replace('#include <logdepthbuf_vertex>', '#include <logdepthbuf_vertex>\nvRank = rank; vMW = position;');
           sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRank; varying vec3 vMW; uniform float footOn; uniform mat3 footR; uniform vec3 footT; uniform vec2 footH;')
             .replace('void main() {', 'void main() {\n  if (footOn > 0.5) { vec3 l = footR * (vMW - footT); if (abs(l.x) < footH.x && abs(l.z) < footH.y) discard; }')
             .replace('#include <logdepthbuf_fragment>', `#include <logdepthbuf_fragment>
 #if defined( USE_LOGDEPTHBUF ) && defined( USE_LOGDEPTHBUF_EXT )
-{ float d0 = gl_FragDepthEXT, rk = floor((vRank + 0.5) / ${RANKS}.0), ti = vRank - rk * ${RANKS}.0; gl_FragDepthEXT = d0 - rk * (0.6 * fwidth(d0) + 1e-5) - ti * ${TIE_D}; }
+{ float d0 = gl_FragDepthEXT, rk = floor((vRank + 0.5) / ${RANKS}.0), ti = vRank - rk * ${RANKS}.0; gl_FragDepthEXT = d0 - rk * (0.6 * min(fwidth(d0), 1e-4) + 1e-5) - ti * ${TIE_D}; }
 #endif`);
         };
         mm.customProgramCacheKey = () => 'marks';
@@ -1737,7 +1739,8 @@ void main() {
         if (hit.instanceId != null) { const im = new T.Matrix4(); hit.object.getMatrixAt(hit.instanceId, im); n.copy(hit.face.normal).applyMatrix3(nM.getNormalMatrix(im)); }
         n.normalize(); if (n.y < 0) n.negate();
         if (n.y < 0.35) return null;   // (a wall, not ground)
-        const ra = hit.object.geometry.getAttribute('rank'), rank = (ra && hit.face ? ra.getX(hit.face.a) : 0) + 1;
+        // (on the plain, drawn 60 ranks back, a whole rank over it: a tie's step there is lost in the depth buffer and the mark hid)
+        const ra = hit.object.geometry.getAttribute('rank'), r0 = ra && hit.face ? ra.getX(hit.face.a) : 0, rank = r0 < 0 ? r0 + RANKS : r0 + 1;
         return { p: hit.point.clone().addScaledVector(n, 0.2), s: side.clone().addScaledVector(n, -side.dot(n)), rank };
       };
       let added = false;
@@ -1778,16 +1781,25 @@ void main() {
           const prev = X.last.get(key);
           if (surf < 2 || surf > 4) { X.last.delete(key); continue; }
           if (prev && prev.p.distanceTo(w) < 6) continue;
-          const g = onGround(w, side);
-          if (!g) { X.last.delete(key); continue; }
-          if (!prev || prev.p.distanceTo(w) > 60) { X.last.set(key, { p: w, g }); continue; }   // (short segments: they follow the ground's curve)
-          const a0 = prev.g.p.clone().sub(prev.g.s), a1 = prev.g.p.clone().add(prev.g.s), b0 = g.p.clone().sub(g.s), b1 = g.p.clone().add(g.s);
-          const o9 = X.head * 18;
-          [a0, a1, b1, a0, b1, b0].forEach((v, k) => { P[o9 + k * 3] = v.x; P[o9 + k * 3 + 1] = v.y; P[o9 + k * 3 + 2] = v.z; });
-          const RK = X.g.attributes.rank.array, rk = Math.max(prev.g.rank, g.rank); for (let k = 0; k < 6; k++) RK[X.head * 6 + k] = rk;
-          if (ZSLICE) { const nn = b1.clone().sub(a0).cross(a1.clone().sub(b0)).normalize(), N = X.g.attributes.normal.array; for (let k = 0; k < 6; k++) nn.toArray(N, o9 + k * 3); }
-          X.head = (X.head + 1) % MARKS; X.n = Math.min(MARKS, X.n + 1); added = true;
-          X.last.set(key, { p: w, g });
+          // (a long step between two frames, a fast car on a slow frame: laid in pieces, each dropped onto the ground, so the
+          // streak still reaches the wheel and follows the ground's curve; only a jump, the car put elsewhere, starts afresh.
+          // It used to start afresh past 60, a car's length: at speed on a slow computer the marks stopped behind the car)
+          const d = prev ? prev.p.distanceTo(w) : 1e9, n = d > 900 ? 0 : Math.ceil(d / 40);
+          let pv = prev, ok = true;
+          for (let k = 1; k <= Math.max(n, 1) && ok; k++) {
+            const wk = n > 1 && k < n ? prev.p.clone().lerp(w, k / n) : w, g = onGround(wk, side);
+            if (!g) { ok = false; break; }
+            if (n) {
+              const a0 = pv.g.p.clone().sub(pv.g.s), a1 = pv.g.p.clone().add(pv.g.s), b0 = g.p.clone().sub(g.s), b1 = g.p.clone().add(g.s);
+              const o9 = X.head * 18;
+              [a0, a1, b1, a0, b1, b0].forEach((v, k) => { P[o9 + k * 3] = v.x; P[o9 + k * 3 + 1] = v.y; P[o9 + k * 3 + 2] = v.z; });
+              const RK = X.g.attributes.rank.array, rk = Math.max(pv.g.rank, g.rank); for (let k = 0; k < 6; k++) RK[X.head * 6 + k] = rk;
+              if (ZSLICE) { const nn = b1.clone().sub(a0).cross(a1.clone().sub(b0)).normalize(), N = X.g.attributes.normal.array; for (let k = 0; k < 6; k++) nn.toArray(N, o9 + k * 3); }
+              X.head = (X.head + 1) % MARKS; X.n = Math.min(MARKS, X.n + 1); added = true;
+            }
+            pv = { p: wk, g };
+          }
+          if (ok) X.last.set(key, pv); else X.last.delete(key);
         }
       }
       if (added) { X.g.attributes.position.needsUpdate = true; X.g.attributes.rank.needsUpdate = true; if (ZSLICE) X.g.attributes.normal.needsUpdate = true; X.g.setDrawRange(0, X.n * 6); X.mesh.visible = true; }
