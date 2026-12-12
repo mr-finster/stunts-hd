@@ -60,6 +60,36 @@ worked, but cost too much frame rate in the browser and were left out.
 | Tyre marks darker where they overlapped | Each overlapping mark darkened the ground again | A stencil darkens each pixel once |
 | One-frame flashes when switching modes or leaving a race | Layers decided from different moments: the game's last 3D picture kept a few frames | The HUD and side fills follow the frame actually on screen |
 
+## The other versions
+
+`map.json` fits Stunts 1.1 only, because it comes from a disassembly of that program. The three other DOS releases
+(Stunts 1.0 of October 1990, 4D Sports Driving of December 1990 and of February 1991) are the same game compiled at
+other times, with parts written differently. Rather than disassemble each by hand, `tools/mapxfer.js` carries the 1.1
+map over:
+
+- Every 1.1 procedure is read as its instructions with the numbers left out, and looked for in the other program.
+  Found whole, its lines move over one for one. Found in part, it is lined up instruction by instruction, and what
+  the other version adds is decoded and kept as it stands.
+- Calls settle what the instructions alone cannot: a procedure nothing else matches is placed by who calls it.
+- Data symbols are placed by the numbers in matched instructions, not by a shift: they move one by one between
+  versions.
+- The game's records (a car's state, the game's state) are laid out again for each version from the same evidence,
+  and the page reads them through that layout (`StuntsOff`), not by 1.1's numbers.
+- A version is offered only if its map is whole (`tools/vermaps.js`): every procedure the page uses is found, or is on
+  a short list of what that version really lacks, each with its reason.
+
+| Found on the way | Cause |
+| --- | --- |
+| Feb 1991 stopped at the high-score name | One segment goes by two values there; only one was named |
+| Dec 1990's replays opened with the in-car camera | One of the page's own changed lines was not lined up: two padding bytes in 1.1, none there |
+| Dec 1990 would have stopped on some track pieces | A jump table read 11 entries short |
+| Stunts 1.0's own picture was torn | A table of line slopes is twice as long there and was carried at 1.1's length |
+| Stunts 1.0 drew nothing after four shapes | Three instructions of its own before a procedure's start were skipped, so the polygon list was never emptied |
+
+How they are checked: the same scripted sessions on 1.1 and on each version, pictures side by side; each version's
+own sample replay played to the finish; and for 1.1, as before, every frame against DOS. There are no DOS recordings
+for the other versions yet, so "plays its own replay to the finish" is the strongest claim made for them.
+
 ## Where to look in the code
 
 | Path | What it does |
