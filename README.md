@@ -111,6 +111,7 @@ Stunts has a lively community, and other projects take different routes. All but
 | <kbd>T</kbd> | Watch your opponent instead, and back (when racing one) |
 | <kbd>H</kbd> | HD mode or OG mode |
 | <kbd>G</kbd> | Ghost car on or off |
+| <kbd>V</kbd> | 3D for glasses in a race: red and cyan, side by side, off |
 | <kbd>D</kbd> | Dashboard on or off |
 | <kbd>R</kbd> | Restart the race |
 | <kbd>Q</kbd> (hold) | Rewind the race, a second at a time (a rewound race says so) |

@@ -1511,16 +1511,21 @@ void main() {
         if (TOD === 'dusk') { du.zenith.value.setRGB(0.16, 0.12, 0.42).convertSRGBToLinear(); du.horizon.value.setRGB(1.0, 0.55, 0.28).convertSRGBToLinear(); }
         else { du.zenith.value.setRGB(0.01, 0.02, 0.07).convertSRGBToLinear(); du.horizon.value.setRGB(0.06, 0.1, 0.24).convertSRGBToLinear(); }
       }
-      if (this.dome.visible) { this.domeMat.uniforms.sunDir.value.copy(this.sun.position).sub(this.sun.target.position).normalize(); this.r.render(this.domeScene, this.cam); }
-      if (this.skyQuad.visible) { if (this.skyPaint) { this.skyPaint(); this.skyPaint = null; } this.r.render(this.skyScene, this.skyCam); }
-      if (this.bandOn) this.r.render(this.bandScene, this.skyCam);
-      if (this.stripOn) this.r.render(this.stripScene, this.skyCam);
-      this.giFrame();
-      this.r.render(this.scene, this.cam);
+      if (this.dome.visible) this.domeMat.uniforms.sunDir.value.copy(this.sun.position).sub(this.sun.target.position).normalize();
+      if (this.skyQuad.visible && this.skyPaint) { this.skyPaint(); this.skyPaint = null; }
+      const sky = () => {
+        if (this.dome.visible) this.r.render(this.domeScene, this.cam);
+        if (this.skyQuad.visible) this.r.render(this.skyScene, this.skyCam);
+        if (this.bandOn) this.r.render(this.bandScene, this.skyCam);
+        if (this.stripOn) this.r.render(this.stripScene, this.skyCam);
+      };
+      const st = race ? root.stuntsStereo | 0 : 0;   // (V: 3D for glasses, in a race: 1 red and cyan, 2 side by side; main.js)
+      if (st) { this.giFrame(); this.stereo(st, () => { sky(); this.r.render(this.scene, this.cam); }); }
+      else { sky(); this.giFrame(); this.r.render(this.scene, this.cam); }
       // (the baked light's fine detail, while it is on: the screen's own ambient occlusion over it, for what the volume is
       // too coarse to see: a tree's foot, a kerb, the eaves of a roof)
       const giAO = GI_U.giOn.value > 0.5 && root.StuntsAO ? this.giAO || (this.giAO = new root.StuntsAO(this.r, { radius: +((/[?&]aor=([\d.]+)/.exec(root.location.search) || [])[1] || 16), strength: 0.55 })) : null;
-      if (race && (this.aoPass || giAO)) (this.aoPass || giAO).render(this.scene, this.cam, [this.dynShadow.mesh, this.dynCar.mesh, this.cloudDyn.mesh, this.bgDyn.mesh, this.stage].concat(this.grass ? this.grass.map(g => g.mesh) : [], this.blobs || []));
+      if (race && !st && (this.aoPass || giAO)) (this.aoPass || giAO).render(this.scene, this.cam, [this.dynShadow.mesh, this.dynCar.mesh, this.cloudDyn.mesh, this.bgDyn.mesh, this.stage].concat(this.grass ? this.grass.map(g => g.mesh) : [], this.blobs || []));
       if (race) this.opaque();
       return true;
     }
@@ -2492,6 +2497,33 @@ void main() {
 
     // the canvas's alpha set to 1 everywhere: see-through (stipple) surfaces leave less in it, and the page
     // would show what is under the canvas through them
+    // 3D for glasses (issue 18): the race drawn twice, from two eyes a little apart (the camera moved along its own
+    // side-to-side axis, each eye's picture slid so that what is STEREO_AT away lies in the screen's plane: nearer comes
+    // out of it, farther goes in). mode 1: red and cyan glasses, the left eye in red and the right in green and blue, one
+    // over the other; mode 2: side by side, each eye squeezed into its half, as 3D televisions and headsets take it.
+    // The shadow maps are drawn once; the screen's ambient occlusion is left out (it works on the whole picture)
+    stereo(mode, draw) {
+      const r = this.r, cam = this.cam, gl = r.getContext(), P = cam.projectionMatrix.elements, sz = r.getSize(new T.Vector2());
+      const mw = cam.matrixWorld.clone(), mi = cam.matrixWorldInverse.clone(), p8 = P[8], pinv = cam.projectionMatrixInverse.clone(), sm = r.shadowMap.autoUpdate, M = new T.Matrix4();
+      const vp = r.getViewport(new T.Vector4()), half = Math.floor(sz.x / 2);
+      try {
+        for (const e of [-1, 1]) {
+          cam.matrixWorld.copy(mw).multiply(M.makeTranslation(e * STEREO_EYE, 0, 0)); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+          P[8] = p8 - e * P[0] * STEREO_EYE / STEREO_AT; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+          if (mode === 2) { const x = e < 0 ? 0 : half; r.setViewport(x, 0, half, sz.y); r.setScissor(x, 0, half, sz.y); r.setScissorTest(true); }
+          // (three.js sets the colour mask afresh for every material: locked while an eye is drawn)
+          else { if (e > 0) r.clearDepth(); gl.colorMask(e < 0, e > 0, e > 0, true); r.state.buffers.color.setLocked(true); }
+          draw();
+          r.shadowMap.autoUpdate = false;
+          if (mode !== 2) r.state.buffers.color.setLocked(false);
+        }
+      } finally {
+        r.state.buffers.color.setLocked(false); gl.colorMask(true, true, true, true); r.state.buffers.color.setMask(true);
+        r.setScissorTest(false); r.setViewport(vp); r.shadowMap.autoUpdate = sm;
+        cam.matrixWorld.copy(mw); cam.matrixWorldInverse.copy(mi); P[8] = p8; cam.projectionMatrixInverse.copy(pinv);
+      }
+    }
+
     opaque() {
       const gl = this.r.getContext(), cc = this.r.getClearColor(new T.Color()), ca = this.r.getClearAlpha();
       gl.colorMask(false, false, false, true);
@@ -2957,6 +2989,9 @@ vec4 giTap( vec3 p ) {
   // its shape (coplanar faces of one shape: the later one, painted later by the original, wins by a fixed hair; by
   // the slope it pulled faces seen edge-on, a car's underside, through the bumper in front of it)
   const RANKS = 4096, TIE_D = 2e-7;
+  // (stereo: half the distance between the eyes and the distance that lies in the screen's plane, in the game's units,
+  // about 3 cm each: the eyes a thirtieth of that distance apart, the usual rule; ?eye=, ?eyeat= to try others)
+  const STEREO_AT = +((/[?&]eyeat=([\d.]+)/.exec(root.location ? root.location.search : '') || [])[1] || 150), STEREO_EYE = +((/[?&]eye=([\d.]+)/.exec(root.location ? root.location.search : '') || [])[1] || STEREO_AT / 60);
   const ZSLICE = root.location ? (m => !m ? 1 : m[1] != null ? +m[1] : 4)(/[?&]zslice(?:=(\d+))?/.exec(root.location.search)) : 0;   // (see zWrap; one range as a rule, ?zslice=K more, ?zslice=0 the logarithmic depth written per pixel, as before)
   const ZVP = { value: new T.Vector2(1, 1) };   // the size of what is drawn into (zWrap): the bias's slope per pixel
   // the decals' depth bias without the log depth (zWrap): as the log depth's d0 - rk * (0.6 * min(fwidth(d0), cl) + 1e-5) - ti * TIE_D, where

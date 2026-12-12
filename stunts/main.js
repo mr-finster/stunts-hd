@@ -255,6 +255,13 @@ function key(e, down) {
     if (down && !e.repeat) { view.giOn = !view.giOn; hud.drawn = null; try { localStorage.setItem('stunts-light', view.giOn ? '1' : '0'); } catch (_) {} }
     return;
   }
+  // (V: 3D for glasses in the HD race, issue 18: off, red and cyan, side by side; no key of the game's in a race. Side by
+  // side: the race display drawn into each half too, squeezed as the picture is)
+  if (!typing() && e.code === 'KeyV' && HIRES && view && !OG_MODE && view.raceView) {
+    e.preventDefault();
+    if (down && !e.repeat) { window.stuntsStereo = ((window.stuntsStereo | 0) + 1) % 3; hud.drawn = null; try { localStorage.setItem('stunts-stereo', String(window.stuntsStereo)); } catch (_) {} }
+    return;
+  }
   if (!typing() && e.code === 'KeyH' && HIRES) {   // (H: no key of the game's)
     e.preventDefault();
     if (down && !e.repeat) { OG_MODE = !OG_MODE; Atomics.store(ogI, 0, OG_MODE ? 1 : 0); try { localStorage.setItem('stunts-og', OG_MODE ? '1' : '0'); } catch (_) {} hud.drawn = null; if (view && view.raceView && performance.now() - (view.lastFrame || 0) > 250) Atomics.add(ogI, 2, 1); }
@@ -306,6 +313,7 @@ function fit() {
 // (hires-capture.js, opts.hud). A font: character offsets (words from 0x16); glyphs of 8 rows of bits, each
 // with its width in a byte first, or all of the width in the header (word 8) and no such byte.
 const hud = { def: null, led: null, d: null, at: 0, drawn: null };
+try { window.stuntsStereo = +localStorage.getItem('stunts-stereo') || 0; } catch (_) { window.stuntsStereo = 0; }   // (V, see the keys)
 function hudFont() { return hud.def; }   // (for qol.js, which has a hud of its own)
 function hudText(c, f, str, x, y, u, align, alpha, gap = 0, rgb = '255,255,255', shadow = true) {
   const fixed = f[0x10] | f[0x11] << 8;
@@ -404,6 +412,7 @@ function drawHud(t, race, shown) {
   setting('(H) HD MODE', OG_MODE ? 'OFF' : 'ON');
   if (LIGHT && !OG_MODE && view.giAvail !== false) setting('(L) LIGHTING', view.giOn ? 'REALISTIC' : 'CLASSIC');
   if (!OG_MODE) setting('(E) EFFECTS', '');   // (the Effects menu, fx.js)
+  if (!OG_MODE && window.stuntsStereo) setting('(V) 3D', window.stuntsStereo === 2 ? 'SIDE BY SIDE' : 'RED CYAN');
   if (rewound) setting('(Q) REWOUND', rewound + ' S');
   // bottom left: the time, its label above, the track's best under it
   // (the ghost's key goes under the best time, when there is a ghost: a lap you finished on this very track)
@@ -731,6 +740,16 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   // (and only while the 3D view shows through in this very frame, or in OG mode: leaving car select or a race for the
   // high scores, the last 3D picture is kept a few frames more, and the settings line lingered over the next screen)
   { const now3d = live && (keyed || og); drawHud(t, now3d && view.raceView && !NOHUD, now3d); }
+  // (3D side by side, V: the race display once in each half, squeezed as the picture is, on a canvas of its own laid over
+  // the display's, which is hidden meanwhile; a 3D screen stretches each half back to full width)
+  { const hc = document.getElementById('hud'); let h2 = document.getElementById('hud2');
+    const sbs = window.stuntsStereo === 2 && !OG_MODE && live && view.raceView && !hc.hidden;
+    if (sbs) {
+      if (!h2) { h2 = document.createElement('canvas'); h2.id = 'hud2'; h2.style.cssText = hc.style.cssText; hc.after(h2); }
+      if (h2.width !== hc.width || h2.height !== hc.height) { h2.width = hc.width; h2.height = hc.height; }
+      h2.style.width = hc.style.width; h2.style.height = hc.style.height; h2.hidden = false; hc.style.visibility = 'hidden';
+      const c2 = h2.getContext('2d'), w = hc.width >> 1; c2.clearRect(0, 0, h2.width, h2.height); c2.drawImage(hc, 0, 0, w, hc.height); c2.drawImage(hc, w, 0, w, hc.height);
+    } else { if (h2) h2.hidden = true; if (hc.style.visibility) hc.style.visibility = ''; } }
   if (frame.shot) { frame.shot = false; screenshot(); }
   requestAnimationFrame(frame);
 }

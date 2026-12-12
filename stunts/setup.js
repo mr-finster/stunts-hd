@@ -405,6 +405,7 @@
             <span><kbd>T</kbd></span><span>Watch your opponent instead, and back (when racing one)</span>
             <span><kbd>H</kbd></span><span>HD mode or OG mode</span>
             <span><kbd>G</kbd></span><span>Ghost car on and off (once you have a best lap)</span>
+            <span><kbd>V</kbd></span><span>3D for glasses in a race: red and cyan, side by side, off</span>
             <span><kbd>D</kbd></span><span>Dashboard on and off</span>
             <span><kbd>R</kbd></span><span>Restart the race</span>
             <span><kbd>Q</kbd> (hold)</span><span>Rewind the race</span>
@@ -430,6 +431,7 @@
           <ul>
             <li>Walls: the last faint dashed seams down the joints of long elevated-road walls are gone.</li>
             <li>4D Sports Driving, the European release, runs too (December 1990 and February 1991): a first version, so tell me what goes wrong. Open its folder or zip as you would Stunts 1.1's. Each plays as its original did, quirks included. Stunts 1.0 doesn't run yet.</li>
+            <li>3D for glasses, a first version: press V in a race for red and cyan, again for side by side (3D televisions and headsets), again for off.</li>
             <li>Tyre marks on the grass start at the wheels again: they were hidden near the car, and at speed on a slow computer they stopped behind it.</li>
             <li>Roland MT-32 music, a first version (thanks, vrbandwagon!): drop your own two MT-32 ROM files (MT32_CONTROL.ROM, MT32_PCM.ROM) on the game once, then turn on MT-32 music in the Effects menu (E) and reload. The ROMs stay in your browser. The game's own MT-32 driver plays, through the Munt emulator.</li>
             <li>Slow computers: when pictures still come late at the lowest resolution, effects switch off by themselves (water reflections and grass first, then shadows). The Effects menu shows it, takes it back, and has a switch for it ("Lower when slow").</li>
