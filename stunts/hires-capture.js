@@ -136,20 +136,38 @@
     }
 
     const uf = P.update_frame;
+    // (issue 10, Stunts 1.0 and 4D Sports Driving of December 1990: their race loop draws the picture again on every
+    // turn, about 125 times a second here, though the game moves on 20 times a second; 1.1 and February 1991 wait for
+    // the next game frame. The same picture drawn again is left out: nothing in what it shows has changed (the game's
+    // frame, the camera, the dashboard, replay or race) and the last one drawn is under 70 ms old. The worker sleeps to
+    // the timer's next tick instead, never past it, as its other waits do (worker.js). A core stood at work all race)
+    const NOFPS = S.framespersec == null, ufNap = new Int32Array(new SharedArrayBuffer(4));
+    let ufKey = '', ufAt = 0;
     P.update_frame = function (r, m, PP, e) {
+      if (NOFPS && !pc.inIrq) {
+        const key = pc.rw(D, S.state + 320) + ':' + pc.rb(D, S.cameramode) + ':' + pc.rb(D, S.dashb_toggle) + ':' + pc.rb(D, S.game_replay_mode) + ':' + (opts.keepOriginal ? 1 : 0), now = performance.now();
+        if (key === ufKey && now - ufAt < 70) {
+          const ms = pc.nextTick ? Math.min(4, pc.nextTick - now) : 0;
+          if (ms > 0.25) Atomics.wait(ufNap, 0, 0, ms);
+          pc.ret(r, 4, 0); return;
+        }
+        ufKey = key; ufAt = now;
+      }
       // the see-through 3D window needs full-frame copies, not the dirty-rectangle mode init_main may pick
       if (S.slow_video_mgmt != null) { pc.ww(D, S.slow_video_mgmt, 0); pc.ww(D, S.slow_video_mgmt_copy, 0); }   // (issue 10: December 1990 has no such switch, it always copies whole frames)
       if (ogKeyed) ogRestore();   // (never left see-through into another frame)
       loose = false; beginFrame(); ogRect = null;
       ufRect = pc.rw(r.ss, (r.sp + 6) & 0xFFFF);   // (its second argument, the view's rectangle, which 1.1 hands on to skybox_op)
-      // (issue 10, Stunts 1.0: its update_frame always draws by changed rectangles, what 1.1 does only with its
-      // slow-video switch, which is turned off above: the sky is painted, and the frame copied to the screen, only
-      // where this frame's and the last frame's rectangles are (the lists rectptr_unk and rectptr_unk2 point to, one
-      // per screen page; a camera that moved puts the whole view there itself). The original's own picture drawn over
-      // a view the page had made see-through (H in a race, and a paused race drawn again in the original look) kept
-      // the see-through holes wherever nothing had changed. So the original draws every frame whole here: the view's
-      // rectangle is put first in both lists, as the game does after the camera moved)
-      if (NOSKY && opts.keepOriginal && S.rectptr_unk != null && S.rectptr_unk2 != null && ufRect)
+      // (issue 10, Stunts 1.0 and 4D Sports Driving of December 1990: their update_frame always draws by changed
+      // rectangles, what 1.1 does only with its slow-video switch, which is turned off above: the sky is painted, and the
+      // frame copied to the screen, only where this frame's and the last frame's rectangles are (the lists rectptr_unk
+      // and rectptr_unk2 point to, one per screen page; a camera that moved puts the whole view there itself). What was
+      // on screen before then stood wherever nothing had changed: the original's picture kept the see-through holes of
+      // the HD look (H in a race: in December 1990 the whole sky, the HD view showing through and out to the sides),
+      // and back in the HD look a strip of the original's sky stood over it, black beside it. So every frame is drawn
+      // whole here, in either look: the view's rectangle is put first in both lists, as the game does after the camera
+      // moved)
+      if (S.slow_video_mgmt == null && S.rectptr_unk != null && S.rectptr_unk2 != null && ufRect)
         for (const l of [pc.rw(D, S.rectptr_unk), pc.rw(D, S.rectptr_unk2)]) if (l) for (let i = 0; i < 8; i += 2) pc.ww(D, (l + i) & 0xFFFF, pc.rw(D, (ufRect + i) & 0xFFFF));
       if (opts.world) buildWorld();
       try { uf(r, m, PP, e); } finally { inFrame = false; }
