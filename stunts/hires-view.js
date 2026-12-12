@@ -391,7 +391,7 @@ void main() {
         gr.unk = geo.boundingBox || (geo.computeBoundingBox(), geo.boundingBox);
         gr.unk = Math.max(-gr.unk.min.x, gr.unk.max.x, -gr.unk.min.z, gr.unk.max.z) > 0x280 ? 0x800 : 0x400;
         im.castShadow = !geo.userData.flat; im.receiveShadow = true; im.frustumCulled = true; im.customDepthMaterial = depthNoSee();
-        im.userData = gr; if (!gr.layer || geo.userData.flat) im.layers.enable(1);
+        im.userData = gr; if (!gr.layer || geo.userData.flat || this.isHillRoad(gr.hi)) im.layers.enable(1);   // (a road up a hill too: its verges are the hill's grass)
         // (its shadow is its own, from the shape drawn: the game's low-detail shapes for the distance, cast instead to save
         // triangles, left out whole parts (a windmill's sails and most of its body, a barn's roof, ramps entirely))
         const bb = geo.boundingBox, slope = (this.isTerrain(gr.hi) || this.isHillRoad(gr.hi)) && bb.max.y - bb.min.y > 1;
