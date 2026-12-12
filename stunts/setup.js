@@ -430,7 +430,7 @@
           <p><b>v1.5.25</b> &middot; Dec 11 2026</p>
           <ul>
             <li>Walls: the last faint dashed seams down the joints of long elevated-road walls are gone.</li>
-            <li>4D Sports Driving, the European release, runs too (December 1990 and February 1991): a first version, so tell me what goes wrong. Open its folder or zip as you would Stunts 1.1's. Each plays as its original did, quirks included. Stunts 1.0 doesn't run yet.</li>
+            <li>Other versions of the game run too: Stunts 1.0 (October 1990) and 4D Sports Driving, the European release (December 1990 and February 1991). A first version, so tell me what goes wrong. Open the folder or zip as you would Stunts 1.1's. Each plays as its original did, quirks included.</li>
             <li>3D for glasses, a first version: press V in a race for red and cyan, again for side by side (3D televisions and headsets), again for off.</li>
             <li>Grass (Effects menu): it no longer stands on the road beside roads running east to west, hills have grass, and the band of few large blades in the middle distance is gone.</li>
             <li>Tyre marks on the grass start at the wheels again: they were hidden near the car, and at speed on a slow computer they stopped behind it.</li>

@@ -45,7 +45,7 @@ and crashes are the original's, because it is the original's code.
 | Ghost car, track sharing (Import/Export) | Working |
 | Keyboard, gamepad, touch (phones and tablets) | Working |
 | Desktop app: macOS, Windows, Linux | Working |
-| Other versions of the game (4D Sports Driving and others) | Not yet: Stunts 1.1 only |
+| Other versions of the game | Working, a first version: Stunts 1.0 (Oct 1990), 4D Sports Driving (Dec 1990, Feb 1991) |
 | Steam Deck Game Mode | Not working: desktop mode only |
 
 ## Play
@@ -86,7 +86,7 @@ rewritten by hand. So the handling, the opponents, the crashes and the scoring a
 Known differences from DOS:
 
 - The HD view is a new renderer, so what you see differs on purpose. It never changes what the game does.
-- Stunts 1.1 only, for now.
+- The other DOS versions (Stunts 1.0, 4D Sports Driving of December 1990 and February 1991) are a first version, less tested than Stunts 1.1.
 
 ## Other Stunts projects
 
