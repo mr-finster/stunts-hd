@@ -35,12 +35,16 @@ for (const d of fs.existsSync(VERS) ? fs.readdirSync(VERS).sort() : []) {
   let m = null; try { m = JSON.parse(fs.readFileSync(out, 'utf8')); } catch (_) {}
   const text = fs.existsSync(rep) ? fs.readFileSync(rep, 'utf8') : '';
   const lost = /procedures: \d+ exact, \d+ changed, (\d+) not found; of/.exec(text), untr = /(\d+) instructions not translated/.exec(text);
+  const textNot = /instructions the map gives as text[^\n]*?: \d+ placed, (\d+) not/.exec(text);
   const gone = /procedures: \d+ exact, \d+ changed \(lined up\), (\d+) not found/.exec(text), absent = (m && m.ver && m.ver.absent) || [], may = ABSENT[name] || {};
   const notAllowed = absent.filter(n => !may[n]), pageUses = new Set((/\n {6}not found: (.*)/.exec(text) || [0, ''])[1].split(', ').filter(Boolean));
   // (every procedure not found must be one nothing reaches, and one this version is allowed to lack; a procedure the
   // page uses may be among them only by that same allowance; and nothing else may be left untranslated)
   const whole = r.status === 0 && m && m.sum && m.ver && m.ver.img && lost && gone && +gone[1] === absent.length && !notAllowed.length
-    && [...pageUses].every(n => may[n]) && +lost[1] === pageUses.size && untr && +untr[1] <= 1 + absent.length;
+    && [...pageUses].every(n => may[n]) && +lost[1] === pageUses.size && untr && +untr[1] <= 1 + absent.length
+    // (and every instruction the map gives as text has its place: our own changes to the game are among them. December
+    // 1990's replays started with the in-car camera, the page's chase camera lost with one such line, issue 10)
+    && textNot && +textNot[1] === 0;
   if (!whole) { console.log(`${d}: ${name}: NOT whole, left out (see ${path.relative(ROOT, rep)})` + (notAllowed.length ? `; not found, and not on its list of what it may lack: ${notAllowed.slice(0, 8).join(', ')}${notAllowed.length > 8 ? ', ...' : ''}` : '')); if (fs.existsSync(out)) fs.unlinkSync(out); continue; }
 
   list[m.ver.img] = { file: path.basename(out), name };

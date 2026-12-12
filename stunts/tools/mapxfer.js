@@ -115,6 +115,10 @@ function main() {
     if (!i || sg === NOP) return -1;
     if (g === 0 && T.img[t] === 0x90 && tsig[t + 1] === sg) return t + 1;
     if (g === 1 && S.img[q.ins[i].a - 1] === 0x90 && tsig[t] === sg) return t;
+    // (issue 10: two such bytes in 1.1 and none here. A jump the assembler made short after leaving room for a near
+    // one is followed by two nops; December 1990's run_game has a short one from the start before loc_21D2C, and the
+    // three instructions there, the page's own camera at the start of a replay among them, were not lined up)
+    if (g === 2 && S.img[q.ins[i].a - 1] === 0x90 && S.img[q.ins[i].a - 2] === 0x90 && tsig[t] === sg) return t;
     return -1;
   }
   function tryAt(q, t0) {

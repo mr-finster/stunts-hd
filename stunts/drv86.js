@@ -14,7 +14,7 @@
   class Drv86 {
     constructor(pc, { onWrite = () => {}, onSample = () => {}, onMidi = () => {} } = {}) {
       this.pc = pc; this.onWrite = onWrite; this.onSample = onSample; this.onMidi = onMidi; this.mpu = [];
-      this.index = 0; this.timer = 0; this.status = 0; this.hooks = null;
+      this.index = 0; this.timer = 0; this.status = 0; this.hooks = null; this.again = -1;
     }
     // known routines of AD15.DRV, recognised by their first bytes
     patch(cs) {
@@ -262,8 +262,14 @@
       if (port === 0x42) { this.pit = 0xFFFF; return; }
       if (port === 0x43 && (v & 0xF0) === 0x80) { this.pitLatch = this.pit; this.pitHi = false; this.pit = (this.pit - 0x100) & 0xFFFF; return; }
       const base = this.base(cs);
-      if (port === base) { this.index = v; return; }
+      if (port === base) { this.index = v; this.again = -1; return; }
       if (port === base + 1) {
+        // (issue 10: the older AD15.DRV writes each byte to the port four times running, its way of giving the chip
+        // time ("out dx, al" four times for the index, four for the value), and keeps no copy of the registers to
+        // leave out what is already there: the chip sees one write, and so does the page, not four. 1.1's driver
+        // writes once)
+        if (this.again === v) return;
+        this.again = v;
         if (this.index === 4) { if (v & 0x80) this.status = 0; else if (v & 3) this.status = 0x80 | (v & 1 ? 0x40 : 0) | (v & 2 ? 0x20 : 0); }
         this.onWrite(this.index, v);
       }
