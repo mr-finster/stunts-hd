@@ -95,8 +95,9 @@ Stunts has a lively community, and other projects take different routes. All but
 | Project | How it works | Runs on | Graphics |
 | --- | --- | --- | --- |
 | **Stunts HD** (this one) | The original GAME.EXE, translated to JavaScript | Browser; desktop app (macOS, Windows, Linux) | HD 3D at display resolution, widescreen; OG mode |
-| [Chocolate Stunts](https://github.com/CommonLoon102/restunts-bb11) | A C port, built on the Restunts disassembly | Windows, macOS, Linux, BSD, DOS, Android, browser and more | Original 320x200, or HyperVision at higher resolutions; 4:3 |
+| [Chocolate Stunts](https://github.com/CommonLoon102/restunts-bb11) | A C port, built on the Restunts disassembly | Windows, macOS, Linux, BSD, DOS, Android, browser and more | Original 320x200, or HyperVision at higher resolutions; widescreen (3:2, 16:10, 16:9, 20:9) |
 | [Play Stunts](https://github.com/ACatWithEbola/playstunts) | A reconstruction in TypeScript | Browser | Enhanced renderer, or the original display modes |
+| [Modern Stunts](https://github.com/llamallama/Modern-Stunts) | Stunts ported to Godot, split-screen, plugin system | Linux, macOS, Windows | HD or original
 | [Restunts](https://github.com/4d-stunts/restunts) | The community disassembly of the original, which builds back into the DOS game | DOS | Original |
 | Ultimate Stunts | A remake, with its own engine | Windows, Linux | OpenGL |
 | DOSBox | The original game, emulated | Windows, macOS, Linux | Original |
