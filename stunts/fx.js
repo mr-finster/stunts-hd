@@ -20,6 +20,8 @@
     { label: 'HD explosions', k: 'boom', then: () => Atomics.store(ogI, 3, FX.boom ? 0 : 1) },   // (off: the original's own, hires-capture.js)
     { label: 'Car crumpling', k: 'crumple' },
     { label: 'Full resolution', k: 'full', url: /[?&]full\b/, forced: true, then: () => fit() },
+    // (a fast screen: every refresh drawn, twice the pictures and about twice the power, or every other; main.js resTick)
+    { label: 'Full refresh rate', k: 'fast', then: () => { res.fast = FX.fast; res.fastAt = 0; res.fastHold = 60000; }, note: () => !FX.fast ? '' : res.disp >= 10 ? ' (for 120 Hz)' : res.fast ? '' : ' (auto off)' },
     // (effects switched off by themselves while the computer can't keep up, hires-view.js fxLow; any change here starts afresh)
     { label: 'Lower when slow', k: 'auto' },
     // (the Roland MT-32's music in place of the AdLib's, once your two ROM files are kept in this browser (dropped on the

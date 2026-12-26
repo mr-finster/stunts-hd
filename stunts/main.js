@@ -291,7 +291,8 @@ const WIDE = MODERN && !/[?&]narrow/.test(location.search);
 // (?full, or Full resolution in the Effects menu, fx.js)
 const fullRes = () => /[?&]full\b/.test(location.search) || !!(window.stuntsFx && stuntsFx.full);
 const res = { k: (() => { try { const v = +localStorage.getItem('stunts-res'); return v > 0.05 && v <= 1 ? v : 1; } catch (_) { return 1; } })(),
-  disp: 16.7, rawAt: 0, n: 0, late: 0, since: 0, upAt: 0, slow: 0, bad: 0, hold: 30000 };   // (bad: the size last found too much, hold: how long until it is tried again, see resTick)
+  disp: 16.7, rawAt: 0, n: 0, late: 0, since: 0, upAt: 0, slow: 0, bad: 0, hold: 30000,
+  fast: (() => { try { return localStorage.getItem('stunts-fast') !== '0'; } catch (_) { return true; } })(), fastAt: 0, fastHold: 60000 };   // (fast: every refresh of a fast screen drawn, see resTick)   // (bad: the size last found too much, hold: how long until it is tried again, see resTick)
 function fit() {
   const s = Math.min(innerWidth / 320, innerHeight / 240), gw = WIDE ? Math.max(320 * s, innerWidth) : 320 * s;   // (as wide as the window, 32:9 too)
   for (const c of [canvas, bgCanvas]) { c.style.width = 320 * s + 'px'; c.style.height = 240 * s + 'px'; }
@@ -547,10 +548,23 @@ function pointerBox() {
 function resTick(t, drew, racing) {
   const raw = t - res.rawAt; res.rawAt = t;
   if (raw > 2 && raw < 40) res.disp = raw < res.disp ? res.disp * 0.8 + raw * 0.2 : res.disp + (raw - res.disp) * 0.002;   // (the screen's interval)
-  if (!drew || !racing || fullRes()) { res.n = res.late = 0; res.since = t; return; }
-  const want = res.disp < 10 && !FPS120 ? 2 * res.disp : res.disp, gap = t - (res.drawAt || t); res.drawAt = t;
+  if (!racing) { res.n = res.late = 0; res.since = t; res.drawAt = 0; return; }
+  if (!drew) return;   // (a refresh passed over: nothing to count. It began the second anew, so on a fast screen, every other one passed over, none ever ended, and nothing here was ever lowered)
+  const quick = res.disp < 10 && !FPS120, want = quick && !res.fast ? 2 * res.disp : res.disp, gap = t - (res.drawAt || t); res.drawAt = t;
   if (gap > 0 && gap < 2000) { res.n++; if (gap > want * 1.4) res.late++; }
   if (t - res.since < 1000) return;
+  // Every refresh of a fast screen, or every other: every one wherever the computer can. At 60 pictures a second a bend sweeps the
+  // scene some 50 to 80 of a wide screen's pixels on from one picture to the next, which looks choppy however steady they come;
+  // it was every other one for everybody, for the sake of chips that couldn't keep up. Those still get that: pictures late, and it is
+  // back to every other one, before anything is taken from the picture itself; tried again after a minute, twice as long each time
+  if (quick) {
+    const may = !PHONE && !LITE && !(window.stuntsFx && stuntsFx.fast === false), was = res.fast;
+    if (!may) res.fast = false;
+    else if (res.fast && res.late / res.n >= 0.08) { if (res.fastAt) res.fastHold = Math.min(960000, res.fastHold * 2); res.fast = false; res.fastAt = t; }
+    else if (!res.fast && !res.late && (res.k >= 1 || fullRes()) && t - res.fastAt > res.fastHold && t - res.upAt > 5000) { res.fast = true; res.fastAt = t; }
+    if (res.fast !== was) { try { localStorage.setItem('stunts-fast', res.fast ? '1' : '0'); } catch (_) {} res.n = res.late = 0; res.since = t; return; }
+  }
+  if (fullRes()) { res.n = res.late = 0; res.since = t; return; }
   const k0 = res.k;
   // (still late at the lowest resolution, six seconds running: an effect less (stuntsFx.low, hires-view.js: the water's
   // reflections and grass first, then the shadows), kept; the Effects menu shows it and takes it back. Issue 18)
@@ -567,10 +581,10 @@ function resTick(t, drew, racing) {
   if (res.k !== k0) { fit(); try { localStorage.setItem('stunts-res', res.k.toFixed(3)); } catch (_) {} }
 }
 function frame(t) {   // t: the display frame's time (steadier than reading the clock mid-work)
-  // (on a screen faster than 100 Hz, every other picture: a 120 Hz screen drew twice as many for a game that moves 20 times a
-  // second, and the graphics chip, shared with the whole computer, could not keep up; ?fps120 to draw them all; issue 37)
+  // (on a screen faster than 100 Hz: every refresh where the computer keeps up, else every other one, see resTick; ?fps120 always all)
   // (by the screen's own interval, measured: a fixed 10 ms let a refresh that came a little early draw twice in a row)
-  const draw = FPS120 || res.disp >= 10 || t - (frame.at || 0) > res.disp * 1.5;
+  const all = FPS120 || res.fast && !PHONE && !LITE && !(window.stuntsFx && stuntsFx.fast === false), draw = all || res.disp >= 10 || t - (frame.at || 0) > res.disp * 1.5;
+  if (view) view.everyRefresh = FPS120 || all && res.disp < 10;
   resTick(t, draw, !!(view && view.raceView && t - (view.lastFrame || 0) < 1500));
   const PL = window.perfLog, j0 = PL ? performance.now() : 0;   // (the performance log, while its box shows: perflog.js)
   if (!draw) { if (PL) PL.tick(t, false, 0); requestAnimationFrame(frame); return; }

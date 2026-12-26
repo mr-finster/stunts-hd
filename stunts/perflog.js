@@ -25,7 +25,7 @@
       put('turn', v && v.shTurn);
       if (r) {
         put('calls', r.info.render.calls); put('tris', r.info.render.triangles);
-        const now = { size: glCanvas.width + 'x' + glCanvas.height, shaders: r.info.programs.length, geometries: r.info.memory.geometries, textures: r.info.memory.textures, res: +res.k.toFixed(3), low: window.stuntsFx ? stuntsFx.low : 0, cam: v.cur && v.cur.mode, race: !!v.raceView, og: OG_MODE };
+        const now = { size: glCanvas.width + 'x' + glCanvas.height, shaders: r.info.programs.length, geometries: r.info.memory.geometries, textures: r.info.memory.textures, res: +res.k.toFixed(3), everyRefresh: !!v.everyRefresh, low: window.stuntsFx ? stuntsFx.low : 0, cam: v.cur && v.cur.mode, race: !!v.raceView, og: OG_MODE };
         for (const q in now) if (was[q] !== undefined && was[q] !== now[q]) ev(q, was[q] + ' > ' + now[q]); was = now;
       }
       if (performance.memory) put('heap', performance.memory.usedJSHeapSize / 1048576);
@@ -52,7 +52,7 @@
       browser: navigator.userAgent, app: !!root.stuntsHost, cores: navigator.hardwareConcurrency, memoryGB: navigator.deviceMemory,
       gpu: di ? gl.getParameter(di.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), samples: gl.getParameter(gl.SAMPLES), gpuClock: !!(view.prof && view.prof.gpu),
       screen: [screen.width, screen.height], window: [innerWidth, innerHeight], pixelRatio: devicePixelRatio, fullscreen: !!document.fullscreenElement, refreshMs: +res.disp.toFixed(3),
-      picture: [glCanvas.width, glCanvas.height], display: [document.getElementById('hud').width, document.getElementById('hud').height], res: { k: res.k, kmin: res.kmin, hold: res.hold }, effects: root.stuntsFx, stereo: root.stuntsStereo | 0,
+      picture: [glCanvas.width, glCanvas.height], display: [document.getElementById('hud').width, document.getElementById('hud').height], res: { k: res.k, kmin: res.kmin, hold: res.hold, fast: res.fast }, effects: root.stuntsFx, stereo: root.stuntsStereo | 0,
       cols: COLS, rows: out, graphics: G, events };
   }
   function save() {

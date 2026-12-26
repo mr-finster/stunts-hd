@@ -11,7 +11,7 @@
   // the HD effects one by one (the Effects menu, fx.js; kept as JSON in localStorage 'stunts-fx'); the address's switches
   // still win: ?noshadow, ?norefl off whatever is kept, ?grass, ?full on (issue 41)
   const Q = root.location ? root.location.search : '';
-  const FX = root.stuntsFx = Object.assign({ shadows: true, refl: true, boom: true, crumple: true, grass: false, aa: true, full: false, auto: true, low: 0 },
+  const FX = root.stuntsFx = Object.assign({ shadows: true, refl: true, boom: true, crumple: true, grass: false, aa: true, full: false, auto: true, fast: true, low: 0 },
     (() => { try { return JSON.parse(root.localStorage.getItem('stunts-fx')) || {}; } catch (_) { return {}; } })());
   // (effects lowered by themselves on a computer that can't keep up, FX.low: 1 no water reflections or grass, 2 no shadows
   // either; counted up by the page while pictures still come late at the lowest resolution (main.js, resTick), kept with
@@ -1485,9 +1485,10 @@ void main() {
       // drawn for; both were drawn every picture. Not now and then, as the camera needs it: that made most pictures light and the odd
       // one heavy, and the motion lurched (issue 37). Both at once only when the view jumps (another camera, a new race)
       const H_ = this.shHeld, jump = !H_ || !race || !LEAN || !this.sun.shadow.map || H_.world !== this.worldVer || H_.p.distanceTo(this.camPos) > 400 || H_.f.dot(fwd) < 0.9;
-      const turn = this.shTurn = jump ? 2 : this.shTurn === 0 ? 1 : 0;   // (0 the sun's, 1 the near one, 2 both)
+      // (drawn at every refresh of a fast screen, each second picture draws neither: as many maps a second as at half the rate)
+      const turn = this.shTurn = jump ? 2 : this.everyRefresh ? { 0: 3, 3: 1, 1: 4, 4: 0, 2: 4 }[this.shTurn] : this.shTurn === 0 ? 1 : 0;   // (0 the sun's, 1 the near one, 2 both, 3 and 4 none)
       this.shHeld = race ? { p: this.camPos.clone(), f: fwd.clone(), world: this.worldVer } : null;
-      if (turn !== 1) { this.sun.target.position.copy(focus); this.sun.position.copy(focus).addScaledVector(sunDir, 3 * ext); }
+      if (turn === 0 || turn === 2) { this.sun.target.position.copy(focus); this.sun.position.copy(focus).addScaledVector(sunDir, 3 * ext); }
       if (sc.right !== ext) { sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.near = ext * 1.2; sc.far = ext * 4.8; sc.updateProjectionMatrix(); }
       SH_RANGE.value = sc.far - sc.near;
       if (SH_HW && this.sun.shadow.map && !this.sun.shadow.map.shCol !== !low) this.shFree(this.sun);   // (its depths read plainly only in the baked light's mode: made anew with or without its colour picture, see shadowHw)
@@ -1497,7 +1498,7 @@ void main() {
       // heavy, and the motion lurched; at 2048 the steady cost is the smoother one, issue 37)
       const sh = this.sun.shadow; sh.autoUpdate = turn === 2; if (turn !== 2) sh.needsUpdate = turn === 0;
       this.slot = true;   // (one timed redraw a frame: the car's reflections, see takeSlot)
-      if (this.carSuns && !this.ogHide) { this.carSunsAt(race, cars, ease, sunDir); if (turn !== 0) this.nearSunAt(race, fwd, sunDir); }
+      if (this.carSuns && !this.ogHide) { this.carSunsAt(race, cars, ease, sunDir); if (turn === 1 || turn === 2) this.nearSunAt(race, fwd, sunDir); }
       this.explosions(now, race, camWorld);
       this.tyreMarks(race, cars, ease);
       this.contactShadows(race, cars, ease);

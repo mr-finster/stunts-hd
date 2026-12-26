@@ -10,6 +10,8 @@ if (race.length < 10) { console.log(`\n${f(secs, 0)} s logged, but no race in it
 // consecutive race pictures: real time against the view's clock and the camera
 const P = []; for (let i = 1; i < race.length; i++) { const a = race[i - 1], b = race[i], dt = b[0] - a[0]; if (dt > 1500) continue; const g = L.graphics[b[I.fid]] || {}, gs = Object.entries(g).filter(x => x[0] !== 'wait');
   P.push({ t: b[0], dt, dc: b[I.clock] - a[I.clock], move: Math.hypot(b[I.x] - a[I.x], b[I.y] - a[I.y], b[I.z] - a[I.z]), turn: Math.abs(b[I.yaw] - a[I.yaw]), js: b[I.js], view: b[I.view], start: b[I.start], gpu: gs.length ? gs.reduce((s, x) => s + x[1], 0) : null, g, wait: g.wait, ease: b[I.ease], late: b[I.late], sh: b[I.turn], calls: b[I.calls], tris: b[I.tris], heap: b[I.heap], dheap: b[I.heap] - a[I.heap], arr: b[I.arrived], px: b[I.px] }); }
+// (the race paused: the view stands still for a long while and nothing is drawn; not choppiness, left out)
+{ let i = 0, cut = 0; while (i < P.length) { let j = i; while (j < P.length && P[j].dc < 0.1) j++; if (j - i > 15) { cut += j - i; P.splice(i, Math.min(j + 1, P.length) - i); } else i = Math.max(j, i + 1); } if (cut) console.log(`\n(${cut} pictures of a paused race left out)`); }
 const want = q(P.map(p => p.dt), .5), late = P.filter(p => p.dt > want * 1.4), stuck = P.filter(p => p.dc < 0.1), un = P.filter(p => Math.abs(p.dc - p.dt) > 4);
 console.log(`\n${f(secs, 0)} s logged, ${P.length} race pictures: one every ${f(want)} ms (${f(1000 / want, 0)} a second)`);
 console.log(`  late pictures ${late.length} (${f(100 * late.length / P.length)}%), motion stood still in ${stuck.length} (${f(100 * stuck.length / P.length)}%), moved unevenly in ${un.length} (${f(100 * un.length / P.length)}%)`);

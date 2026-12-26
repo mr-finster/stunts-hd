@@ -50,7 +50,7 @@ Some notes on reading the tables:
 | Switch | Values | What it does | Where |
 | --- | --- | --- | --- |
 | `perf` | none | Shows the performance readout from the start: frames a second, the slowest frame, the game's own frame rate and the 3D view's size. Meant for phones, which have no key for it. It stays on for later visits until turned off with its key. | qol.js |
-| `fps120` | none | On screens faster than 100 Hz the page normally draws every other frame. This draws them all. | main.js |
+| `fps120` | none | On screens faster than 100 Hz the page draws every refresh while the computer keeps up, else every other one. This always draws them all. | main.js |
 | `noshadow` | none | Turns shadows off and locks them off in the Effects menu. | hires-view.js, fx.js |
 | `norefl` | none | Turns water reflections off and locks them off in the Effects menu. | hires-view.js, fx.js |
 | `flat` | none | Draws everything in plain colours with no lighting or shadow work, to measure what the rest of the picture costs. | hires-view.js |
