@@ -1692,7 +1692,7 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       // (the water's reflection, the whole scene drawn again: every other frame, the last one standing between)
       // (the sun's map is made in the picture itself, after this: with none yet, the first picture after an hour is chosen or left, no mirror)
       if (race && REFL_ON && FX.refl && fxLow() < 1 && (!this.r.shadowMap.enabled || this.sun.shadow.map) && this.waterInView()) { if ((this.reflN = (this.reflN || 0) + 1) % 2 || !REFL.on.value || this.reflFor !== 'race') { this.reflect(); this.reflFor = 'race'; } } else REFL.on.value = 0;
-      { const W = root.StuntsWeather, on = !!hr && W.wet && REFL_ON && FX.refl && fxLow() < 1 && (!this.r.shadowMap.enabled || !!this.sun.shadow.map); if (on) this.reflect(W); W.U.weRoad.value = on ? 1 : 0; if (!on) W.U.weSoft.value = 0; }   // (wet roads: a picture of their own, with little in it)
+      { const W = root.StuntsWeather, on = !!hr && W.wet && REFL_ON && FX.refl && fxLow() < 1 && (!this.r.shadowMap.enabled || !!this.sun.shadow.map); if (on) this.reflect(W); W.U.weRoad.value = on ? 1 : 0; if (!on) W.U.weSoft.value = 0; }   // (the roads: a picture of their own, with little in it)
       { const cp = this.camPos || new T.Vector3();
         // (the roofs as strips: pieces in a row joined, so a long tunnel takes one slot and the nearest strips cover
         // every tunnel in view; ranked by the camera's or a car's distance to the strip, whichever is nearer: a TV
@@ -1848,7 +1848,7 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       return X.boxes.some(b => X.fr.intersectsBox(b));
     }
 
-    // W (hires-weather.js), for wet roads: only what stands near, and what moves, into a picture of its own; drawn every time, as it is
+    // W (hires-weather.js), for the roads, wet or dry: only what stands near, and what moves, into a picture of its own; drawn every time, as it is
     // little: from an old one the car's image would lag behind the car
     reflect(W) {
       if (LIT && LIT.on && this.r.shadowMap.enabled && !this.sun.shadow.map) return;   // (a race's first picture, or another light's: its shadow map comes with the picture itself, and the shaders can't be drawn without one)
@@ -3188,7 +3188,7 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
         const t = r.getRenderTarget(), own = t && t.part || sc.userData.part;
         if (own) return own;
         if (t && t === this.reflRT) return 'mirror, water';
-        if (t && t === this.roadRT) return 'mirror, wet road';
+        if (t && t === this.roadRT) return 'mirror, road';
         if (t && LIT && t === LIT.headRT) return 'shadows, headlights';
         if (t && t.isWebGLCubeRenderTarget) return 'reflections';
         if (t && (t === this.giRT || t === this.giDM)) return 'light';

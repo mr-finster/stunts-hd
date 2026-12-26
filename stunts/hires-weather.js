@@ -15,6 +15,8 @@
   // wet: the roads' mirror; fall: 1 rain, 2 snow; wind: how it slants; fog: thickness, the height it thins out by, where it begins,
   // the most of it (never all: the road ahead stays in sight); cloud: how light their sunny sides, shaded sides and feet are, and
   // how much of the sky's colour lies over them (low: how much of the horizon's is in their feet); deck: more clouds, how large, high and flat; far: the sky's colour over the mountains
+  // (sheen: how much a dry road mirrors all the same, as weRef and weDim below; a wet one's numbers: WETS)
+  const WETS = [0.13, 0.8, 0.62, 3, 0.4], DRY = [0.02, 0.32, 0.23, 3, 0.1];
   const WX = {
     clear: {},
     cloudy: { late: [3.25, 8.2], grey: 0.6, deck: [1, 8200, 6000, 0.34], cloud: [1.15, 1.25, 1.3, 0.12], far: 0.18,
@@ -33,7 +35,7 @@
       day: { hor: [0.24, 0.3, 0.35], zen: [0.04, 0.056, 0.095], glow: [0, 0, 0], sun: 0.11, sky: 3.4, mir: 2.1, haze: 0.2 },
       sunset: { hor: [0.75, 0.3, 0.13], zen: [0.055, 0.045, 0.11], glow: [0.4, 0.14, 0.05], sun: 0.84, sky: 2.55, mir: 0.68, haze: 0.2 } },
   };
-  const F = v => ({ value: v }), U = Object.assign(LI.U, { weSky: F(new T.Vector3(-4, 2, 10)), weWet: F(0), weRef: F(new T.Vector4(0.13, 0.8, 0.62, 3)), weDim: F(0.4), weSnow: F(0), weRain: F(0), weFog: F(new T.Vector4()), weT: F(0), weG: F(new T.Vector3()), weCl: F(new T.Vector4(1, 1, 1, 0)), weFar: F(new T.Vector2(0, 0.55)),
+  const F = v => ({ value: v }), U = Object.assign(LI.U, { weSky: F(new T.Vector3(-4, 2, 10)), weWet: F(0), weRef: F(new T.Vector4()), weDim: F(0), weSnow: F(0), weRain: F(0), weFog: F(new T.Vector4()), weT: F(0), weG: F(new T.Vector3()), weCl: F(new T.Vector4(1, 1, 1, 0)), weFar: F(new T.Vector2(0, 0.55)),
     tRoad: F(null), weRoad: F(0), weRoadM: F(new T.Matrix4()), weMir: F(0),   // (the wet road's mirror picture, whether there is one, the matrix it was drawn with; 1 while it is drawn)
     tCov: F(null), weEye: F(new T.Vector3()), weFoot: F(0),   // (what is under cover, see cover; the camera, in 3D the middle of the two eyes; the sky's colour over the mountains' foot)
     tSoft: F(null), weSoft: F(0) });   // (the smeared picture of what stands further off, see soft below; how much of it shows)
@@ -78,10 +80,10 @@ vec3 liMatte( vec3 base, vec3 N, vec3 V, vec3 E, float nl, float lit ) {
     base = mix( base, vec3( 0.8, 0.83, 0.87 ), weSnow * ( tree ? white : land ? smoothstep( 0.1, 0.4, N.y ) : ! paved && N.y > 0.4 && vWPos.y > 40.0 && ! ( base.g > base.r * 0.7 && base.b < base.g * 0.5 ) ? 1.0 : paved && N.y > 0.7 ? 0.05 : 0.0 ) );
   }
   if ( weWet < 0.01 || N.y < ( paved ? 0.4 : 0.7 ) || paved && mx > 0.4 ) return liDry( base, N, V, E, nl, lit );
-  if ( ! paved ) return liDry( base * 0.88, N, V, E, nl, lit );
+  if ( ! paved ) return liDry( base * ( weRain > 0.5 ? 0.88 : 1.0 ), N, V, E, nl, lit );
   vec2 cv = weCov( vWPos.xz ); float w = weWet * smoothstep( 0.4, 0.85, N.y ) * ( 1.0 - max( 0.0, cv.y - 0.2 ) * 1.25 ); if ( w < 0.004 ) return liDry( base, N, V, E, nl, lit ); vec3 c = liDry( base * ( 1.0 - weDim * w ), N, V, E, nl, lit );
   float up = clamp( V.y, 0.0, 1.0 ), s = 90.0 * ( 1.0 - N.y ) * smoothstep( 0.0, 150.0, abs( vWPos.y - waterY ) ), f = 1.0 - up, h; f = weRef.x + weRef.y * pow( f, weRef.w ); h = max( 0.12 - abs( f - weRef.z ), 0.0 ); f = min( f, weRef.z ) - h * h * 2.083; f *= w / ( 1.0 + s );   // (weRef: how much it mirrors looked straight down on, how much more at a flat look, the most: it stays a road, eased into that, no line where it begins; how fast it comes. weDim: how much darker the wet asphalt itself is)
-  vec3 mi = skyAt( normalize( vec3( -V.x, up + 0.05 * s, -V.z ) ) ) * min( liMir, weSky.z );
+  vec3 mi = skyAt( normalize( vec3( -V.x, up + 0.05 * s, -V.z ) ) ) * min( liMir, 0.85 );
   if ( weRoad > 0.5 ) { float y = abs( vWPos.y - waterY ), k = 1.0 - smoothstep( 2.0, 24.0, y ); if ( y < 150.0 ) { vec4 q = weRoadM * vec4( vWPos, 1.0 ); q.xy /= q.w;
     if ( q.w > 0.0 && weSoft > 0.0 ) { vec4 m = textureLod( tSoft, 0.5 + ( q.xy - 0.5 ) * ${WIDE}, 0.0 ) * ( weSoft * ( 1.0 - smoothstep( 2.0, 150.0, y ) ) ); mi = mi * ( 1.0 - m.a ) + m.rgb; }   // (hills, ramps and buildings: faint, and soft)
     if ( k > 0.0 && q.w > 0.0 && q.x > 0.0 && q.x < 1.0 ) { vec4 m = textureLod( tRoad, q.xy, 0.0 );
@@ -105,8 +107,8 @@ vec3 liMatte( vec3 base, vec3 N, vec3 V, vec3 E, float nl, float lit ) {
   // mirrored itself on itself, a smudge at its foot)
   LI.MIRROR = (solid, car) => ` if ( weMir > 0.5 ) { float k = ( 1.0 - smoothstep( 18.0, 110.0, vWPos.y - waterY ) ) * ( 1.0 - smoothstep( 900.0, 2100.0, dist ) )${car ? '' : ' * ( 1.0 - smoothstep( 0.3, 0.7, vFace.z ) )'}; gl_FragColor${solid ? '' : '.a'} *= k; }`; LI.MIRRORU = '\nuniform float weMir;';
   // (a tree's foot, for the snow on it by height)
-  // (and each face lit by its whole polygon's plane, fn: where a bank's polygon is a hair off flat, its splinters stood upright, not wet: a dark thread across the road where two pieces meet. weSky.z: not in clear weather, chosen again after another: as it was, to the pixel)
-  const vm = LI.VMAIN; LI.VERT += ' flat varying float weBase;'; LI.VMAIN = car => (car ? '' : `if ( weSky.z < 1.0 && dot( fn, fn ) > 0.25 ) { vec3 n = fn;
+  // (and each face lit by its whole polygon's plane, fn: where a bank's polygon is a hair off flat, its splinters stood upright, not wet: a dark thread across the road where two pieces meet.)
+  const vm = LI.VMAIN; LI.VERT += ' flat varying float weBase;'; LI.VMAIN = car => (car ? '' : `if ( dot( fn, fn ) > 0.25 ) { vec3 n = fn;
 #ifdef USE_INSTANCING
       n = mat3( instanceMatrix ) * n;
 #endif
@@ -131,12 +133,12 @@ vec3 liMatte( vec3 base, vec3 N, vec3 V, vec3 E, float nl, float lit ) {
   // (out of a race: no weather)
   LI.frame = (view, race) => { frame0(view, race); if (!race) { for (const m of [W.fall, W.bolt]) if (m) m.visible = false; if (W.deck) W.deck.show(false); W.at = null; } };
   // (snowed land throws back white)
-  LI.land = c => { land0(U.weSnow.value ? new T.Color(0.7, 0.73, 0.77) : c); LI.ground = c.clone(); U.weG.value.set(c.r, c.g, c.b); if (U.weSnow.value) U.liGround.value.set(0.8, 0.83, 0.87); else if (U.weWet.value) U.liGround.value.multiplyScalar(0.88); };   // (liGround: the land far off, as liMatte below has it)
+  LI.land = c => { land0(U.weSnow.value ? new T.Color(0.7, 0.73, 0.77) : c); LI.ground = c.clone(); U.weG.value.set(c.r, c.g, c.b); if (U.weSnow.value) U.liGround.value.set(0.8, 0.83, 0.87); else if (U.weRain.value) U.liGround.value.multiplyScalar(0.88); };   // (liGround: the land far off, as liMatte below has it)
   LI.set = (name, o) => {
     const w = WX[W.name], h = LI.HOURS[name]; if (!h) { for (const m of [W.fall, W.bolt]) if (m) m.visible = false; if (W.deck) W.deck.show(false); W.wet = false; W.at = null; return set0(name); }
-    U.weSnow.value = w.snow || 0; U.weWet.value = w.wet || 0; U.weRain.value = w.fall === 1 ? 1 : 0; U.weFar.value.set(w.far || 0, w.low || 0.55); U.weFog.value.set(...(w.fog || [0, 1, 0, 0])); U.weCl.value.set(...(w.cloud || [1, 1, 1, 0])); if (name === 'night' && w.late) U.weCl.value.x *= w.veil ? 0.35 : 0.7;   // (no moon on the clouds' tops from under a closed sky)
+    U.weSnow.value = w.snow || 0; { const k = w.sheen || (w.wet ? WETS : DRY); U.weWet.value = 1; U.weRef.value.set(k[0], k[1], k[2], k[3]); U.weDim.value = k[4]; } U.weRain.value = w.fall === 1 ? 1 : 0; U.weFar.value.set(w.far || 0, w.low || 0.55); U.weFog.value.set(...(w.fog || [0, 1, 0, 0])); U.weCl.value.set(...(w.cloud || [1, 1, 1, 0])); if (name === 'night' && w.late) U.weCl.value.x *= w.veil ? 0.35 : 0.7;   // (no moon on the clouds' tops from under a closed sky)
     U.weSky.value.set(-(w.k || 4), W.name === 'clear' ? 2 : 0.5, W.name === 'clear' ? 10 : 0.85);
-    set0(name, Object.assign({}, W.name === 'clear' ? null : w[name] || other(h, w, name === 'night' ? 1 : 0), o)); W.wet = !!w.wet; W.P = LI.P;
+    set0(name, Object.assign({}, W.name === 'clear' ? null : w[name] || other(h, w, name === 'night' ? 1 : 0), o)); W.wet = true; W.P = LI.P;
   };
   };
   // the weather wanted: the address's, whatever is chosen; else the menu's
@@ -178,10 +180,10 @@ vec3 liMatte( vec3 base, vec3 N, vec3 V, vec3 E, float nl, float lit ) {
       vertexShader: `attribute vec3 color; varying vec3 vC; varying float vY; ${LI.SKY}
 void main() {
   vec3 vWPos = position, N = normal; float dist = distance( position, cameraPosition ); vec4 e = vec4( cameraPosition.x, - cameraPosition.y, cameraPosition.z, 0.0 ); if ( dot( N, N ) < 0.5 ) N = normalize( vec3( normalize( e.xz - position.xz ) * 0.4, 0.9 ).xzy ); else if ( dot( N, e.xyz - position ) < 0.0 ) N = -N;   // (towards the eye itself, over the road; a floor as the slope before it)
-  vec3 col = color * ( skyLight( N ) + liSun * max( dot( N, liDir ), 0.0 ) ); const vec3 LU = vec3( 0.3, 0.55, 0.15 );
+  vec3 col = mix( color, vec3( 0.8, 0.83, 0.87 ), weSnow * smoothstep( 0.1, 0.4, N.y ) ) * ( skyLight( N ) + liSun * max( dot( N, liDir ), 0.0 ) ); const vec3 LU = vec3( 0.3, 0.55, 0.15 );
   col = mix( col, dot( col, LU ) / dot( liHor, LU ) * liHor, 0.5 );
   ${LI.HAZE}
-  vC = col * min( liMir, weSky.z ) * 0.85; vY = position.y; gl_Position = projectionMatrix * viewMatrix * vec4( position, 1.0 ); }`,
+  vC = col * min( liMir, 0.85 ) * 0.85; vY = position.y; gl_Position = projectionMatrix * viewMatrix * vec4( position, 1.0 ); }`,
       fragmentShader: 'varying vec3 vC; varying float vY; uniform float eyeH;\nvoid main() { if ( vY < 0.5 ) discard; gl_FragColor = vec4( vC, 0.02 + vY / ( vY + eyeH ) ); }' }));
     // (each thing's own smear, gathered: how likely it is that a ray from this place on the road, tipped at random, meets it. Nothing nearer the
     // horizon than here: that is road beyond the thing's foot, not sky, and is not counted, or every foot would pale)
@@ -194,7 +196,7 @@ void main() { vec3 c = vec3( 0.0 ); float A = 0.0, B = 1e-6;
     vec4 s = textureLod( t, vU + axis.xy * y + axis.zw * x, 0.0 ); bool on = s.a > 0.01; if ( ! on && j >= 0 ) continue; float r = on ? s.a : 1.0;
     float sv = 2.6 + 18.0 * r, sh = 1.7 + 4.3 * r, e = 1.0 - y * y / 2600.0, w = p * exp( -0.5 * ( y * y / ( sv * sv ) + x * x / ( sh * sh ) ) ) / ( sv * sh ) * max( e, 0.0 ) * ( 1.0 - x * x / 121.0 ); B += w; if ( on ) { A += w; c += w * s.rgb; } }
   gl_FragColor = vec4( c, A ) * ( 1.0 - 0.8 * smoothstep( 0.05, 0.4, h ) ) / B; }` }));
-    S.mesh.frustumCulled = S.quad.frustumCulled = false; S.sc.add(S.mesh); S.sm.add(S.quad); S.cam.matrixAutoUpdate = false; S.a.part = 'mirror, far things on a wet road'; S.b.part = 'mirror, the same smeared'; return S;   // (part: its name in the performance log)
+    S.mesh.frustumCulled = S.quad.frustumCulled = false; S.sc.add(S.mesh); S.sm.add(S.quad); S.cam.matrixAutoUpdate = false; S.a.part = 'mirror, far things on a road'; S.b.part = 'mirror, the same smeared'; return S;   // (part: its name in the performance log)
   }
   W.STR = SOFT;
   W.soft = (view, mir) => {
@@ -322,7 +324,7 @@ void main() {
   const flash = (view, now) => { if (!W.bolt) { view.scene.add(W.bolt = bolt()); W.strike(view, now); W.hit = null; W.warm = 1; } };   // (seen through on its first picture: its shader made then, not as it strikes)
   // (made and compiled ahead, one piece at a time, while the menus are up: hires-surprise.js; kinds: the weathers that may come)
   W.learn = () => { if (!W.on) into(); };
-  W.parts = (view, kinds) => { const l = kinds.map(k => WX[k]), some = f => l.some(f), out = []; if (some(w => w.fall)) out.push(() => drops(view)); if (some(w => w.bolts)) out.push(() => { if (view.camPos) flash(view, 0); }); if (some(w => w.wet)) out.push(smear);
+  W.parts = (view, kinds) => { const l = kinds.map(k => WX[k]), some = f => l.some(f), out = []; if (some(w => w.fall)) out.push(() => drops(view)); if (some(w => w.bolts)) out.push(() => { if (view.camPos) flash(view, 0); }); out.push(smear);
     if (root.StuntsClouds && some(w => w.deck)) { out.push(() => layer(view)); for (const k of kinds) if (WX[k].deck) out.push(() => sheet(view, k)); } return out; };
   W.scenes = () => W.S ? [[W.S.sc, W.S.cam, true], [W.S.sm, W.S.cam, true]] : [];
 
@@ -332,7 +334,7 @@ void main() {
     if (!W.on) return;
     const w = WX[W.name], cam = view.camPos;
     U.weT.value = now / 1000 % 3600; U.weEye.value.copy(cam);
-    if ((w.fall || w.snow) && W.coverOf !== view.worldVer) { W.coverOf = view.worldVer; W.cover(view); }
+    if (W.coverOf !== view.worldVer) { W.coverOf = view.worldVer; W.cover(view); }
     { const f = U.weFog.value, u = -Math.max(cam.y, 1) / f.y; U.weFoot.value = f.x ? f.w * (1 - Math.exp(-f.x * 40000 * Math.exp(u) * (1 - Math.exp(-u)) / u)) : 0; }   // (as much fog as lies over the land's far edge)
     // the clouds' second layer: larger, flatter, closer together
     if (w.deck && root.StuntsClouds) {
@@ -362,4 +364,5 @@ void main() {
     } else if (W.bolt) W.bolt.visible = false;
   };
   root.StuntsWeather = W;
+  into();   // (at once: every hour's roads mirror a little, and no weather chosen later has shaders to make that the hour has not)
 })(typeof window !== 'undefined' ? window : globalThis);

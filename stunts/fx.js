@@ -51,8 +51,8 @@
     { name: 'Looks', icon: 'looks', text: 'What the world is made of.', rows: [
       { label: 'Detailed models', k: 'detail', cost: 1, text: 'More to see on the buildings and pieces of the track.' },
       { label: 'Shadows', k: 'shadows', cost: 2, text: 'Shadows of cars, trees and track.', url: /[?&]noshadow\b/, forced: false, held: () => low() >= 2 },
-      { label: 'Water reflections', k: 'refl', cost: 3, text: 'The water mirrors sky and track.', url: /[?&]norefl\b/, forced: false, lite: () => !FX.full, held: () => low() >= 1 },
-      { label: 'Moving water', k: 'waves', cost: 1, text: 'Small waves run over the water.', note: () => FX.waves && (!FX.refl || low() >= 1 || /[?&]norefl\b/.test(Q)) ? 'Needs Water reflections on.' : '' },
+      { label: 'Reflections', k: 'refl', cost: 3, text: 'Water and roads mirror sky, track and cars.', url: /[?&]norefl\b/, forced: false, lite: () => !FX.full, held: () => low() >= 1 },
+      { label: 'Moving water', k: 'waves', cost: 1, text: 'Small waves run over the water.', note: () => FX.waves && (!FX.refl || low() >= 1 || /[?&]norefl\b/.test(Q)) ? 'Needs Reflections on.' : '' },
       { label: 'Clouds with depth', k: 'sky3d', cost: 1, text: 'Solid clouds that move past as you drive.', url: /[?&]noclouds3d\b/, forced: false },
     ] },
     { name: 'Action', icon: 'crash', text: 'What happens as you drive and crash.', rows: [
@@ -67,7 +67,7 @@
         held: () => res.disp < 10 && !res.fast && !PHONE, note: () => PHONE ? 'Not used on phones.' : res.disp >= 10 ? 'Your screen is not a fast one.' : '' },
       // (effects switched off by themselves while the computer can't keep up, hires-view.js fxLow; any change here starts afresh. The
       // resolution goes down before them, with this off too: main.js resTick. With Full resolution neither does)
-      { label: 'Lower when slow', k: 'auto', cost: 0, text: 'When the game stutters, turns off water reflections, then shadows. Sharpness goes first, on or off.', brief: 'On a stutter: water reflections off, then shadows.', note: () => fullRes() ? 'Not with Full resolution on.' : '' },
+      { label: 'Lower when slow', k: 'auto', cost: 0, text: 'When the game stutters, turns off reflections, then shadows. Sharpness goes first, on or off.', brief: 'On a stutter: reflections off, then shadows.', note: () => fullRes() ? 'Not with Full resolution on.' : '' },
       { label: 'Smooth edges', k: 'aa', cost: 1, text: 'No stair steps along the edges.', now: () => AA0 },   // (antialiasing, the WebGL context's own: only a new one changes it)
     ] },
     // (the Roland MT-32's music in place of the sound card's, once your two ROM files are kept in this browser (dropped on the

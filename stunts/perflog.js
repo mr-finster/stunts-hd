@@ -195,7 +195,7 @@
     boom: 'only shows in a crash', crumple: 'only shows in a crash', dust: 'only shows while driving', grass: 'an experiment, not in the menu' };
   // (where the running state shows whether a switch took hold)
   const SHOWS = { hour: 'hour', weather: 'weather', shadows: 'shadows', refl: 'reflections', detail: 'models', sky3d: 'clouds', waves: 'waves', full: 'size', half: 'size' };
-  const WORDS = { shadows: 'shadows', refl: 'water reflections', waves: 'moving water', sky3d: 'clouds with depth', detail: 'detailed models', full: 'full resolution', boom: 'HD explosions', crumple: 'car crumpling', dust: 'dust and tyre smoke', far: 'far things on the wet road', fast: 'full refresh rate', auto: 'lower when slow', aa: 'smooth edges', card: 'new sound card', mt32: 'MT-32 music' }, called = x => x.name ? x.name : x.kind === 'switch' ? WORDS[x.set] || x.set : x.set === 'hour' && x.to === 'original' ? 'the original light' : x.to;
+  const WORDS = { shadows: 'shadows', refl: 'reflections', waves: 'moving water', sky3d: 'clouds with depth', detail: 'detailed models', full: 'full resolution', boom: 'HD explosions', crumple: 'car crumpling', dust: 'dust and tyre smoke', far: 'far things on the road', fast: 'full refresh rate', auto: 'lower when slow', aa: 'smooth edges', card: 'new sound card', mt32: 'MT-32 music' }, called = x => x.name ? x.name : x.kind === 'switch' ? WORDS[x.set] || x.set : x.set === 'hour' && x.to === 'original' ? 'the original light' : x.to;
   const mid = a => { a = a.slice().sort((x, y) => x - y); const h = a.length >> 1; return a.length % 2 ? a[h] : (a[h - 1] + a[h]) / 2; }, mean = a => a.reduce((s, x) => s + x, 0) / a.length;
   // The sums, by themselves: legs, in the order run: { i: which try (-1: as it is now), chip: [ms of each picture], page: [...] }; tries of them.
   // Pictures by fours (the shadow maps and the mirror take turns over two or four), the middle one of the fours' means: one hitch counts for nothing
@@ -278,7 +278,7 @@
       const tries = [], not = [], add = (set, from, to, fx, more) => tries.push(Object.assign({ set, from, to, fx }, more));
       const choice = (k, list, now, there) => { if (k in FX || there) for (const x of list) if (x !== now) add(k, now, x, k in FX ? { [k]: x } : {}, { kind: 'choice' }); };
       for (const k in FX) if (typeof FX[k] === 'boolean') { if (NOT[k]) not.push([WORDS[k] || k, NOT[k]]); else add(k, base[k], !base[k], { [k]: !base[k] }, { kind: 'switch' }); }
-      // (what comes and goes by itself: shown standing still, hires-surprise.js; and the smeared picture of what stands far off, on a wet road)
+      // (the smeared picture of what stands far off, on a road)
       if (v.hourCan()) { if (was.farOnRoad) add('far', true, false, {}, { kind: 'switch', soft: 0 }); }
       not.push(['race display', 'drawn only when it changes: its time in the drive is in the log']);
       add('half', 'as it is', 'half the dots', {}, { kind: 'choice' });
