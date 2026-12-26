@@ -15,11 +15,14 @@ const mem = new Uint8Array(memory), pal = new Uint8Array(palette), k = new Int32
 const img = g.createImageData(320, 200), px = new Uint32Array(img.data.buffer), rgb = new Uint32Array(256);
 
 // files the game saved (replays, tracks, high scores) live in localStorage
+// (a browser that keeps nothing for the page: none; one that can't be read: left out, and where it is)
 const saved = {};
-for (let i = 0; i < localStorage.length; i++) {
-  const key = localStorage.key(i);
-  if (key.startsWith('stunts:')) saved[key.slice(7)] = Uint8Array.from(atob(localStorage.getItem(key)), c => c.charCodeAt(0));
-}
+try {
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key.startsWith('stunts:')) try { saved[key.slice(7)] = Uint8Array.from(atob(localStorage.getItem(key)), c => c.charCodeAt(0)); } catch (_) {}
+  }
+} catch (_) {}
 // your last car, opponent and track (the worker sends them as they change), and a shared inbox for files
 // dropped on the page (qol.js)
 let prefs = null;

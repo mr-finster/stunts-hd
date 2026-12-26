@@ -307,7 +307,7 @@
     roll.addEventListener('scroll', scrolled, { passive: true });
     for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click', 'wheel']) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });   // (not the game's mouse)
     const api = { show(yes = !on) { if (yes && !UI.ready()) return; on = yes; told = null; box.style.display = on ? 'block' : 'none'; if (on) { roll.scrollTop = 0; api.list(); } },
-      list() { if (!on) return; names = []; for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (key.startsWith('stunts:')) names.push(key.slice(7)); } names.sort(); hot = down = -1; fitList(); } };
+      list() { if (!on) return; names = []; try { for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (key.startsWith('stunts:')) names.push(key.slice(7)); } } catch (_) {} names.sort(); hot = down = -1; fitList(); } };
     shut.el.addEventListener('click', () => { shut.el.blur(); api.show(false); });
     addEventListener('resize', () => { if (on) fitList(); });
     return api;
