@@ -2737,7 +2737,7 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       this.hidden = [];
       this.statics.visible = true; if (this.loStatics) this.loStatics.visible = true;
       for (const d of [this.dyn, this.dynCar, this.dynShadow, this.dynFlat, this.bgDyn, this.cloudDyn, this.dynCarSh]) if (d) d.fill(this, [], o => o.Wm, true);
-      this.stage.visible = false; this.skyQuad.visible = false;
+      this.stage.visible = false; this.skyQuad.visible = false; if (this.clouds3) this.clouds3.show(false);   // (the last race's clouds: none over the map)
       this.cloudReg = null;
       const gc = this.pvGround || this.groundColor();
       this.ground.visible = true; this.ground.position.set(eye.x, 0, eye.z); this.ground.scale.set(FAR * 1.5, 1, FAR * 1.5);   // (out to the horizon's foot)
@@ -2796,7 +2796,8 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       this.r.autoClear = false; this.r.clear();
       this.domeMat.uniforms.sunDir.value.copy(sunDir);
       // (the water's reflection seen from this camera, every other frame: not the last race's)
-      if (REFL_ON && FX.refl && fxLow() < 1 && this.waterInView()) { if ((this.reflN = (this.reflN || 0) + 1) % 2 || !REFL.on.value || this.reflFor !== 'pv') { this.reflect(); this.reflFor = 'pv'; } } else REFL.on.value = 0;
+      // (none in the first one: the shadow map it is drawn with comes with the picture itself, as in a race)
+      if (REFL_ON && FX.refl && fxLow() < 1 && (!this.r.shadowMap.enabled || this.sun.shadow.map) && this.waterInView()) { if ((this.reflN = (this.reflN || 0) + 1) % 2 || !REFL.on.value || this.reflFor !== 'pv') { this.reflect(); this.reflFor = 'pv'; } } else REFL.on.value = 0;
       this.r.render(this.domeScene, this.cam);
       if (this.stripOn) this.r.render(this.stripScene, this.skyCam);
       this.giFrame();
