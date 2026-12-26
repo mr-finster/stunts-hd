@@ -184,7 +184,7 @@ vec3 liMatte( vec3 base, vec3 N, vec3 V, vec3 E, float nl, float lit ) {
     S.mesh = new T.Mesh(new T.BufferGeometry(), new T.ShaderMaterial({ side: T.DoubleSide, uniforms: u,
       vertexShader: `attribute vec3 color; varying vec3 vC; varying float vY; ${LI.SKY}
 void main() {
-  vec3 vWPos = position, N = normal; float dist = distance( position, cameraPosition ); vec4 e = vec4( cameraPosition.x, - cameraPosition.y, cameraPosition.z, 0.0 ); if ( dot( N, N ) < 0.5 ) N = normalize( vec3( normalize( e.xz - position.xz ) * 0.4, 0.9 ).xzy ); else if ( dot( N, e.xyz - position ) < 0.0 ) N = -N;   // (towards the eye itself, over the road; a floor as the slope before it)
+  vec3 vWPos = position, N = normal; float dist = distance( position, cameraPosition ); vec4 e = vec4( cameraPosition.x, - cameraPosition.y, cameraPosition.z, 0.0 ); if ( dot( N, N ) < 0.5 ) N = normalize( vec3( normalize( e.xz - position.xz + 0.001 ) * 0.4, 0.9 ).xzy ); else if ( dot( N, e.xyz - position ) < 0.0 ) N = -N;   // (towards the eye itself, over the road; a floor as the slope before it)
   vec3 col = mix( color, vec3( 0.8, 0.83, 0.87 ), weSnow * smoothstep( 0.1, 0.4, N.y ) ) * ( skyLight( N ) + liSun * max( dot( N, liDir ), 0.0 ) ); const vec3 LU = vec3( 0.3, 0.55, 0.15 );
   col = mix( col, dot( col, LU ) / dot( liHor, LU ) * liHor, 0.5 );
   ${LI.HAZE}
