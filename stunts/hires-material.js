@@ -197,7 +197,7 @@ float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
     if (abs(fn.y) > 0.97) {
       vec3 V = normalize(cameraPosition - vWPos);
       float fres = reflOn > 1.5 ? 1.0 : 0.05 + 0.13 * pow(1.0 - clamp(V.y, 0.0, 1.0), 3.0);
-      vec2 ruv = gl_FragCoord.xy / reflRes;
+      vec2 ruv = mod(gl_FragCoord.xy, reflRes) / reflRes;
       // (ripples: rings running out from where a car went in, a few waves behind the front, bending the reflection)
       float rip = 0.0;
       for (int ri = 0; ri < 2; ri++) if (ripple[ri].w > 0.5) {
@@ -380,7 +380,7 @@ void main() {
   float dist = distance( vWPos, cameraPosition );${LIT ? '\n  bool wat = false; vec4 rf = vec4( 0.0 ); vec3 watC = base; vec2 watUv = vec2( 0.0 ), watN = vec2( 0.0 );' : ''}
   ${car ? '' : `${LIT ? 'bool mir = reflOn > 0.5 && abs( vWPos.y - waterY ) < 6.0; if ( ( mir || liOn > 0.5 && distance( base, waterC ) < 0.02 )' : 'if ( reflOn > 0.5 && abs( vWPos.y - waterY ) < 6.0'} && vFace.z > 0.97 && ( distance( base, waterC ) < 0.02 || ( base.b > base.r + 0.25 && base.b > base.g + 0.05 ) ) ) {   // (the water colour, or another clear blue lying flat at its level)
     float up = ( cameraPosition.y - vWPos.y ) / dist, fres = reflOn > 1.5 ? 1.0 : 0.05 + 0.13 * pow( 1.0 - clamp( up, 0.0, 1.0 ), 3.0 ), rip = 0.0;
-    vec2 ruv = gl_FragCoord.xy / reflRes${LIT ? ', ruv0 = ruv' : ''};
+    vec2 ruv = mod( gl_FragCoord.xy, reflRes ) / reflRes${LIT ? ', ruv0 = ruv' : ''};   // (mod: in 3D side by side the right eye's half as the left one's)
     // (ripples: rings running out from where a car went in, a few waves behind the front, bending the reflection)
     for ( int ri = 0; ri < 2; ri ++ ) if ( ripple[ ri ].w > 0.5 ) {
       float d = distance( vWPos.xz, ripple[ ri ].xy ), age = ripple[ ri ].z, front = 60.0 + age * 300.0, u = ( d - front ) / 260.0;

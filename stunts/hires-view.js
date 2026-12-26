@@ -2833,7 +2833,7 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
     stereo(mode, draw) {
       const r = this.r, cam = this.cam, gl = r.getContext(), P = cam.projectionMatrix.elements, sz = r.getSize(new T.Vector2());
       const mw = cam.matrixWorld.clone(), mi = cam.matrixWorldInverse.clone(), p8 = P[8], pinv = cam.projectionMatrixInverse.clone(), sm = r.shadowMap.autoUpdate, M = new T.Matrix4();
-      const vp = r.getViewport(new T.Vector4()), half = Math.floor(sz.x / 2);
+      const vp = r.getViewport(new T.Vector4()), half = Math.floor(sz.x / 2), rw = REFL.res.value.x; if (mode === 2) REFL.res.value.x = Math.floor(half * r.getPixelRatio());   // (the water's mirror picture, whole in each eye's half: hires-material.js counts from the half's own side)
       try {
         for (const e of [-1, 1]) {
           cam.matrixWorld.copy(mw).multiply(M.makeTranslation(e * STEREO_EYE, 0, 0)); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
@@ -2847,7 +2847,7 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
         }
       } finally {
         r.state.buffers.color.setLocked(false); gl.colorMask(true, true, true, true); r.state.buffers.color.setMask(true);
-        r.setScissorTest(false); r.setViewport(vp); r.shadowMap.autoUpdate = sm;
+        r.setScissorTest(false); r.setViewport(vp); r.shadowMap.autoUpdate = sm; REFL.res.value.x = rw;
         cam.matrixWorld.copy(mw); cam.matrixWorldInverse.copy(mi); P[8] = p8; cam.projectionMatrixInverse.copy(pinv);
       }
     }
