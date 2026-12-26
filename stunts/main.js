@@ -79,7 +79,7 @@ setInterval(() => { if (typeof view !== 'undefined' && view && view.previewView 
 addEventListener('wheel', e => {
   const r = canvas.getBoundingClientRect();
   if (typeof view === 'undefined' || !view || view.pvT0 == null) return;
-  if (document.querySelector('#trkio[open]')) return;   // (the import / export box: its own text boxes scroll)
+  if (document.querySelector('dialog[open]')) return;   // (a menu or the import / export box over it: the wheel is theirs)
   if (e.clientX < r.left || e.clientX >= r.right || e.clientY < r.top || e.clientY >= r.bottom) return;
   const d = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
   e.preventDefault();
