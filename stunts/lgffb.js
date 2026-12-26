@@ -4,10 +4,9 @@
 // wheel's, and the force is made here from the car's state, read each tick from the game's memory.
 //
 // Everything is in the Wheel menu: a button on the game's Options screen (see wheelMenu below). There: pick the wheel
-// ("Select a Logitech FFB device": the browser's list; it reconnects by itself after that) or let it go ("Disconnect FFB
-// device"), the force, the centring spring, the rotation, the switches below, and the two setups: "Set up pedals" (the
-// throttle and the brake) and "Set up buttons" (the gear paddles and the buttons below), each started only from there
-// and each keeping what the other learnt.
+// ("Choose": the browser's list of Logitech ones; it reconnects by itself after that) or let it go, the force, the centring
+// spring, the rotation, the switches below, and the two setups: "Pedals" (the throttle and the brake) and "Buttons" (the
+// gear paddles and the buttons below), each started only from there and each keeping what the other learnt.
 // The wheel's own controls: the pedals and paddles; its d-pad (the descriptor's hat switch) is the arrow keys in the
 // menus; learnt buttons for Start (Esc: the race menu), Confirm (Enter), Back (Esc), Camera (C), Restart (R).
 // The pedals are analog: part way down, their key is held on that share of the game's ticks (see pedals()).
@@ -32,7 +31,7 @@
 //     only: the kerbs are paint, the physics sees grass there; the HD view finds the paint under each wheel, view.wheelMat)
 //   - jolts on the game's own per-tick events: wall contact, hard landings, crashes, roadside objects knocked down
 //   In the air: no force at all (the rim free; the centring spring and the damper stopped too), but for the landing's jolt on touchdown.
-// Uses the page's globals: mem, k, SCAN, view, StuntsCode (main.js) and qolSay (qol.js).
+// Uses the page's globals: mem, k, SCAN, view, StuntsCode (main.js), qolSay (qol.js) and the drawing kit StuntsUI (ui.js).
 'use strict';
 (function () {
   if (!('hid' in navigator)) return;
@@ -50,9 +49,8 @@
   const STEER_MAX = 240;                          // the game's steering angle limit
 
   const r8 = o => mem[D + (o & 0xFFFF)], r16 = o => r8(o) | (r8(o + 1) << 8), s16 = v => (v << 16) >> 16, s8 = v => (v << 24) >> 24;
-  // (wheel messages in the middle of the screen for a few seconds; not over the setup steps)
-  let sayT = 0;
-  const say = t => { console.log('[wheel] ' + t); if (learn) return; show('Wheel', t.replace(/^Wheel:? */, '')); clearTimeout(sayT); sayT = setTimeout(hide, 3000); };
+  // (what the wheel has to say: on the menu's display while that is up, else as the page's other messages. Not over the setup steps)
+  const say = (t, ok) => { console.log('[wheel] ' + t); if (learn) return; if (dlg.open) tell(t, ok); else qolSay(t, 3000); };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const store = (key, v) => { try { localStorage.setItem(key, v); } catch (_) {} };
   const load = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
@@ -262,7 +260,7 @@
   let map = null, learn = null;
   const MAP_VERSION = 2;
   const mapKey = () => 'stunts-wheel-map-' + dev.productId.toString(16);
-  const snapshot = list => new Map(list.map(f => [f.offset, field(f)]));
+  const snapshot = what => new Map(all(what).map(f => [f.offset, field(f)])), all = what => lay ? lay[what] : [];   // (none: the wheel unplugged in the middle of a setup)
   function learnSample() {
     if (!learn || !report) return;
     if (learn.phase === 'axis') {
@@ -283,34 +281,19 @@
       }
     }
   }
-  // the setup prompts stay on screen, large, until each step is done (qol.js's messages are gone in under 2 s)
-  const panel = document.createElement('div');
-  panel.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);max-width:min(90vw,640px);padding:1.1em 1.5em;background:rgba(0,0,0,.88);color:#fff;font:600 clamp(18px,3vh,34px)/1.35 ui-monospace,Menlo,monospace;border-radius:8px;text-align:center;white-space:pre-line;pointer-events:none;z-index:20;display:none';
-  document.body.appendChild(panel);
-  const show = (title, text, raw) => {
-    panel.innerHTML = ''; const h = document.createElement('div'); h.textContent = title; h.style.cssText = 'font-size:.6em;opacity:.7;margin-bottom:.4em';
-    const b = document.createElement('div'); b.textContent = text; panel.append(h, b);
-    if (raw) { const r = document.createElement('div'); r.textContent = raw; r.style.cssText = 'font-size:.45em;opacity:.75;margin-top:.6em;word-break:break-word'; panel.append(r); }
-    panel.style.display = 'block';
-  };
-  const hide = () => { panel.style.display = 'none'; };
-  // live readout under each step: the descriptor's axes and the buttons held
-  const live = () => {
-    if (!report) return 'No data from the wheel yet';
-    const ax = lay.axes.map(f => `${f.name} ${field(f)}`).join('  ');
-    const held = lay.buttons.filter(f => field(f) !== (learn && learn.base ? learn.base.get(f.offset) : 0)).map(f => f.id);
-    return `${ax || 'no axes in the descriptor'}\nbuttons: ${held.length ? held.join(' ') : '-'}`;
-  };
+  // the setup's prompts: in the Wheel menu, in place of its rows (draw), with every axis and button as they move
+  const show = (title, text, more = '', left = null) => { learn.say = { title, text, more, left }; draw(); };
+  const heldNow = () => !report ? [] : all('buttons').filter(f => field(f) !== (learn && learn.base ? learn.base.get(f.offset) : 0)).map(f => f.id);
   // one step: waits for you, as long as `ms`; an axis is done when pressed and let go again, a button when held
   async function step(phase, title, text, ms) {
     learn.phase = phase; learn.best = null; learn.cand = null;
-    learn.rest = snapshot(phase === 'axis' ? lay.axes : lay.buttons);
+    learn.rest = snapshot(phase === 'axis' ? 'axes' : 'buttons');
     const t0 = performance.now();
     let pressed = false;
     for (;;) {
-      const left = Math.ceil((ms - (performance.now() - t0)) / 1000);
+      const over = 1 - (performance.now() - t0) / ms, left = Math.ceil(over * ms / 1000);
       if (left <= 0 || learn.cancel) break;
-      show(title, `${text}\n(${left} s, or wait to skip; Esc cancels)`, live());
+      show(title, text, `${left} s left. Not there? Just wait.`, over);
       const b = learn.best;
       if (phase === 'axis' && b && report) {
         const d = Math.abs(field(b) - b.rest) / Math.max(1, Math.abs(b.full - b.rest));
@@ -324,65 +307,50 @@
     return learn.cancel || (phase === 'axis' && !pressed) ? null : b;
   }
   // the buttons after the paddles, each one skipped by waiting: [name in the map, what it does, how long it waits]
-  const MORE = [['start', 'START / PAUSE (the race menu, Esc)', 8000], ['ok', 'CONFIRM (Enter in the menus)', 8000], ['back', 'BACK (Esc in the menus)', 8000],
-    ['cam', 'CAMERA (C)', 6000], ['restart', 'RESTART the race (R)', 6000]];
+  const MORE = [['start', 'Start: the race menu', 8000], ['ok', 'OK, in the menus', 8000], ['back', 'Back, in the menus', 8000],
+    ['cam', 'Camera', 6000], ['restart', 'Restart the race', 6000]];
+  const NAMES = { gas: 'throttle', brake: 'brake', up: 'gear up', down: 'gear down', start: 'start', ok: 'OK', back: 'back', cam: 'camera', restart: 'restart' };
   const PEDALS = ['gas', 'brake'], BUTTONS = ['up', 'down', ...MORE.map(b => b[0])];
   // two setups, each started from the Wheel menu and each saving only its own part of the map, the other kept as it
   // was: 'pedals' (the throttle and the brake) or 'buttons' (the gear paddles, then the buttons in MORE). The Wheel menu
-  // stays open under the prompts (moved into its dialog: the top layer covers anything else), its input ignored but Esc,
-  // which cancels the setup (see onKey); at the end, back to the menu on the item that started it
-  let setupRun = 0;
+  // shows the prompts, its input ignored but Esc and its Cancel button, which cancel the setup (see onKey); at the end, back to the
+  // menu on the item that started it, what was found on its display
   async function learnControls(part) {
     if (!dev || learn) return;
     keys.release();
-    const run = ++setupRun;
-    if (dlg.open) dlg.appendChild(panel);
-    const done = async ms => { await sleep(ms); if (run !== setupRun) return; hide(); document.body.appendChild(panel); };
-    if (lay.ps4) { show('Wheel setup', 'This wheel is in PS4 mode, where the pedals and buttons aren\'t described. Switch it to PS3 mode, then set it up again in the Wheel menu.'); await done(5000); return; }
-    const pedalsPart = part === 'pedals', title = pedalsPart ? 'Pedal setup' : 'Button setup';
-    learn = { phase: 'wait', used: new Set(), usedB: new Set() };
-    show(title, 'Let go of the wheel, the pedals and the buttons', live());
-    await sleep(1500);
-    learn.base = snapshot(lay.buttons);
-    const m = {};
-    const N = pedalsPart ? 2 : 2 + MORE.length;
+    if (lay.ps4) { say('This wheel is in PS4 mode, which hides its pedals and buttons. Switch it to PS3 mode, then set it up.', false); return; }
+    const pedalsPart = part === 'pedals', title = pedalsPart ? 'Pedals' : 'Buttons', ids = pedalsPart ? PEDALS : BUTTONS, N = ids.length;
+    learn = { phase: 'wait', part, used: new Set(), usedB: new Set() };
+    show(title, 'Let go of the wheel, the pedals and the buttons.');
+    build(); await sleep(1500);
+    learn.base = snapshot('buttons'); learn.rest0 = snapshot('axes');
+    const m = {}, at = i => `${title} ${i} of ${N}`;
     let i = 0;
-    const letGo = async t => { show(t, 'Let go of the button'); await sleep(700); };
+    const letGo = async t => { show(t, 'Now let go of the button.', 'The next one comes by itself.'); await sleep(700); };
     if (pedalsPart) {
-      m.gas = await step('axis', `${title} ${++i}/${N}`, 'Press the THROTTLE all the way, then let go', 20000);
+      m.gas = await step('axis', at(++i), 'Press the throttle all the way down, then let go.', 20000);
       if (m.gas) learn.used.add(m.gas.offset);
-      m.brake = await step('axis', `${title} ${++i}/${N}`, 'Press the BRAKE all the way, then let go', 20000);
-    } else {
-      m.up = await step('button', `${title} ${++i}/${N}`, 'Press and HOLD the GEAR UP paddle', 10000);
-      if (m.up) { learn.usedB.add(m.up.offset); await letGo(`${title} ${i}/${N}`); }
-      m.down = await step('button', `${title} ${++i}/${N}`, 'Press and HOLD the GEAR DOWN paddle', 10000);
-      if (m.down) { learn.usedB.add(m.down.offset); await letGo(`${title} ${i}/${N}`); }
-      for (const [id, what, ms] of MORE) {
-        m[id] = await step('button', `${title} ${++i}/${N}`, 'Press and HOLD the button for\n' + what, ms);
-        if (m[id]) { learn.usedB.add(m[id].offset); await letGo(`${title} ${i}/${N}`); }
-      }
+      m.brake = await step('axis', at(++i), 'Press the brake all the way down, then let go.', 20000);
+    } else for (const [id, what, ms] of [['up', 'Gear up', 10000], ['down', 'Gear down', 10000], ...MORE]) {
+      m[id] = await step('button', at(++i), 'Hold the ' + (i < 3 ? 'paddle' : 'button') + ' for:\n' + what, ms);
+      if (m[id]) { learn.usedB.add(m[id].offset); await letGo(at(i)); }
     }
     const cancelled = learn.cancel;
     learn = null;
     car.paddleUp = car.paddleDown = true;   // (a paddle still held from setup doesn't shift: wait for it to be let go)
     for (const id of BTN) held[id] = true;   // (nor a button: each waits to be let go first)
     hatWas = hatDir(); hatRep = performance.now() + 400;   // (nor the d-pad, in the menu)
-    if (dlg.open && !rows[menuIdx].hidden) rows[menuIdx].focus();
-    if (cancelled) { console.log('[wheel] setup cancelled'); show(title, 'Cancelled, nothing saved.'); await done(1500); return; }
-    const ids = pedalsPart ? PEDALS : BUTTONS, ok = ids.some(id => m[id]);
-    if (ok) {
+    if (cancelled) { say(dev ? title + ': stopped, nothing changed.' : 'The wheel is gone: unplugged? Nothing changed.', null); renderMenu(); return; }
+    const got = ids.filter(id => m[id]), no = ids.filter(id => !m[id]).map(id => NAMES[id]);
+    if (got.length) {
       const next = { v: MAP_VERSION };
       for (const id of pedalsPart ? BUTTONS : PEDALS) if (map && map[id]) next[id] = map[id];
-      for (const id of ids) if (m[id]) next[id] = m[id];
+      for (const id of got) next[id] = m[id];
       map = next; store(mapKey(), JSON.stringify(map));
     }
-    const n = x => x ? x.name : 'none';
     console.log('[wheel] setup', part, JSON.stringify(m));
-    show(title, !ok ? `No ${pedalsPart ? 'pedals' : 'buttons'} found, nothing saved. Set them up again in the Wheel menu (Options).`
-      : (pedalsPart ? `Done. Throttle: ${n(m.gas)}, brake: ${n(m.brake)}.`
-                    : `Done. Gear up: ${n(m.up)}, gear down: ${n(m.down)}, start: ${n(m.start)}, confirm: ${n(m.ok)}, back: ${n(m.back)}, camera: ${n(m.cam)}, restart: ${n(m.restart)}.`)
-        + `\nThe Wheel menu (Options) sets them up again.`);
-    await done(4000);
+    say(!got.length ? `No ${part} found, nothing changed.` : no.length ? `Done, but not found: ${no.join(', ')}.` : pedalsPart ? 'Done. Both pedals are set.' : 'Done. Paddles and buttons are set.', !!got.length);
+    renderMenu();
   }
   // A pedal's travel, 0..1, from rest toward the learnt full press (pedals may read high at rest and low pressed), with
   // a dead zone at each end: under 10% is let go, over 90% all the way, rescaled in between
@@ -412,10 +380,10 @@
 
   // ---- connecting
   async function open(d) {
-    if (HIDPP[d.productId]) { say(`Wheel: the ${HIDPP[d.productId]} uses HID++, which this doesn't support yet`); return; }
-    try { if (!d.opened) await d.open(); } catch (e) { say('Wheel: could not open it (' + e.message + ')'); return; }
+    if (HIDPP[d.productId]) { say(`The ${HIDPP[d.productId]} cannot be used here yet.`, false); return; }
+    try { if (!d.opened) await d.open(); } catch (e) { say('The wheel could not be opened. ' + e.message, false); return; }
     const l = parseLayout(d);
-    if (!l) { say('Wheel: no wheel axis found on ' + d.productName); return; }
+    if (!l) { say('No steering found on ' + d.productName + '.', false); return; }
     if (dev && dev !== d) close();
     dev = d; lay = l; report = null; lastLevel = -1; slotSent[3] = slotSent[4] = ''; store('stunts-wheel-last', String(d.productId)); store('stunts-wheel-off', '0');
     if (soft()) softRot = clamp(+load(softKey()) || PHYS[d.productId], 90, PHYS[d.productId]);
@@ -432,15 +400,16 @@
     if (map && map.v !== MAP_VERSION) map = null;   // (an older setup: set up again)
     describe(lay);
     // (no setup started from here: only from the Wheel menu)
-    say(`Wheel: ${CLASSIC[dev.productId] || dev.productName} connected` + (map && (map.gas || map.brake) ? '' : '; pedals not set up yet (Options → Wheel)'));
+    say(`${wheelName()} is connected.` + (map && (map.gas || map.brake) ? '' : dlg.open ? ' Set up its pedals next.' : ' Set up its pedals under Option, Wheel.'), true); renderMenu();
   }
   function close() {
-    keys.release();
+    keys.release(); if (learn) learn.cancel = true;
     if (dev) { dev.removeEventListener('inputreport', onReport); }
     dev = null; lay = null; report = null; window.stuntsWheel.active = false; ticking(false); slotSent[3] = slotSent[4] = '';
     releaseWheelKeys(); renderMenu();
   }
-  // "Disconnect FFB device": the forces stopped, the wheel let go and forgotten (the browser's permission for it given
+  const wheelName = () => dev ? StuntsUI.plain(CLASSIC[dev.productId] || dev.productName || 'The wheel') : '';
+  // "Let go": the forces stopped, the wheel let go and forgotten (the browser's permission for it given
   // back), and no reconnecting by itself at the next start until one is picked again
   async function disconnect() {
     const d = dev; if (!d) return;
@@ -453,7 +422,7 @@
     renderMenu();
   }
   window.stuntsWheel = { active: false, letGo() { keys.release(); releaseWheelKeys(); }, get noRewind() { return !!dev && direct; } };   // (noRewind: for qol.js's Q)
-  navigator.hid.addEventListener('disconnect', e => { if (e.device === dev) { close(); say('Wheel disconnected'); } });
+  navigator.hid.addEventListener('disconnect', e => { if (e.device === dev) { close(); say('The wheel is gone: unplugged?', null); } });
   navigator.hid.getDevices().then(list => {   // (the wheel used last, if it's plugged in; else the first classic one)
     if (load('stunts-wheel-off') === '1') return;   // (let go from the Wheel menu: only picked again there)
     const ok = list.filter(d => d.vendorId === 0x046D && CLASSIC[d.productId] && parseLayout(d)), last = +load('stunts-wheel-last');
@@ -465,10 +434,10 @@
       if (!list.length) return;
       // (a wheel can show as several HID interfaces: take the one with the wheel axis)
       const pick = list.find(d => !HIDPP[d.productId] && parseLayout(d)) || list[0];
-      if (pick === dev) { say(`Wheel: ${CLASSIC[dev.productId] || dev.productName}, force ${Math.round(gain * 100)}%, rotation ${rotation}\u00B0`); return; }
+      if (pick === dev) { say(`${wheelName()} is connected already.`, true); return; }
       if (dev) { await force(0); close(); }
       await open(pick);
-    } catch (e) { say('Wheel: ' + e.message); }
+    } catch (e) { say('No wheel chosen. ' + e.message, false); }
   }
   const stopAll = () => { if (dev && dev.opened) { cmd([0x23, 0, 0, 0, 0, 0, 0]); cmd([0x43, 0, 0, 0, 0, 0, 0]); cmd([0x83, 0, 0, 0, 0, 0, 0]); cmd([0xF3, 0, 0, 0, 0, 0, 0]); cmd([0xF4, 0, 0, 0, 0, 0, 0]); } };
   addEventListener('pagehide', stopAll);
@@ -495,7 +464,7 @@
     let mine = true;
     if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && dev) {
       const up = e.code === 'BracketRight';
-      if (e.shiftKey && soft()) { setSoft(softRot + (up ? 30 : -30)); say(`Wheel rotation ${softRot}° (soft lock)`); }
+      if (e.shiftKey && soft()) { setSoft(softRot + (up ? 30 : -30)); say(`Wheel rotation ${softRot}°`); }
       else if (e.shiftKey) { rotation = clamp(rotation + (up ? 30 : -30), 90, 900); store('stunts-wheel-rotation', rotation); setRange(); say(`Wheel rotation ${rotation}\u00B0` + (SET_RANGE.has(dev.productId) ? '' : ' (this wheel keeps its own)')); }
       else { gain = clamp(Math.round((gain + (up ? 0.1 : -0.1)) * 10) / 10, 0, 1.5); store('stunts-wheel-gain', gain); say(`Wheel force ${Math.round(gain * 100)}%`); }
     }
@@ -622,137 +591,171 @@
   }
 
   // ---- the Wheel menu (wheelMenu): a button on the game's Options screen (worker.js says while run_option_menu runs:
-  // window.stuntsOptions, main.js), in the game's button style as the track menu's Import / Export (qol.js), at the same
-  // place; it opens a box of the same make with all the wheel's settings, worked with the mouse, the keys (arrows, Enter,
-  // Esc) or the wheel itself (d-pad, Confirm, Back)
-  const wcss = document.createElement('style');
-  wcss.textContent = `
-    #whlbtn { position: fixed; z-index: 5; display: none; padding: 0; border: 0; background: #aaa; cursor: pointer;
-      box-shadow: inset var(--b) var(--b) 0 #fff, inset calc(-1 * var(--b)) calc(-1 * var(--b)) 0 #555; outline: var(--b) solid transparent; }
-    #whlbtn:hover, #whlbtn:focus-visible { outline-color: #ff5; }
-    #whlbtn canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
-    #whlmenu { border: 0; padding: 0; background: transparent; max-width: calc(100vw - 24px); cursor: auto; overflow: visible; }
-    #whlmenu::backdrop { background: rgba(0, 0, 0, .55); }
-    #whlmenu .box { background: #aaa; padding: calc(var(--u) * 8) calc(var(--u) * 10) calc(var(--u) * 9); display: grid; gap: calc(var(--u) * 1.5);
-      box-shadow: inset var(--b) var(--b) 0 #fff, inset calc(-1 * var(--b)) calc(-1 * var(--b)) 0 #555; }
-    #whlmenu canvas { display: block; position: static; transform: none; image-rendering: pixelated; pointer-events: none; }   /* (the page centres every canvas absolutely: not these) */
-    #whlmenu .title { margin: 0 auto; }
-    #whlmenu .note { margin: 0 auto calc(var(--u) * 5); }
-    #whlmenu .it { display: flex; align-items: center; gap: calc(var(--u) * 4); min-height: calc(var(--u) * 11); padding: 0 calc(var(--u) * 4); cursor: pointer; outline: var(--b) solid transparent; }
-    #whlmenu .it:focus { outline-color: #ff5; }
-    #whlmenu .it[hidden] { display: none; }
-    #whlmenu .it .l { margin-right: auto; }
-    #whlmenu button.b { flex: none; padding: calc(var(--u) * 1.5) calc(var(--u) * 3); border: 0; border-radius: 0; background: #aaa; cursor: pointer;
-      box-shadow: inset var(--b) var(--b) 0 #fff, inset calc(-1 * var(--b)) calc(-1 * var(--b)) 0 #555; }
-    #whlmenu button.b:active { box-shadow: inset var(--b) var(--b) 0 #555, inset calc(-1 * var(--b)) calc(-1 * var(--b)) 0 #fff; }
-    #whlmenu .v { min-width: calc(var(--u) * 24); }`;
-  document.head.appendChild(wcss);
+  // window.stuntsOptions, main.js); it opens a panel in the look of the Effects menu (fx.js), drawn as that one is with the page's kit
+  // (ui.js) in one small canvas, see-through elements over it for the pointer, the focus and screen readers. Worked with the
+  // mouse, a finger, the keys (arrows, Enter, Esc), a gamepad (d-pad, A, B) or the wheel itself (d-pad, Confirm, Back)
+  const UI = StuntsUI, { COL } = UI, coarse = matchMedia('(pointer: coarse)');
   const setGain = v => { gain = clamp(Math.round(v * 10) / 10, 0, 1.5); store('stunts-wheel-gain', gain); };
   const setSpring = v => { springK = clamp(Math.round(v * 4) / 4, 0, 3); store('stunts-wheel-spring', springK); };
   const setDamperK = v => { damperK = clamp(Math.round(v * 4) / 4, 0, 3); store('stunts-wheel-damper', damperK); };
   const setRot = v => { rotation = clamp(v, 90, 900); store('stunts-wheel-rotation', rotation); setRange(); };
   const setDirect = v => { direct = v; store('stunts-wheel-direct', v ? '1' : '0'); };
   const setRough = v => { rumbleRough = v; store('stunts-wheel-rough', v ? '1' : '0'); };
-  const onOff = v => v ? 'On' : 'Off';
-  // (label, value shown, step: left/right or - and +, act: a click, Enter or Confirm; show: whether it's there now)
+  const setNow = ids => map && ids.some(id => map[id]) ? 'Set now: ' + ids.filter(id => map[id]).map(id => NAMES[id]).join(', ') + '.' : 'Not set up yet.';
+  // (value: what it is set to; step: left/right, its arrows; ends: how far it goes; on: a switch; act: a click, Enter or Confirm, its
+  // button's word: does; show: whether it's there now; text: what it does, note: what is up with it now)
   const ITEMS = [
-    { label: () => dev ? 'Disconnect FFB device' : 'Select a Logitech FFB device', value: () => dev ? CLASSIC[dev.productId] || dev.productName : '', act: () => dev ? disconnect() : connect() },
-    { label: () => 'Force strength', value: () => Math.round(gain * 100) + '%', step: d => setGain(gain + d * 0.1) },
-    { label: () => 'Centering spring', value: () => Math.round(springK * 100) + '%', step: d => setSpring(springK + d * 0.25) },
-    { label: () => 'Damper', value: () => Math.round(damperK * 100) + '%', step: d => setDamperK(damperK + d * 0.25) },
-    { label: () => soft() ? 'Rotation (soft lock)' : 'Rotation', value: () => (soft() ? softRot : rotation) + '°',
-      step: d => soft() ? setSoft(softRot + d * 30) : setRot(rotation + d * 30), show: () => !!dev && (SET_RANGE.has(dev.productId) || soft()) },
-    { label: () => '1:1 steering', value: () => onOff(direct), act: () => setDirect(!direct), turn: true },
-    { label: () => 'Grass and dirt rumble', value: () => onOff(rumbleRough), act: () => setRough(!rumbleRough), turn: true },
-    { label: () => 'Set up pedals', value: () => '', act: () => learnControls('pedals'), show: () => !!dev },
-    { label: () => 'Set up buttons', value: () => '', act: () => learnControls('buttons'), show: () => !!dev },
-    { label: () => 'Close', value: () => '', act: () => closeMenu() },
+    { label: 'Wheel', does: () => dev ? 'Let go' : 'Choose', act: () => dev ? disconnect() : connect(), text: () => dev ? 'Stops its force and forgets it, until you choose it again.' : 'Plug in a Logitech wheel, then choose it from the browser\'s list.', note: () => wheelName() },
+    { label: 'Force', value: () => Math.round(gain * 100) + '%', step: d => setGain(gain + d * 0.1), ends: () => [gain <= 0, gain >= 1.5], text: () => 'How strongly the wheel pulls and shakes.' },
+    { label: 'Centre pull', value: () => Math.round(springK * 100) + '%', step: d => setSpring(springK + d * 0.25), ends: () => [springK <= 0, springK >= 3], text: () => 'A spring that brings the wheel back to the middle, more at speed.' },
+    { label: 'Damper', value: () => Math.round(damperK * 100) + '%', step: d => setDamperK(damperK + d * 0.25), ends: () => [damperK <= 0, damperK >= 3], text: () => 'Makes the wheel turn heavier, so it does not swing.' },
+    { label: 'Rotation', value: () => '' + (soft() ? softRot : rotation), deg: true, step: d => soft() ? setSoft(softRot + d * 30) : setRot(rotation + d * 30), show: () => !!dev && (SET_RANGE.has(dev.productId) || soft()),
+      ends: () => soft() ? [softRot <= 90, softRot >= PHYS[dev.productId]] : [rotation <= 90, rotation >= 900], text: () => 'How far it turns from full left to full right, in degrees.' + (soft() ? ' A stiff spring stops it there.' : '') },
+    { label: '1:1 steering', on: () => direct, act: () => setDirect(!direct), text: () => 'The car\'s wheels follow yours at once.', note: () => 'Replays of such races play back wrong, and rewind is off.' },
+    { label: 'Rough ground', on: () => rumbleRough, act: () => setRough(!rumbleRough), text: () => 'The wheel shakes on grass and dirt.' },
+    { label: 'Pedals', does: () => 'Set up', act: () => learnControls('pedals'), show: () => !!dev, text: () => 'Learns which pedal is which: you press each one.', note: () => setNow(PEDALS) },
+    { label: 'Buttons', does: () => 'Set up', act: () => learnControls('buttons'), show: () => !!dev, text: () => 'Learns the gear paddles and the buttons, one by one.', note: () => setNow(BUTTONS) },
+    { label: 'Close', act: () => closeMenu(), text: () => 'Back to the game. What you chose is kept.' },
   ];
-  const wbtn = document.createElement('button'); wbtn.id = 'whlbtn'; wbtn.type = 'button'; wbtn.title = 'The steering wheel\'s settings';
-  const wbc = document.createElement('canvas'); wbtn.appendChild(wbc); document.body.appendChild(wbtn);
-  const dlg = document.createElement('dialog'); dlg.id = 'whlmenu';
-  dlg.innerHTML = '<div class="box"><canvas class="title" data-t="Wheel"></canvas><canvas class="note" data-t="1:1 steering produces wrong replay data"></canvas>' + ITEMS.map((it, i) => `<div class="it" tabindex="-1" data-i="${i}"><canvas class="l"></canvas>`
-    + (it.step ? '<button class="b" type="button" data-d="-1" tabindex="-1"><canvas data-t="-"></canvas></button><canvas class="v"></canvas><button class="b" type="button" data-d="1" tabindex="-1"><canvas data-t="+"></canvas></button>' : '<canvas class="v"></canvas>') + '</div>').join('') + '</div>';
-  document.body.appendChild(dlg);
-  for (const el of [wbtn, dlg]) for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) el.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
-  const rows = [...dlg.querySelectorAll('.it')];
-  let gu = 2, menuIdx = 0;
-  // (text in the game's font, black, drawn at the size of the game's own pixels: as qol.js's boxes)
-  function paint(cv, t) {
-    const font = typeof hudFont === 'function' && hudFont(); if (!font) return;
-    if (t == null) t = cv.dataset.t || '';
-    const key = t + '@' + gu; if (cv.dataset.p === key) return; cv.dataset.p = key;
-    const dpr = devicePixelRatio || 1, u = gu * dpr * (cv.closest('button') || cv.classList.contains('note') ? 0.75 : cv.classList.contains('title') ? 1.2 : 1);
-    const m = document.createElement('canvas').getContext('2d'), w = t ? hudText(m, font, t, 0, 8 * u, u, 'left', 0, 0, '0,0,0', false) : 0;
-    cv.width = Math.max(1, Math.ceil(w)); cv.height = Math.ceil(9 * u);
-    cv.style.width = cv.width / dpr + 'px'; cv.style.height = cv.height / dpr + 'px';
-    if (t) hudText(cv.getContext('2d'), font, t, 0, 8 * u, u, 'left', 1, 0, '0,0,0', false);
+  const CLOSE = ITEMS.length - 1, there = i => !ITEMS[i].show || ITEMS[i].show(), rowsNow = () => ITEMS.map((_, i) => i).filter(i => i !== CLOSE && there(i));
+  const wcss = document.createElement('style');
+  wcss.textContent = `
+    #whlmenu { border: 0; padding: 0; background: transparent; overflow: hidden auto; scrollbar-width: none; cursor: auto; outline: 0; max-width: 100vw; max-height: calc(100dvh - 4px);
+      margin: auto max(calc(var(--u) * 6), env(safe-area-inset-right)) auto auto; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+    #whlmenu.tall { margin: auto auto max(6px, env(safe-area-inset-bottom)); }
+    #whlmenu::backdrop { background: transparent; }
+    #whlmenu .in { position: relative; }
+    #whlmenu .hit { position: absolute; outline: 0; cursor: pointer; }`;
+  document.head.appendChild(wcss);
+  const opener = UI.opener('whlbtn', 'Wheel', 'wheel', 'The steering wheel\'s settings');
+  const dlg = document.createElement('dialog'); dlg.id = 'whlmenu'; dlg.setAttribute('aria-label', 'Wheel');
+  const art = UI.sheet(), inn = document.createElement('div'), hits = document.createElement('div'), heard = document.createElement('p'); inn.className = 'in'; inn.append(art.cv, hits, heard); dlg.appendChild(inn); document.body.appendChild(dlg);
+  heard.setAttribute('role', 'status'); heard.style.cssText = 'position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0';
+  for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) dlg.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
+  let menuIdx = 0, u = 2, L = null, down = null, told = null, last = '';
+  // where things stand, in dots (u: a dot's size on the page). As the Effects menu's; wide: a phone on its side, the rows two by two
+  function layout(t, wide) {
+    const W = wide ? 300 : 204, X = wide ? 5 : 7, IN = W - 2 * X, rh = Math.max(15, t), bh = Math.max(16, t), l = { wide, w: W }, R = 9; let y = wide ? 5 : 6;   // (R: the rows there are with a wheel; room for them always, so nothing jumps)
+    if (!wide) { l.title = { x: X, y, w: IN, h: 13 }; y += 17; } else l.close = { x: W - X - bh, y, w: bh, h: bh };
+    if (wide) { l.first = { x: X, y, w: IN - bh - 3, h: bh }; y += bh + 4; }
+    const n = wide ? 4 : R; l.body = { x: X, y, w: IN, h: rh * n }; l.row = j => wide ? j ? { x: X + ((j - 1) >> 2) * ((IN >> 1) + 4), y: l.body.y + ((j - 1) & 3) * rh, w: (IN >> 1) - 4, h: rh } : l.first : { x: X, y: l.body.y + j * rh, w: IN, h: rh };
+    y += rh * n + 4; l.n = wide ? 2 : 4; l.lcd = { x: X, y, w: IN, h: l.n * 10 + 5 }; y += l.lcd.h;
+    if (!wide) { y += 4; l.close = { x: W - X - 52, y, w: 52, h: bh }; y += bh + 2; }
+    l.h = y + 5; return l;
+  }
+  function fitMenu() {
+    const ww = innerWidth, wh = innerHeight, dpr = devicePixelRatio || 1, tall = ww < wh * 0.8; let best = null;
+    const fits = (px, sides) => v => { const most = tall ? ww - 12 : v > (dpr > 1.5 ? 1.5 : 2) ? ww * 0.415 : Math.max(ww * 0.415, Math.min(ww - 16, 416)); return sides.map(w => layout(Math.ceil(px / v), w)).find(l => l.w * v <= (l.wide ? coarse.matches ? ww - 16 : ww * 0.66 : most) && l.h * v <= wh - 8); };
+    for (const px of coarse.matches ? [40, 34, 30] : [0]) best = best || UI.dots(fits(px, [false]), dpr > 1.5 ? 1.5 : 2) || UI.dots(fits(px, [false, true]));   // (the tall one, as the Effects menu stands, wherever its letters are large enough)
+    [u, L] = best || [1.25, layout(coarse.matches ? 28 : 0, ww > 380)];   // (no room for all of it: it scrolls)
+    art.size(L.w, L.h, u); last = ''; dlg.style.setProperty('--u', u + 'px'); dlg.classList.toggle('tall', tall);
+  }
+  // (the row's right end: its arrows round what it is set to, or its button)
+  const VAL = 34, arrows = b => ({ x0: b.x + b.w - 11 - VAL - 11, x1: b.x + b.w - 11 }), butBox = b => ({ x: b.x + b.w - 48, y: b.y + ((b.h - Math.min(b.h - 1, 22)) >> 1), w: 46, h: Math.min(b.h - 1, 22) });
+  function draw() {
+    if (!dlg.open || !L || !UI.ready()) return;
+    const p = art, sl = UI.slim(), wd = L.wide ? sl : UI.wide(), W = learn && learn.say, now = W && learn.phase !== 'wait' ? heldNow().join() + all('axes').map(f => field(f)) : '';
+    const k = JSON.stringify([W, now, menuIdx, down, told, ITEMS.map((it, i) => there(i) && [it.value && it.value(), it.on && it.on(), it.does && it.does(), it.note && it.note()])]); if (k === last) return; last = k;   // (a setup asks 20 times a second)
+    p.c.clearRect(0, 0, L.w, L.h); p.panel(0, 0, L.w, L.h); if (L.title) p.title(L.title, W ? W.title : 'Wheel');
+    const cb = { green: !W, down: down === CLOSE, focus: !W && menuIdx === CLOSE }; p.press(L.close, L.wide ? '' : W ? 'Cancel' : 'Close', cb); if (L.wide) p.icon('cross', L.close.x + ((L.close.w - 8) >> 1), L.close.y + ((L.close.h - 8) >> 1), COL.white, W ? '#000' : COL.greenDark);
+    const q = L.lcd, b = L.body; p.display(q);
+    const words = (a, icon) => { let y = q.y + 3; if (icon) p.icon(icon, q.x + 5, y + 1, icon === 'tick' ? COL.greenLight : '#ff4040'); for (const [s, col] of a.flatMap(([s, col]) => s ? UI.lines(s, q.w - 11 - (icon ? 13 : 0), sl).map(l => [l, col]) : []).slice(0, L.n)) { p.text(s, q.x + (icon ? 18 : 5), y, col, sl); y += 10; } };
+    if (W) return prompt(p, W, words);
+    p.sunk({ x: b.x - 1, y: b.y - 1, w: b.w + 2, h: b.h + 2 }, COL.plate); if (L.wide) p.sunk({ x: L.first.x - 1, y: L.first.y, w: L.first.w + 1, h: L.first.h }, COL.plate);
+    if (L.wide) { p.box(b.x + (b.w >> 1) - 1, b.y, 1, b.h, '#525252'); p.box(b.x + (b.w >> 1), b.y, 1, b.h, '#7c7c7c'); }
+    if (!dev) { const h = L.row(1).h * 3; p.faint('wheel', b.x + (L.wide ? (b.w * 3 >> 2) : b.w >> 1) - 11, b.y + b.h - h + ((h - 22) >> 1), 2); }   // (no wheel yet, and the rows there are only with one: its picture)
+    rowsNow().forEach((i, j) => {
+      const it = ITEMS[i], r = L.row(j), me = i === menuIdx, y = r.y + ((r.h - 8) >> 1);
+      if (L.wide ? j && (j - 1) & 3 : j) p.rule(r.x + 1, r.y - 1, r.w - 2);
+      if (me) p.box(r.x, r.y + (L.wide && !j ? 1 : 0), r.w - (L.wide && !j ? 1 : 0), r.h - (L.wide && !j ? 2 : 0), COL.focus);
+      p.text(it.label, r.x + 4, y, COL.white, wd, '#000');
+      if (it.step) { const { x0, x1 } = arrows(r), [lo, hi] = it.ends(); p.arrow(x0, y, -1, lo ? '#525252' : COL.green); p.arrow(x1, y, 1, hi ? '#525252' : COL.green); const v = it.value(), l = UI.long(v, wd), x = ((x0 + 8 + x1) >> 1) - (it.deg ? 2 : 0); p.text(v, x, y, COL.yellow, wd, '#000', 'center'); if (it.deg) { const X = Math.round(x + l / 2) + 2; p.mark({ x: X, y, w: 3, h: 3 }, COL.yellow); } }
+      else if (it.on) p.toggle(r.x + r.w - 33, r.y + ((r.h - 12) >> 1), it.on());
+      else if (it.act) { const bb = butBox(r); p.press(bb, it.does(), { down: down === i }); if (!i) { const x = r.x + 10 + UI.long(it.label, wd), n = dev ? wheelName() : 'none yet'; p.text(UI.lines(n, bb.x - x - 6, sl)[0], bb.x - 5, y, dev ? COL.yellow : COL.light, sl, '#000', 'right'); } }
+      if (me) p.mark(r);
+    });
+    const it = ITEMS[menuIdx]; if (told) words([[told.t, told.ok ? COL.greenLight : COL.yellow]], told.ok == null ? '' : told.ok ? 'tick' : 'cross'); else words([[it.text(), COL.teal], [it.note ? it.note() : '', COL.yellow]]);
+  }
+  // a setup's step, in place of the rows: what to do, and below it (or beside it) each pedal as a bar, by how far it is from where it was, and the buttons held
+  function prompt(p, W, words) {
+    const b = L.body, sl = UI.slim(), wd = UI.wide(), y0 = L.wide ? L.first.y : b.y, h = b.y + b.h - y0, half = L.wide ? (b.w >> 1) - 4 : b.w - 12, n = Math.min(all('axes').length, 6);
+    p.display({ x: b.x - 1, y: y0, w: L.wide ? L.first.w + 1 : b.w + 2, h: L.wide ? L.first.h : 1 }); p.display({ x: b.x - 1, y: L.wide ? b.y - 1 : y0 - 1, w: b.w + 2, h: b.h + 2 });
+    if (L.wide) p.text(W.title, b.x + 6, L.first.y + ((L.first.h - 8) >> 1), COL.white, wd);
+    let y = b.y + 6; for (const l of W.text.split('\n').flatMap(s => UI.lines(s, half, wd))) { p.text(l, b.x + 5, y, COL.yellow, wd); y += 12; }
+    const x = L.wide ? b.x + half + 10 : b.x + 5, ww = L.wide ? half - 6 : b.w - 10; let Y = L.wide ? b.y + 6 : b.y + b.h - 6 - (n + 1) * 11;
+    for (const f of all('axes').slice(0, n)) {
+      const v = report && learn.rest0 ? clamp(Math.abs(field(f) - learn.rest0.get(f.offset)) / Math.max(1, f.max - f.min), 0, 1) : 0, X = x + 58; p.text(UI.lines(f.name, 54, sl)[0], x, Y, COL.teal, sl);
+      p.box(X, Y + 1, ww - 58, 6, '#1c1c1c'); p.box(X, Y + 1, Math.round((ww - 58) * v), 6, COL.green); Y += 11;
+    }
+    p.text('Buttons', x, Y, COL.teal, sl); p.text(heldNow().slice(0, 8).join(' ') || (report ? '-' : 'nothing yet'), x + 58, Y, COL.yellow, sl);
+    words([[W.more || 'The setup starts by itself.', COL.teal]]);
+    if (W.left != null) { const q = L.lcd, w = q.w - 10; p.box(q.x + 5, q.y + q.h - 8, w, 3, '#1c1c1c'); p.box(q.x + 5, q.y + q.h - 8, Math.round(w * W.left), 3, COL.teal); }
+  }
+  // (ok: true done, false not, null neither; heard by screen readers too)
+  function tell(t, ok = null) { told = { t: UI.plain(t), ok }; heard.textContent = ''; heard.textContent = t; draw(); }
+  let built = '';
+  function build() {   // the elements over the picture, made again when what is there changes
+    if (!dlg.open || !L) return;
+    const list = learn ? [] : rowsNow(), k = [list, u, L.h, !!learn].join('|'); if (built !== k) {
+      built = k; hits.textContent = '';
+      const el = (b, i, role, label, d) => { const e = document.createElement('div'); e.className = 'hit'; e.tabIndex = -1; e.dataset.i = i; if (d) e.dataset.d = d; e.setAttribute('role', role); e.setAttribute('aria-label', label); e.style.cssText = `left:${b.x * u}px;top:${b.y * u}px;width:${b.w * u}px;height:${b.h * u}px`; hits.appendChild(e); };
+      list.forEach((i, j) => { const it = ITEMS[i], b = L.row(j), w = Math.max(VAL + 26, Math.min(b.w >> 1, Math.ceil(84 / u))) >> 1; el(b, i, it.on ? 'switch' : it.step ? 'group' : 'button', it.label + '. ' + it.text());
+        if (it.step) { el({ x: b.x + b.w - 2 * w, y: b.y, w, h: b.h }, i, 'button', it.label + ': less', -1); el({ x: b.x + b.w - w, y: b.y, w, h: b.h }, i, 'button', it.label + ': more', 1); } });   // (a finger's 40 px, each arrow)
+      el(L.close, CLOSE, 'button', learn ? 'Cancel' : 'Close');
+    }
+    for (const e of hits.children) { const it = ITEMS[+e.dataset.i]; if (it.on) e.setAttribute('aria-checked', it.on()); if (it.step && !e.dataset.d) e.setAttribute('aria-valuetext', it.value()); }
+    if (!learn) { const e = hits.querySelector(`[data-i="${menuIdx}"]`); if (e && document.activeElement !== e) e.focus({ preventScroll: false }); }
   }
   function renderMenu() {
     if (!dlg.open) return;
-    ITEMS.forEach((it, i) => {
-      const r = rows[i]; r.hidden = !!it.show && !it.show();
-      paint(r.querySelector('.l'), it.label()); paint(r.querySelector('.v'), it.value());
-    });
-    if (rows[menuIdx].hidden) menuDir('down');
+    if (!there(menuIdx)) menuIdx = rowsNow().pop();
+    build(); draw();
   }
   const menuItem = () => ITEMS[menuIdx];
   function menuDir(dir) {
-    if (dir === 'up' || dir === 'down') {
-      const n = rows.length;
-      for (let k = 1; k <= n; k++) { const j = (menuIdx + (dir === 'down' ? k : n - k)) % n; if (!rows[j].hidden) { menuIdx = j; break; } }
-      rows[menuIdx].focus();
-      return;
-    }
-    const it = menuItem();
-    if (it.step) it.step(dir === 'right' ? 1 : -1); else if (it.turn) it.act();
+    if (learn) return; told = null;
+    if (dir === 'up' || dir === 'down') { const l = [...rowsNow(), CLOSE], j = l.indexOf(menuIdx); menuIdx = l[(j + (dir === 'down' ? 1 : l.length - 1)) % l.length]; }
+    else { const it = menuItem(); if (it.step) it.step(dir === 'right' ? 1 : -1); else if (it.on && it.on() !== (dir === 'right')) it.act(); }   // (a switch's knob to that side)
     renderMenu();
   }
-  function menuAct() { const it = menuItem(); if (it.act) Promise.resolve(it.act()).then(renderMenu, renderMenu); }
+  function menuAct() { const it = menuItem(); if (learn || !it.act) return; told = null; Promise.resolve(it.act()).then(renderMenu, renderMenu); }
   function openMenu() {
-    if (learn) return;
-    gu = Math.max(1.5, Math.min(3, document.getElementById('screen').getBoundingClientRect().height / 200));
-    dlg.style.setProperty('--u', gu + 'px'); dlg.style.setProperty('--b', Math.max(1, Math.round(gu)) + 'px');
-    keys.release(); releaseWheelKeys();
-    dlg.showModal();
-    paint(dlg.querySelector('.title')); paint(dlg.querySelector('.note')); dlg.querySelectorAll('button canvas').forEach(c => paint(c));
-    menuIdx = 0; renderMenu(); rows[menuIdx].focus();
+    if (learn || dlg.open || document.querySelector('dialog[open]')) return;
+    if (window.qolLetGo) qolLetGo(); keys.release(); releaseWheelKeys();
+    fitMenu(); dlg.showModal(); menuIdx = 0; told = null; down = null; built = ''; renderMenu();
   }
   function closeMenu() { if (learn) learn.cancel = true; if (dlg.open) dlg.close(); }   // (closed under a setup, as when leaving Options: the setup cancelled)
-  wbtn.addEventListener('click', openMenu);
-  rows.forEach((r, i) => {
-    r.addEventListener('pointerenter', () => { if (!r.hidden && !learn) { menuIdx = i; r.focus(); } });
-    r.addEventListener('click', e => {
-      if (learn) return;   // (the menu stays still under a setup)
-      menuIdx = i; r.focus();
-      const b = e.target.closest('button.b');
-      if (b) { ITEMS[i].step(+b.dataset.d); renderMenu(); } else menuAct();
-    });
+  opener.el.addEventListener('click', openMenu);
+  addEventListener('resize', () => { if (dlg.open) { fitMenu(); built = ''; renderMenu(); } });
+  const hitOf = e => { const h = e.target.closest && e.target.closest('.hit'); return h ? +h.dataset.i : null; };
+  // (the mouse chooses by moving, not by lying where the menu opened, as in the Effects menu)
+  let mx = -1, my = -1; addEventListener('pointermove', e => { if (!dlg.open) { mx = e.clientX; my = e.clientY; } }, true);
+  hits.addEventListener('pointermove', e => { const i = hitOf(e); if (i == null || learn || e.pointerType === 'touch' || e.clientX === mx && e.clientY === my) return; mx = e.clientX; my = e.clientY; if (i !== menuIdx) { menuIdx = i; told = null; renderMenu(); } });
+  hits.addEventListener('pointerdown', e => { down = hitOf(e); draw(); });
+  for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { if (down != null) { down = null; draw(); } }, true);
+  hits.addEventListener('click', e => {
+    const i = hitOf(e); if (i == null) return;
+    if (learn) { if (i === CLOSE) learn.cancel = true; return; }   // (the menu stays still under a setup, but for its Cancel)
+    menuIdx = i; const d = e.target.closest('.hit').dataset.d; if (d) menuDir(d > 0 ? 'right' : 'left'); else if (ITEMS[i].act) menuAct(); else { told = null; renderMenu(); }
   });
-  // (a click on the backdrop closes it; not a press that began inside and ended out there)
+  // (a click beside it closes it; not a press that began inside and ended out there)
   let downOut = false; dlg.addEventListener('pointerdown', e => { downOut = e.target === dlg; });
-  dlg.addEventListener('click', e => { if (e.target === dlg && downOut && !learn) closeMenu(); });
+  dlg.addEventListener('click', e => { const out = downOut; downOut = false; if (e.target === dlg && out && !learn) closeMenu(); });   // (forgotten each time, as in fx.js)
   dlg.addEventListener('cancel', e => { e.preventDefault(); if (learn) learn.cancel = true; else closeMenu(); });
+  // a gamepad in the menu (qol.js leaves the game its keys alone while it's up): d-pad or stick, A, B to close as it is let go. Only one of the
+  // standard kind: a wheel the menu is opened for shows as one too, its pedals and buttons at places of their own
+  let pad = null, going = false;
+  function padIn() {
+    const gp = dlg.open && !window.stuntsWheel.active && navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected && g.mapping === 'standard') : null; if (!gp) { pad = null; going = false; return; }
+    const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), x = gp.axes[0] || 0, y = gp.axes[1] || 0;
+    const now = { up: b(12) || y < -0.6, down: b(13) || y > 0.6, left: b(14) || x < -0.6, right: b(15) || x > 0.6, a: b(0), x: b(1) || b(9) }, was = pad; pad = now; if (!was) return;   // (held since before it opened: not a press)
+    for (const d of ['up', 'down', 'left', 'right']) if (now[d] && !was[d]) menuDir(d);
+    if (now.a && !was.a) { if (menuIdx === CLOSE) going = true; else menuAct(); } if (now.x && !was.x) going = true;
+    if (going && !now.a && !now.x) { going = false; if (learn) learn.cancel = true; else closeMenu(); }
+  }
   // the button: on the Options screen, at the right of the view, below the game's title (at the corner, where the track
   // menu's Import / Export is, it covered the title)
-  let wdrawn = '';
-  const wplace = () => {
-    const on = !!window.stuntsOptions && !document.getElementById('setup');
-    const d = on ? 'block' : 'none'; if (wbtn.style.display !== d) wbtn.style.display = d;
-    if (!on) { if (dlg.open) closeMenu(); return; }
-    const r = document.getElementById('screen').getBoundingClientRect(), u = r.height / 200;
-    const hr = document.getElementById('gl') && document.getElementById('gl').getBoundingClientRect(), g = hr && hr.width ? hr : r, mg = g.height * 0.04;
-    const w = Math.round(60 * u), h = Math.round(13 * u);
-    wbtn.style.left = Math.round(g.right - mg - w) + 'px'; wbtn.style.top = Math.round(g.top + mg * 0.6 + 24 * u) + 'px';
-    wbtn.style.width = w + 'px'; wbtn.style.height = h + 'px'; wbtn.style.setProperty('--b', Math.max(1, Math.round(u)) + 'px');
-    const dpr = devicePixelRatio || 1, k = w + 'x' + h + '@' + dpr, font = typeof hudFont === 'function' && hudFont();
-    if (wdrawn !== k && font) {
-      wdrawn = k; wbc.width = Math.round(w * dpr); wbc.height = Math.round(h * dpr);
-      const c = wbc.getContext('2d'), uu = u * dpr; c.clearRect(0, 0, wbc.width, wbc.height);
-      hudText(c, font, 'Wheel', wbc.width / 2, wbc.height / 2 + 3 * uu, uu * 0.75, 'center', 1, 0, '0,0,0', false);
-    }
-  };
-  const wloop = () => { wplace(); requestAnimationFrame(wloop); }; requestAnimationFrame(wloop);
+  const wloop = () => { requestAnimationFrame(wloop); const on = !!window.stuntsOptions && !document.getElementById('setup'); opener.place(on, 24, 0, 74); if (!on && dlg.open) closeMenu(); padIn(); }; requestAnimationFrame(wloop);
 
   // ---- the force and the controls, a few hundred times a second
   let phase = 0, lastT = performance.now();

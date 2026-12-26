@@ -16,6 +16,17 @@
 //   StuntsUI.dots(fits, min, max)  the dot size rule, for a menu: the largest size (in the page's px) that fits; see there
 //   StuntsUI.whole(px)           the same for something small on the picture: that size, to the screen's nearest whole pixels
 //   StuntsUI.sheet()             a painter with a canvas of its own (cv, to put in the page) and size(w, h, u), in dots, u px a dot
+//   StuntsUI.opener(id, word, icon, tip)  a button that opens one of the page's menus, at the top right of the picture: { el, place(on,
+//                                y, n, least) }: on: whether it is there now; y: how far down, in the game's own pixels; n: how
+//                                many of its like come before it; least: its width at least, in dots, for a few of one size. Call place each frame; it draws only when something changed
+//   StuntsUI.button(word, o)     a button of the page's own, painting itself: raised, pressed in, yellow under the mouse, red with the keys on it;
+//                                o: { id, icon, green, tip }: { el, need: its least width in dots, at(w, h, u, x, y): so many dots large, u px a
+//                                dot, at x, y in dots of what it stands in (left out: placed by its own style); say(word): another word }
+//   StuntsUI.sign()              a small framed black display with lines of text, for a message: { el, show(lines, u, w), w, h }: a line is a string (teal), or a
+//                                list of [string, colour, x] one after the other or from x on; its size in dots after; only a line that changed is drawn again
+//   StuntsUI.plain(s)            s in the letters the alphabets have
+//   StuntsUI.face()              the slim alphabet as a font for the page's real text boxes: its name for font-family, to be shown at
+//                                8 dots (font-size) on lines of 10; '' before the letters are there
 //   StuntsUI.painter(c)          a painter: the kit's shapes, drawn into the canvas context c:
 //     box(x, y, w, h, col)               a filled box
 //     round(x, y, w, h, col, r)          the same with stepped corners, r 0 to 4
@@ -52,8 +63,31 @@ const StuntsUI = (() => {
     lock: ['..###..', '.#...#.', '.#...#.', '#######', '###.###', '###.###', '#######'],
     again: ['..###.#', '.#...##', '#...###', '#......', '#.....#', '.#...#.', '..###..'],
     warn: ['..#..', '..#..', '..#..', '..#..', '.....', '..#..'],
+    out: ['.....###.....', '....#####....', '...#######...', '..#########..', '.....###.....', '.....###.....', '.....###.....', '.............', '##.........##', '##.........##', '#############', '#############'],
+    in: ['.....###.....', '.....###.....', '.....###.....', '..#########..', '...#######...', '....#####....', '.....###.....', '.............', '##.........##', '##.........##', '#############', '#############'],
+    swap: ['...#....###..', '..###...###..', '.#####..###..', '..###...###..', '..###...###..', '..###..#####.', '..###...###..', '..###....#...'],
+    wheel: ['...#####...', '.##.....##.', '.#.......#.', '#.........#', '#...###...#', '#####.#####', '#...###...#', '#....#....#', '.#...#...#.', '.##..#..##.', '...#####...'],
+    tick: ['......##', '.....###', '....###.', '##.###..', '######..', '.####...', '..##....'],
     cross: ['##....##', '###..###', '.######.', '..####..', '..####..', '.######.', '###..###', '##....##'],
     on: ['.###.#...#', '#...###..#', '#...##.#.#', '#...##..##', '.###.#...#'], off: ['.##..###.###', '#..#.#...#..', '#..#.##..##.', '#..#.#...#..', '.##..#...#..'],
+    // (the race's: the buttons of a touch screen, qol.js, and the race display, racehud.js; one with a state: one for each)
+    menu: ['###########', '###########', '...........', '...........', '###########', '###########', '...........', '...........', '###########', '###########'],
+    rewind: ['....#....#', '...##...##', '..###..###', '.####.####', '##########', '.####.####', '..###..###', '...##...##', '....#....#'],
+    restart: ['...####.#..', '..#....##..', '.#....###..', '#..........', '#..........', '#.........#', '.#.......#.', '..#.....#..', '...#####...'],
+    hd: ['#..#.###.', '#..#.#..#', '####.#..#', '#..#.#..#', '#..#.###.'],
+    og: ['.##...###', '#..#.#...', '#..#.#.##', '#..#.#..#', '.##...###'],
+    cam0: ['...#####...', '..#.....#..', '.#.......#.', '#.........#', '####.#.####', '#...###...#', '#....#....#', '.#...#...#.', '..#..#..#..', '...#####...'],
+    cam1: ['#############', '......#......', '...#####.....', '..#.#...#####', '..#.#...#...#', '...#####.....', '....#..#.....', '..########...'],   // (high: the helicopter)
+    cam2: ['..#######..', '.#.......#.', '#.........#', '###########', '#.##...##.#', '###########', '##.......##'],
+    // the opponent's view: two cars, the one the camera follows filled in (you on the left, the opponent on the right)
+    opp0: ['..##.....##..', '.####...#..#.', '######.#....#', '######.######', '.#..#...#..#.'],
+    opp1: ['..##.....##..', '.#..#...####.', '#....#.######', '######.######', '.#..#...#..#.'],
+    cam3: ['#.......#', '.#.....#.', '..#...#..', '#########', '#.......#', '#.......#', '#.......#', '#########', '.#.....#.'],
+    ghost: ['...#####...', '..#######..', '.##..#..##.', '.##..#..##.', '.#########.', '.#########.', '.#########.', '.#########.', '.##.###.##.', '.#...#...#.'],
+    glasses: ['#############', '##...###...##', '#.....#.....#', '#.....#.....#', '##...###...##', '.#####.#####.'],
+    keys: ['###############', '#.............#', '#.#.#.#.#.#.#.#', '#.............#', '#.#.#.#.#.#.#.#', '#.............#', '#.#.#######.#.#', '#.............#', '###############'],
+    files: ['###########.', '#..#####.##.', '#..#####.###', '#..#####..##', '#.........##', '#.........##', '#.#######.##', '#.#.....#.##', '#.#######.##', '#.#.....#.##', '############'],
+    up: ['....#....', '...###...', '..#####..', '.###.###.', '###...###', '##.....##'], down: ['##.....##', '###...###', '.###.###.', '..#####..', '...###...', '....#....'],
   };
 
   // ---- the letters: hud's (main.js), sent by the game as it starts
@@ -156,5 +190,98 @@ const StuntsUI = (() => {
     p.cv = cv; p.size = (w, h, u) => { cv.width = w; cv.height = h; cv.style.width = w * u + 'px'; cv.style.height = h * u + 'px'; };
     return p;
   }
-  return { COL, ICON, ready, wide, slim, long, lines, dots, whole, painter, sheet };
+
+  // ---- a button of the page's own, by itself (in a menu drawn in one piece: press): stone, a word, a picture before it
+  const coarse = matchMedia('(pointer: coarse)');
+  // (the game's letters end at ~; a dash or a times sign from the page would be read out of the middle of another letter)
+  const plain = s => String(s).replace(/\u00d7/g, 'x').replace(/\u00b0/g, ' degrees').replace(/[\u2018\u2019]/g, "'").replace(/[^\n -~]/g, '');
+  function button(word, { id, icon: ic, green, tip } = {}) {
+    const el = document.createElement('button'), a = sheet(), pic = ic && ICON[ic]; if (id) el.id = id; el.type = 'button'; if (tip) el.title = tip; el.setAttribute('aria-label', word); el.appendChild(a.cv);
+    el.style.cssText = 'position: absolute; padding: 0; border: 0; background: none; outline: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent';
+    let over = false, down = false, drawn = '', w = 0, h = 0, u = 0;
+    for (const [ev, f] of [['pointerenter', e => { over = e.pointerType !== 'touch'; }], ['pointerleave', () => { over = down = false; }], ['pointerdown', () => { down = true; }], ['pointerup', () => { down = false; }], ['pointercancel', () => { down = false; }], ['focus', () => {}], ['blur', () => {}]]) el.addEventListener(ev, e => { f(e); draw(); });
+    for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) el.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
+    function draw() {
+      if (!w || !ready()) return; const foc = el.matches(':focus-visible'), k = [word, w, h, u, over, down, foc].join(); if (k === drawn) return; drawn = k;
+      a.size(w, h, u); const f = down ? 1 : 0, sh = green ? GD : K, n = pic ? 20 : 0;
+      if (pic) { a.button(0, 0, w, h, green, down); a.icon(ic, 7 + ((13 - pic[0].length) >> 1), ((h - pic.length) >> 1) + f, WH, sh); a.text(word, 6 + n, ((h - 8) >> 1) + f, WH, slim(), sh); } else a.press({ x: 0, y: 0, w, h }, word, { green, down });
+      if (foc) { a.mark({ x: 0, y: 0, w, h }); a.mark({ x: 1, y: 1, w: w - 2, h: h - 2 }); } else if (over) a.mark({ x: 1, y: 1, w: w - 2, h: h - 2 }, COL.yellow);
+    }
+    return { el, get need() { return long(word, slim()) + (pic ? 33 : 14); }, off() { over = down = false; }, say(s) { word = s; el.setAttribute('aria-label', s); draw(); },
+      at(w2, h2, u2, x, y) { w = w2; h = h2; u = u2; if (x != null) { el.style.left = x * u + 'px'; el.style.top = y * u + 'px'; } draw(); } };
+  }
+
+  // ---- a message: a small stone frame round a black display. Its lines each at their place: the same frame and size, only
+  // those that changed are drawn (the performance box, twice a second beside a race whose speed it measures)
+  function sign() {
+    const a = sheet(); let was = [], size = ''; a.cv.setAttribute('role', 'status');
+    const api = { el: a.cv, w: 0, h: 0, show(ls, u, w = 0) {
+      if (!ready()) return false; const f = slim(), of = l => typeof l === 'string' ? [[l, COL.teal]] : l, len = l => of(l).reduce((n, q) => (q[2] || n) + long(q[0], f) + 6, 0) - 6;
+      w = Math.max(w, ...ls.map(l => len(l) + 15)); const h = ls.length * 10 + 11, k = [w, h, u, f === hud.slim].join();
+      if (k !== size) { size = k; was = []; a.size(w, h, u); a.button(0, 0, w, h); a.display({ x: 3, y: 3, w: w - 6, h: h - 6 }); api.w = w; api.h = h; }
+      ls.forEach((l, i) => { const s = JSON.stringify(l); if (was[i] === s) return; if (was[i]) a.box(4, 6 + i * 10, w - 8, 10, K); was[i] = s; let x = 7; for (const [t, col, at] of of(l)) { if (at) x = 7 + at; a.text(t, x, 6 + i * 10, col, f); x += long(t, f) + 6; } });
+      return true;
+    } };
+    return api;
+  }
+
+  // ---- the buttons that open the page's menus: stone, a picture and a word, one under the other at the top right of the
+  // picture (its margin, 4% of the height, as the "(H) HD MODE" has at the top left); for a finger, 40 px high at least
+  function opener(id, word, ic, tip) {
+    const b = button(word, { id, icon: ic, tip }), el = b.el; el.style.position = 'fixed'; el.style.zIndex = 5; el.style.display = 'none'; document.body.appendChild(el);
+    let put = '';
+    function place(on, y, n = 0, least = 0) {
+      const d = on ? 'block' : 'none'; if (el.style.display !== d) { el.style.display = d; b.off(); }
+      if (!on || !ready()) return;
+      const r = document.getElementById('screen').getBoundingClientRect(), hr = document.getElementById('gl').getBoundingClientRect(), g = hr.width ? hr : r, mg = g.height * 0.04;
+      const u = whole(Math.max(1.6, r.height / 285)), h = Math.max(18, coarse.matches ? Math.ceil(40 / u) : 0), w = Math.max(least, b.need);
+      let top = Math.round(g.top + mg * 0.6 + y * r.height / 200 + n * (h + 4) * u), right = Math.round(innerWidth - g.right + mg); const side = innerWidth - g.right;
+      // (black beside the picture or over it, a phone's: there, clear of what the game shows; over it side by side)
+      if (side >= w * u + 1) right = Math.round((side - w * u) / 2); else if (g.top >= h * u + 8) { top = Math.round(g.top - h * u - 6); const per = Math.max(1, Math.floor((g.width - mg) / ((w + 4) * u))); top -= Math.floor(n / per) * Math.round((h + 4) * u); right += Math.round(n % per * (w + 4) * u); }
+      b.at(w, h, u);   // (drawn only when something changed)
+      const k = top + ',' + right; if (k === put) return; put = k;
+      el.style.top = `max(${top}px, env(safe-area-inset-top))`; el.style.right = `max(${right}px, env(safe-area-inset-right))`;
+    }
+    return { el, place };
+  }
+
+  // ---- the slim alphabet as a real font, made here from the game's own dots: in a text box the page's letters can be
+  // chosen, copied and typed, and still be the game's. Each row of a letter's dots: its runs, as boxes. 128 units to a dot,
+  // 8 dots to the font's size, a dot of it on the screen's own pixels wherever the page's dots are
+  let faced = null;
+  function face() {
+    const f = slim(); if (!f) return ''; if (faced === f) return 'stunts-slim';
+    faced = f;
+    try {
+      const U = 128, w16 = (...v) => v.flatMap(n => [n >> 8 & 255, n & 255]), w32 = (...v) => v.flatMap(n => w16(n >>> 16, n)), txt = s => [...s].map(c => c.charCodeAt(0)), pad4 = a => { while (a.length & 3) a.push(0); return a; };
+      const fixed = f[0x10] | f[0x11] << 8, glyf = [], loca = [0], hmtx = []; let most = 0;
+      const add = (rows, w) => {   // (rows: 8 of them, each a list of runs [from, to])
+        const pts = [], ends = []; rows.forEach((q, r) => { for (const [a, b] of q) { pts.push([a, 8 - r], [b, 8 - r], [b, 7 - r], [a, 7 - r]); ends.push(pts.length - 1); } });
+        hmtx.push(...w16(w * U, pts.length ? Math.min(...pts.map(p => p[0])) * U : 0)); most = Math.max(most, pts.length);
+        if (pts.length) { const xs = pts.map(p => p[0] * U), ys = pts.map(p => p[1] * U), step = v => w16(...v.map((n, i) => n - (i ? v[i - 1] : 0)));
+          const g = [...w16(ends.length, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), ...ends, 0), ...pts.map(() => 1), ...step(xs), ...step(ys)]; for (const b of pad4(g)) glyf.push(b); }
+        loca.push(glyf.length);
+      };
+      add([], 4);
+      for (let ch = 32; ch < 127; ch++) {
+        const o = f[0x16 + 2 * ch] | f[0x17 + 2 * ch] << 8, w = o ? fixed || f[o] : 4, at = fixed ? o : o + 1, nb = (w + 7) >> 3;
+        add(o ? Array.from({ length: 8 }, (_, r) => { const q = []; for (let b = 0; b < w; b++) if (f[at + r * nb + (b >> 3)] & (0x80 >> (b & 7))) { if (q.length && q[q.length - 1][1] === b) q[q.length - 1][1]++; else q.push([b, b + 1]); } return q; }) : [], w);
+      }
+      const N = loca.length - 1, names = [[1, 'stunts-slim'], [2, 'Regular'], [4, 'stunts-slim'], [6, 'stunts-slim']]; let at = 0;
+      const recs = names.flatMap(([id, s]) => { const r = w16(3, 1, 0x409, id, s.length * 2, at); at += s.length * 2; return r; });
+      const T = {
+        'OS/2': [...w16(4, 5 * U, 400, 5, 0, ...Array(10).fill(U), 0), ...Array(10).fill(0), ...w32(1, 0, 0, 0), ...txt('none'), ...w16(0x40, 32, 126, 8 * U, -2 * U, 0, 8 * U, 2 * U), ...w32(1, 0), ...w16(5 * U, 7 * U, 0, 32, 1)],
+        cmap: [...w16(0, 1, 3, 1), ...w32(12), ...w16(4, 32, 0, 4, 4, 1, 0, 126, 0xFFFF, 0, 32, 0xFFFF, 1 - 32, 1, 0, 0)],
+        glyf, head: [...w32(0x10000, 0x10000, 0, 0x5F0F3CF5), ...w16(3, 8 * U), ...w32(0, 0, 0, 0), ...w16(0, 0, 8 * U, 8 * U, 0, 8, 2, 1, 0)],
+        hhea: [...w32(0x10000), ...w16(8 * U, -2 * U, 0, 8 * U, 0, 0, 8 * U, 1, 0, 0, 0, 0, 0, 0, 0, N)],
+        hmtx, loca: w32(...loca), maxp: [...w32(0x10000), ...w16(N, most, most >> 2, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0)],
+        name: [...w16(0, names.length, 6 + 12 * names.length), ...recs, ...names.flatMap(([, s]) => w16(...txt(s)))], post: [...w32(0x30000, 0), ...w16(-U, U), ...w32(fixed ? 1 : 0, 0, 0, 0, 0)],
+      };
+      const tags = Object.keys(T).sort(), dir = [], body = []; let off = 12 + 16 * tags.length;
+      for (const t of tags) { const n = T[t].length, b = pad4(T[t]); let sum = 0; for (let i = 0; i < b.length; i += 4) sum = sum + ((b[i] << 24 | b[i + 1] << 16 | b[i + 2] << 8 | b[i + 3]) >>> 0) >>> 0; dir.push(...txt(t), ...w32(sum, off, n)); for (const v of b) body.push(v); off += b.length; }
+      const ff = new FontFace('stunts-slim', Uint8Array.from([...w32(0x10000), ...w16(tags.length, 128, 3, tags.length * 16 - 128), ...dir, ...body]).buffer); document.fonts.add(ff); ff.load().catch(() => {});   // (a browser that won't have it: the next font named)
+    } catch (_) {}
+    return 'stunts-slim';
+  }
+  return { COL, ICON, ready, wide, slim, long, lines, dots, whole, painter, sheet, button, sign, plain, opener, face };
 })();

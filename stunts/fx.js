@@ -259,10 +259,6 @@
   // ---- the page's part: a dialog, the canvas in it, and over it an element for each thing that can be chosen ----
   const css = document.createElement('style');
   css.textContent = `
-    #fxbtn { position: fixed; z-index: 5; display: none; padding: 0; border: 0; background: #aaa; cursor: pointer;
-      box-shadow: inset var(--b) var(--b) 0 #fff, inset calc(-1 * var(--b)) calc(-1 * var(--b)) 0 #555; outline: var(--b) solid transparent; }
-    #fxbtn:hover, #fxbtn:focus-visible { outline-color: #ff5; }
-    #fxbtn canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
     /* (at the right, half way up; upright screens: along the bottom. No dark over the rest: the race is there to be seen) */
     #fxmenu { border: 0; padding: 0; background: transparent; overflow: hidden auto; scrollbar-width: none; cursor: auto; outline: 0; max-width: 100vw; max-height: calc(100dvh - 4px);
       margin: auto max(calc(var(--u) * 6), env(safe-area-inset-right)) auto auto; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -272,11 +268,10 @@
     #fxmenu .hit { position: absolute; outline: 0; cursor: pointer; }
     #fxmenu .hit[aria-disabled=true] { cursor: default; }`;
   document.head.appendChild(css);
-  const btn = document.createElement('button'); btn.id = 'fxbtn'; btn.type = 'button'; btn.title = 'The HD effects, one by one (E)';
-  const bc = document.createElement('canvas'); btn.appendChild(bc); document.body.appendChild(btn);
+  const opener = UI.opener('fxbtn', 'Effects', 'looks', 'The HD effects, one by one (E)');
   const dlg = document.createElement('dialog'); dlg.id = 'fxmenu'; dlg.setAttribute('aria-label', 'Effects');
   const inn = document.createElement('div'); inn.className = 'in'; const hits = document.createElement('div'); inn.append(cv, hits); dlg.appendChild(inn); document.body.appendChild(dlg);
-  for (const el of [btn, dlg]) for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) el.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
+  for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) dlg.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
   let built = '';
   // (for a finger the elements reach over the gaps round what is drawn, to 40 of the page's pixels)
   const reach = (b, x = 1, y = 2) => finger ? { x: b.x - x, y: b.y - y, w: b.w + 2 * x, h: b.h + 2 * y } : b;
@@ -332,7 +327,7 @@
     again = performance.now(); ran = -1; going = false; fitMenu(); dlg.showModal(); idx = 1; hot = null; down = -1; undo = null; show();
   }
   function close() { if (dlg.open) dlg.close(); window.stuntsFxUnder = null; hud.drawn = null; }
-  btn.addEventListener('click', open);
+  opener.el.addEventListener('click', open);
   addEventListener('resize', () => { if (dlg.open) { fitMenu(); built = ''; show(); } });
   const hitOf = e => e.target.closest && e.target.closest('.hit');
   // (the mouse chooses by moving, not by lying where the menu opened: the browser says 'over' for that too)
@@ -353,7 +348,7 @@
   });
   // (a click beside it, on the race, closes it; not a press that began inside and ended out there)
   let downOut = false; dlg.addEventListener('pointerdown', e => { downOut = e.target === dlg; });
-  dlg.addEventListener('click', e => { if (e.target === dlg && downOut) close(); });
+  dlg.addEventListener('click', e => { const out = downOut; downOut = false; if (e.target === dlg && out) close(); });   // (forgotten each time: a finger's tap that opens the menu ends in a click on it, and that closed it again after one like that)
   dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
   // keys: E opens it; while it's up, its keys, and none reach the game (nor their releases)
   const swallow = new Set(), may = () => !OG_MODE && !typing() && !document.getElementById('setup') && !document.querySelector('dialog[open]');
@@ -382,16 +377,14 @@
   }
   addEventListener('keydown', e => onKey(e, true), true);
   addEventListener('keyup', e => onKey(e, false), true);
-  // the button, on the Options screen (window.stuntsOptions, main.js) below the Wheel's (lgffb.js), in the game's button
-  // style; and a gamepad in the menu (qol.js leaves the game its keys alone while it's up): d-pad or stick, A to switch,
-  // B to close, the shoulder buttons for the pages
+  // the button, on the Options screen (window.stuntsOptions, main.js) below the Wheel's (lgffb.js); and a gamepad in the menu
+  // (qol.js leaves the game its keys alone while it's up): d-pad or stick, A to switch, B to close, the shoulder buttons for the pages
   // (and opened with the right stick pressed in, button 11 of the standard mapping: the one the game has no use for (qol.js) that
   // no thumb presses while steering, as it might the left one. Of a pad only: a wheel that shows as one numbers its buttons its own way)
-  let drawn = '', pad = {}, again = 0, ran = -1, going = false, stick = true, rep = 0;
+  let pad = {}, again = 0, ran = -1, going = false, stick = true, rep = 0;
   const loop = t => {
     requestAnimationFrame(loop);
-    const shown = !!window.stuntsOptions && !document.getElementById('setup') && !OG_MODE;
-    const d = shown ? 'block' : 'none'; if (btn.style.display !== d) btn.style.display = d;
+    opener.place(!!window.stuntsOptions && !document.getElementById('setup') && !OG_MODE, 24, 1, 74);
     const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null;
     if (dlg.open) {
       const b = i => !!(gp && gp.buttons[i] && gp.buttons[i].pressed), x = gp && gp.axes[0] || 0, y = gp && gp.axes[1] || 0;
@@ -411,18 +404,6 @@
     } else {
       pad = { u: true, d: true, l: true, r: true, a: true, x: true, p: true, n: true }; rep = 0;   // (the press that opened something isn't taken for one in here)
       const was = stick; stick = !!(gp && gp.buttons[11] && gp.buttons[11].pressed); if (stick && !was && gp.mapping === 'standard' && !(window.stuntsWheel && stuntsWheel.active) && may()) open();
-    }
-    if (!shown) return;
-    const r = document.getElementById('screen').getBoundingClientRect(), u = r.height / 200;
-    const hr = document.getElementById('gl') && document.getElementById('gl').getBoundingClientRect(), g = hr && hr.width ? hr : r, mg = g.height * 0.04;
-    const w = Math.round(60 * u), h = Math.round(13 * u);
-    btn.style.left = Math.round(g.right - mg - w) + 'px'; btn.style.top = Math.round(g.top + mg * 0.6 + 40 * u) + 'px';
-    btn.style.width = w + 'px'; btn.style.height = h + 'px'; btn.style.setProperty('--b', Math.max(1, Math.round(u)) + 'px');
-    const dpr = devicePixelRatio || 1, k = w + 'x' + h + '@' + dpr, font = hudFont();
-    if (drawn !== k && font) {
-      drawn = k; bc.width = Math.round(w * dpr); bc.height = Math.round(h * dpr);
-      const c = bc.getContext('2d'), uu = u * dpr; c.clearRect(0, 0, bc.width, bc.height);
-      hudText(c, font, 'Effects', bc.width / 2, bc.height / 2 + 3 * uu, uu * 0.75, 'center', 1, 0, '0,0,0', false);
     }
   };
   requestAnimationFrame(loop);

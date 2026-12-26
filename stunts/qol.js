@@ -3,16 +3,17 @@
 //   Q (hold)       rewind the race, a second at a time (the Replay Menu's wind back and "Continue Driving")
 //   Alt+Enter, F   fullscreen (F: not while typing a name)
 //   F9 / F7 / F8   mute, volume down / up (remembered)
-//   F6             your files (saved replays and tracks): download them; drop .TRK / .RPL files on the page
+//   F6             your files (saved replays and tracks): download them (on a phone: Files, on the Options screen); drop .TRK / .RPL
+//                  files on the page
 //   gamepad        stick or d-pad steers (partly, by how far), RT/A accelerate, LT/B brake, RB/LB gear
 //                  up/down, X camera, Y dashboard, Start menu, Back restart, the right stick pressed in: the Effects menu (fx.js);
-//                  in menus: d-pad, A, B
+//                  in menus: d-pad, A, B; Y on the track menu: Import / Export
 //   touch          on a phone or tablet: buttons over the race (steer, gas, brake, gears, camera, rewind, restart,
 //                  menu, HD); menus and the replay are tapped; where the game asks for a name (a high score, saving or
 //                  loading a replay or track) a Keyboard button brings up the phone's own keyboard
 //   switching away pauses a race (and lets go of held keys); speed and gear show while racing without the
 //   dashboard
-// Uses the page's globals: mem, k, SCAN, view, StuntsCode, saved, inbox, startAudio.
+// Uses the page's globals: mem, k, SCAN, view, StuntsCode, saved, inbox, startAudio, and the drawing kit StuntsUI (ui.js).
 'use strict';
 (function () {
   const D = StuntsCode.DSEG << 4, S = StuntsCode.SYM, PS = S.state + 0x152;   // state.playerstate
@@ -36,22 +37,68 @@
   const tap = async (code, ms = 80) => { send(code, true); await sleep(ms); send(code, false); };
   const racing = () => view && view.raceView && performance.now() - (view.lastFrame || 0) < 400 && r8(S.game_replay_mode) === 0;
 
-  // ---- messages on screen for a moment
-  const osd = document.createElement('div');
-  osd.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);padding:0.45em 0.9em;background:rgba(0,0,0,.78);color:#fff;font:600 clamp(14px, 2.2vh, 30px) ui-monospace,Menlo,monospace;border-radius:4px;pointer-events:none;opacity:0;transition:opacity .25s;z-index:10';
-  document.body.appendChild(osd);
+  // ---- messages on screen for a moment, at the top in the middle: a small framed display (ui.js), as the race's own are
+  const UI = StuntsUI, coarse = matchMedia('(pointer: coarse)');
+  const fingers = () => coarse.matches || !!(window.qolTouch && qolTouch.used());
+  // (where something w by h px goes there: beside a phone's buttons along the top where it fits between them, else below them and the track's name)
+  function atTop(el, w, h, y = 12) {
+    const T = window.qolTouch, x = Math.round((innerWidth - w) / 2); let safe = 'env(safe-area-inset-top)';
+    if (T && T.top && y < T.top) { const [a, b] = [...T.root.querySelectorAll('.top div')].map(e => e.getBoundingClientRect()); if (x < a.right + 4 || x + w > b.left - 4 || b.top > a.top) { const u = StuntsRace.px(); y = T.top + 6 + (x + w > innerWidth - 95 * u - 12 ? 22 * u : 0); safe = '0px'; } }
+    el.style.left = Math.max(0, x) + 'px'; el.style.top = `max(${Math.round(y)}px, ${safe})`;
+  }
+  const osdS = UI.sign(), osd = osdS.el;
+  Object.assign(osd.style, { position: 'fixed', opacity: 0, transition: 'opacity .25s', zIndex: 10 }); document.body.appendChild(osd);
   let osdT = 0;
-  const say = window.qolSay = t => { osd.style.top = perfOn ? perf.getBoundingClientRect().bottom + 8 + 'px' : '12px'; osd.textContent = t; osd.style.opacity = 1; clearTimeout(osdT); osdT = setTimeout(() => { osd.style.opacity = 0; }, 1600); };
+  const say = window.qolSay = (t, ms) => {
+    clearTimeout(osdT); t = UI.plain(t); if (!UI.ready()) { osdT = setTimeout(() => say(t, ms), 250); return; }   // (before the game has sent its letters)
+    // (what it is set to now, at the end: yellow, as on the race's keys)
+    const u = StuntsRace.px(), sl = UI.slim(), ls = UI.lines(t, Math.min(300, Math.floor((innerWidth - 24) / u) - 14), sl), m = ls.length === 1 && /^(.*\S) (on|off|\d+%)$/i.exec(t);
+    osdS.show(m ? [[[m[1], UI.COL.teal], [m[2], UI.COL.yellow]]] : ls, u); osd.setAttribute('aria-label', t);
+    atTop(osd, osdS.w * u, osdS.h * u, perfOn ? perf.getBoundingClientRect().bottom + 8 : 12);
+    osd.style.opacity = 1; osdT = setTimeout(() => { osd.style.opacity = 0; }, ms || Math.max(1600, t.length * 45));   // (a long one: long enough to read)
+  };
+
+  // ---- a question over the game, in a box of the same kind; answered by a finger, the mouse or the keys: Y for yes; N, Esc or Enter for no
+  const ask = (() => {
+    const box = document.createElement('div'); box.id = 'rsask'; const css = document.createElement('style');
+    css.textContent = `
+      #rsask { position: fixed; inset: 0; z-index: 12; display: none; place-items: center; background: rgba(0, 0, 0, .35); touch-action: none; cursor: default; }
+      #rsask.on { display: grid; }
+      #rsask > div { position: relative; }`;
+    document.head.appendChild(css);
+    const art = UI.sheet(), no = UI.button('Cancel'), p = document.createElement('div'); let yes = null, then = null, words = null;
+    p.append(art.cv, no.el); box.appendChild(p); document.body.appendChild(box); box.setAttribute('role', 'alertdialog');
+    const api = { get up() { return !!then; }, put(title, text, word) { return new Promise(res => { if (then) api.answer(false); if (!UI.ready()) return res(null); then = res; words = [title, text, word]; paint(); box.classList.add('on'); }); },   // (null: no letters to ask with)
+      answer(v) { const f = then; then = null; box.classList.remove('on'); if (f) f(v); } };
+    function paint() {
+      const [title, text, word] = words, sl = UI.slim(), W = 176, u = Math.min(StuntsRace.px(), (innerWidth - 12) / W), h = Math.max(18, coarse.matches ? Math.ceil(40 / u) : 0), ls = UI.lines(text, W - 25, sl), lh = ls.length * 10 + 5, y = 27 + lh, w = (W - 20) >> 1;
+      if (yes) yes.el.remove(); yes = UI.button(word, { green: true }); p.appendChild(yes.el); box.setAttribute('aria-label', title + ' ' + text);
+      art.size(W, y + h + 7, u); art.panel(0, 0, W, y + h + 7); art.title({ x: 7, y: 6, w: W - 14, h: 13 }, title); art.display({ x: 7, y: 23, w: W - 14, h: lh }); ls.forEach((l, i) => art.text(l, 12, 26 + i * 10, UI.COL.yellow, sl));
+      no.at(w, h, u, 7, y); yes.at(w, h, u, W - 7 - w, y); yes.el.addEventListener('click', () => api.answer(true));
+    }
+    no.el.addEventListener('click', () => api.answer(false));
+    addEventListener('resize', () => { if (then) paint(); });
+    for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'click']) box.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
+    return api;
+  })();
 
   // ---- how it runs (the key left of 1: ^ or `): frames a second on the display, the slowest frame, the game's own frames
   // a second (20 in a race, as in 1990) and the 3D view's size; kept on or off from visit to visit. At the top in the middle:
   // clear of a phone's rounded corners and notch, and of the touch buttons and the track's name on the right
-  const perf = document.createElement('div');
-  perf.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:max(8px, env(safe-area-inset-top));padding:.35em .6em;background:rgba(0,0,0,.65);color:#9f9;font:600 12px/1.45 ui-monospace,Menlo,monospace;border-radius:4px;pointer-events:none;white-space:pre;z-index:10;display:none';
+  // (drawn with the page's kit, twice a second and only the lines that changed: it measures speed, and must take none)
+  const perf = document.createElement('div'), perfS = UI.sign(), perfB = window.stuntsPerfLog && stuntsPerfLog.buttons(t => say(t));   // (and two buttons, for a phone, or the mouse: the log saved, the speed test: perflog.js)
+  perf.style.cssText = 'position:fixed;pointer-events:none;z-index:10;display:none'; perf.append(perfS.el); if (perfB) perf.append(perfB);
   document.body.appendChild(perf);
+  let perfAt = '';
+  function perfDraw(rows) {   // (rows: [name, value, more]; a long value on lines of its own, below one another)
+    if (!UI.ready()) return; const u = StuntsRace.px(), W = Math.min(fingers() ? 190 : 210, Math.floor((innerWidth - 12) / u)), { tealDim: DIM, teal, yellow } = UI.COL, sl = UI.slim(), out = [];
+    for (const [a, v, more] of rows) { const m = more ? UI.lines(more, W - 58, sl) : [], one = v && m.length === 1 && UI.long(v + ' ' + more, sl) < W - 60; out.push([[a, DIM], ...(v ? [[v, yellow, 44]] : []), ...(one || !v && m.length ? [[m[0], teal, ...(v ? [] : [44])]] : [])]); for (const l of m.slice(one || !v ? 1 : 0)) out.push([[l, teal, 44]]); }
+    if (!fingers()) out.push([['With Shift this key saves, with Alt it tests', DIM]]);
+    perfS.show(out, u, W); const T = window.qolTouch, k = [u, W, innerWidth, innerHeight, T && T.top].join(); if (k !== perfAt) { perfAt = k; if (perfB) perfB.fit(); atTop(perf, W * u, 0, 8); }
+  }
   let perfOn = false;
   const perfShow = on => {
-    perfOn = on; perf.style.display = on ? 'block' : 'none'; store('stunts-perf', on ? '1' : '0');
+    perfOn = on; perf.style.display = on ? 'block' : 'none'; if (on) perfDraw([['Pictures', '...']]); store('stunts-perf', on ? '1' : '0');
     if (typeof view !== 'undefined' && view && view.profInit && view.modern) view.profInit().on = on;
     if (window.stuntsPerfLog && typeof view !== 'undefined' && view) stuntsPerfLog.on(on);   // (every picture kept, to send: perflog.js)
     if (!on) return;
@@ -64,11 +111,13 @@
         const g = I ? Atomics.load(I, 1) : 0, dt = (now - t0) / 1000;
         // (and where a frame's time goes, hires-view.js profInit: the graphics chip's time on each part, the processor's on the 3D view)
         const ps = typeof view !== 'undefined' && view && view.prof && view.prof.stats;
-        const gpuTxt = !ps ? '' : ps.gpu ? `\nGPU ${ps.gpuAll.toFixed(1)} ms: ` + ps.gpu.filter(x => x[1] >= 0.05).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ') : '\nGPU timing: not in this browser';
         // (the pictures drawn, not the screen's refreshes, which read 120 however it looked; and how many of them moved on unevenly)
         const rc = window.stuntsPerfLog && stuntsPerfLog.recent();
-        perf.textContent = (rc ? `${Math.round(rc.pics)} pictures/s on a ${Math.round(n / dt)} Hz screen` + (rc.uneven >= 0.01 ? `, ${Math.round(rc.uneven * 100)}% uneven` : '') : `${Math.round(n / dt)} fps`) + `  ${worst.toFixed(1)} ms max\n` + (I ? `game frames ${Math.round((g - g0) / dt)}/s` : '')
-          + (gl && !gl.hidden && gl.width ? `  ${gl.width}\u00d7${gl.height}` : '') + gpuTxt + (ps ? `\nCPU 3D view ${ps.cpu.toFixed(1)} ms` : '') + '\nShift and this key: save a log of the last minute';
+        perfDraw([
+          ['Pictures', `${Math.round(rc ? rc.pics : n / dt)} a second`, rc ? `screen ${Math.round(n / dt)} Hz` : ''],
+          ['Slowest', worst.toFixed(1) + ' ms', rc && rc.uneven >= 0.01 ? `${Math.round(rc.uneven * 100)}% uneven` : ''],
+          ['Size', gl && !gl.hidden && gl.width ? `${gl.width} x ${gl.height}` : '', I ? `game ${Math.round((g - g0) / dt)}/s` : ''],
+          ...(ps ? [ps.gpu ? ['Chip', ps.gpuAll.toFixed(1) + ' ms', ps.gpu.filter(x => x[1] >= 0.05).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ')] : ['Chip', '', 'no clock in this browser'], ['Page', ps.cpu.toFixed(1) + ' ms', 'for the 3D view']] : [])]);
         n = 0; worst = 0; t0 = now; g0 = g;
       }
       requestAnimationFrame(tick);
@@ -85,8 +134,7 @@
     ch.onmessage = e => {
       if (e.data === 'hello') ch.postMessage('here');
       if ((e.data === 'hello' || e.data === 'here') && !warned) {
-        warned = true; say('Stunts HD is open in another tab too: close one, or saves in one may overwrite the other');
-        clearTimeout(osdT); osdT = setTimeout(() => { osd.style.opacity = 0; }, 7000);
+        warned = true; say('Stunts HD is open in another tab too: close one, or saves in one may overwrite the other', 7000);
       }
     };
     ch.postMessage('hello');
@@ -174,7 +222,7 @@
   function forget(name) { try { localStorage.removeItem('stunts:' + name); } catch (_) {} delete saved[name]; queue.push({ name, data: null }); }
   // adds files to the game (and this browser): { added, bad, full, taken }. A name already in use is replaced only when
   // replace() agrees; a new track's name loses the high scores kept under it (another track's times)
-  async function addFiles(list, replace = async names => { held.forEach(c => send(c, false)); held.clear(); return confirm('Replace ' + names.join(', ') + '?'); }, quiet = false) {
+  async function addFiles(list, replace = async names => { held.forEach(c => send(c, false)); held.clear(); const q = 'You already have ' + names.join(', ') + '. The new one takes its place.', a = await ask.put('Replace?', q, 'Replace'); return a == null ? confirm(q) : a; }, quiet = false) {
     const items = [], bad = [];
     for (const f of list) {
       if (!/\.(trk|rpl)$/i.test(f.name) || f.size > 200000) { bad.push(f.name); continue; }
@@ -202,7 +250,7 @@
     }
     pump();
     if (!quiet) say(full.length ? 'Browser storage full: ' + full.join(', ') + ' not added' : added.length ? 'Added ' + added.join(', ') + ': see the track and replay menus' : bad.length ? 'Only valid .TRK and .RPL files can be added' : 'Nothing added');
-    if (panel.style.display !== 'none') listFiles();
+    files.list();
     return { added, bad, full, taken: go ? [] : taken };
   }
   addEventListener('dragover', e => { e.preventDefault(); });
@@ -211,34 +259,59 @@
     const all = [...e.dataTransfer.files], roms = all.filter(f => f.size === 65536 || f.size === 524288), rest = all.filter(f => !roms.includes(f));
     if (roms.length && window.StuntsSetup) { const now = await StuntsSetup.storeRoms(await Promise.all(roms.map(async f => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) }))));
       if (now) say(now.control && now.pcm ? 'MT-32 ROMs kept: turn on MT-32 music in Effects (E) after a reload' : 'MT-32: now the ' + (now.control ? 'PCM' : 'control') + ' ROM'); }
-    if (rest.length) addFiles(rest); });
+    if (rest.length && !(window.trkDrop && trkDrop(rest))) addFiles(rest); });   // (on the track menu: into its Import box, below)
 
-  const panel = document.createElement('div');
-  panel.style.cssText = 'position:fixed;right:12px;top:12px;max-height:80vh;overflow:auto;min-width:240px;padding:10px 12px;background:rgba(10,10,14,.92);color:#eee;font:13px ui-monospace,Menlo,monospace;border:1px solid #444;border-radius:6px;z-index:11;display:none';
-  document.body.appendChild(panel);
-
-  function listFiles() {
-    const names = [];
-    for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (key.startsWith('stunts:')) names.push(key.slice(7)); }
-    names.sort();
-    panel.innerHTML = '<div style="font-weight:700;margin-bottom:6px">Your files <span style="float:right;opacity:.6">F6</span></div>' +
-      (names.length ? '' : '<div style="opacity:.7">None yet: save a replay in the game, or drop .TRK / .RPL files on the page.</div>');
-    for (const n of names) {
-      const row = document.createElement('div'); row.style.cssText = 'display:flex;justify-content:space-between;gap:12px;padding:2px 0';
-      const a = document.createElement('a'); a.textContent = 'download'; a.href = '#'; a.style.color = '#8cf';
-      a.onclick = ev => {
-        ev.preventDefault();
-        const b = Uint8Array.from(atob(load('stunts:' + n) || ''), c => c.charCodeAt(0));
-        const url = URL.createObjectURL(new Blob([b])), l = document.createElement('a');
-        l.href = url; l.download = n; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
-      };
-      const links = document.createElement('span'); links.style.cssText = 'display:flex;gap:10px';
-      links.append(a);
-      row.append(Object.assign(document.createElement('span'), { textContent: n }), links);
-      panel.appendChild(row);
+  // the list of them: F6, or on a phone its button on the Options screen. A line each, saved with a click or a tap. The
+  // game goes on behind it, with its keys
+  const files = (() => {
+    const box = document.createElement('div'), art = UI.sheet(), roll = document.createElement('div'), list = UI.sheet(), bar = UI.sheet(), hits = document.createElement('div'), shut = UI.button('Close', { green: true }), W = 204, IN = W - 14, KIND = { TRK: 'Track', RPL: 'Replay', HIG: 'Best times' };
+    const css = document.createElement('style');
+    css.textContent = `
+      #files { position: fixed; z-index: 11; display: none; cursor: auto; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+      #files .roll { position: absolute; overflow: hidden auto; scrollbar-width: none; touch-action: pan-y; overscroll-behavior: contain; }
+      #files .roll button { position: absolute; left: 0; width: 100%; padding: 0; border: 0; background: none; outline: 0; cursor: pointer; touch-action: pan-y; }`;
+    document.head.appendChild(css); box.id = 'files'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Your files'); roll.className = 'roll'; roll.append(list.cv, hits); bar.cv.style.position = 'absolute'; box.append(art.cv, roll, bar.cv, shut.el); document.body.appendChild(box);
+    let names = [], L = null, on = false, hot = -1, down = -1, told = null;
+    const rowsAt = (v, n) => { const tap = coarse.matches ? Math.ceil(40 / v) : 0, low = !!tap && innerWidth > innerHeight, rh = Math.max(16, tap), bh = low ? 35 : Math.max(16, tap), fixed = 6 + 17 + 4 + 35 + (low ? 0 : 4 + bh) + 7; return { rh, bh, low, n: Math.min(Math.max(n, 3), 12, Math.floor(((innerHeight - 8) / v - fixed) / rh)), h: fixed }; };
+    function fitList() {
+      const ww = innerWidth, most = ww < innerHeight * .8 ? ww - 12 : Math.max(ww * .415, Math.min(ww - 16, 416));
+      const [u, l] = UI.dots(v => { const l = rowsAt(v, names.length); return W * v <= most && l.n >= Math.min(names.length, 3) && l; }) || [1.25, rowsAt(1.25, names.length)];
+      L = { ...l, u, n: Math.max(1, l.n) }; L.h += L.n * L.rh; const px = v => v * u + 'px', H = names.length * L.rh; L.long = names.length > L.n; L.lw = IN - (L.long ? 10 : 0);
+      box.style.top = Math.round((innerHeight - L.h * u) / 2) + 'px'; box.style.right = ww < innerHeight * .8 ? Math.round((ww - W * u) / 2) + 'px' : `max(${6 * u}px, env(safe-area-inset-right))`;
+      Object.assign(roll.style, { left: px(7), top: px(23), width: px(L.lw), height: px(L.n * L.rh) }); art.size(W, L.h, u); list.size(L.lw, Math.max(1, H), u); shut.at(L.low ? 48 : 60, L.bh, u, W - 7 - (L.low ? 48 : 60), L.h - 7 - L.bh);   // (low: a phone on its side, Close beside the display)
+      bar.cv.style.display = L.long ? 'block' : 'none'; if (L.long) { const t = Math.max(12, Math.round((L.n * L.rh) ** 2 / H)); L.free = L.n * L.rh - t; bar.size(8, t, u); bar.button(0, 0, 8, t, false, false, 1); bar.cv.style.left = px(W - 16); }
+      hits.textContent = ''; names.forEach((n, i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.i = i; b.setAttribute('aria-label', 'Save ' + n); b.style.top = px(i * L.rh); b.style.height = px(L.rh); hits.appendChild(b); });
+      scrolled(); draw(); names.forEach((_, i) => line(i));
     }
-    panel.appendChild(Object.assign(document.createElement('div'), { textContent: 'Drop .TRK / .RPL files anywhere to add them.', style: 'margin-top:8px;opacity:.6' }));
-  }
+    const scrolled = () => { if (L.long) bar.cv.style.top = (23 + Math.round(L.free * roll.scrollTop / Math.max(1, roll.scrollHeight - roll.clientHeight))) * L.u + 'px'; };
+    function draw() {
+      const sl = UI.slim(), q = { x: 7, y: 27 + L.n * L.rh, w: IN - (L.low ? 51 : 0), h: 35 }; art.panel(0, 0, W, L.h); art.title({ x: 7, y: 6, w: IN, h: 13 }, 'Your files');
+      art.sunk({ x: 6, y: 22, w: IN + 2, h: L.n * L.rh + 2 }, UI.COL.plate); if (!names.length) art.text('None yet', W / 2, 23 + ((L.n * L.rh - 8) >> 1), UI.COL.light, sl, '#000', 'center');
+      art.display(q); if (told) art.icon('tick', q.x + 5, q.y + 5, UI.COL.greenLight);
+      const t = told || (names.length ? (coarse.matches ? 'Tap a file to save a copy with your downloads.' : 'Click a file to save a copy with your downloads.') : 'Save a replay or a track in the game, and it is here.') + (coarse.matches ? '' : ' To add one, drop a .TRK or .RPL file on the page.');
+      UI.lines(t, q.w - (told ? 24 : 11), sl).slice(0, 3).forEach((l, i) => art.text(l, q.x + (told ? 18 : 5), q.y + 4 + i * 10, told ? UI.COL.greenLight : UI.COL.teal, sl));
+    }
+    function line(i) {
+      const n = names[i]; if (!n) return; const sl = UI.slim(), y = i * L.rh, t = y + ((L.rh - 8) >> 1), b = { x: L.lw - 34, y: y + ((L.rh - 14) >> 1) - (L.rh > 20 ? 3 : 0), w: 32, h: L.rh > 20 ? 20 : 14 }, [a, k] = n.split('.');
+      list.c.clearRect(0, y, L.lw, L.rh); if (i) list.rule(1, y - 1, L.lw - 2); if (hot === i) list.box(0, y, L.lw, L.rh - 1, UI.COL.focus);
+      list.text(a, 4, t, UI.COL.yellow, UI.wide(), '#000'); list.text(KIND[k] || '.' + k, 84, t, UI.COL.white, sl, '#000'); list.press(b, 'Save', { down: down === i });
+    }
+    const set = (h, d) => { const w = [hot, down]; hot = h; down = d; for (const i of new Set([...w, h, d])) line(i); }, at = e => { const b = e.target.closest('button'); return b ? +b.dataset.i : -1; };
+    hits.addEventListener('pointermove', e => { if (e.pointerType !== 'touch' && at(e) !== hot) set(at(e), down); }); hits.addEventListener('pointerleave', () => set(-1, -1));
+    hits.addEventListener('pointerdown', e => set(hot, at(e))); for (const ev of ['pointerup', 'pointercancel']) hits.addEventListener(ev, () => set(hot, -1));
+    hits.addEventListener('click', e => {
+      const n = names[at(e)]; if (!n) return; document.activeElement.blur();   // (the keys stay the game's)
+      const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(load('stunts:' + n) || ''), c => c.charCodeAt(0))])), l = document.createElement('a');
+      l.href = url; l.download = n; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); told = 'Saved ' + n + ', with your other downloads.'; draw();
+    });
+    roll.addEventListener('scroll', scrolled, { passive: true });
+    for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click', 'wheel']) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });   // (not the game's mouse)
+    const api = { show(yes = !on) { if (yes && !UI.ready()) return; on = yes; told = null; box.style.display = on ? 'block' : 'none'; if (on) { roll.scrollTop = 0; api.list(); } },
+      list() { if (!on) return; names = []; for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (key.startsWith('stunts:')) names.push(key.slice(7)); } names.sort(); hot = down = -1; fitList(); } };
+    shut.el.addEventListener('click', () => { shut.el.blur(); api.show(false); });
+    addEventListener('resize', () => { if (on) fitList(); });
+    return api;
+  })();
 
   // ---- page keys (before the game sees them)
   // (fullscreen on or off: in the desktop app its window, which the app may have made fullscreen already at the start, so
@@ -249,6 +322,7 @@
   };
   const swallowed = new Set();
   window.qolKey = (e, down) => {
+    if (ask.up && down) { if (!e.repeat) { if (e.code === 'KeyY') ask.answer(true); else if (/^(KeyN|Escape|Enter|NumpadEnter)$/.test(e.code)) ask.answer(false); } return true; }   // (a question up: nothing reaches the game; keys let go do, the Enter that picked Re-Start Driving)
     if (!down && swallowed.has(e.code)) { swallowed.delete(e.code); if (e.code === 'KeyQ') rewindStop(); return true; }   // (Q let go: the rewind stops)
     let mine = false;
     if (e.code === 'KeyR' && !(typeof typing === 'function' && typing()) && racing()) { if (down && !e.repeat) restart(); mine = true; }
@@ -262,15 +336,15 @@
       mine = true;
     }
     else if (e.code === 'F10') { if (down && !e.repeat && typeof frame === 'function') frame.shot = true; mine = true; }   // (F10: a screenshot, main.js; F1-F4 are the game's own)
-    else if (e.code === 'Backquote' && !(typeof typing === 'function' && typing())) {   // (with Shift: the log of the last minute saved, the box turned on first when it wasn't)
-      if (down && !e.repeat) { if (!e.shiftKey) perfShow(!perfOn); else if (!perfOn) { perfShow(true); say('Performance log on: Shift and this key again to save it'); } else { const s = window.stuntsPerfLog && stuntsPerfLog.save(); say(s === false ? 'Nothing logged yet' : 'Performance log saved: the last ' + s + ' seconds'); } }
+    else if (e.code === 'Backquote' && !(typeof typing === 'function' && typing())) {   // (with Shift: the log of the last minute saved, the box turned on first when it wasn't; with Alt: the speed test)
+      if (down && !e.repeat) { if (e.altKey) { if (!perfOn) perfShow(true); if (window.stuntsPerfLog) stuntsPerfLog.speed(say); } else if (!e.shiftKey) perfShow(!perfOn); else if (!perfOn) { perfShow(true); say('Performance log on: Shift and this key again to save it'); } else { const s = window.stuntsPerfLog && stuntsPerfLog.save(); say(s === false ? 'Nothing logged yet' : 'Performance log saved: the last ' + s + ' seconds'); } }
       mine = true; }   // (the key left of 1: how it runs)
     else if (e.code === 'KeyQ' && !(typeof typing === 'function' && typing()) && (racing() || rwHeld)) {   // (Q: rewind, see above)
       if (down && !e.repeat && noRewind()) say('Rewind is off with 1:1 steering');
       else if (down && !e.repeat) { rewindStop(); rewindOnce(); rwHeld = setInterval(rewindOnce, 300); } else if (!down) rewindStop();
       mine = true;
     }
-    else if (e.code === 'F6') { if (down) { const open = panel.style.display === 'none'; panel.style.display = open ? 'block' : 'none'; if (open) listFiles(); } mine = true; }
+    else if (e.code === 'F6') { if (down) files.show(); mine = true; }
     if (mine) { e.preventDefault(); if (down) swallowed.add(e.code); return true; }
     if (down) held.add(e.code); else held.delete(e.code);
     return false;
@@ -281,7 +355,7 @@
   // finger on the touch buttons, Q's rewind. The Effects menu calls it as it opens (fx.js): what is let go of in there never
   // reached the game, and the car drove off by itself afterwards)
   const letGo = window.qolLetGo = () => {
-    touch.letGo(); for (const c of held) send(c, false);
+    touch.letGo(); StuntsRace.letGo(); for (const c of held) send(c, false);
     held.clear(); pad.release(); k[1033] = k[1034] = k[1035] = 0; rewindStop();
     if (window.stuntsWheel && stuntsWheel.letGo) stuntsWheel.letGo();
   };
@@ -312,7 +386,7 @@
   function pollPad(now) {
     const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null;
     if (!gp || (window.stuntsWheel && stuntsWheel.active)) { if (pad.down.size) pad.release(); k[1032] = 0; hatAxis = -1; return; }   // (a wheel on WebHID drives instead: lgffb.js)
-    if (document.querySelector('#fxmenu[open]')) { if (pad.down.size) pad.release(); return; }   // (the Effects menu up: the pad works it, fx.js; none of its presses reach the game)
+    if (document.querySelector('#fxmenu[open], #trkio[open], #whlmenu[open], #rsask.on')) { if (pad.down.size) pad.release(); return; }   // (the Effects menu, the track box, the Wheel menu or a question up: the pad works it, fx.js, below and lgffb.js; none of its presses reach the game)
     const dp = dpad(gp);
     // (also the game's own joystick, on its game port: for its Joystick option and calibration, k[1032..1035]; a pad
     // without a stick, its d-pad)
@@ -346,106 +420,76 @@
   }
   addEventListener('gamepadconnected', e => say('Gamepad: ' + e.gamepad.id.replace(/\s*\(.*$/, '')));
 
-  // ---- touch: on a phone or tablet, buttons over the race (steer, accelerate, brake, gears, camera, rewind, restart,
-  // menu), each a key held while it's touched, as the keyboard's (through the page's key handler: Q rewinds, R restarts);
-  // menus and the replay panel are worked by tapping, as with the mouse. Only once the screen has been touched: a
-  // computer with a mouse never sees them
+  // ---- touch: on a phone or tablet, buttons over the race (steer, accelerate, brake, gears; along the top the camera, the look,
+  // the effects, the ghost, 3D, and the rewind, restart, menu), each a key held while it's touched, as the keyboard's (through
+  // the page's key handler: Q rewinds, R restarts); menus and the replay panel are worked by tapping, as with the mouse. Only
+  // once the screen has been touched: a computer with a mouse never sees them. Drawn with the page's kit (ui.js), as the race
+  // display (racehud.js), in dots of the same size
   const touch = (() => {
     const root = document.createElement('div'); root.id = 'touch';
     const css = document.createElement('style');
     css.textContent = `
       #touch { position: fixed; inset: 0; z-index: 9; pointer-events: none; display: none; touch-action: none; user-select: none; -webkit-user-select: none; }
       #touch.on { display: block; }
-      /* the game's own buttons (as the track menu's Import / Export): grey, light edges top and left, dark bottom and right,
-         the label in the game's font; pressed, the edges swap */
-      #touch button { position: absolute; pointer-events: auto; touch-action: none; border: 0; border-radius: 0; padding: 0; background: #aaa;
-        box-shadow: inset var(--tb) var(--tb) 0 #fff, inset calc(-1 * var(--tb)) calc(-1 * var(--tb)) 0 #555;
-        -webkit-tap-highlight-color: transparent; display: grid; place-items: center; opacity: .85; }
-      #touch button.down { box-shadow: inset var(--tb) var(--tb) 0 #555, inset calc(-1 * var(--tb)) calc(-1 * var(--tb)) 0 #fff; background: #999; opacity: 1; }
+      #touch button { pointer-events: auto; touch-action: none; border: 0; padding: 0; background: none; -webkit-tap-highlight-color: transparent; opacity: .88; }
+      #touch > button { position: absolute; }
+      #touch button.down { opacity: 1; }
       #touch button canvas { display: block; position: static; transform: none; image-rendering: pixelated; pointer-events: none; }
-      #touch button.down canvas { translate: var(--tb) var(--tb); }
-      #touch .big { width: clamp(64px, 17vmin, 104px); height: clamp(64px, 17vmin, 104px); }
-      #touch .small { width: clamp(40px, 10vmin, 60px); height: clamp(40px, 10vmin, 60px); }
-      #touch.auto .gear, #touch.noopp .opp { display: none; }`;
+      #touch .top { position: absolute; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top));
+        display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; }
+      #touch .top div { display: flex; gap: 6px; } #touch .top div:last-child { margin-left: auto; }
+      #touch.auto .gear, #touch .none { display: none; }`;
     document.head.appendChild(css);
-    // (where each sits: from the screen's edges, past a phone's notch and home bar)
-    const E = 'max(12px, env(safe-area-inset-left))', R = 'max(12px, env(safe-area-inset-right))', B = 'max(14px, env(safe-area-inset-bottom))', T = 'max(10px, env(safe-area-inset-top))';
-    const BIG = 'clamp(64px, 17vmin, 104px)', GAP = 'clamp(10px, 3vmin, 22px)', SM = 'clamp(46px, 12vmin, 70px)';
-    // (the driving buttons above the time and the speed, which the game shows in the bottom corners; the small ones
-    // under the track's name, top right, clear of the messages top left)
-    const BB = `calc(${B} + clamp(34px, 10vmin, 52px))`, TT = `calc(${T} + clamp(18px, 5vmin, 26px))`;
-    const BUTTONS = [
-      // [label, key, class, css place]
-      ['<', 'ArrowLeft', 'big', `left:${E};bottom:${BB}`],
-      ['>', 'ArrowRight', 'big', `left:calc(${E} + ${BIG} + ${GAP});bottom:${BB}`],
-      ['^', 'ArrowUp', 'big', `right:${R};bottom:calc(${BB} + ${BIG} + ${GAP})`],
-      ['v', 'ArrowDown', 'big', `right:calc(${R} + ${BIG} + ${GAP});bottom:${BB}`],
-      ['A', 'KeyA', 'small gear', `right:calc(${R} + (${BIG} - clamp(40px, 10vmin, 60px)) / 2);bottom:${BB}`],
-      ['Z', 'KeyZ', 'small gear', `right:calc(${R} + ${BIG} + ${GAP} + (${BIG} - clamp(40px, 10vmin, 60px)) / 2);bottom:calc(${BB} + ${BIG} + ${GAP})`],
-      ['@cam', 'KeyC', 'small', `right:${R};top:${TT}`],
-      ['@rewind', 'KeyQ', 'small', `right:calc(${R} + ${SM});top:${TT}`],
-      ['@restart', 'KeyR', 'small', `right:calc(${R} + 2 * ${SM});top:${TT}`],
-      ['@menu', 'Escape', 'small', `right:calc(${R} + 3 * ${SM});top:${TT}`],
-      ['@look', 'KeyH', 'small', `right:calc(${R} + 4 * ${SM});top:${TT}`],   // (the HD look or the original's, as H)
-      ['@opp', 'KeyT', 'small opp', `right:calc(${R} + 5 * ${SM});top:${TT}`],   // (the opponent's view, as T; only with an opponent)
+    // (where each driving button sits: from the screen's edges, past a phone's notch and home bar, above the race display's
+    // plates in the bottom corners (--low). --big: their size, set in paint, whole dots)
+    const E = 'max(12px, env(safe-area-inset-left))', R = 'max(12px, env(safe-area-inset-right))', B = 'max(14px, env(safe-area-inset-bottom))';
+    const BIG = 'var(--big)', GAP = 'clamp(10px, 3vmin, 22px)', BB = `max(${B}, var(--low))`;
+    const cam = () => r8(S.cameramode) & 3, og = () => typeof OG_MODE !== 'undefined' && OG_MODE;
+    // [key, picture, word, class, css place, green, shown]: the last ones, functions where they change
+    const DRIVE = [
+      ['ArrowLeft', '<', '', 'big', `left:${E};bottom:${BB}`],
+      ['ArrowRight', '>', '', 'big', `left:calc(${E} + ${BIG} + ${GAP});bottom:${BB}`],
+      ['ArrowUp', '^', '', 'big', `right:${R};bottom:calc(${BB} + ${BIG} + ${GAP})`, () => true],
+      ['ArrowDown', 'v', '', 'big', `right:calc(${R} + ${BIG} + ${GAP});bottom:${BB}`],
+      ['KeyA', 'up', 'Gear', 'gear', `right:${R};bottom:${BB}`],
+      ['KeyZ', 'down', 'Gear', 'gear', `right:calc(${R} + ${BIG} + ${GAP});bottom:calc(${BB} + ${BIG} + ${GAP})`],
+    ], LEFT = [
+      ['KeyC', () => 'cam' + cam(), () => ['In car', 'High', 'Chase', 'TV'][cam()]],
+      ['KeyH', 'hd', () => og() ? 'Off' : 'On', '', '', () => !og()],   // (the HD look or the original's, as H)
+      ['KeyE', 'looks', 'Effects', '', '', null, () => !og() && !!document.getElementById('fxbtn')],
+      ['KeyG', 'ghost', 'Ghost', '', '', () => view.ghostOn, () => view && view.ghostAvail],
+      ['KeyV', 'glasses', '3D', '', '', () => true, () => !og() && !!window.stuntsStereo],
+      ['KeyL', 'scene', 'Lighting', '', '', () => view.giOn, () => typeof LIGHT !== 'undefined' && LIGHT && !og() && view.giAvail !== false],
+    ], RIGHT = [
+      ['KeyT', () => 'opp' + (r8(S.followOpponentFlag) ? 1 : 0), () => r8(S.followOpponentFlag) ? 'Rival' : 'You', '', '', null, () => !!r8(S.gameconfig + 6)],   // (the opponent's view, as T; only with an opponent)
+      ['KeyQ', 'rewind', 'Rewind'], ['KeyR', 'restart', 'Restart'], ['Escape', 'menu', 'Menu'],
     ];
-    const press = (code, down) => { if (typeof key === 'function') key({ code, key: code === 'Escape' ? 'Escape' : code.replace(/^Key/, '').toLowerCase(), repeat: false, preventDefault() {} }, down); };
-    // (each label black, in the game's font at the size of the game's pixels; the four arrows drawn as the game's own
-    // triangles, the font has none)
-    const ARROW = { '<': [[1, 0], [0, .5], [1, 1]], '>': [[0, 0], [1, .5], [0, 1]], '^': [[0, 1], [.5, 0], [1, 1]], 'v': [[0, 0], [.5, 1], [1, 0]] };
-    // the top row's icons, pixel art kept as grids of pixels (drawn as squares: sharp at any size), those with a state
-    // showing it: the camera the view now in use (in car, high, chase, TV), the look HD or OG
-    const ICON = {
-      menu: ["###########", "###########", "...........", "...........", "###########", "###########", "...........", "...........", "###########", "###########"],
-      rewind: ["....#....#.", "...##...##.", "..###..###.", ".####.####.", "##########.", ".####.####.", "..###..###.", "...##...##.", "....#....#."],
-      restart: ["...####.#..", "..#....##..", ".#....###..", "#..........", "#..........", "#.........#", ".#.......#.", "..#.....#..", "...#####..."],
-      hd: ["#..#.###.", "#..#.#..#", "####.#..#", "#..#.#..#", "#..#.###."],
-      og: [".##...###", "#..#.#...", "#..#.#.##", "#..#.#..#", ".##...###"],
-      cam0: ["...#####...", "..#.....#..", ".#.......#.", "#.........#", "####.#.####", "#...###...#", "#....#....#", ".#...#...#.", "..#..#..#..", "...#####..."],
-      cam1: ["#############", "......#......", "...#####.....", "..#.#...#####", "..#.#...#...#", "...#####.....", "....#..#.....", "..########..."],   // (high: the helicopter)
-      cam2: ["..#######..", ".#.......#.", "#.........#", "###########", "#.##...##.#", "###########", "##.......##"],
-      // the opponent's view: two cars, the one the camera follows filled in (you on the left, the opponent on the right)
-      opp0: ["..##.....##..", ".####...#..#.", "######.#....#", "######.######", ".#..#...#..#."],
-      opp1: ["..##.....##..", ".#..#...####.", "#....#.######", "######.######", ".#..#...#..#."],
-      cam3: ["#.......#", ".#.....#.", "..#...#..", "#########", "#.......#", "#.......#", "#.......#", "#########", ".#.....#."],
-    };
-    const iconOf = t => t === '@cam' ? 'cam' + (r8(S.cameramode) & 3) : t === '@opp' ? 'opp' + (r8(S.followOpponentFlag) ? 1 : 0) : t === '@look' ? (typeof OG_MODE !== 'undefined' && OG_MODE ? 'og' : 'hd') : t.slice(1);
-    const ups = [], letGo = () => { for (const f of ups) f(); };   // (each button let go of, as if the finger was lifted)
-    let painted = 0;
-    function paint() {
-      const font = typeof hudFont === 'function' && hudFont(); if (!font) return;
-      const h = document.getElementById('screen').getBoundingClientRect().height, dpr = devicePixelRatio || 1, gu = Math.max(1.5, Math.min(3, h / 200));
-      root.style.setProperty('--tb', Math.max(2, Math.round(gu * 1.5)) + 'px');   // (the edges a little stronger than the dialogs': these sit over the 3D view)
-      const key = font.length + '|' + gu + '|' + dpr + '|' + iconOf('@cam') + '|' + iconOf('@look') + '|' + iconOf('@opp'); if (painted === key) return; painted = key;
-      for (const cv of root.querySelectorAll('button canvas')) {
-        const t = cv.dataset.t, big = cv.parentNode.classList.contains('big'), u = gu * dpr * (big ? 1.5 : 0.8), c = cv.getContext('2d');   // (small ones a size smaller, as the dialogs' buttons)
-        if (t[0] === '@') {
-          // (the empty columns either side trimmed, so each sits in the middle of its button)
-          const g0 = ICON[iconOf(t)], cols = g0.map(r => [r.indexOf('#'), r.lastIndexOf('#')]).filter(([a]) => a >= 0);
-          const x0 = Math.min(...cols.map(c => c[0])), x1 = Math.max(...cols.map(c => c[1])), g = g0.map(r => r.slice(x0, x1 + 1));
-          const px = Math.max(2, Math.round(gu * dpr * 0.85)), w = x1 - x0 + 1;
-          cv.width = w * px; cv.height = g.length * px; c.fillStyle = '#000';
-          g.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === '#') c.fillRect(x * px, y * px, px, px); });
-        } else if (ARROW[t]) {
-          const n = Math.round(9 * u); cv.width = n; cv.height = n; c.fillStyle = '#000'; c.beginPath();
-          ARROW[t].forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](Math.round(x * n), Math.round(y * n))); c.fill();
-        } else {
-          const m = document.createElement('canvas').getContext('2d'), w = hudText(m, font, t, 0, 8 * u, u, 'left', 0, 0, '0,0,0', false);
-          cv.width = Math.max(1, Math.ceil(w)); cv.height = Math.ceil(9 * u);
-          hudText(c, font, t, 0, 8 * u, u, 'left', 1, 0, '0,0,0', false);
-        }
-        cv.style.width = cv.width / dpr + 'px'; cv.style.height = cv.height / dpr + 'px';
+    const press = StuntsRace.press, val = f => typeof f === 'function' ? f() : f;
+    const all = [], ups = [], letGo = () => { for (const f of ups) f(); };   // (letGo: each button let go of, as if the finger was lifted)
+    // (an arrow of dots, n from its tip to its back)
+    function arrow(p, d, x, y, col) { const n = 11; for (let i = 0; i < n; i++) { const a = d === '<' || d === '^' ? i : n - 1 - i; if (d === '<' || d === '>') p.box(x + i, y + n - 1 - a, 1, 2 * a + 1, col); else p.box(x + n - 1 - a, y + i, 2 * a + 1, 1, col); } }
+    function paint() {   // (each drawn again only when it shows something else)
+      if (!StuntsUI.ready()) return;
+      const dpr = devicePixelRatio || 1, u = StuntsRace.dot(document.getElementById('hud')) / dpr, vm = Math.min(innerWidth, innerHeight), dots = px => Math.ceil(px / u - 1e-6), big = dots(Math.max(64, Math.min(104, vm * .17))), sm = dots(Math.max(42, Math.min(56, vm * .1)));
+      root.style.setProperty('--big', big * u + 'px'); root.style.setProperty('--low', (StuntsRace.low ? StuntsRace.low + 5 : Math.max(48, Math.min(66, 14 + vm * .1))) + 'px');
+      for (const o of all) {
+        const [code, icon, word, cls, , green, shown] = o.b, off = shown ? !shown() : false, ic = val(icon), w = val(word) || '', on = !!val(green), dn = o.el.classList.contains('down'), k = [u, big, sm, off, ic, w, on, dn].join();
+        if (o.k === k) continue; o.k = k; o.el.classList.toggle('none', off); if (off) continue;
+        const h = cls ? big : sm, wd = cls ? big : Math.max(sm, StuntsUI.long(w, StuntsUI.slim()) + 10), p = o.p; p.size(wd, h, u);
+        if (cls === 'big') { p.button(0, 0, wd, h, on, dn, 3); const side = ic === '<' || ic === '>', x = ((wd - (side ? 11 : 21)) >> 1), y = ((h - (side ? 21 : 11)) >> 1) + (dn ? 1 : 0); arrow(p, ic, x + 1, y + 1, on ? StuntsUI.COL.greenDark : StuntsUI.COL.black); arrow(p, ic, x, y, StuntsUI.COL.white); }
+        else StuntsRace.face(p, 0, wd, h, ic, w, on, dn);
       }
+      const t = top.getBoundingClientRect(); if (t.height) api.top = t.bottom;   // (where the race display's own plates start, racehud.js)
     }
-    for (const [label, code, cls, place] of BUTTONS) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.style.cssText = place;
-      const cv = document.createElement('canvas'); cv.dataset.t = label; b.appendChild(cv);
-      b.setAttribute('aria-label', code);
+    const top = document.createElement('div'); top.className = 'top'; const groups = [document.createElement('div'), document.createElement('div')]; top.append(...groups); root.appendChild(top);
+    const add = (def, to) => {
+      const [code, , , cls, place] = def, b = document.createElement('button'), p = StuntsUI.sheet(); b.type = 'button'; if (cls) b.className = cls; if (place) b.style.cssText = place;
+      b.appendChild(p.cv); b.setAttribute('aria-label', { ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Accelerate', ArrowDown: 'Brake', KeyA: 'Gear up', KeyZ: 'Gear down', KeyC: 'Camera', KeyH: 'HD mode', KeyT: 'The other car\'s view' }[code] || val(def[2])); b.dataset.code = code;
       let id = null;
       // (restart: held for a moment, not tapped, so a slip of the finger doesn't throw the race away; the key itself is
       // sent once the hold is long enough)
       const HOLD = code === 'KeyR' ? 450 : 0; let held = 0, sent = false;
-      const up = e => { if (e.pointerId !== id) return; id = null; clearTimeout(held); b.classList.remove('down'); if (sent) press(code, false); sent = false; };
+      const up = (e, really) => { if (e.pointerId !== id) return; id = null; clearTimeout(held); b.classList.remove('down'); const s = sent; sent = false; const r = really && b.getBoundingClientRect(); if (s) press(code, false, !!r && e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom); paint(); };   // (really: let go of on it, not slid off; Effects asks)
       ups.push(() => { if (id != null) up({ pointerId: id }); });
       b.addEventListener('pointerdown', e => {
         e.preventDefault(); e.stopPropagation();   // (not the game's mouse: main.js listens on the window)
@@ -453,14 +497,16 @@
         id = e.pointerId; try { b.setPointerCapture(id); } catch (_) {}
         b.classList.add('down');
         if (HOLD) held = setTimeout(() => { if (id != null) { sent = true; press(code, true); } }, HOLD); else { sent = true; press(code, true); }
+        paint();
       });
-      for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, e => { e.stopPropagation(); up(e); });
+      for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, e => { e.stopPropagation(); up(e, ev === 'pointerup'); });
       b.addEventListener('pointermove', e => e.stopPropagation());
       b.addEventListener('contextmenu', e => e.preventDefault());
-      root.appendChild(b);
-    }
+      to.appendChild(b); all.push({ b: def, el: b, p, k: '' });
+    };
+    for (const d of LEFT) add(d, groups[0]); for (const d of RIGHT) add(d, groups[1]); for (const d of DRIVE) add(d, root);
     document.body.appendChild(root);
-    let used = false;
+    let used = false; const api = window.qolTouch = { root, used: () => used, top: 0, letGo };   // (top: how low the row along the top reaches while it shows, in the page's px)
     const use = e => {
       if (e.pointerType !== 'touch' || used) return;
       used = true;
@@ -474,18 +520,18 @@
     let shown = false;
     setInterval(() => {
       const age = view ? performance.now() - (view.lastFrame || 0) : 1e9;
-      // (Q held: winding back runs as the Replay Menu does, the replay mode on for a moment; they stay, Q stays held)
-      const race = view && view.raceView && (rwHeld || (r8(S.game_replay_mode) === 0 && (racing() || (shown && age < 2000))));
+      // (paused, HD switched: the picture drawn once more is no race going on, and brought them back for those 2 s.
+      // Q held: winding back runs as the Replay Menu does, the replay mode on for a moment; they stay, Q stays held)
+      const race = view && view.raceView && !window.stuntsPaused && (rwHeld || (r8(S.game_replay_mode) === 0 && (racing() || (shown && age < 2000))));
       const on = used && !!race && !document.getElementById('setup');
       root.classList.toggle('auto', !!r8(PS + cs(0xcc)));   // (gears up and down only with the manual gearbox)
-      root.classList.toggle('noopp', !r8(S.gameconfig + 6));   // (the opponent's view only when racing one: game_opponenttype)
       if (shown) paint();   // (a state an icon shows changed: the camera, the look; paint() does nothing otherwise)
       if (on === shown) return;
-      shown = on; root.classList.toggle('on', on); if (on) paint();
+      shown = on; api.top = 0; root.classList.toggle('on', on); if (on) paint();
       if (!on) letGo();
     }, 150);
     addEventListener('resize', () => { if (shown) paint(); });
-    return { root, used: () => used, letGo };
+    return api;
   })();
 
   // ---- typing on a touch screen: where the game reads typed text (a high-score name, the save and load dialogs:
@@ -498,13 +544,9 @@
     const PAD = '        ';
     const css = document.createElement('style');
     css.textContent = `
-      #typebtn { position: fixed; z-index: 10; left: 50%; top: max(10px, env(safe-area-inset-top)); transform: translateX(-50%); display: none;
-        padding: .45em 1.1em; font: 700 16px ui-monospace, Menlo, monospace; color: #000; background: #a2a2a2; cursor: pointer;
-        border: 3px solid; border-color: #dcdcdc #555 #555 #dcdcdc; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-      #typebtn:active { border-color: #555 #dcdcdc #dcdcdc #555; }
       #typebox { position: fixed; left: 50%; top: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; pointer-events: none; }`;
     document.head.appendChild(css);
-    const btn = document.createElement('button'); btn.type = 'button'; btn.id = 'typebtn'; btn.textContent = '⌨ Keyboard';
+    const key1 = UI.button('Keyboard', { id: 'typebtn', icon: 'keys' }), btn = key1.el; Object.assign(btn.style, { position: 'fixed', zIndex: 10, display: 'none' });
     const box = document.createElement('input'); box.id = 'typebox'; box.type = 'text';
     for (const [a, v] of [['autocomplete', 'off'], ['autocorrect', 'off'], ['autocapitalize', 'characters'], ['spellcheck', 'false'], ['enterkeyhint', 'done'], ['aria-label', 'Type a name']]) box.setAttribute(a, v);
     document.body.append(btn, box);
@@ -530,75 +572,46 @@
       last = v;
       if (v.length < PAD.length) reset();   // (Backspace into the spaces: more of them for the next one)
     });
-    btn.addEventListener('pointerdown', e => e.stopPropagation());   // (not the game's mouse)
     // (and the game's field emptied: a high-score name is filled in with the last one, the cursor at its start, so Backspace
     // took nothing away and letters went in front of it; tapped to type, a name is typed afresh. Delete as a keyboard's)
     btn.addEventListener('click', e => { e.stopPropagation(); reset(); box.focus({ preventScroll: true }); for (let i = 0; i < 24; i++) tap('Delete', 'Delete'); });
     let shown = false;
     setInterval(() => {
       const on = touch.used() && typeof typing === 'function' && typing() && !document.getElementById('setup');
+      if (on) { const u = StuntsRace.px(), h = Math.max(18, Math.ceil(42 / u)); key1.at(key1.need, h, u); atTop(btn, key1.need * u, h * u, 10); }
       if (on === shown) return;
       shown = on; btn.style.display = on ? 'block' : 'none';
       if (!on) { box.blur(); reset(); }
     }, 150);
   })();
 
-  // ---- the Replay Menu's Re-Start Driving picked by touch (its rows are small, next to Continue Driving): asked first, in the game's
-  // own style (grey, light and dark edges, its font); the game waits meanwhile (worker.js, show_dialog). Tap or click a
-  // button, or with the keys: Y restarts; N, Esc or Enter cancel (Enter is what picked it by mistake)
+  // ---- the Replay Menu's Re-Start Driving picked by touch (its rows are small, next to Continue Driving): asked first; the game
+  // waits meanwhile (worker.js, show_dialog). (Enter cancels too: it is what picked it by mistake)
   (() => {
     if (typeof ogI === 'undefined' || ogI.length < 8) return;
-    const css = document.createElement('style');
-    css.textContent = `
-      #rsask { position: fixed; inset: 0; z-index: 12; display: none; place-items: center; background: rgba(0,0,0,.35); touch-action: none; cursor: default; }
-      #rsask.on { display: grid; }
-      #rsask .p { background: #aaa; padding: var(--g) calc(var(--g) * 1.5); display: grid; gap: var(--g); justify-items: center;
-        box-shadow: inset var(--e) var(--e) 0 #fff, inset calc(-1 * var(--e)) calc(-1 * var(--e)) 0 #555; }
-      #rsask .row { display: flex; gap: var(--g); }
-      #rsask button { border: 0; border-radius: 0; background: #aaa; padding: calc(var(--g) * .6) var(--g); -webkit-tap-highlight-color: transparent;
-        box-shadow: inset var(--e) var(--e) 0 #fff, inset calc(-1 * var(--e)) calc(-1 * var(--e)) 0 #555; }
-      #rsask button:active { box-shadow: inset var(--e) var(--e) 0 #555, inset calc(-1 * var(--e)) calc(-1 * var(--e)) 0 #fff; }
-      #rsask canvas { display: block; position: static; transform: none; image-rendering: pixelated; pointer-events: none; }`;   /* (not placed as the game's canvases are) */
-    document.head.appendChild(css);
-    const box = document.createElement('div'); box.id = 'rsask';
-    box.innerHTML = '<div class="p"><canvas data-t="Restart the race?"></canvas><div class="row"><button data-v="1"><canvas data-t="Restart"></canvas></button><button data-v="0"><canvas data-t="Cancel"></canvas></button></div></div>';
-    document.body.appendChild(box);
     let asked = 0, touched = false;   // (picked by touch: with a keyboard or mouse, and in the desktop app, as the original)
     addEventListener('pointerdown', e => { touched = e.pointerType === 'touch'; }, true);
     addEventListener('keydown', () => { touched = false; }, true);
-    const key = window.qolKey;
-    window.qolKey = (e, down) => {
-      if (!box.classList.contains('on') || !down) return key(e, down);   // (keys let go reach the game: the Enter that picked Re-Start Driving)
-      if (!e.repeat) {
-        if (e.code === 'KeyY') answer(1);
-        else if (e.code === 'KeyN' || e.code === 'Escape' || e.code === 'Enter' || e.code === 'NumpadEnter') answer(0);
-      }
-      return true;   // (nothing reaches the game meanwhile)
-    };
-    const answer = v => { box.classList.remove('on'); Atomics.store(ogI, 7, v); Atomics.store(ogI, 6, asked); Atomics.notify(ogI, 6); };
-    for (const b of box.querySelectorAll('button')) b.addEventListener('pointerup', e => { e.stopPropagation(); answer(+b.dataset.v); });
-    for (const ev of ['pointerdown', 'pointermove', 'pointerup']) box.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
-    const paint = () => {
-      const font = typeof hudFont === 'function' && hudFont(); if (!font) return false;
-      const dpr = devicePixelRatio || 1, gu = Math.max(1.5, Math.min(3, document.getElementById('screen').getBoundingClientRect().height / 200));
-      box.style.setProperty('--g', Math.round(gu * 6) + 'px'); box.style.setProperty('--e', Math.max(2, Math.round(gu)) + 'px');
-      for (const cv of box.querySelectorAll('canvas')) {
-        const u = gu * dpr * (cv.parentNode.tagName === 'BUTTON' ? 1 : 1.2), m = document.createElement('canvas').getContext('2d');
-        const w = hudText(m, font, cv.dataset.t, 0, 8 * u, u, 'left', 0, 0, '0,0,0', false);
-        cv.width = Math.max(1, Math.ceil(w)); cv.height = Math.ceil(9 * u);
-        hudText(cv.getContext('2d'), font, cv.dataset.t, 0, 8 * u, u, 'left', 1, 0, cv.dataset.t === 'Restart' ? '170,0,0' : '0,0,0', false);   // (Restart in red: it throws the race away)
-        cv.style.width = cv.width / dpr + 'px'; cv.style.height = cv.height / dpr + 'px';
-      }
-      return true;
-    };
-    setInterval(() => {
+    setInterval(async () => {
       const a = Atomics.load(ogI, 5);
       if (a === asked || a === Atomics.load(ogI, 6)) return;
       asked = a;
-      if (!touched || !paint()) return answer(1);   // (not by touch, or no font yet: as the original)
-      box.classList.add('on');
+      const v = !touched || await ask.put('Restart?', 'The race you are in ends, and starts again from the line.', 'Restart') !== false;   // (not by touch, or no letters yet: as the original)
+      Atomics.store(ogI, 7, v ? 1 : 0); Atomics.store(ogI, 6, a); Atomics.notify(ogI, 6);
     }, 50);
   })();
+
+  // ---- the page's other buttons: your files, on the Options screen of a phone (it has no F6); and in the track editor its
+  // terrain pieces, without the secret key (it sends the game Shift+F1)
+  {
+    const a = UI.opener('filesbtn', 'Files', 'files', 'Your saved replays and tracks (F6)'), b = UI.opener('terrain', 'Terrain', 'swap', 'The terrain pieces (water, hills, slopes): the game\'s Shift+F1. The bar under them goes back to the track\'s');
+    a.el.addEventListener('click', () => { a.el.blur(); files.show(); });
+    b.el.addEventListener('click', async () => {
+      b.el.blur(); const k_ = (code, down) => key({ code, key: code === 'F1' ? 'F1' : 'Shift', repeat: false, preventDefault() {} }, down);
+      k_('ShiftLeft', true); await sleep(60); k_('F1', true); await sleep(90); k_('F1', false); await sleep(60); k_('ShiftLeft', false);
+    });
+    const loop = () => { requestAnimationFrame(loop); const no = !!document.getElementById('setup'); a.place(!!window.stuntsOptions && !no && fingers(), 24, 'hid' in navigator ? 2 : 0, 74); b.place(!!window.stuntsEditor && !no, 0); }; requestAnimationFrame(loop);
+  }
 
   // ---- speed and gear while racing without the dashboard
   const hud = document.createElement('div');
@@ -620,74 +633,56 @@
   const PAGE_HUD = /[?&]pagehud/.test(location.search);
   function tick(now) { try { pollPad(now); if (PAGE_HUD) drawHud(); } catch (e) { console.error(e); } requestAnimationFrame(tick); }
   requestAnimationFrame(tick);
-  // ---- the track menu: an Import / Export button in the game's own button style, under the track's name.
-  // Export: the track on screen as a code (its .TRK file in base64) to copy, or the file itself. Import: a
-  // code pasted in becomes one of your tracks (as a dropped file does), there in the track menu.
+  // ---- the track menu: an Import / Export button at its top right, and the box it opens, in the look of the Effects menu
+  // (fx.js), drawn with the page's kit (ui.js). Two pages. Export: the track on screen, its map, its code (its .TRK file
+  // made short, in base64) to copy, or the file itself; a track of your own deleted. Import: a code pasted in, seen as a map
+  // before it is added, or files; they become tracks of yours (as a dropped file does), and the new one is put on the menu.
+  // A black display says what each thing does, and after each deed whether it was done. Worked with the mouse, a finger, the
+  // keys (arrows, Tab, Enter, Esc, Page Up and Down) or a gamepad (d-pad, A, B, its shoulder buttons); I or the gamepad's Y opens it. The text boxes are real
+  // ones, over the picture, their letters the game's (StuntsUI.face)
   {
+    const UI = StuntsUI, { COL, ICON, long, lines } = UI, WH = COL.white, YEL = COL.yellow;
     const css = document.createElement('style');
     css.textContent = `
-      #trkbtn { position: fixed; z-index: 5; display: none; padding: 0; border: 0; background: #aaa; cursor: pointer;
-        box-shadow: inset var(--b) var(--b) 0 #fff, inset calc(-1 * var(--b)) calc(-1 * var(--b)) 0 #555; outline: var(--b) solid transparent; }
-      #trkbtn:hover, #trkbtn:focus-visible { outline-color: #ff5; }
-      #trkbtn canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
-      #trkio { border: 0; padding: 0; background: transparent; width: calc(var(--u) * 262); max-width: calc(100vw - 24px); cursor: auto; overflow: visible; }
-      #trkio::backdrop { background: rgba(0, 0, 0, .55); }
-      /* the game's own dialogs: a grey panel, light edges top and left, dark ones bottom and right, black text in its font */
-      #trkio .box { position: relative; background: #aaa; padding: calc(var(--u) * 8) calc(var(--u) * 10) calc(var(--u) * 9);
-        box-shadow: inset var(--b) var(--b) 0 #fff, inset calc(-1 * var(--b)) calc(-1 * var(--b)) 0 #555; }
-      #trkio canvas.gt { display: block; position: static; transform: none; image-rendering: pixelated; pointer-events: none; }   /* (the page centres every canvas absolutely: not these) */
-      #trkio .title { margin: 0 auto calc(var(--u) * 7); }
-      #trkio .lbl { margin: calc(var(--u) * 6) 0 calc(var(--u) * 3); }
-      #trkio textarea, #trkio input { display: block; width: 100%; box-sizing: border-box; margin: 0; background: #000; color: #fff; border: 0; border-radius: 0;
-        padding: calc(var(--u) * 3) calc(var(--u) * 4); font: calc(var(--u) * 5.5)/1.35 ui-monospace, Menlo, monospace; resize: none;
-        box-shadow: inset var(--b) var(--b) 0 #555, inset calc(-1 * var(--b)) calc(-1 * var(--b)) 0 #fff; }
-      #trkio textarea { height: calc(var(--u) * 30); word-break: break-all; }
-      #trkio textarea::placeholder, #trkio input::placeholder { color: #777; }
-      #trkio textarea:focus, #trkio input:focus { outline: var(--b) solid #ff5; outline-offset: 0; }
-      #trkio .row { display: flex; gap: calc(var(--u) * 4); margin-top: calc(var(--u) * 4); align-items: stretch; }
-      #trkio .row input { flex: 1 1 0; width: auto; text-transform: uppercase; }
-      #trkio button.b { flex: none; padding: calc(var(--u) * 2.5) calc(var(--u) * 4); border: 0; border-radius: 0; background: #aaa; cursor: pointer;
-        box-shadow: inset var(--b) var(--b) 0 #fff, inset calc(-1 * var(--b)) calc(-1 * var(--b)) 0 #555; outline: var(--b) solid transparent; }
-      #trkio button.b:hover, #trkio button.b:focus-visible { outline-color: #ff5; }
-      #trkio button.b:active { box-shadow: inset var(--b) var(--b) 0 #555, inset calc(-1 * var(--b)) calc(-1 * var(--b)) 0 #fff; }
-      #trkio .ask { display: none; position: absolute; inset: 0; place-items: center; background: rgba(0, 0, 0, .35); }
-      #trkio .ask.on { display: grid; }
-      #trkio .ask .box { padding: calc(var(--u) * 8) calc(var(--u) * 10); }
-      #trkio .ask .row { justify-content: center; margin-top: calc(var(--u) * 6); }
-      #trkio .msg { min-height: calc(var(--u) * 8); margin: 0 auto 0 0; flex: none; align-self: center; }   /* (its own size: drawn pixel for pixel, not stretched) */
-      #trkio input[type=file] { display: none; }
-      #trkio .row.end { margin-top: calc(var(--u) * 6); align-items: center; }`;
+      /* (at the right, half way up; upright screens: along the bottom. No dark over the rest: the track is there to be seen) */
+      #trkio { border: 0; padding: 0; background: transparent; overflow: hidden auto; scrollbar-width: none; cursor: auto; outline: 0; max-width: 100vw; max-height: calc(100dvh - 4px);
+        margin: auto max(calc(var(--u) * 6), env(safe-area-inset-right)) auto auto; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+      #trkio.tall { margin: auto auto max(6px, env(safe-area-inset-bottom)); }
+      #trkio::backdrop { background: transparent; }
+      #trkio .in { position: relative; }
+      #trkio [hidden] { display: none; }
+      #trkio button { position: absolute; padding: 0; border: 0; background: none; outline: 0; cursor: pointer; touch-action: manipulation; }
+      #trkio textarea, #trkio .in > input { position: absolute; box-sizing: border-box; margin: 0; border: 0; border-radius: 0; outline: 0; background: transparent; resize: none; overflow: hidden auto; scrollbar-width: none;
+        padding: 0 calc(var(--u) * 5); font: calc(var(--u) * 8)/calc(var(--u) * 10) stunts-slim, ui-monospace, Menlo, monospace; letter-spacing: 0; color: ${COL.teal}; caret-color: ${YEL};
+        touch-action: manipulation; user-select: text; -webkit-user-select: text; -webkit-text-size-adjust: none; text-size-adjust: none; }
+      #trkio textarea { word-break: break-all; clip-path: inset(0 0 var(--u) 0); }
+      #trkio .in > input { text-transform: uppercase; color: ${YEL}; }
+      #trkio ::placeholder { color: ${COL.tealDim}; opacity: 1; text-transform: none; }
+      #trkio ::selection { background: ${COL.blue}; color: ${WH}; }
+      #trkask { position: absolute; inset: 0; }
+      #trkio.asked .in > textarea, #trkio.asked .in > input { opacity: .5; }
+      #trkask canvas { position: absolute !important; }
+      #trkmsg { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }`;
     document.head.appendChild(css);
-    const btn = document.createElement('button'); btn.id = 'trkbtn'; btn.type = 'button'; btn.title = 'Import or export a track as a code';
-    const bc = document.createElement('canvas'); btn.appendChild(bc); document.body.appendChild(btn);
-    const dlg = document.createElement('dialog'); dlg.id = 'trkio';
-    dlg.innerHTML = `<div class="box">
-      <canvas class="gt title" data-t="Import / Export"></canvas>
-      <canvas class="gt lbl" id="trklbl" data-t="Export"></canvas>
-      <textarea id="trkout" readonly spellcheck="false"></textarea>
-      <div class="row"><button class="b" id="trkcopy" type="button"><canvas class="gt" data-t="Copy code"></canvas></button><button class="b" id="trkdl" type="button"><canvas class="gt" data-t="Download .TRK"></canvas></button><button class="b" id="trkdel" type="button"><canvas class="gt" data-t="Delete track"></canvas></button></div>
-      <canvas class="gt lbl" data-t="Import new track"></canvas>
-      <textarea id="trkin" placeholder="Paste a track code" spellcheck="false"></textarea>
-      <div class="row"><input id="trknm" maxlength="8" placeholder="NAME" spellcheck="false"><button class="b" id="trkadd" type="button"><canvas class="gt" data-t="Add track"></canvas></button><button class="b" id="trkup" type="button"><canvas class="gt" data-t="Upload .TRK"></canvas></button></div>
-      <input type="file" id="trkfile" accept=".trk,.TRK" multiple hidden>
-      <div class="row end"><canvas class="gt msg" id="trkmsg" data-t=""></canvas><button class="b" id="trkx" type="button"><canvas class="gt" data-t="Done"></canvas></button></div>
-      <div class="ask" id="trkask"><div class="box"><canvas class="gt" id="trkaskt" data-t=""></canvas>
-        <div class="row"><button class="b" id="trkyes" type="button"><canvas class="gt" data-t="Delete"></canvas></button><button class="b" id="trkno" type="button"><canvas class="gt" data-t="Cancel"></canvas></button></div></div></div></div>`;
+    const opener = UI.opener('trkbtn', 'Import / Export', 'swap', 'Take this track out, or bring one in (I)');
+    const dlg = document.createElement('dialog'); dlg.id = 'trkio'; dlg.setAttribute('aria-label', 'Import and export tracks');
+    dlg.innerHTML = `<div class="in"><div role="tablist"><button id="trktab0" type="button" role="tab" aria-label="Export this track"></button><button id="trktab1" type="button" role="tab" aria-label="Import a track"></button></div>
+      <textarea id="trkout" readonly spellcheck="false" aria-label="The code of this track"></textarea><button id="trkcopy" type="button">Copy code</button><button id="trkdl" type="button">Save as a file</button><button id="trkdel" type="button">Delete track</button>
+      <textarea id="trkin" placeholder="Paste a track's code here" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Paste a track's code here"></textarea><button id="trkpaste" type="button">Paste code</button>
+      <input id="trknm" type="text" maxlength="8" placeholder="Name" spellcheck="false" autocomplete="off" autocapitalize="characters" autocorrect="off" enterkeyhint="done" aria-label="Its name: up to 8 letters and numbers"><button id="trkadd" type="button">Add track</button><button id="trkup" type="button">Open a file</button>
+      <button id="trkx" type="button">Close</button><p id="trkmsg" role="status"></p>
+      <div id="trkask" role="alertdialog" hidden><button id="trkno" type="button">Cancel</button><button id="trkyes" type="button"></button></div></div>
+      <input type="file" id="trkfile" accept=".trk,.TRK" multiple hidden>`;
     document.body.appendChild(dlg);
-    // (none of the box's clicks or the button's reach the game's mouse)
-    for (const el of [btn, dlg]) for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) el.addEventListener(ev, e => e.stopPropagation());
-    const $ = id => dlg.querySelector('#' + id);
-    // (text in the game's font, black, drawn at the size of the game's own pixels)
-    let gu = 2;
-    function paint(cv) {
-      const font = typeof hudFont === 'function' && hudFont(), t = cv.dataset.t || '', dpr = devicePixelRatio || 1, u = gu * dpr * (cv.closest('button') ? 0.75 : 1);   // (buttons: a size smaller)
-      if (!font) return;
-      const m = document.createElement('canvas').getContext('2d'), w = t ? hudText(m, font, t, 0, 8 * u, u, 'left', 0, 0, '0,0,0', false) : 0;
-      cv.width = Math.max(1, Math.ceil(w)); cv.height = Math.ceil(9 * u);
-      cv.style.width = cv.width / dpr + 'px'; cv.style.height = cv.height / dpr + 'px';
-      if (t) hudText(cv.getContext('2d'), font, t, 0, 8 * u, u, 'left', 1, 0, '0,0,0', false);
-    }
-    const msg = t => { $('trkmsg').dataset.t = t; paint($('trkmsg')); };
+    const $ = id => dlg.querySelector('#' + id), art = UI.sheet(), over = UI.sheet(), c = art.c, coarse = matchMedia('(pointer: coarse)');
+    dlg.firstChild.prepend(art.cv); $('trkask').prepend(over.cv);
+    for (const b of dlg.querySelectorAll('button')) { if (b.textContent) b.setAttribute('aria-label', b.textContent); b.textContent = ''; }   // (their words are drawn)
+    if (coarse.matches) $('trkfile').removeAttribute('accept');   // (a phone's own list of files may not know the ending, and then offers none; each file is checked all the same)
+    // (none of the box's clicks reach the game's mouse)
+    for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) dlg.addEventListener(ev, e => e.stopPropagation());
+
+    // ---- a track as a code: "ST1." and the file deflated, in URL-safe base64 (a track is mostly empty squares: some
+    // 200 characters instead of 2,400). Plain base64 or hex of the file are read too.
     const toB64 = d => { let s = ''; for (const b of d) s += String.fromCharCode(b); return btoa(s); };
     function current() {
       let n = ''; for (let i = 0; i < 8; i++) { const c = r8(S.gameconfig + 13 + i); if (!c) break; n += String.fromCharCode(c); }
@@ -696,8 +691,6 @@
       const d = a > 0 && fp('td15_terr_map_main') - a === TRK / 2 && a + TRK <= mem.length ? mem.slice(a, a + TRK) : null;
       return { name: n.toUpperCase(), data: d };
     }
-    // A track code: "ST1." and the file deflated, in URL-safe base64 (a track is mostly empty squares: some
-    // 200 characters instead of 2,400). Plain base64 or hex of the file are read too.
     const pipe = async (d, s) => new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(s)).arrayBuffer());
     async function encode(d) {
       if (typeof CompressionStream === 'undefined') return toB64(d);
@@ -715,57 +708,282 @@
       if (/^[0-9a-fA-F]+$/.test(t) && t.length === TRK * 2) return Uint8Array.from(t.match(/../g), h => parseInt(h, 16));
       try { return Uint8Array.from(atob(t), c => c.charCodeAt(0)); } catch (_) { return null; }
     }
-    let cur = null;
-    btn.addEventListener('click', () => {
-      cur = current();
-      gu = Math.max(1.5, Math.min(3, document.getElementById('screen').getBoundingClientRect().height / 200));
-      dlg.style.setProperty('--u', gu + 'px'); dlg.style.setProperty('--b', Math.max(1, Math.round(gu)) + 'px');
-      $('trklbl').dataset.t = cur.name ? 'Export ' + cur.name : 'Export';
-      dlg.querySelectorAll('canvas.gt').forEach(paint);
-      $('trkout').value = ''; if (cur.data) encode(cur.data).then(c => { $('trkout').value = c; });
-      $('trkout').placeholder = cur.data ? '' : 'No track loaded to export.';
-      $('trkin').value = ''; $('trknm').value = ''; msg(''); ask(false);
-      held.forEach(c => send(c, false)); held.clear();
-      dlg.showModal();
-    });
-    $('trkx').addEventListener('click', () => dlg.close());
-    // (a click on the backdrop closes the box; not a text selection that began inside it and ended out there)
-    let downOut = false; dlg.addEventListener('pointerdown', e => { downOut = e.target === dlg; });
-    dlg.addEventListener('click', e => { if (e.target === dlg && downOut) dlg.close(); });
-    $('trkcopy').addEventListener('click', async () => {
-      if (!$('trkout').value) return msg('Nothing to copy');
-      try { await navigator.clipboard.writeText($('trkout').value); msg('Code copied'); } catch (_) { $('trkout').select(); msg('Selected: Cmd+C or Ctrl+C'); }
-    });
-    $('trkdl').addEventListener('click', () => {
-      if (!cur || !cur.data) return msg('Nothing to download');
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([cur.data], { type: 'application/octet-stream' })); a.download = cur.name + '.TRK'; a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    });
-    // Delete track: only your own tracks (imported, dropped or saved in the game: kept in this browser), after asking
-    // (the game-style question box: its text and its yes button's, answered yes (true) or no)
-    const ask = on => $('trkask').classList.toggle('on', on);
+
+    // ---- the track's map, from its own bytes: 30 x 30 squares of ground, and on them the pieces, each a line from where it is
+    // driven into to where it is left, as the game's own list of pieces has it (trkObjectList; restunts' TRKOBJINFO)
+    // (the sides a piece names, by its size: 0 one square, 1 two high, 2 two wide, 3 two by two; in squares from its top left)
+    const SIDE = [{ 1: [.5, 1], 2: [.5, 0], 3: [1, .5], 4: [0, .5] }, { 1: [.5, 2], 11: [.5, 0] }, { 4: [0, .5], 8: [2, .5] }, { 1: [.5, 2], 5: [1.5, 2], 4: [0, 1.5], 6: [0, .5], 11: [.5, 0], 12: [1.5, 0], 8: [2, 1.5], 9: [2, .5] }];
+    const Q = 3, MAP = 30 * Q, LAND = ['#2f7c2a', '#338230'], SEA = '#2a5cc8', HIGH = '#79c766', SLOPE = '#549f48';
+    const piece = e => { const a = S.trkObjectList + e * 14, q = r16(a), n = q ? r8(q) : 0; return { n: n > 2 ? 0 : n, size: r8(a + 11) & 3, kind: r8(a + 12), surf: r8(a + 9), way: k => [1, 2, 3, 4].map(i => r8(q + k * 14 + i)) }; };
+    function chart(d) {   // its picture, and a few words on it
+      const p = UI.sheet(), roads = [], at = []; let n = 0, stunts = 0, pipes = 0; p.size(MAP, MAP, 1);
+      const dot = (x, y, col, w = 1, h = 1) => p.box(x, y, w, h, col);
+      for (let y = 0; y < 30; y++) for (let x = 0; x < 30; x++) {   // (the ground: its rows from the bottom up)
+        const t = d[901 + (29 - y) * 30 + x], X = x * Q, Y = y * Q;
+        dot(X, Y, t === 1 ? SEA : t === 6 ? HIGH : t > 6 ? SLOPE : LAND[(x + y) & 1], Q, Q);
+        if (t > 1 && t < 6) for (let j = 0; j < Q; j++) for (let i = 0; i < Q; i++) if ([i < j, i + j > Q - 1, i > j, i + j < Q - 1][t - 2] || (t & 1 ? i + j === Q - 1 : i === j)) dot(X + i, Y + j, SEA);   // (a shore: half of it water)
+      }
+      for (let y = 0; y < 30; y++) for (let x = 0; x < 30; x++) {
+        const e = d[y * 30 + x]; if (!e || e >= 0xFD) continue;
+        const o = piece(e), X = x * Q, Y = (y - (o.size & 1)) * Q;
+        if (!o.n) { if (e > 0x96) at.push([x * Q, y * Q, o.kind >= 0x47]); continue; }   // (a tree or a house)
+        n++; const wild = o.kind >= 0x1b && o.kind !== 0x1c && o.kind !== 0x22; if (o.kind === 0x1d) pipes++; else if (wild && o.kind !== 0x1e && o.kind !== 0x1f) stunts++;   // (loops, pipes, corkscrews, slaloms; a pipe by its two ends)
+        for (let k = o.n - 1; k >= 0; k--) {
+          const [a, b, s, t] = o.way(k), A = SIDE[o.size][a], B = SIDE[o.size][b]; if (!A || !B) continue;
+          const up = A[1] % 1 === 0, vp = B[1] % 1 === 0, m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];   // (into and out of it up or down the map, or along it)
+          const C1 = up !== vp ? up ? [A[0], B[1]] : [B[0], A[1]] : up ? [A[0], m[1]] : [m[0], A[1]], C2 = up !== vp ? C1 : up ? [B[0], m[1]] : [m[0], B[1]];
+          const mw = (o.size & 2 ? 2 : 1) * Q - 1, mh = (o.size & 1 ? 2 : 1) * Q - 1, line = [];
+          for (let i = 0; i <= 24; i++) { const f = i / 24, g = 1 - f, v = j => Math.floor((g * g * g * A[j] + 3 * g * g * f * C1[j] + 3 * g * f * f * C2[j] + f * f * f * B[j]) * Q); line.push([X + Math.min(mw, v(0)), Y + Math.min(mh, v(1))]); }
+          roads.push({ line, high: s === 1 || t === 1, col: wild ? YEL : o.surf === 1 ? '#c98d4c' : o.surf === 2 ? '#b0f0ff' : s === 1 || t === 1 ? WH : '#d2d2d2', gate: !k && (o.kind === 0) ? [X, Y, up] : null, loop: o.kind === 0x1b ? [X, Y, o.size] : null });
+        }
+      }
+      for (const [x, y, tree] of at) if (tree) { dot(x + 1, y + 1, '#123f10'); dot(x + 1, y, '#1c5a18'); } else { dot(x, y + 1, '#7a3c28', 2, 1); dot(x, y, '#e8b890', 2, 1); }
+      roads.sort((a, b) => a.high - b.high);
+      for (const r of roads) { const l = r.high ? 2 : 1; for (const [x, y] of r.line) for (let i = 1; i <= l; i++) dot(x + 1, y + i, '#1a4a18'); for (const [x, y] of r.line) dot(x, y, r.col); }   // (raised: a longer shadow)
+      for (const r of roads) if (r.loop) { const [x, y, z] = r.loop, u = x + (z === 2 ? 3 : 1), v = y + (z === 1 ? 3 : 1); dot(u - 1, v - 2, YEL, 3, 1); dot(u - 1, v + 2, YEL, 3, 1); dot(u - 2, v - 1, YEL, 1, 3); dot(u + 2, v - 1, YEL, 1, 3); }
+      for (const r of roads) if (r.gate) { const [x, y, up] = r.gate; if (up) dot(x, y + 1, COL.red, 3, 1); else dot(x + 1, y, COL.red, 1, 3); }   // (where the race starts: a red bar across)
+      return { cv: p.cv, land: ['Desert', 'Tropics', 'Alpine', 'City', 'Country'][d[900]] || '', n, stunts: stunts + Math.ceil(pipes / 2) };
+    }
+
+    // ---- where things stand, in dots; u: a dot's size on the page ----
+    // tall: as the Effects menu; wide: a phone on its side, the map beside all the rest. t: a finger's width, in dots
+    let u = 2, L = null, lastW = 0;
+    const OUT = ['trkcopy', 'trkout', 'trkdl', 'trkdel'], IN = ['trkpaste', 'trkin', 'trknm', 'trkadd', 'trkup'], WORDS = ['Export this track', 'Import a track'];
+    function layout(t, side) {
+      const W = side ? 300 : 204, X = side ? 5 : 7, w = W - 2 * X, l = { side, w: W, b: {} }, b = l.b, h = Math.max(16, t); let y = side ? 5 : 6;
+      if (!side) { l.title = { x: X, y, w, h: 13 }; y += 17; }
+      const th = Math.max(side ? 28 : 29, t), cw = side ? Math.max(20, t) + 2 : 0, tw = Math.floor((w - cw - 2) / 2);
+      b.trktab0 = { x: X, y, w: tw, h: th }; b.trktab1 = { x: X + tw + 2, y, w: tw, h: th }; if (side) b.trkx = { x: X + w - cw + 2, y, w: cw - 2, h: th }; y += th + 4;
+      const x0 = X + 3, m = MAP + 2, bw = side ? 46 : 42, py = side ? y + 3 : y + 41, rx = x0 + m + 4, rw = X + w - 3 - rx, cx = side ? rx : x0, end = py + m + (side ? 1 : 0);   // (py: the map's top; rx: the column beside it)
+      l.body = { x: X, y, w, h: end + 3 - y }; l.map = { x: x0, y: py, w: m, h: m };
+      b.trkout = b.trkin = { x: cx, y: y + 3, w: X + w - 3 - cx - bw - 3, h: 35 }; b.trkcopy = b.trkpaste = { x: X + w - 3 - bw, y: y + 3, w: bw, h: 35 };
+      l.say = { x: rx + 1, y: side ? y + 41 : py + 1, w: rw - 1 };   // (the track's name and what it is)
+      if (side) {
+        const k = (rw - 3) >> 1; b.trkdel = { x: rx, y: end - h, w: k, h }; b.trkdl = { x: rx + k + 3, y: end - h, w: rw - k - 3, h };
+        const r = Math.min(h + 4, Math.floor((end - y - 40 - 2) / 2)); b.trknm = { x: rx, y: y + 40, w: k, h: r }; b.trkadd = { x: rx + k + 3, y: y + 40, w: rw - k - 3, h: r }; b.trkup = { x: rx, y: end - r, w: rw, h: r };
+      } else {
+        const r = Math.max(15, Math.min(t, 24)), a = Math.max(18, Math.min(t, 26)); b.trknm = { x: rx, y: py + (t > 18 ? 0 : 10), w: rw, h: r }; b.trkadd = { x: rx, y: b.trknm.y + r + 3, w: rw, h: a }; b.trkup = { x: rx, y: end - h, w: rw, h }; b.trkdl = { x: rx, y: end - h, w: rw, h };
+        l.or = b.trkup.y - 11 > b.trkadd.y + a ? b.trkup.y - 11 : 0;
+      }
+      y = end + 3 + 4; const n = side ? 2 : 3; l.lcd = { x: X, y, w, h: n * 10 + 5 }; l.n = n; y += l.lcd.h;
+      if (!side) { y += 4; b.trkdel = { x: X, y, w: 70, h }; b.trkx = { x: X + w - 52, y, w: 52, h }; y += h + 7; } else y += 5;
+      l.h = y; return l;
+    }
+    function fitBox() {
+      const ww = innerWidth, wh = innerHeight, dpr = devicePixelRatio || 1, tall = ww < wh * 0.8, touch = coarse.matches; let best = null; lastW = ww;
+      const fits = (px, sides) => v => {
+        // (its width: as the Effects menu's; the wide one two thirds of the picture)
+        const most = tall ? ww - 12 : v > (dpr > 1.5 ? 1.5 : 2) ? ww * 0.415 : Math.max(ww * 0.415, Math.min(ww - 16, 416));
+        return sides.map(side => layout(Math.ceil(px / v), side)).find(l => l.w * v <= (l.side ? touch ? ww - 24 : ww * 0.66 : most) && l.h * v <= wh - (l.side ? 8 : 16));
+      };
+      // (the tall one, as the Effects menu stands, wherever its letters are large enough; else whichever is larger)
+      for (const px of touch ? [40, 34, 30] : [0]) best = best || UI.dots(fits(px, [false]), dpr > 1.5 ? 1.6 : 2) || UI.dots(fits(px, [false, true]));
+      if (!best) { const v = Math.max(1, Math.min(1.5, (ww - 12) / 204)); best = [v, layout(touch ? Math.ceil(34 / v) : 0, ww > 320 * v)]; }   // (no room for all of it: it scrolls)
+      [u, L] = best; art.size(L.w, L.h, u); dlg.style.setProperty('--u', u + 'px'); dlg.classList.toggle('tall', tall);
+      const set = (e, b) => { e.style.left = b.x * u + 'px'; e.style.top = b.y * u + 'px'; e.style.width = b.w * u + 'px'; e.style.height = b.h * u + 'px'; };
+      for (const id in L.b) { const b = L.b[id]; set($(id), id === 'trkin' || id === 'trkout' ? { ...b, y: b.y + 3, h: b.h - 5 } : b); }   // (the codes' boxes: three whole lines)
+      $('trknm').placeholder = !L.side && L.b.trknm.y > L.map.y ? '' : 'Name';
+      L.set = set;
+    }
+
+    // ---- what it says ----
+    let page = 0, cur = null, got = {}, map = null, seen = null, told = null, hot = null, down = null, busy = false;   // (cur: the track on the menu; got: what the code pasted in is; map: the picture up now; told: what became of the last deed)
+    const mine = () => !!cur && !!cur.name && load('stunts:' + cur.name + '.TRK') != null, bare = v => v.toUpperCase().replace(/[^A-Z0-9_\-]/g, '').slice(0, 8);
+    const HELP = {
+      trktab0: 'Take this track out: as a code to send to a friend, or as a file.', trktab1: 'Bring a track in: from a code you were sent, or from a file.',
+      trkcopy: 'Copies the code. A friend pastes it in under Import.', trkout: 'The whole track, written as a code.', trkdl: () => 'Saves ' + (cur && cur.name || 'the track') + '.TRK, a file for any copy of Stunts.',
+      trkdel: () => mine() ? 'Takes this track off your list. It asks first.' : 'Only for tracks of your own. This one came with the game.',
+      trkpaste: 'Takes the code you have copied.', trkin: 'Paste the code of a track in here.', trknm: 'Its name on your list: up to 8 letters and numbers.', trkadd: 'Puts the track on your list, and on the menu.',
+      trkup: () => 'Adds .TRK files, one or more.' + (coarse.matches ? '' : ' You can drop them here too.'), trkx: 'Back to the track menu.',
+    };
+    // (ok: true done, false not, null neither; heard by screen readers too)
+    function tell(ok, t) { told = { ok, t }; $('trkmsg').textContent = ''; $('trkmsg').textContent = t; draw(); }
+    // ---- drawn ----
+    const mapOf = d => { if (!seen || seen.d !== d) seen = { d, ...chart(d) }; return seen; };
+    function draw() {
+      if (!dlg.open || !L || !UI.ready()) return;
+      const p = art, def = UI.wide(), sl = UI.slim(), b = L.b, at = document.activeElement && document.activeElement.id, ids = ['trktab0', 'trktab1', ...(page ? IN : OUT), 'trkx'];
+      c.clearRect(0, 0, L.w, L.h); p.panel(0, 0, L.w, L.h); if (L.title) p.title(L.title, 'Import / Export');
+      WORDS.forEach((w, i) => p.tab(b['trktab' + i], w, i ? 'in' : 'out', page === i));
+      p.sunk({ x: L.body.x - 1, y: L.body.y - 1, w: L.body.w + 2, h: L.body.h + 2 }, COL.plate);
+      const d = page ? got.d : cur && cur.data; map = d ? mapOf(d) : null;
+      p.display(L.map); if (map) c.drawImage(map.cv, L.map.x + 1, L.map.y + 1); else lines(page ? got.bad ? 'No track in this code' : 'The track shows here first' : 'No track', 70, sl).forEach((s, i, a) => p.text(s, L.map.x + L.map.w / 2, L.map.y + 46 - a.length * 5 + i * 10, COL.tealDim, sl, 0, 'center'));
+      p.display(page ? b.trkin : b.trkout); if (page) p.display(b.trknm);
+      const { x, y, w } = L.say, of = map ? [map.land + (L.side ? ', ' : ''), map.n + ' pieces' + (L.side ? ', ' : ''), map.stunts ? map.stunts + (map.stunts > 1 ? ' stunts' : ' stunt') : 'No stunts'] : [];
+      if (!page) {
+        p.text(cur && cur.name || 'No track', x, y, YEL, def, '#000');
+        if (L.side) { if (map) p.text(of.join(''), x, y + 13, WH, sl, '#000'); } else { of.forEach((s, i) => { if (y + 24 + i * 10 < b.trkdl.y - 1) p.text(s, x, y + 14 + i * 10, WH, sl, '#000'); }); if (map && y + 58 < b.trkdl.y) p.text(mine() ? 'One of your own' : 'From the game', x, y + 46, '#c8c8c8', sl, '#000'); }
+      } else { if (!L.side && b.trknm.y > L.map.y) p.text('Name', x, y, WH, sl, '#000'); if (L.or) p.text('or from a file', x + w / 2, L.or, '#c8c8c8', sl, '#000', 'center'); }
+      const but = (id, words, green) => p.press(b[id], words, { green, down: down === id });
+      if (page) { but('trkpaste', ['Paste', 'code']); but('trkadd', 'Add track', true); but('trkup', 'Open a file'); }
+      else { but('trkcopy', ['Copy', 'code'], true); but('trkdl', 'Save as a file'); but('trkdel', 'Delete track'); if (!mine()) p.text('Delete track', b.trkdel.x + b.trkdel.w / 2, b.trkdel.y + ((b.trkdel.h - 9) >> 1) + 1 + (down === 'trkdel' ? 1 : 0), '#a8a8a8', sl, 0, 'center'); }   // (greyed: not one of yours)
+      but('trkx', L.side ? '' : 'Close'); if (L.side) p.icon('cross', b.trkx.x + ((b.trkx.w - 8) >> 1), b.trkx.y + ((b.trkx.h - 8) >> 1), WH, '#000');
+      if (hot && hot !== at && ids.includes(hot)) { const q = b[hot]; p.mark({ x: q.x + 1, y: q.y + 1, w: q.w - 2, h: q.h - 2 }, YEL); }
+      if (ids.includes(at)) p.ring(b[at]);
+      // (the display: what became of the last deed, else what the thing chosen does and what is up with it)
+      const q = L.lcd; p.display(q); let yy = q.y + 3;
+      if (told) {
+        if (told.ok != null) p.icon(told.ok ? 'tick' : 'cross', q.x + 5, yy + (told.ok ? 1 : 0), told.ok ? COL.greenLight : '#ff4040');
+        const k = told.ok == null ? 5 : 18; for (const s of lines(told.t, q.w - k - 6, sl).slice(0, L.n)) { p.text(s, q.x + k, yy, told.ok ? COL.greenLight : YEL, sl); yy += 10; }
+      } else {
+        const id = hot && ids.includes(hot) ? hot : ids.includes(at) ? at : 'trktab' + page, h = HELP[id], n = page && (id === 'trkin' || id === 'trknm' || id === 'trkadd') ? note() : '';
+        const a = lines(typeof h === 'function' ? h() : h, q.w - 11, sl).map(s => [s, COL.teal]).concat(n ? lines(n, q.w - 11, sl).map(s => [s, YEL]) : []);
+        for (const [s, col] of n && a.length > L.n ? a.filter(v => v[1] === YEL).slice(0, L.n) : a.slice(0, L.n)) { p.text(s, q.x + 5, yy, col, sl); yy += 10; }
+      }
+      if (ask.up) { c.globalCompositeOperation = 'source-atop'; p.box(0, 0, L.w, L.h, 'rgba(0, 0, 0, .5)'); c.globalCompositeOperation = 'source-over'; }   // (a question over it: darker)
+      dlg.classList.toggle('asked', ask.up);
+      for (const i of [0, 1]) $('trktab' + i).setAttribute('aria-selected', page === i);
+    }
+    // (what is up with the code and the name, as they are typed)
+    const note = () => { const n = bare($('trknm').value); return got.bad || (n && exists(n + '.TRK') ? n + ' is taken: it asks before it replaces it.' : got.d ? 'The code is good.' : ''); };
+
+    // ---- chosen ----
+    const shown = () => { const ids = ['trktab' + page, ...(page ? ['trkin', 'trkpaste', 'trknm', 'trkadd', 'trkup'] : ['trkout', 'trkcopy', 'trkdl', 'trkdel']), 'trkx']; return ids; };
+    function turn(i, to) {
+      page = i; told = hot = null; for (const [q, on] of [[OUT, !i], [IN, i]]) for (const id of q) $(id).hidden = !on;
+      $(to || 'trktab' + i).focus(); draw();
+    }
+    // (an arrow key or the d-pad: the nearest thing that way; off the end of the box, its other end)
+    function move(dx, dy) {
+      const id = document.activeElement.id, a = L.b[id] || L.b['trktab' + page], mid = b => [b.x + b.w / 2, b.y + b.h / 2]; let best = null, far = 1e9;
+      const gap = (p, q, s, t) => Math.max(0, s - q, p - t);   // (how far apart two spans are: 0 where they overlap)
+      for (const o of ['trktab0', 'trktab1', ...shown().slice(1)]) {
+        if (o === id) continue; const b = L.b[o], along = dy ? (dy > 0 ? b.y - a.y - a.h : a.y - b.y - b.h) : dx > 0 ? b.x - a.x - a.w : a.x - b.x - b.w; if (along < -2) continue;
+        const across = dy ? gap(a.x, a.x + a.w, b.x, b.x + b.w) : gap(a.y, a.y + a.h, b.y, b.y + b.h), [ax, ay] = mid(a), [bx, by] = mid(b), s = along + across * 3 + Math.abs(dy ? ax - bx : ay - by) * 0.2; if (dx && across) continue;
+        if (s < far) { far = s; best = o; }
+      }
+      if (!best && dy) best = dy > 0 ? 'trktab' + page : 'trkx'; if (best) { if (/^trktab/.test(best) && dy) best = 'trktab' + page; $(best).focus(); }
+    }
+    const step = d => { const q = shown(), i = q.indexOf(document.activeElement.id); $(q[(i + d + q.length) % q.length]).focus(); };
+    dlg.addEventListener('focusin', () => { told = null; hot = null; draw(); });
+    dlg.addEventListener('focusout', () => { if (dlg.open) draw(); });
+    dlg.addEventListener('pointermove', e => { const id = e.pointerType === 'touch' ? null : e.target.id || null; if (id === hot) return; hot = L.b[id] ? id : null; if (hot) told = null; draw(); });
+    dlg.addEventListener('pointerleave', () => { if (hot) { hot = null; draw(); } });
+    dlg.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b) { down = b.id; draw(); ask.draw(); } });
+    for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { if (down) { down = null; draw(); ask.draw(); } }, true);
+
+    // ---- the question over it, before anything is lost: answered yes (true) or no
+    const ask = { up: false, words: [], yes: '', title: '', draw() {
+      if (!ask.up || !L) return; const p = over, sl = UI.slim(), h = Math.max(16, coarse.matches ? Math.ceil(40 / u) : 0), W = 180, ls = ask.words.flatMap(w => lines(w, W - 24, sl)).slice(0, 5), lh = ls.length * 10 + 5, H = 6 + 13 + 4 + lh + 4 + h + 7, x = (L.w - W) >> 1, y = Math.max(2, (L.h - H) >> 1);
+      p.size(W, H, u); p.cv.style.left = x * u + 'px'; p.cv.style.top = y * u + 'px'; p.panel(0, 0, W, H); p.title({ x: 7, y: 6, w: W - 14, h: 13 }, ask.title);
+      const q = { x: 7, y: 23, w: W - 14, h: lh }; p.display(q); ls.forEach((s, i) => p.text(s, 12, 26 + i * 10, YEL, sl));
+      const at = document.activeElement.id, no = { x: 7, y: 27 + lh, w: 70, h }, yes = { x: W - 77, y: 27 + lh, w: 70, h };
+      p.press(no, 'Cancel', { down: down === 'trkno', focus: at === 'trkno' }); p.press(yes, ask.yes, { green: true, down: down === 'trkyes', focus: at === 'trkyes' });
+      L.set($('trkno'), { ...no, x: x + no.x, y: y + no.y }); L.set($('trkyes'), { ...yes, x: x + yes.x, y: y + yes.y });
+    } };
     let answer = null;
-    const question = (text, yes) => new Promise(res => {
-      $('trkaskt').dataset.t = text; paint($('trkaskt'));
-      const yc = $('trkyes').querySelector('canvas'); yc.dataset.t = yes; paint(yc);
-      answer = res; ask(true); $('trkno').focus();
+    const question = (title, words, yes) => new Promise(res => {
+      answer = res; Object.assign(ask, { up: true, title, words, yes }); $('trkyes').setAttribute('aria-label', yes); $('trkask').setAttribute('aria-label', title + ' ' + words.join(' ')); $('trkask').hidden = false; $('trkno').focus(); draw(); ask.draw();
     });
-    const answered = v => { ask(false); const a = answer; answer = null; if (a) a(v); };
+    const answered = v => { if (!ask.up) return; ask.up = false; $('trkask').hidden = true; draw(); const a = answer; answer = null; if (a) a(v); };
+    $('trkask').addEventListener('focusin', () => ask.draw());
     $('trkno').addEventListener('click', () => answered(false));
     $('trkyes').addEventListener('click', () => answered(true));
+    const names = l => l.map(n => n.replace(/\.TRK$/, '')).join(', ');
+    const replaceAsk = l => question('Replace?', ['You already have ' + names(l) + '. The new one takes its place, and the old best times go.'], 'Replace');
+
+    // ---- opened and closed ----
+    const refresh = () => { cur = current(); $('trkout').value = ''; if (cur.data) encode(cur.data).then(v => { $('trkout').value = v; }); $('trkout').placeholder = cur.data ? '' : 'No track to take out.'; };
+    function open(i = 0) {
+      if (dlg.open || document.querySelector('dialog[open]')) return;
+      refresh(); got = {}; $('trkin').value = ''; $('trknm').value = ''; busy = false; ask.up = false; $('trkask').hidden = true; down = null;
+      UI.face(); fitBox(); letGo();
+      dlg.showModal(); turn(i, i ? 'trkpaste' : 'trkcopy');
+    }
+    const close = () => { if (dlg.open) dlg.close(); };
+    opener.el.addEventListener('click', () => open());
     dlg.addEventListener('close', () => answered(false));
+    dlg.addEventListener('cancel', e => { e.preventDefault(); if (ask.up) answered(false); else close(); });
+    addEventListener('resize', () => {
+      if (!dlg.open) return; const e = document.activeElement;
+      // (a phone's keyboard come up under a text box: nothing moved about, only the box typed in kept in sight)
+      if (coarse.matches && innerWidth === lastW && /^(TEXTAREA|INPUT)$/.test(e.tagName)) { e.scrollIntoView({ block: 'center' }); return; }
+      fitBox(); draw(); ask.draw();
+    });
+    // (a click beside it, on the track, closes it; not a text selection that began inside it and ended out there)
+    let downOut = false; dlg.addEventListener('pointerdown', e => { downOut = e.target === dlg; });
+    dlg.addEventListener('click', e => { const out = downOut; downOut = false; if (e.target === dlg && out && !ask.up) close(); });   // (forgotten each time, as in fx.js)
+
+    // ---- the deeds ----
+    const act = {
+      trktab0: () => turn(0), trktab1: () => turn(1), trkx: close,
+      async trkcopy() {
+        const o = $('trkout'); if (!o.value) return tell(false, 'There is no track here to copy.');
+        try { await navigator.clipboard.writeText(o.value); tell(true, 'Copied. Paste it in a message to a friend.'); } catch (_) { o.focus(); o.select(); tell(null, coarse.matches ? 'The code is marked: hold a finger on it, then Copy.' : 'The code is marked: press Ctrl+C, or Cmd+C on a Mac.'); }
+      },
+      trkdl() {
+        if (!cur || !cur.data) return tell(false, 'There is no track here to save.');
+        const a = document.createElement('a'), n = (cur.name || 'TRACK') + '.TRK'; a.href = URL.createObjectURL(new Blob([cur.data], { type: 'application/octet-stream' })); a.download = n; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000); tell(true, 'Saved as ' + n + ', with your other downloads.');
+      },
+      // only your own tracks (imported, dropped or saved in the game: kept in this browser), after asking
+      async trkdel() {
+        const f = cur && cur.name ? cur.name + '.TRK' : '', n = cur && cur.name;
+        if (!mine()) return tell(false, 'Only your own tracks can be deleted. ' + (n ? n + ' came with the game.' : ''));
+        const stock = !!window.stockNames && stockNames.has(f);
+        if (!await question('Delete?', [n + ' and its best times will be gone.' + (stock ? ' The game\'s own ' + n + ' comes back.' : '')], 'Delete')) { $('trkdel').focus(); return tell(null, 'Nothing changed. ' + n + ' is still there.'); }
+        // (its high scores go with it; a stock track of the same name, hidden by yours, comes back)
+        forget(f); const h = n + '.HIG'; if (load('stunts:' + h) != null || saved[h]) forget(h);
+        pump();
+        files.list();
+        $('trkx').focus(); tell(true, stock ? 'Deleted. The game\'s own ' + n + ' is back.' : 'Deleted ' + n + '.'); follow(null);
+      },
+      async trkpaste() {
+        let t = null; try { t = await navigator.clipboard.readText(); } catch (_) {}
+        if (t == null) { $('trkin').focus(); return tell(null, coarse.matches ? 'Hold a finger on the black box, then Paste.' : 'Now press Ctrl+V, or Cmd+V on a Mac.'); }
+        if (!t.trim()) return tell(false, 'You have not copied anything yet.');
+        $('trkin').value = t; await read(); if (got.d) $('trknm').focus(); tell(!!got.d, got.bad || 'That is a track. Name it, then Add track.');
+      },
+      async trkadd() {
+        await read(); const n = bare($('trknm').value);
+        if (!got.d) { $('trkin').focus(); return tell(false, got.bad || 'First paste a code, or open a file.'); }
+        if (!n) { $('trknm').focus(); return tell(false, 'It needs a name first.'); }
+        await bring([new File([got.d], n + '.TRK')]);
+      },
+      // (track files from the computer, checked as pasted codes are, added under their own names)
+      trkup() { if (navigator.userActivation && !navigator.userActivation.isActive) return tell(null, 'A gamepad may not open files: press Enter, or click it.'); $('trkfile').click(); },
+    };
+    for (const id in act) $(id).addEventListener('click', () => { if (!busy) act[id](); });
+    $('trkfile').addEventListener('change', () => { const l = [...$('trkfile').files]; $('trkfile').value = ''; if (l.length) bring(l); });
+    // files in, however they came: asked first where a name is taken, then the new track is put on the menu
+    async function bring(list) {
+      if (busy || ask.up) return; busy = true;
+      try {
+        const r = await addFiles(list, replaceAsk, true), t = r.added.find(n => n.endsWith('.TRK')), nm = names(r.added), no = r.bad.length + (r.bad.length > 1 ? ' files are not tracks.' : ' file is not a track.');
+        if (!dlg.open) return r.added.length ? say('Added ' + nm) : undefined;
+        if (t) { got = {}; $('trkin').value = ''; $('trknm').value = ''; }
+        $(r.added.length ? 'trkx' : page ? 'trkadd' : 'trkcopy').focus();
+        if (r.full.length) tell(false, 'No room for it: this browser\'s store is full.');
+        else if (r.added.length) tell(true, 'Added ' + nm + '.' + (r.bad.length ? ' ' + no : t ? ' It is on the menu now.' : ''));
+        else if (r.taken.length) tell(null, 'Nothing changed. Your ' + names(r.taken) + ' is as it was.');
+        else tell(false, list.length > 1 ? 'None of these files is a track.' : 'That file is not a track of the game.');
+        if (t) follow(t);
+      } finally { busy = false; }
+    }
+    // the code, read as it comes in: its map up at once, and a name offered
+    let nth = 0;
+    async function read() {
+      const t = $('trkin').value, n = ++nth, d = t.trim() ? await decode(t) : null; if (n !== nth) return;
+      got = !t.trim() ? {} : !d || d.length !== TRK ? { bad: 'Not a track\'s code. Copy all of it, from its first letter to its last.' } : !validTrk(d) ? { bad: 'Not a track the game can drive on.' } : { d };
+      if (got.d && !$('trknm').value) for (let i = 1; i < 100; i++) if (!exists('TRACK' + i + '.TRK')) { $('trknm').value = 'TRACK' + i; break; }
+      told = null; draw();
+    }
+    $('trkin').addEventListener('input', read);
+    $('trknm').addEventListener('input', () => { told = null; draw(); });
+    let fresh = false;   // (all of the name offered marked, to be typed over: again after the click that went in, which would leave the caret at its end)
+    $('trknm').addEventListener('focus', () => { $('trknm').select(); fresh = true; }); $('trknm').addEventListener('click', () => { if (fresh) setTimeout(() => $('trknm').select()); fresh = false; });
+    $('trknm').addEventListener('keydown', () => { fresh = false; });
     // after a delete or an import, the menu moves to a track (the new one; after a delete, the first in the game's list),
-    // with no picker shown: the worker is told the name (its picker then answers with it, unseen), the box closes and
-    // More Tracks is pressed (the game's own mouse, at the button); the game loads the track as if picked
-    async function pickTrack(name) {
+    // with no picker shown: the worker is told the name (its picker then answers with it, unseen) and More Tracks is
+    // pressed (the game's own mouse, at the button); the game loads the track as if picked. The box stays up: the track
+    // comes in beside it, and then under Export
+    async function follow(name) {
       if (!name) name = [...new Set([...(window.stockNames || []), ...Object.keys(saved)])].filter(n => n.endsWith('.TRK')).sort()[0];
       if (!name) return;
       queue.push({ name: name.replace(/\.TRK$/, ''), data: 'pick' }); pump();
       while (queue.length || sending || Atomics.load(IB, 0) !== Atomics.load(IB, 1)) await sleep(20);
       await sleep(150);
-      // (only while the box is still up on the track menu: closed or left meanwhile, the player has moved on)
-      if (!dlg.open || !(view && view.previewView)) return;
-      dlg.close(); say(msgText());
+      if (!(view && view.previewView)) return;   // (only while the track menu is up)
       // (the pointer's own moves wait while this press is made: pointer.fake)
       pointer.fake = true;
       try {
@@ -773,61 +991,57 @@
         await sleep(120); pointer.downInMenu = true; Atomics.store(mouseI, 3, 1);
         await sleep(150); Atomics.store(mouseI, 3, 0); pointer.downInMenu = false;
       } finally { pointer.fake = false; }
+      for (let i = 0; i < 100 && dlg.open; i++) { await sleep(100); const q = current(); if (q.name + '.TRK' === name && q.data) { await sleep(200); refresh(); draw(); return; } }
     }
-    const msgText = () => $('trkmsg').dataset.t;
-    const replaceAsk = names => question('Replace ' + names.map(n => n.replace(/\.TRK$/, '')).join(', ') + '?', 'Replace');
-    $('trkdel').addEventListener('click', async () => {
-      const f = cur && cur.name ? cur.name + '.TRK' : '';
-      if (!f || load('stunts:' + f) == null) return msg('Only your own tracks can be deleted');
-      if (!await question('Delete ' + cur.name + '?', 'Delete')) return;
-      // (its high scores go with it; a stock track of the same name, hidden by yours, comes back)
-      forget(f); const h = cur.name + '.HIG'; if (load('stunts:' + h) != null || saved[h]) forget(h);
-      pump();
-      if (panel.style.display !== 'none') listFiles();
-      msg(window.stockNames && stockNames.has(f) ? 'Deleted: the original ' + cur.name + ' is back' : 'Deleted ' + cur.name);
-      pickTrack(null);
-    });
-    // Upload .TRK: track files from the computer, checked as pasted codes are, added under their own names
-    $('trkup').addEventListener('click', () => $('trkfile').click());
-    $('trkfile').addEventListener('change', async () => {
-      const list = [...$('trkfile').files]; $('trkfile').value = '';
-      if (!list.length) return;
-      const r = await addFiles(list, replaceAsk, true), nm = r.added.map(n => n.replace(/\.TRK$/, ''));
-      msg(r.full.length ? 'Browser storage full' : nm.length ? 'Added ' + nm.join(', ') + (r.bad.length ? ' (' + r.bad.length + ' not a track)' : '') : r.bad.length ? 'Not a valid track' : 'Nothing added');
-      const t = r.added.find(n => n.endsWith('.TRK')); if (t) pickTrack(t);   // (the new track on the menu at once)
-    });
-    $('trkadd').addEventListener('click', async () => {
-      const d = await decode($('trkin').value);
-      if (!d || d.length !== TRK) return msg('Not a track code');
-      if (!validTrk(d)) return msg('Not a valid track');
-      const n = $('trknm').value.toUpperCase().replace(/[^A-Z0-9_\-]/g, '').slice(0, 8);
-      if (!n) return msg('Give it a name');
-      const r = await addFiles([new File([d], n + '.TRK')], replaceAsk, true);
-      msg(r.full.length ? 'Browser storage full' : r.added.length ? 'Added ' + n : 'Not added');
-      if (r.added.length) pickTrack(n + '.TRK');   // (the new track on the menu at once)
-    });
-    // shown on the track menu (its 3D overview up)
-    // (placed every frame, from the 3D view's own canvas: from the page's HUD, hidden for a moment as the menu came up,
-    // it was first placed by the 4:3 picture and then jumped)
-    let drawn = '';
-    const place = () => {
-      const on = !!(typeof view !== 'undefined' && view && view.previewView && !document.getElementById('setup'));
-      const d = on ? 'block' : 'none'; if (btn.style.display !== d) btn.style.display = d;
-      if (!on) return;
-      const r = document.getElementById('screen').getBoundingClientRect(), u = r.height / 200;
-      // (the top right corner of the whole view, as the page's "(H) HD MODE" is the top left: its margin, 4% of the height)
-      const hr = document.getElementById('gl').getBoundingClientRect(), g = hr.width ? hr : r, mg = g.height * 0.04;
-      const w = Math.round(88 * u), h = Math.round(13 * u);
-      btn.style.left = Math.round(g.right - mg - w) + 'px'; btn.style.top = Math.round(g.top + mg * 0.6) + 'px';
-      btn.style.width = w + 'px'; btn.style.height = h + 'px'; btn.style.setProperty('--b', Math.max(1, Math.round(u)) + 'px');
-      const dpr = devicePixelRatio || 1, key = w + 'x' + h + '@' + dpr;
-      const font = typeof hudFont === 'function' && hudFont();
-      if (drawn !== key && font) {
-        drawn = key; bc.width = Math.round(w * dpr); bc.height = Math.round(h * dpr);
-        const c = bc.getContext('2d'), uu = u * dpr; c.clearRect(0, 0, bc.width, bc.height);
-        hudText(c, font, 'Import/Export', bc.width / 2, bc.height / 2 + 3 * uu, uu * 0.75, 'center', 1, 0, '0,0,0', false);
-      }
+    // files dropped on the page (above): while the box or the track menu is up, taken in here, its question and answers with them
+    window.trkDrop = list => {
+      if (!dlg.open) { if (!(view && view.previewView) || document.querySelector('dialog[open]') || document.getElementById('setup')) return false; open(1); }
+      else if (!page) turn(1); bring(list); return true;
     };
-    const loop = () => { place(); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+    dlg.addEventListener('dragover', e => { if (!ask.up && e.dataTransfer && [...e.dataTransfer.types].includes('Files') && !(told && told.drag)) { if (!page) turn(1); tell(null, 'Let go, and the file comes in.'); told.drag = true; } });
+    dlg.addEventListener('dragleave', e => { if (told && told.drag && !dlg.contains(e.relatedTarget)) { told = null; draw(); } });
+
+    // ---- the keys: I opens it; while it's up they are its own, and none reach the game (nor their releases). What a text
+    // box needs is left to it
+    const swallow = new Set();
+    addEventListener('keyup', e => { if (swallow.delete(e.code)) { e.stopImmediatePropagation(); if (!/^(TEXTAREA|INPUT|BUTTON)$/.test(e.target.tagName)) e.preventDefault(); } }, true);
+    addEventListener('keydown', e => {
+      const k = e.code, ed = document.activeElement;
+      if (!dlg.open) {
+        if (k !== 'KeyI' || e.repeat || e.ctrlKey || e.altKey || e.metaKey || typing() || !(view && view.previewView) || document.getElementById('setup') || document.querySelector('dialog[open]')) return;
+        swallow.add(k); e.stopImmediatePropagation(); e.preventDefault(); open(); return;
+      }
+      e.stopImmediatePropagation(); swallow.add(k); if (e.isComposing) return;
+      const mark = /^(TEXTAREA|INPUT)$/.test(ed.tagName), many = ed.id === 'trkin', a = mark ? ed.selectionStart : 0, z = mark ? ed.selectionEnd : 0, mod = e.shiftKey || e.ctrlKey || e.metaKey || e.altKey;
+      const no = () => e.preventDefault();
+      if (k === 'Escape') { no(); if (!e.repeat) { if (ask.up) answered(false); else close(); } }
+      else if (ask.up) { if (/^(Arrow|Tab)/.test(k)) { no(); $(ed.id === 'trkno' ? 'trkyes' : 'trkno').focus(); } else if (e.repeat) no(); }
+      else if (k === 'Tab') { no(); step(e.shiftKey ? -1 : 1); }
+      else if (k === 'PageUp' || k === 'PageDown') { no(); if (!e.repeat) turn(page ? 0 : 1); }
+      else if (/^Arrow(Up|Down)$/.test(k) && !mod) { const d = k === 'ArrowDown' ? 1 : -1; if (many && ed.value && !(d < 0 ? a === 0 && z === 0 : a === ed.value.length)) return; no(); move(0, d); }
+      else if (/^Arrow(Left|Right)$/.test(k) && !mod) { const d = k === 'ArrowRight' ? 1 : -1; if (mark && !ed.readOnly && ed.value && !(d < 0 ? a === 0 && z === 0 : a === ed.value.length)) return; no(); if (/^trktab/.test(ed.id)) turn(page ? 0 : 1); else move(d, 0); }
+      else if (/Enter$/.test(k) && mark && !many) { no(); if (!e.repeat && !busy) act[ed.id === 'trknm' ? 'trkadd' : 'trkcopy'](); }
+      else if (/^(Enter|NumpadEnter|Space)$/.test(k) && e.repeat && !mark) no();
+    }, true);
+    // ---- and a gamepad's (pollPad leaves the game its keys alone while it's up): d-pad or stick, A, B to close, the shoulder
+    // buttons for the pages; Y opens it. (closed as the button is let go: held on, it was a key for the game)
+    let was = {}, going = false;
+    function padIn() {
+      const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null; if (!gp) return;
+      const dp = dpad(gp), b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), x = gp.axes[0] || 0, y = gp.axes[1] || 0;
+      const now = { u: dp.u || y < -0.6, d: dp.d || y > 0.6, l: dp.l || x < -0.6, r: dp.r || x > 0.6, a: b(0), x: b(1) || b(9), y: b(3), p: b(4) || b(5) }, hit = q => now[q] && was[q] === false;
+      if (!dlg.open) { going = false; if (hit('y') && view && view.previewView && !document.querySelector('dialog[open]')) open(); was = now; return; }
+      const id = document.activeElement.id;
+      if (ask.up) { if (hit('l') || hit('r') || hit('u') || hit('d')) $(id === 'trkno' ? 'trkyes' : 'trkno').focus(); if (hit('a')) answered(id === 'trkyes'); else if (hit('x')) answered(false); }
+      else {
+        if (hit('u')) move(0, -1); if (hit('d')) move(0, 1); for (const [q, d] of [['l', -1], ['r', 1]]) if (hit(q)) { if (/^trktab/.test(id)) turn(page ? 0 : 1); else move(d, 0); }
+        if (hit('p')) turn(page ? 0 : 1);
+        if (hit('a') && !busy) { if (id === 'trkx') going = true; else { const f = act[{ trkout: 'trkcopy', trkin: 'trkpaste', trknm: 'trkadd' }[id] || id]; if (f) f(); } } if (hit('x')) going = true;
+        if (going && !now.a && !now.x) { going = false; close(); }
+      }
+      was = now;
+    }
+    // shown on the track menu (its 3D overview up); looked at every frame, so it doesn't jump as the menu comes up
+    const loop = () => { requestAnimationFrame(loop); opener.place(typeof view !== 'undefined' && !!view && !!view.previewView && !document.getElementById('setup'), 0); padIn(); }; requestAnimationFrame(loop);
   }
 })();

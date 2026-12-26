@@ -26,8 +26,6 @@
   canvas[hidden] { display: none !important; }
   body { cursor: none; }   /* (the game draws its own pointer) */
   canvas { position: absolute; display: block; left: 50%; top: 50%; transform: translate(-50%, -50%); image-rendering: pixelated; }
-  #terrain { position: fixed; right: 16px; top: 16px; cursor: pointer; font: bold 15px ui-monospace, Menlo, monospace; color: #000; background: #b4b4b4; border: 3px outset #e0e0e0; padding: 8px 14px; }
-  #terrain:active { border-style: inset; }
   #err { position: fixed; left: 12px; bottom: 12px; color: #f66; font: 12px ui-monospace, monospace; white-space: pre-wrap; }
 </style>
 <canvas id="bg" width="320" height="200"></canvas>
@@ -37,7 +35,6 @@
 <canvas id="hud" hidden style="image-rendering: auto; pointer-events: none; z-index: 2"></canvas>
 <div id="err" hidden></div>
 <div id="tod" hidden style="position:fixed;inset:0;pointer-events:none;z-index:1"></div>
-<button id="terrain" hidden title="The terrain pieces (water, hills, slopes) and back: the game's Shift+F1">Terrain / Track pieces</button>
 <script>try{var r=document.referrer||"";if(!r||new URL(r).hostname!==location.hostname)fetch("/_refhit?r="+encodeURIComponent(r),{cache:"no-store",keepalive:true}).catch(function(){})}catch(e){}</script>
 <script>self.stuntsBuild = '__BUILD__';   // (the site's version, stamped by tools/site.py: each script's address carries it, so a browser's cache never mixes two versions)</script>
 <script src="../vendor/three/three.min.js"></script>
@@ -64,6 +61,7 @@
 <script src="boot.js?v=__BUILD__"></script>
 <script src="setup.js?v=__BUILD__"></script>
 <script src="ui.js?v=__BUILD__"></script>
+<script src="racehud.js?v=__BUILD__"></script>
 <script>
 'use strict';
 // Starting: your copy of the game (the welcome screen, or the one kept in this browser), its code made from it here
