@@ -1090,21 +1090,29 @@ void main() {
       // over the top of a loop, is a cut)
       const wrap = x => Math.atan2(Math.sin(x), Math.cos(x)), B = this.prev && this.prev.cam && this.prev.who === cur.who && (this.prev.mode == null || this.prev.mode === cur.mode) && this.easeA < 1 ? this.chaseAt(this.prev) : null;
       let { yaw: yaw0, dist, h } = A;
-      if (B && Math.abs(wrap(A.yaw - B.yaw)) < 0.6) { const e = this.easeA - 1; yaw0 += wrap(A.yaw - B.yaw) * e; dist += (dist - B.dist) * e; h += (h - B.h) * e; }
+      const loop = A.loop || !!(B && B.loop);
+      if (B && Math.abs(wrap(A.yaw - B.yaw)) < (loop ? 2.4 : 0.6)) { const e = this.easeA - 1; yaw0 += wrap(A.yaw - B.yaw) * e; dist += (dist - B.dist) * e; h += (h - B.h) * e; }
       let F = this.follow;
       // a new start, a reset after a crash, a replay jump, the other car: no swing
       let cut = false;
       if (!F || F.who !== cur.who || F.p.distanceToSquared(p) > 500 * 500) { F = this.follow = { yaw: yaw0, p: p.clone(), who: cur.who }; cut = true; }
       else {
-        const d = wrap(yaw0 - F.yaw);
-        if (Math.abs(d) > 2.4) { F.yaw = yaw0; cut = true; }   // the game turned its camera round (looking back, a cut)
+        const d = wrap(yaw0 - F.yaw), was = F.at;
+        if (Math.abs(was == null ? d : wrap(yaw0 - was)) > 2.4) { F.yaw = yaw0; F.sw = null; cut = true; }   // the game turned its camera round (looking back, a cut)
+        else if (loop || F.sw) {
+          // (round the car in a loop, loopTurn: its road is of flat pieces, the car's climb goes by leaps, so the camera is drawn
+          // along as by a spring: no jolt as it sets off or arrives. e: how far it has still to go, v: how fast it goes)
+          const S = F.sw || (F.sw = { e: d, v: 0 }); if (was != null && S.on) S.e += wrap(yaw0 - was); S.on = true;
+          const w = LOOP_PULL, x = Math.exp(-w * dt), j = w * S.e - S.v; S.e = (S.e + j * dt) * x; S.v = w * S.e - j * x;
+          F.yaw = yaw0 - S.e; if (!loop && Math.abs(S.e) < 0.02 && Math.abs(S.v) < 0.2) F.sw = null;
+        }
         else {
           F.yaw += d * (1 - Math.exp(-dt / FOLLOW_LAG));
           const e = wrap(F.yaw - yaw0);   // never further off the game's angle than MAX_SWING
           if (Math.abs(e) > MAX_SWING) F.yaw = yaw0 + Math.sign(e) * MAX_SWING;
         }
       }
-      F.p.copy(p);
+      F.p.copy(p); F.at = yaw0;
       // (its distance and height glide where the game lifts it over a hill or moves it off a slope: CAM_DAMP seconds)
       const k = cut ? 1 : 1 - Math.exp(-dt / CAM_DAMP);
       F.dist = cut ? dist : F.dist + (dist - F.dist) * k;
@@ -1133,7 +1141,18 @@ void main() {
       const v = [Math.sin(a) * r, D * Math.sin(el * K), Math.cos(a) * r], g = [c[0] - Math.floor(W[3]), c[1] - Math.floor(W[7]), c[2] + Math.floor(-W[11])];
       const off = Math.hypot(g[0] - v[0], g[1] - v[1], g[2] - v[2]), t = Math.max(0, Math.min(1, (off - 2.5) / 2.5)), w = t * t * (3 - 2 * t);
       for (let i = 0; i < 3; i++) v[i] += (g[i] - v[i]) * w;
-      return f.chase = { o, yaw: Math.atan2(v[0], v[2]), dist: Math.hypot(v[0], v[2]), h: v[1] };
+      const L = this.loopTurn(W); return f.chase = { o, loop: L != null, yaw: Math.atan2(v[0], v[2]) + (L || 0), dist: Math.hypot(v[0], v[2]), h: v[1] };
+    }
+
+    // Over the top of a loop the car's heading turns about in one frame as it passes the upright, and the game's camera with
+    // it: a cut, twice a loop. Here the camera goes round the car meanwhile, as the car climbs from LOOP_A to as far past the
+    // upright: how much further round (radians) than the game has it, for the car at W (rows of a 3x4); null: not so steep. Off its road's own
+    // heading H, in which the car pitches (H is steady all through, where the heading itself is undone near the upright)
+    loopTurn(W) {
+      const s = Math.min(1, Math.abs(W[6])), climb = Math.asin(s), x = ((W[5] < 0 ? Math.PI - climb : climb) - LOOP_A) / (Math.PI - 2 * LOOP_A);
+      if (climb <= LOOP_A) return null;
+      const hx = W[2] * W[5] - W[1] * W[6], hz = W[10] * W[5] - W[9] * W[6], t = x * x * x * (x * (x * 6 - 15) + 10);
+      const d = Math.atan2(hx, hz) + Math.PI * t * LOOP_SIDE - Math.atan2(W[2], W[10]); return Math.atan2(Math.sin(d), Math.cos(d));
     }
 
     // A plain depth buffer (?zslice=0: the logarithmic one, as before; ?zslice=K: K ranges), no depth written by the fragment shaders (the GPU tests depth before
@@ -3190,6 +3209,7 @@ vec4 giTap( vec3 p ) {
   const MAX_SWING = 0.12;   // rad: the most it trails (keeps it out of walls and hills in tight turns)
   const CAM_DAMP = 0.09;    // s: damping of the game camera's distance and height, where it is lifted over the ground
   const CHASE_UP = 50;      // the chase camera looks this far over the car's place (update_frame's 0x32)
+  const LOOP_A = 40 * Math.PI / 180, LOOP_SIDE = -1, LOOP_PULL = 9;   // the climb from which it goes round a looping car, which way round, and how briskly (1/s)
   const SCENERY = ['desert', 'tropical', 'alpine', 'city', 'country'], NATIVE_H = [24, 29, 30, 20, 16];   // load_skybox's files, their pictures' heights
   // measured against the game's own horizon: the panorama column facing heading a (three.js, atan2(x, z)) is
   // 160 - a * 1024 / 360 (it scrolls 1024 columns per turn, the other way round)

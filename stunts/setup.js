@@ -438,7 +438,7 @@
             <li>Tyre marks on the grass start at the wheels again: they were hidden near the car, and at speed on a slow computer they stopped behind it.</li>
             <li>Roland MT-32 music, a first version (thanks, vrbandwagon!): drop your own two MT-32 ROM files (MT32_CONTROL.ROM, MT32_PCM.ROM) on the game once, then turn on MT-32 music in the Effects menu (E) and reload. The ROMs stay in your browser. The game's own MT-32 driver plays, through the Munt emulator.</li>
             <li>Much faster, the same picture: the 3D view's colours are worked out once a face instead of again for every pixel, shadows and sky only where they show, and nothing empty is sent to the graphics chip. And the game rests between its frames: it kept a processor core fully busy through every race.</li>
-            <li>The chase camera holds steady: the car no longer slides from side to side at each touch of the wheel, and stays in the picture over the top of a loop.</li>
+            <li>The chase camera holds steady: the car no longer slides from side to side at each touch of the wheel, and in a loop the camera swings smoothly round with it.</li>
             <li>Cars stand on the road: they hung a little over it, more after each landing, and their shadows began short of the tyres.</li>
             <li>Clouds with depth in races: solid ones at places of their own, near ones sliding past far ones as you drive (Effects menu: Clouds with depth, off for the game's flat ones).</li>
             <li>Large and Retina screens: a sharper picture where the graphics chip has room for it.</li>
