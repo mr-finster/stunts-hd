@@ -217,7 +217,8 @@
   }
   // a track file as the game's own are: 30 x 30 pieces, a scenery number 0-4, 30 x 30 terrain types 0-18, a 0 at the end
   // (the last byte is padding, not checked: tracks with any value there load in the game, ZakStunts' ZCT211 has 152)
-  const TRK = 1802, validTrk = d => d.length === TRK && d[900] <= 4 && !d.subarray(901, TRK - 1).some(t => t > 0x12);
+  // (pieces: the game's list of them ends at 0xD6, a number past it reads other memory and stops the game; 0xFD to 0xFF are a large piece's other squares)
+  const TRK = 1802, validTrk = d => d.length === TRK && d[900] <= 4 && !d.subarray(0, 900).some(e => e > 0xD6 && e < 0xFD) && !d.subarray(901, TRK - 1).some(t => t > 0x12);
   const exists = name => load('stunts:' + name) != null || !!(window.stockNames && stockNames.has(name));
   function forget(name) { try { localStorage.removeItem('stunts:' + name); } catch (_) {} delete saved[name]; queue.push({ name, data: null }); }
   // adds files to the game (and this browser): { added, bad, full, taken }. A name already in use is replaced only when
