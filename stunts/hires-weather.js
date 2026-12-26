@@ -138,7 +138,7 @@ vec3 liMatte( vec3 base, vec3 N, vec3 V, vec3 E, float nl, float lit ) {
     const w = WX[W.name], h = LI.HOURS[name]; if (!h) { for (const m of [W.fall, W.bolt]) if (m) m.visible = false; if (W.deck) W.deck.show(false); W.wet = false; W.at = null; return set0(name); }
     U.weSnow.value = w.snow || 0; { const k = w.sheen || (w.wet ? WETS : DRY); U.weWet.value = 1; U.weRef.value.set(k[0], k[1], k[2], k[3]); U.weDim.value = k[4]; } U.weRain.value = w.fall === 1 ? 1 : 0; U.weFar.value.set(w.far || 0, w.low || 0.55); U.weFog.value.set(...(w.fog || [0, 1, 0, 0])); U.weCl.value.set(...(w.cloud || [1, 1, 1, 0])); if (name === 'night' && w.late) U.weCl.value.x *= w.veil ? 0.35 : 0.7;   // (no moon on the clouds' tops from under a closed sky)
     U.weSky.value.set(-(w.k || 4), W.name === 'clear' ? 2 : 0.5, W.name === 'clear' ? 10 : 0.85);
-    set0(name, Object.assign({}, W.name === 'clear' ? null : w[name] || other(h, w, name === 'night' ? 1 : 0), o)); W.wet = true; W.P = LI.P;
+    set0(name, Object.assign({}, W.name === 'clear' ? null : w[name] || other(h, w, name === 'night' ? 1 : 0), o)); W.wet = true; W.P = LI.P; W.hor = U.liHor.value.clone(); W.zen = U.liZen.value.clone();   // (hor, zen: the sky between two flashes, by the moon's strength)
   };
   };
   // the weather wanted: the address's, whatever is chosen; else the menu's
@@ -361,11 +361,11 @@ void main() {
     // lightning: now and then, one soft flash that dies away (never a flicker)
     if (w.bolts) {
       flash(view, now);
-      if (!W.next || W.next > now + 30000) W.next = now + 3500;
+      if (!W.next || W.next > now + 30000 || !(now - W.seen < 1000)) W.next = now + 3500; W.seen = now;   // (seen: a storm begun, or gone on after a while in the menus, waits for its first one)
       if (now > W.next) { W.strike(view, now); W.next = now + 7000 + Math.random() * 13000; }
-      const t = (now - (W.hit == null ? -1e9 : W.hit)) / 1000, f = t < 0 || t > 1.2 ? 0 : t < 0.05 ? t / 0.05 : Math.exp(-(t - 0.05) * 5), P = LI.P;
+      const t = (now - (W.hit == null ? -1e9 : W.hit)) / 1000, f = t < 0 || t > 1.2 ? 0 : t < 0.05 ? t / 0.05 : Math.exp(-(t - 0.05) * 5), P = W.hor, Z = W.zen;
       W.bolt.visible = f > 0.12 || W.warm > 0; W.warm = 0; W.bolt.material.uniforms.a.value = f > 0.12 ? Math.min(1, f * 1.6) : 0;
-      U.liHor.value.set(P.hor[0] + 0.05 * f, P.hor[1] + 0.06 * f, P.hor[2] + 0.09 * f); U.liZen.value.set(P.zen[0] + 0.07 * f, P.zen[1] + 0.075 * f, P.zen[2] + 0.14 * f);
+      U.liHor.value.set(P.x + 0.05 * f, P.y + 0.06 * f, P.z + 0.09 * f); U.liZen.value.set(Z.x + 0.07 * f, Z.y + 0.075 * f, Z.z + 0.14 * f);
     } else if (W.bolt) W.bolt.visible = false;
   };
   root.StuntsWeather = W;
