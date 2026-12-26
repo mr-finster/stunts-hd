@@ -1689,7 +1689,7 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       this.explosions(now, race, camWorld);
       this.tyreMarks(race, cars, ease);
       this.contactShadows(race, cars, ease);
-      if (LIT) {
+      if (LIT && !this.ogHide) {
         const o = race && cars.find(c => this.carIdx && this.carIdx.get(c.ptr) === 2), was = this.mirWas; this.mirWas = false;
         // (the headlights' picture: in turns with the water's mirror picture where there is one, else in the pictures that draw no shadow map, so no picture is much heavier than the next)
         LIT.lights(this, o ? ease(o) : null, race && !o && inCar && !this.debugCam, fwd, this.r.shadowMap.enabled ? turn === 2 || was || !REFL.on.value && (this.everyRefresh ? turn > 2 : turn === 0) : (this.headT = !this.headT)); LIT.sky(this);
