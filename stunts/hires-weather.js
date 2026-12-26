@@ -105,8 +105,8 @@ vec3 liMatte( vec3 base, vec3 N, vec3 V, vec3 E, float nl, float lit ) {
   // mirrored itself on itself, a smudge at its foot)
   LI.MIRROR = (solid, car) => ` if ( weMir > 0.5 ) { float k = ( 1.0 - smoothstep( 18.0, 110.0, vWPos.y - waterY ) ) * ( 1.0 - smoothstep( 900.0, 2100.0, dist ) )${car ? '' : ' * ( 1.0 - smoothstep( 0.3, 0.7, vFace.z ) )'}; gl_FragColor${solid ? '' : '.a'} *= k; }`; LI.MIRRORU = '\nuniform float weMir;';
   // (a tree's foot, for the snow on it by height)
-  // (and each face lit by its whole polygon's plane, fn: where a bank's polygon is a hair off flat, its splinters stood upright, not wet: a dark thread across the road where two pieces meet)
-  const vm = LI.VMAIN; LI.VERT += ' flat varying float weBase;'; LI.VMAIN = car => (car ? '' : `if ( dot( fn, fn ) > 0.25 ) { vec3 n = fn;
+  // (and each face lit by its whole polygon's plane, fn: where a bank's polygon is a hair off flat, its splinters stood upright, not wet: a dark thread across the road where two pieces meet. weSky.z: not in clear weather, chosen again after another: as it was, to the pixel)
+  const vm = LI.VMAIN; LI.VERT += ' flat varying float weBase;'; LI.VMAIN = car => (car ? '' : `if ( weSky.z < 1.0 && dot( fn, fn ) > 0.25 ) { vec3 n = fn;
 #ifdef USE_INSTANCING
       n = mat3( instanceMatrix ) * n;
 #endif
