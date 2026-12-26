@@ -1660,7 +1660,8 @@ ${LIT ? `  if ( liOn > 0.5 ) {   // (lit as slopes facing here would be, the sky
       this.ogGhost = null;
       if (this.ogHide) { this.ogGhostDraw(); return true; }   // (OG mode in a race: the 3D layers are invisible, so nothing is drawn: no shadows, reflections or passes; the ghost alone, for the page)
       // (the water's reflection, the whole scene drawn again: every other frame, the last one standing between)
-      if (race && REFL_ON && FX.refl && fxLow() < 1 && this.waterInView()) { if ((this.reflN = (this.reflN || 0) + 1) % 2 || !REFL.on.value || this.reflFor !== 'race') { this.reflect(); this.reflFor = 'race'; } } else REFL.on.value = 0;
+      // (the sun's map is made in the picture itself, after this: with none yet, the first picture after an hour is chosen or left, no mirror)
+      if (race && REFL_ON && FX.refl && fxLow() < 1 && (!this.r.shadowMap.enabled || this.sun.shadow.map) && this.waterInView()) { if ((this.reflN = (this.reflN || 0) + 1) % 2 || !REFL.on.value || this.reflFor !== 'race') { this.reflect(); this.reflFor = 'race'; } } else REFL.on.value = 0;
       { const cp = this.camPos || new T.Vector3();
         // (the roofs as strips: pieces in a row joined, so a long tunnel takes one slot and the nearest strips cover
         // every tunnel in view; ranked by the camera's or a car's distance to the strip, whichever is nearer: a TV
