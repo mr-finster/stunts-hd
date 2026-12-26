@@ -544,7 +544,7 @@ function pointerBox() {
 // up to the cap (fit). Kept from race to race and visit to visit (a laptop on battery starts where it settled; issue 37)
 // A sharper picture where there is room for one: the 3D view is held to 5.2 million pixels, whatever draws it, and a large Retina or 4K
 // screen has three to five times that, so the view was stretched over it, on a strong chip with most of its time to spare. The chip's
-// own clock says how much (hires-view.js, one picture in twenty timed): the size is set, in one step, to what takes three fifths of the
+// own clock says how much (hires-view.js, one picture in 21 timed): the size is set, in one step, to what takes three fifths of the
 // time there is between pictures, and left alone unless that comes out a good deal different. No clock (Safari): as it was
 // (that clock adds up the parts of a picture, and some chips work on several at once: on an M4 Max the sum said twice the time there
 // was, with every picture on time. So it alone takes nothing away: pictures must have come late too, two or more in most of the five
