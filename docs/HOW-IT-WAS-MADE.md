@@ -102,6 +102,7 @@ for the other versions yet, so "plays its own replay to the finish" is the stron
 | `stunts/hires-capture.js` | records, each game frame, what the original renderer would draw |
 | `stunts/hires-view.js` | the HD redraw: models, shadows, interpolation, widescreen, clouds, tyre marks |
 | `stunts/hires-light.js` | the light by the hour, worked out by formula, no texture read for it; written into the view's shaders only while an hour is chosen |
+| `stunts/hires-weather.js` | the weather on top of that light: its own colours for each hour, a few sums added to the light's shader texts the first time a weather is chosen, and one instanced draw for all that falls |
 | `stunts/hires-detail.js`, `hires-detail-a.js` to `-d.js` | the detailed models: recipes that add parts to the game's own shapes as the HD view reads them |
 | `stunts/main.js` | puts the layers together each frame; HUD; keys |
 | `stunts/qol.js`, `setup.js` | ghost car, track sharing, settings, the welcome screen |

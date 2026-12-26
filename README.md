@@ -150,6 +150,7 @@ with WebGL at display resolution, interpolated between the game's own frames.
 | `stunts/hires-capture.js` | records, each game frame, what the original renderer would draw |
 | `stunts/hires-view.js` | redraws it in HD (three.js): shadows, interpolation, widescreen |
 | `stunts/hires-light.js` | the light by the hour (midday, sunset, dusk, night): sky, sun or moon, lit windows, headlights |
+| `stunts/hires-weather.js` | the weather (cloudy, rain, fog, snow, storm): clouds, wet roads, what falls, lightning |
 | `stunts/hires-detail.js`, `hires-detail-a.js` to `-d.js` | more parts on the track's models (windows, sills, a tower's ladder), added to the game's own shapes by their names |
 | `stunts/qol.js`, `setup.js` | ghosts, track sharing, settings, the welcome screen |
 | `stunts/ui.js`, `fx.js` | the look of the page's own menus and panels (the drawing kit), the Effects menu |

@@ -11,7 +11,7 @@
   // the HD effects one by one (the Effects menu, fx.js; kept as JSON in localStorage 'stunts-fx'); the address's switches
   // still win: ?noshadow, ?norefl off whatever is kept, ?grass, ?full on (issue 41)
   const Q = root.location ? root.location.search : '';
-  // (stuntsFxDef: each as the game comes, the one place for it. weather, each, win: chosen in the menu, nothing reads them yet)
+  // (stuntsFxDef: each as the game comes, the one place for it. each, win: chosen in the menu, nothing reads them yet)
   const FX = root.stuntsFx = Object.assign({}, root.stuntsFxDef = { shadows: true, refl: true, boom: true, crumple: true, grass: false, aa: true, full: false, auto: true, fast: true, dust: false, waves: false, sky3d: true, detail: true, hour: 'original', weather: 'clear', each: 'same', win: true, card: true, mt32: false, low: 0 },
     (() => { try { return JSON.parse(root.localStorage.getItem('stunts-fx')) || {}; } catch (_) { return {}; } })());
   // (effects lowered by themselves on a computer that can't keep up, FX.low: 1 no water reflections or grass, 2 no shadows

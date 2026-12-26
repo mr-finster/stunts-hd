@@ -409,7 +409,7 @@
             <span><kbd>G</kbd></span><span>Ghost car on and off (once you have a best lap)</span>
             <span><kbd>V</kbd></span><span>3D for glasses in a race: red and cyan, side by side, off</span>
             <span><kbd>D</kbd></span><span>Dashboard on and off</span>
-            <span><kbd>E</kbd></span><span>Effects menu: time of day, looks, speed, sound</span>
+            <span><kbd>E</kbd></span><span>Effects menu: time of day, weather, looks, speed, sound</span>
             <span><kbd>R</kbd></span><span>Restart the race</span>
             <span><kbd>Q</kbd> (hold)</span><span>Rewind the race</span>
             <span><kbd>Esc</kbd></span><span>Race menu: replays, restart, quit</span>
@@ -443,6 +443,7 @@
             <li>Cars stand on the road: they hung a little over it, more after each landing, and their shadows began short of the tyres.</li>
             <li>The Effects menu (E, or the right stick pressed in) made anew, in the style of the game's replay panel: pages, real switches, little pictures to choose by, and a line on what each does and costs. It stands beside the race, so every change shows at once, and fits a phone.</li>
             <li>Time of day in races: midday, sunset, dusk or night, chosen in the Effects menu and seen at once. Long shadows and a pink sky at sunset; moonlight, stars, lit windows and headlights at night. Original, the game's own light, is what you start with.</li>
+            <li>Weather in races: cloudy, rain, fog, snow or storm, at any hour, chosen beside the time of day. Wet roads that shine, drops and flakes that fall, lightning in a storm. Looks only: the car drives the same.</li>
             <li>A new sound card: the game's own notes, engines and crashes, played by fuller instruments made in code, nothing to download. The AdLib's sound of 1990 is one choice away in the Effects menu, at once.</li>
             <li>Detailed models: more to see on the track's buildings and pieces (offices, barns, gas stations, bridges, loops and more), in the game's own flat colours. Detailed models in the Effects menu switches them off, for the game's plain ones.</li>
             <li>Clouds with depth in races: solid ones at places of their own, near ones sliding past far ones as you drive (Effects menu: Clouds with depth, off for the game's flat ones).</li>

@@ -19,7 +19,7 @@
   const save = () => { try { localStorage.setItem('stunts-fx', JSON.stringify(FX)); } catch (_) {} };
   const HAS_ROMS = (() => { try { return localStorage.getItem('stunts-mt32-roms') === '1'; } catch (_) { return false; } })(), MT0 = !!(window.stuntsMt32 && stuntsMt32.on);
   const AA0 = FX.aa, low = () => window.stuntsFxLow ? window.stuntsFxLow() : 0;
-  const SLOW = 'Off for now: the computer fell behind. Press to try again.', LITE_M = /[?&]lite\b/.exec(Q);
+  const SLOW = 'Off for now: the computer fell behind. Press to try again.', LITE_M = /[?&]lite\b/.exec(Q), NOHOUR = 'Not with this address\'s look.';
 
   // ---- what is in it ----
   // Pages of rows. A row: its name, its key in FX (what each is as the game comes: stuntsFxDef, hires-view.js), one line on what it does, what it
@@ -29,13 +29,13 @@
   // A row with of: a choice, [value, name, line, picture]
   const PAGES = [
     { name: 'Scene', icon: 'scene', text: 'The time of day and the weather.', rows: [
-      { label: 'Time of day', k: 'hour', url: /[?&]hour=(\w+)/, note: () => view.hourCan() ? '' : 'Not with this address\'s look.', of: [
+      { label: 'Time of day', k: 'hour', url: /[?&]hour=(\w+)/, note: () => !view.hourCan() ? NOHOUR : StuntsLight.want(FX) === 'original' && StuntsWeather.want(FX) !== 'clear' ? L.small ? 'In this weather: midday.' : 'In any weather but Clear: midday\'s light.' : '', of: [
         ['original', 'Original', 'The game\'s own light, as it was in 1990.'],
         ['day', 'Midday', 'A high sun, a soft blue sky, cool shade.'],
         ['sunset', 'Sunset', 'A low sun, long shadows, a pink sky.'],
         ['dusk', 'Dusk', 'The sun just gone, a last glow in the sky.'],
         ['night', 'Night', 'Moonlight, stars and lit windows.']] },
-      { label: 'Weather', k: 'weather', url: /[?&]weather=(\w+)/, note: () => L.small ? 'Looks only: drives the same.' : 'Looks only: the car drives the same.', of: [
+      { label: 'Weather', k: 'weather', url: /[?&]weather=(\w+)/, note: () => !view.hourCan() ? NOHOUR : L.small ? 'Looks only: drives the same.' : 'Looks only: the car drives the same.', of: [
         ['clear', 'Clear', 'A dry road under an open sky.'],
         ['cloudy', 'Cloudy', 'The sky closed over, soft shade.'],
         ['rain', 'Rain', 'Falling rain and a wet road.'],
@@ -237,7 +237,7 @@
     if (r) {
       const m = fixed(r); if (r.of) o = o && !m ? o : r.of.find(q => q[0] === val(r)) || r.of[0];
       tx = o ? o[1] + ': ' + o[2][0].toLowerCase() + o[2].slice(1) : L.small && r.brief || r.text; cost = o ? null : r.cost;
-      note = m ? L.small ? 'Fixed by the address.' : 'Fixed by the page\'s address (' + m[0].slice(1) + '). Take that out to choose here.' : waits(r) ? 'Changes after a reload.' : held(r) ? r.why || (L.small ? 'Off for now. Press to try.' : SLOW) : r.note ? r.note() : '';
+      note = m ? L.small ? 'Fixed by the address.' : 'Fixed by the address (' + m[0].slice(1) + '). Take it out to choose here.' : waits(r) ? 'Changes after a reload.' : held(r) ? r.why || (L.small ? 'Off for now. Press to try.' : SLOW) : r.note ? r.note() : '';
     } else if (at.t === 'tabs') { const p = hot && hot.t === 'tab' ? PAGES[hot.i] : P; tx = p.text; }
     else if (at.t === 'reload') tx = 'Starts the page again, with what you chose here.' + (view.raceView ? ' The race starts over.' : '');
     else if (at.t === 'back') tx = undo ? 'Puts back what you had chosen.' : asCame() ? 'Everything is as it came.' : 'Every switch and choice back to how it came.';
