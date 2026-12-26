@@ -57,6 +57,7 @@
   const store = (key, v) => { try { localStorage.setItem(key, v); } catch (_) {} };
   const load = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const fxUp = () => !!document.querySelector('#fxmenu[open]');   // (the Effects menu, fx.js: a race under it is paused, and any key would set it going again)
   const racing = () => typeof view !== 'undefined' && view && view.raceView && performance.now() - (view.lastFrame || 0) < 400 && r8(S.game_replay_mode) === 0;
 
   // ---- keys into the game, as the keyboard sends them
@@ -451,7 +452,7 @@
     try { if (d.forget) await d.forget(); else if (d.opened) await d.close(); } catch (_) {}
     renderMenu();
   }
-  window.stuntsWheel = { active: false, get noRewind() { return !!dev && direct; } };   // (noRewind: for qol.js's Q)
+  window.stuntsWheel = { active: false, letGo() { keys.release(); releaseWheelKeys(); }, get noRewind() { return !!dev && direct; } };   // (noRewind: for qol.js's Q)
   navigator.hid.addEventListener('disconnect', e => { if (e.device === dev) { close(); say('Wheel disconnected'); } });
   navigator.hid.getDevices().then(list => {   // (the wheel used last, if it's plugged in; else the first classic one)
     if (load('stunts-wheel-off') === '1') return;   // (let go from the Wheel menu: only picked again there)
@@ -599,6 +600,7 @@
     const press = {};
     for (const id of BTN) { const on = !!(map && map[id]) && button(map[id]); press[id] = on && !held[id]; held[id] = on; }
     const dir = hatDir();
+    if (fxUp()) { releaseWheelKeys(); hatWas = dir; return; }   // (the Effects menu up: nothing for the game)
     if (dlg.open) {
       if (hatKey) { pageKey(hatKey, false); hatKey = null; }
       if (dir !== hatWas) { hatRep = now + 400; if (dir) menuDir(dir); }   // (held: again and again after a moment, as a key repeats)
@@ -758,7 +760,7 @@
     const now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
     if (!dev || !lay) return;
     if (learn) { force(0); return; }
-    const live = racing();   // (not waiting for game_inputmode: the race only starts on the first input, which the wheel gives)
+    const live = racing() && !fxUp();   // (not waiting for game_inputmode: the race only starts on the first input, which the wheel gives)
     wheelInput(now, live);
     let f;
     if (!live) {

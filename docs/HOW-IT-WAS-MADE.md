@@ -105,5 +105,6 @@ for the other versions yet, so "plays its own replay to the finish" is the stron
 | `stunts/hires-detail.js`, `hires-detail-a.js` to `-d.js` | the detailed models: recipes that add parts to the game's own shapes as the HD view reads them |
 | `stunts/main.js` | puts the layers together each frame; HUD; keys |
 | `stunts/qol.js`, `setup.js` | ghost car, track sharing, settings, the welcome screen |
+| `stunts/ui.js`, `fx.js` | the look of the page's own menus and panels (the drawing kit), the Effects menu |
 | `stunts/tools/qa.mjs`, `gaps.py` | headless play-testing; geometry gap checking |
 | `desktop/` | the desktop app (Electron) |

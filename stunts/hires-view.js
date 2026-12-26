@@ -11,8 +11,8 @@
   // the HD effects one by one (the Effects menu, fx.js; kept as JSON in localStorage 'stunts-fx'); the address's switches
   // still win: ?noshadow, ?norefl off whatever is kept, ?grass, ?full on (issue 41)
   const Q = root.location ? root.location.search : '';
-  // (stuntsFxDef: each as the game comes, the one place for it)
-  const FX = root.stuntsFx = Object.assign({}, root.stuntsFxDef = { shadows: true, refl: true, boom: true, crumple: true, grass: false, aa: true, full: false, auto: true, fast: true, dust: false, waves: false, sky3d: true, detail: true, hour: 'original', card: true, low: 0 },
+  // (stuntsFxDef: each as the game comes, the one place for it. weather, each, win: chosen in the menu, nothing reads them yet)
+  const FX = root.stuntsFx = Object.assign({}, root.stuntsFxDef = { shadows: true, refl: true, boom: true, crumple: true, grass: false, aa: true, full: false, auto: true, fast: true, dust: false, waves: false, sky3d: true, detail: true, hour: 'original', weather: 'clear', each: 'same', win: true, card: true, mt32: false, low: 0 },
     (() => { try { return JSON.parse(root.localStorage.getItem('stunts-fx')) || {}; } catch (_) { return {}; } })());
   // (effects lowered by themselves on a computer that can't keep up, FX.low: 1 no water reflections or grass, 2 no shadows
   // either; counted up by the page while pictures still come late at the lowest resolution (main.js, resTick), kept with
@@ -277,6 +277,7 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
       if (!grass && this.grass) { for (const g of this.grass) g.mesh.visible = false; this.grassKept = this.grass; this.grass = null; }
     }
 
+    hourCan() { return LEAN; }
     // The time of day (hires-light.js), live: 'original' and the hours change every shader's text, two hours nothing but values. Only with
     // the original look's own shader (LEAN): the others have no such light
     setHour() {

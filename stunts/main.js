@@ -106,10 +106,11 @@ worker.onmessage = e => {
   if (m.type === 'fatal') { try { sessionStorage.setItem('stunts-stopped', m.text); } catch (_) {} }   // (said on the welcome page after the reload)
   if (m.type === 'exit') { if (window.stuntsHost && stuntsHost.quit) stuntsHost.quit(); else location.reload(); }   // (the game's exit to DOS: in the app, the app closes; on the site, the game starts again)
   if (m.type === 'editor') document.getElementById('terrain').hidden = !m.on;
+  if (m.type === 'pause') window.stuntsPaused = m.screen;   // (the race paused with P: the screen without the PAUSE box, else null; for the Effects menu, fx.js)
   if (m.type === 'options') window.stuntsOptions = m.on;   // (the game's Options screen up: the Wheel button, lgffb.js)
   if (m.type === 'card') stuntsCard.fail(m.error);   // (the score can't be had: the AdLib)
   if (m.type === 'files') window.stockNames = new Set(m.names);
-  if (m.type === 'font') { hud.def = m.def; hud.led = m.led; }
+  if (m.type === 'font') { hud.def = m.def; hud.led = m.led; hud.slim = m.slim; }   // (slim: the narrow letters of the game's credits, for the Effects menu's longer lines, fx.js)
   if (m.type === 'hud') { hud.d = m; hud.at = performance.now(); }
 };
 // High-resolution 3D: the worker records what the original renderer was asked to draw each frame
@@ -807,8 +808,11 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
     if (ch) bgG.putImageData(bgImg, 0, 0);
   }
   // the 3D window shows through the pixels the worker made see-through
+  // (the Effects menu up, fx.js: what the game put over the 3D view since, its PAUSE box, left out; without the dashboard, all of it. And where
+  // a message of the game's stood already ("Fasten your Seatbelt!"), the message as it was: else the box showed through its letters)
+  const lift = live && !og && view.raceView ? window.stuntsFxUnder : null, liftAll = lift && !mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.dashb_toggle];
   let pch = false;
-  for (let i = 0; i < 64000; i++) { const c = scr[i], v = hole[i] && live && !og ? 0 : c === StuntsHires.KEY && mk[i] ? (ogStill ? rgb[bgU8[192000 + i]] : live && !og ? 0 : rgb[c]) : rgb[c]; if (px[i] !== v) { px[i] = v; pch = true; } }
+  for (let i = 0; i < 64000; i++) { const c = lift && mk[i] && window.stuntsPaused ? lift[i] : scr[i], v = hole[i] && live && !og || lift && mk[i] && (liftAll || lift[i] === StuntsHires.KEY) ? 0 : c === StuntsHires.KEY && mk[i] ? (ogStill ? rgb[bgU8[192000 + i]] : live && !og ? 0 : rgb[c]) : rgb[c]; if (px[i] !== v) { px[i] = v; pch = true; } }
   if (live && !og && view.stageShadow && !view.previewView && openStage(view.stageShadow)) bgG.putImageData(bgImg, 0, 0);
   if (pch) g.putImageData(img, 0, 0);
   // (and only while the 3D view shows through in this very frame, or in OG mode: leaving car select or a race for the

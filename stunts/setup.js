@@ -409,6 +409,7 @@
             <span><kbd>G</kbd></span><span>Ghost car on and off (once you have a best lap)</span>
             <span><kbd>V</kbd></span><span>3D for glasses in a race: red and cyan, side by side, off</span>
             <span><kbd>D</kbd></span><span>Dashboard on and off</span>
+            <span><kbd>E</kbd></span><span>Effects menu: time of day, looks, speed, sound</span>
             <span><kbd>R</kbd></span><span>Restart the race</span>
             <span><kbd>Q</kbd> (hold)</span><span>Rewind the race</span>
             <span><kbd>Esc</kbd></span><span>Race menu: replays, restart, quit</span>
@@ -416,7 +417,7 @@
             <span><kbd>F10</kbd></span><span>Screenshot (PNG at your display's resolution)</span>
             <span><kbd>^</kbd> / <kbd>&#96;</kbd></span><span>How it runs: frames a second, slowest frame (the key left of 1)</span>
           </div>
-          <p style="margin-top:.7rem">Gamepad: stick or d-pad to steer, triggers to drive.</p>
+          <p style="margin-top:.7rem">Gamepad: stick or d-pad to steer, triggers to drive; press the right stick in for the Effects menu.</p>
           <p>Touch: buttons over the race, once the screen is touched. On a phone, <a href="?perf">add ?perf to the address</a> to see how it runs.</p>
         </div></span>
       <span class="info"><button class="lnk" aria-expanded="false">${SIGN.opp}Known issues</button>
@@ -440,6 +441,7 @@
             <li>Much faster, the same picture: the 3D view's colours are worked out once a face instead of again for every pixel, shadows and sky only where they show, and nothing empty is sent to the graphics chip. And the game rests between its frames: it kept a processor core fully busy through every race.</li>
             <li>The chase camera holds steady: the car no longer slides from side to side at each touch of the wheel, and in a loop the camera swings smoothly round with it.</li>
             <li>Cars stand on the road: they hung a little over it, more after each landing, and their shadows began short of the tyres.</li>
+            <li>The Effects menu (E, or the right stick pressed in) made anew, in the style of the game's replay panel: pages, real switches, little pictures to choose by, and a line on what each does and costs. It stands beside the race, so every change shows at once, and fits a phone.</li>
             <li>Time of day in races: midday, sunset, dusk or night, chosen in the Effects menu and seen at once. Long shadows and a pink sky at sunset; moonlight, stars, lit windows and headlights at night. Original, the game's own light, is what you start with.</li>
             <li>A new sound card: the game's own notes, engines and crashes, played by fuller instruments made in code, nothing to download. The AdLib's sound of 1990 is one choice away in the Effects menu, at once.</li>
             <li>Detailed models: more to see on the track's buildings and pieces (offices, barns, gas stations, bridges, loops and more), in the game's own flat colours. Detailed models in the Effects menu switches them off, for the game's plain ones.</li>

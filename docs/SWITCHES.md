@@ -56,7 +56,7 @@ Some notes on reading the tables:
 | `noshadow` | none | Turns shadows off and locks them off in the Effects menu. | hires-view.js, fx.js |
 | `norefl` | none | Turns water reflections off and locks them off in the Effects menu. | hires-view.js, fx.js |
 | `flat` | none | Draws everything in plain colours with no lighting or shadow work, to measure what the rest of the picture costs. | hires-view.js |
-| `noclouds3d` | none | The game's own flat clouds in races, in place of the solid ones with depth (`stunts/hires-clouds.js`). The Effects menu's "Clouds with depth" does the same without a reload. |
+| `noclouds3d` | none | The game's own flat clouds in races, in place of the solid ones with depth (`stunts/hires-clouds.js`). The Effects menu's "Clouds with depth" does the same without a reload; the switch locks it off there. |
 | `zslice` | a whole number; `?zslice` alone means `4` | How the HD view sorts near from far. Default (no switch): one plain depth range. `zslice=K`: the view drawn in K depth ranges, farthest first. **`zslice=0` is the old path**: the logarithmic depth written for every pixel, as before the default changed. | hires-view.js |
 | `fullshader` | none | **Old path.** Draws the HD view with the renderer's standard, film-grade material, patched, as up to 1.5.24, instead of the original look's own short shader. The picture should be the same: for comparing, or if something looks wrong. | hires-view.js, hires-material.js |
 | `shpack` | none | **Old path.** Shadow maps in the old format (colour pictures of packed depths, four lookups a map) instead of depth textures the graphics chip compares itself. | hires-view.js |
@@ -81,7 +81,7 @@ Some notes on reading the tables:
 | Switch | Values | What it does | Where |
 | --- | --- | --- | --- |
 | `nosound` | none | Starts the game with no sound at all. | main.js |
-| `adlib` | none | The original AdLib (Sound Blaster FM) sound in place of the game's new sound card. Same as Sound card: AdLib in the Effects menu. Wins over `mt32`. | main.js |
+| `adlib` | none | The original AdLib (Sound Blaster FM) sound in place of the new sound card. Same as New sound card switched off in the Effects menu, which it locks. Wins over `mt32`. | main.js |
 | `mt32` | none | Roland MT-32 music and sounds in place of the sound card's: the game's own MT-32 driver, played by an MT-32 emulator. Same as MT-32 music in the Effects menu, which shows once the ROMs are kept. Needs your own two MT-32 ROM files, dropped on the game's page once (they are kept in the browser), and the MT-32 files in your copy of the game. Without them: the sound card as usual. | index.html, main.js |
 | `pcspeaker` | none | Uses the game's PC speaker sound instead of the sound card's music and effects. `nosound` wins if both are given. | main.js |
 | `vol` | `0.1` to `1` | Sets the sound volume at the start, in place of the volume remembered from last time. | main.js, qol.js |

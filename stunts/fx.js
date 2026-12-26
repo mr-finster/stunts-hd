@@ -1,10 +1,15 @@
 // The Effects menu: the HD view's effects one by one (issue 41), e.g. the sharp picture with the original's explosion, or
 // no shadows on a slow graphics chip. Opened with E (in the HD look, not while the game reads typed text; a race is
 // paused under it, as when the page loses the focus) or by its button on the game's Options screen, below the Wheel's;
-// worked with the mouse, a finger, the keys (arrows, Enter, Esc or E again) or a gamepad (d-pad, A, B). Each switch is
-// live but antialiasing (the WebGL context's own: after a reload), kept as JSON in localStorage 'stunts-fx'; the
-// address's switches (?noshadow, ?norefl, ?full) still win.
-// Uses the page's globals: view, mem, ogI, key, fit, hud, OG_MODE, typing, hudFont, hudText (main.js) and stuntsFx (hires-view.js).
+// worked with the mouse, a finger, the keys (arrows, Enter, Esc or E again) or a gamepad (its right stick pressed in opens it; d-pad, A, B; its shoulder
+// buttons turn the pages). It stands at the picture's side, so what a switch changes shows beside it, at once: a paused
+// race is drawn all the while. Each switch is live but Smooth edges (the WebGL context's own) and MT-32 music: after a
+// reload, offered there; kept as JSON in localStorage 'stunts-fx'; the address's switches (?noshadow, ?norefl, ?full)
+// still win, and show as fixed.
+// Its look is the game's own replay panel: grey stone, green buttons, black displays with teal letters, the red box
+// round what is chosen; drawn with the page's kit (ui.js) in one small canvas, shown larger, with plain see-through
+// elements over it for the pointer, the focus and screen readers.
+// Uses the page's globals: view, mem, ogI, key, fit, res, hud, OG_MODE, typing, hudFont, hudText, SOUND, actx, stuntsCard (main.js), StuntsUI (ui.js) and stuntsFx (hires-view.js).
 'use strict';
 (function () {
   const FX = window.stuntsFx;
@@ -12,131 +17,401 @@
   const D = StuntsCode.DSEG << 4, S = StuntsCode.SYM, Q = location.search;
   const racing = () => view.raceView && performance.now() - (view.lastFrame || 0) < 400 && mem[D + S.game_replay_mode] === 0;
   const save = () => { try { localStorage.setItem('stunts-fx', JSON.stringify(FX)); } catch (_) {} };
-  // (each switch: its name, its key in FX, the address's switch that overrules it (and the value it forces), what follows a change)
   const HAS_ROMS = (() => { try { return localStorage.getItem('stunts-mt32-roms') === '1'; } catch (_) { return false; } })(), MT0 = !!(window.stuntsMt32 && stuntsMt32.on);
-  const ITEMS = [
-    { label: 'Shadows', k: 'shadows', url: /[?&]noshadow\b/, forced: false, note: () => FX.shadows && low() >= 2 ? ' (auto off)' : '' },
-    { label: 'Water reflections', k: 'refl', url: /[?&]norefl\b/, forced: false, note: () => FX.refl && low() >= 1 ? ' (auto off)' : '' },
-    { label: 'HD explosions', k: 'boom', then: () => Atomics.store(ogI, 3, FX.boom ? 0 : 1) },   // (off: the original's own, hires-capture.js)
-    { label: 'Car crumpling', k: 'crumple' },
-    // (small additions to the look, off until chosen: what the wheels throw up, the water moving)
-    { label: 'Clouds with depth', k: 'sky3d' },
-    { label: 'Detailed models', k: 'detail' },   // (more parts on the track's buildings and pieces: hires-detail.js)
-    { label: 'Dust and tyre smoke', k: 'dust' },
-    { label: 'Moving water', k: 'waves', note: () => FX.waves && !FX.refl ? ' (needs reflections)' : '' },
-    { label: 'Full resolution', k: 'full', url: /[?&]full\b/, forced: true, then: () => fit() },
-    // (a fast screen: every refresh drawn, twice the pictures and about twice the power, or every other; main.js resTick)
-    { label: 'Full refresh rate', k: 'fast', then: () => { res.fast = FX.fast; res.fastAt = 0; res.fastHold = 60000; }, note: () => !FX.fast ? '' : res.disp >= 10 ? ' (for 120 Hz)' : res.fast ? '' : ' (auto off)' },
-    // (effects switched off by themselves while the computer can't keep up, hires-view.js fxLow; any change here starts afresh)
-    { label: 'Lower when slow', k: 'auto' },
-    // (which sound card plays: our own, or the AdLib as it was; at once, no reload: main.js stuntsCard. of: what off and on are called)
-    { label: 'Sound card', k: 'card', of: ['AdLib (original)', 'Stunts HD'], url: /[?&]adlib\b/, forced: false, then: () => { if (SOUND === 'ad' && actx) stuntsCard.play(); }, note: () => MT0 ? ' (MT-32 is on)' : SOUND !== 'ad' ? ' (not in use)' : FX.card !== false && stuntsCard.error ? ' (failed: AdLib)' : '' },
-    // (the Roland MT-32's music in place of theirs, once your two ROM files are kept in this browser (dropped on the
-    // page, qol.js): the game picks its sound driver as it starts, so after a reload. Issue 13)
-    ...(HAS_ROMS ? [{ label: 'MT-32 music', k: 'mt32', url: /[?&]mt32\b/, forced: true, note: () => !!FX.mt32 !== MT0 ? ' (reload)' : '' }] : []),
-    { label: 'Antialiasing', k: 'aa', note: () => FX.aa !== AA0 ? ' (reload)' : '' },   // (the WebGL context's own: only a new one changes it)
-    { label: 'Close' },
-  ];
   const AA0 = FX.aa, low = () => window.stuntsFxLow ? window.stuntsFxLow() : 0;
-  const on = it => it.url && it.url.test(Q) ? it.forced : FX[it.k];
-  function flip(it) {
-    if (!it.k || it.url && it.url.test(Q)) return;
-    FX[it.k] = !FX[it.k]; FX.low = 0; save(); view.applyFx(); if (it.then) it.then();
+  const SLOW = 'Off for now: the computer fell behind. Press to try again.', LITE_M = /[?&]lite\b/.exec(Q);
+
+  // ---- what is in it ----
+  // Pages of rows. A row: its name, its key in FX (what each is as the game comes: stuntsFxDef, hires-view.js), one line on what it does, what it
+  // costs (0 nothing, 1 a little, 2 some, 3 a lot), brief: that line where the display is small, url: the address's switch that overrules it (and the value it forces),
+  // lite: what ?lite holds off (while this says so); then: what follows a change, note: a word on its state now; held:
+  // chosen, but off by itself (shown off, one press brings it back; why: the reason, when it is not a slow computer); now: what it is till a reload.
+  // A row with of: a choice, [value, name, line, picture]
+  const PAGES = [
+    { name: 'Scene', icon: 'scene', text: 'The time of day and the weather.', rows: [
+      { label: 'Time of day', k: 'hour', url: /[?&]hour=(\w+)/, note: () => view.hourCan() ? '' : 'Not with this address\'s look.', of: [
+        ['original', 'Original', 'The game\'s own light, as it was in 1990.'],
+        ['day', 'Midday', 'A high sun, a soft blue sky, cool shade.'],
+        ['sunset', 'Sunset', 'A low sun, long shadows, a pink sky.'],
+        ['dusk', 'Dusk', 'The sun just gone, a last glow in the sky.'],
+        ['night', 'Night', 'Moonlight, stars and lit windows.']] },
+      { label: 'Weather', k: 'weather', url: /[?&]weather=(\w+)/, note: () => L.small ? 'Looks only: drives the same.' : 'Looks only: the car drives the same.', of: [
+        ['clear', 'Clear', 'A dry road under an open sky.'],
+        ['cloudy', 'Cloudy', 'The sky closed over, soft shade.'],
+        ['rain', 'Rain', 'Falling rain and a wet road.'],
+        ['fog', 'Fog', 'The track fades into the mist ahead.'],
+        ['snow', 'Snow', 'Falling snow and a white land.'],
+        ['storm', 'Storm', 'Black clouds, hard rain and lightning.']] },
+      // (one line, its choice between two arrows)
+      { label: 'Each race', k: 'each', line: true, of: [
+        ['same', 'The same', 'Every race at the hour and in the weather chosen above.'],
+        ['surprise', 'Surprise', 'Another hour and other weather each time you race.'],
+        ['pass', 'Day passes', 'Midday, then sunset, dusk and night: an hour on with every race.']] },
+    ] },
+    { name: 'Looks', icon: 'looks', text: 'What the world is made of.', rows: [
+      { label: 'Detailed models', k: 'detail', cost: 1, text: 'More to see on the buildings and pieces of the track.' },
+      { label: 'Shadows', k: 'shadows', cost: 2, text: 'Shadows of cars, trees and track.', url: /[?&]noshadow\b/, forced: false, held: () => low() >= 2 },
+      { label: 'Water reflections', k: 'refl', cost: 3, text: 'The water mirrors sky and track.', url: /[?&]norefl\b/, forced: false, lite: () => !FX.full, held: () => low() >= 1 },
+      { label: 'Moving water', k: 'waves', cost: 1, text: 'Small waves run over the water.', note: () => FX.waves && (!FX.refl || low() >= 1 || /[?&]norefl\b/.test(Q)) ? 'Needs Water reflections on.' : '' },
+      { label: 'Clouds with depth', k: 'sky3d', cost: 1, text: 'Solid clouds that move past as you drive.', url: /[?&]noclouds3d\b/, forced: false },
+    ] },
+    { name: 'Action', icon: 'crash', text: 'What happens as you drive, crash and win.', rows: [
+      { label: 'HD explosions', k: 'boom', cost: 1, text: 'Fire and smoke in full detail. Off: the game\'s own.', then: () => { Atomics.store(ogI, 3, FX.boom ? 0 : 1); if (view.raceView && view.boomFx && Object.values(view.boomFx.cars || {}).some(Boolean)) Atomics.add(ogI, 2, 1); } },   // (off: the original's own, hires-capture.js; after a crash the paused picture asked for once more, as H does)
+      { label: 'Car crumpling', k: 'crumple', cost: 0, text: 'The car\'s body bends where it was hit.' },
+      { label: 'Dust and tyre smoke', k: 'dust', cost: 1, text: 'What the wheels throw up on dirt, grass and in a skid.' },
+      { label: 'Win fireworks', k: 'win', cost: 1, text: 'Fireworks over the finish when you win.' },
+    ] },
+    { name: 'Speed', icon: 'speed', text: 'Speed and sharpness: how smooth and how fine the picture is.', rows: [
+      { label: 'Full resolution', k: 'full', cost: 3, text: 'Every dot of your screen, always. Slow on a big one.', url: /[?&]full\b/, forced: true, then: () => fit() },
+      // (a fast screen: every refresh drawn, twice the pictures and about twice the power, or every other; main.js resTick)
+      { label: 'Full refresh rate', k: 'fast', cost: 2, text: 'Smoother on a fast screen, but uses more power.', forced: false, lite: () => true, then: () => { res.fast = FX.fast; res.fastAt = 0; res.fastHold = 60000; },
+        held: () => res.disp < 10 && !res.fast && !PHONE, note: () => PHONE ? 'Not used on phones.' : res.disp >= 10 ? 'Your screen is not a fast one.' : '' },
+      // (effects switched off by themselves while the computer can't keep up, hires-view.js fxLow; any change here starts afresh. The
+      // resolution goes down before them, with this off too: main.js resTick. With Full resolution neither does)
+      { label: 'Lower when slow', k: 'auto', cost: 0, text: 'When the game stutters, turns off water reflections, then shadows. Sharpness goes first, on or off.', brief: 'On a stutter: water reflections off, then shadows.', note: () => fullRes() ? 'Not with Full resolution on.' : '' },
+      { label: 'Smooth edges', k: 'aa', cost: 1, text: 'No stair steps along the edges.', now: () => AA0 },   // (antialiasing, the WebGL context's own: only a new one changes it)
+    ] },
+    // (the Roland MT-32's music in place of the sound card's, once your two ROM files are kept in this browser (dropped on the
+    // page, qol.js): the game picks its sound driver as it starts, so after a reload. Issue 13)
+    { name: 'Sound', icon: 'sound', text: 'The music and the sounds.', rows: [
+      // (which sound card plays: our own, or the AdLib as it was; at once, no reload: main.js, stuntsCard)
+      { label: 'New sound card', k: 'card', cost: 1, text: 'Fuller music and sounds, made from the game\'s own notes. Off: the AdLib sound of 1990.', brief: 'Fuller sound from the game\'s own notes. Off: the AdLib of 1990.', url: /[?&]adlib\b/, forced: false,
+        then: () => { if (SOUND === 'ad' && actx) stuntsCard.play(); }, held: () => SOUND === 'ad' && !!stuntsCard.error, why: 'It could not play here: the AdLib does.', note: () => MT0 ? 'Not used: the MT-32 plays.' : SOUND === 'pc' ? 'Not used: the PC speaker plays.' : !SOUND ? 'Not used: no sound at all.' : '' },
+      ...(HAS_ROMS ? [{ label: 'MT-32 music', k: 'mt32', cost: 0, text: 'Roland MT-32 music and sounds, from your own ROMs.', url: /[?&]adlib\b/.test(Q) ? /[?&]adlib\b/ : /[?&]mt32\b/, forced: !/[?&]adlib\b/.test(Q), now: () => MT0 }] : []),   // (?adlib wins over ?mt32: main.js)
+    ] },
+  ];
+  const ROWS = PAGES.flatMap(p => p.rows);
+  for (const r of ROWS) r.def = window.stuntsFxDef[r.k];
+  const fixed = r => { const m = r.url && r.url.exec(Q) || r.lite && r.lite() && LITE_M; return !m ? null : r.of ? (r.of.some(o => o[0] === m[1]) ? m : null) : m; };
+  const val = r => { const m = fixed(r); return !m ? FX[r.k] : r.of ? m[1] : r.forced; };
+  const waits = r => !!r.now && !fixed(r) && !!FX[r.k] !== r.now();   // (chosen, and seen after a reload)
+  const held = r => !r.of && val(r) && !!r.held && r.held();
+  let undo = null;   // (after Everything back: what it was, until another change)
+  function set(r, v, all) {
+    if (fixed(r) || FX[r.k] === v && !(v && held(r))) return false;   // (switched on again what is off by itself: the choice stays, it is tried anew)
+    FX[r.k] = v; if (all) return true;
+    undo = null; FX.low = 0; save(); view.applyFx(); if (r.then) r.then(); return true;
   }
+  function back() {   // everything as the game comes; pressed again: as it was
+    const to = undo || Object.fromEntries(ROWS.map(r => [r.k, r.def])), was = Object.fromEntries(ROWS.map(r => [r.k, FX[r.k]]));
+    const ch = ROWS.filter(r => set(r, to[r.k], true)); undo = undo ? null : was;
+    FX.low = 0; save(); view.applyFx(); for (const r of ch) if (r.then) r.then();
+  }
+  const asCame = () => ROWS.every(r => fixed(r) || FX[r.k] === r.def);
+
+  // ---- the art: the kit's (ui.js), and the choices' little pictures ----
+  const UI = StuntsUI, { COL, ICON, long, lines } = UI, { black: K, green: G, greenLight: GL, greenDark: GD, yellow: YEL, white: WH } = COL;
+  const art = UI.sheet(), { cv, c, box, round, panel, sunk, display, title, rule, press, tab, toggle, arrow, icon, faint, mark, ring, text } = art;
+  // the choices' pictures: one bit of country, the road into it, under each sky. (bands: the sky's colours, top to bottom,
+  // each into the next in a pattern of dots, as pictures were in 256 colours)
+  const PIC = {
+    original: { sky: ['#55dfff', '#55ffff'], hill: '#75cf75', land: '#246b1f', road: '#4a4a4a', cloud: ['#fff', 5, 3, 25, 6] },
+    day: { sky: ['#4a78dc', '#7ea4f0', '#c0d4fa'], hill: '#6fae58', land: '#3c8a34', road: '#5a5a6c', sun: ['#fffbd0', .74, .2, 3] },
+    sunset: { sky: ['#5c4c9c', '#a868a8', '#f08070', '#ffb860'], hill: '#5c3c68', land: '#6c6420', road: '#54405c', sun: ['#fff0a0', .66, .52, 4] },
+    dusk: { sky: ['#181848', '#442a70', '#94406c', '#dc6c48'], hill: '#281a40', land: '#1c3428', road: '#2c2846' },
+    night: { sky: ['#02041a', '#081038', '#142860'], hill: '#101a38', land: '#0c2c28', road: '#242a4c', moon: 1 },
+    clear: { sky: ['#4a86e8', '#8cbcff'], hill: '#75bf62', land: '#2f7c2a', road: '#545460', sun: ['#fff8b0', .74, .24, 3] },
+    cloudy: { sky: ['#8a94a4', '#b4bcc8'], hill: '#64905c', land: '#34682f', road: '#50525a', over: 1 },
+    rain: { sky: ['#38404e', '#5c6878'], hill: '#40604c', land: '#234c2c', road: '#4c5870', rain: 1 },
+    fog: { sky: ['#a8b0b0', '#ccd2d0'], hill: '#b4bebc', land: '#7c9684', road: '#868c90', fog: 1 },
+    snow: { sky: ['#8494ac', '#b8c6d6'], hill: '#c8d6e4', land: '#eef4fa', road: '#8890a0', snow: 1 },
+    storm: { sky: ['#30364c', '#525a74', '#8c92a4'], hill: '#24403c', land: '#1a3a26', road: '#3c4254', storm: 1 },
+  };
+  function picture(name, X, Y, w, h) {
+    const p = PIC[name], hz = Math.round(h * .6), n = p.sky.length - 1, dot = (x, y, col) => { if (x >= 0 && y >= 0 && x < w && y < h) box(X + x, Y + y, 1, 1, col); };
+    for (let y = 0; y < hz; y++) { const f = y / (hz - 1) * n; for (let x = 0; x < w; x++) dot(x, y, p.sky[Math.min(n, Math.floor(f + [.125, .625, .875, .375][(x & 1) + 2 * (y & 1)]))]); }
+    const disc = (cx, cy, r, col) => { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + 1) dot(cx + x, cy + y, col); };
+    if (p.moon) { const mx = Math.round(w * .74), my = Math.round(h * .22); disc(mx, my, 3, '#f0f0d0'); disc(mx - 2, my - 1, 2, p.sky[0]); for (const [x, y] of [[.1, .12], [.24, .34], [.36, .1], [.5, .26], [.62, .42], [.92, .4], [.9, .08], [.14, .46]]) dot(Math.round(w * x), Math.round(h * y), '#dfe6ff'); }
+    if (p.sun) disc(Math.round(w * p.sun[1]), Math.round(h * p.sun[2]), p.sun[3], p.sun[0]);
+    const puff = (x, y, l, col) => { box(X + x, Y + y, Math.min(l, w - x), 2, col); box(X + x + 2, Y + y - 1, Math.max(0, Math.min(l - 4, w - x - 2)), 1, col); };
+    if (name === 'original') { puff(3, 4, 11, WH); puff(w - 13, 7, 9, WH); }
+    if (p.over) { puff(0, 3, 15, '#d8dee6'); puff(10, 7, 17, '#e6eaf0'); puff(w - 13, 3, 13, '#cdd4de'); puff(2, 10, 9, '#747e90'); puff(w - 11, 9, 10, '#747e90'); }
+    if (p.rain || p.snow) { puff(0, 1, 16, p.rain ? '#242a36' : '#76869e'); puff(13, 2, w - 14, p.rain ? '#2c3442' : '#6c7c94'); }
+    if (p.storm) {   // (a dark cloud, deeper on a taller picture, and a bolt out of it down to the hills)
+      const d = Math.round(h * .07); for (let y = 0; y < d; y++) box(X, Y + y, w, 1, '#0e1018');
+      puff(0, d + 1, 15, '#0e1018'); puff(11, d + 1, w - 12, '#0e1018'); puff(4, d + 3, 13, '#161a26'); puff(w - 13, d + 3, 10, '#1e2332');
+      const y0 = Math.min(d + 3, Math.round(h * .22)), n = Math.round(h * .66) - y0, z = Math.min(9, n + 2), cx = Math.round(w * .6);
+      for (let i = 0; i <= n; i++) { const f = i / n, x = Math.round(cx - (f < .5 ? f * z : (f - .5) * z + 1)); dot(x, y0 + i, '#ffd840'); dot(x + 1, y0 + i, '#fffbd0'); if (f >= .38 && f <= .5) for (let q = 2; q < 5; q++) dot(x + q, y0 + i, '#ffd840'); }
+    }
+    for (let x = 0; x < w; x++) { const t = Math.round(h * .16 * (Math.sin(x / w * 7 + 2) * .5 + Math.sin(x / w * 15) * .25 + .55)); if (t > 0) box(X + x, Y + hz - t, 1, t, p.hill); }
+    box(X, Y + hz, w, h - hz, p.land);
+    for (let y = hz; y < h; y++) { const f = (y - hz + .6) / (h - hz), r = Math.max(1, Math.round(f * w * .3)); box(X + (w >> 1) - r, Y + y, 2 * r, 1, p.road); if (y > hz && ((y - hz) >> 1) % 2) box(X + (w >> 1) - 1, Y + y, f > .5 ? 2 : 1, 1, name === 'snow' || name === 'fog' ? '#f0f0c0' : YEL); }
+    if (name === 'night') for (let y = hz + 1; y < h; y++) for (let x = 0; x < w; x++) if (Math.abs(x + .5 - w / 2) < 1 + (y - hz) * .75) dot(x, y, x === w >> 1 && ((y - hz) >> 1) % 2 ? YEL : '#7c7858');
+    if (p.fog) for (let y = hz - 5; y < h; y++) for (let x = 0; x < w; x++) { const f = 1 - (y - hz + 1) / (h - hz) * .9; if (f > [.2, .7, .95, .45][(x & 1) + 2 * (y & 1)]) dot(x, y, '#ccd2d0'); }
+    const N = Math.round(w * h / 26), px = i => Math.floor(i * w / N), py = (i, m) => 3 + Math.floor(i * .618034 % 1 * m);   // (scattered evenly, the same each time)
+    if (p.rain) for (let i = 0; i < N; i++) { const x = px(i), y = py(i, h - 5); dot(x, y, '#a8c4e8'); dot(x - 1, y + 1, '#a8c4e8'); dot(x - 1, y + 2, '#7c98c0'); }
+    if (p.snow) for (let i = 0; i < N; i++) { const x = px(i), y = py(i, h - 4); dot(x, y, y >= hz ? '#c4d2e2' : WH); }
+  }
+
+  // ---- where things stand, in dots; u: a dot's size on the page ----
+  let u = 2, L = null, finger = false, page = 0, idx = 0, hot = null, down = -1;
+  function layout(rh, small, tap = 0, rows = 6) {   // (rh: a row's height; small: a phone, no title and Close beside the pages' buttons; tap: how many dots a finger needs)
+    const W = small ? 208 : 204, X0 = small ? 5 : 7, IN = W - 2 * X0, l = { small, rh, w: W }, n = PAGES.length; let y = small ? 5 : 6;
+    if (!small) { l.title = { x: X0, y, w: IN, h: 13 }; y += 17; }
+    // (the pages' buttons: of one width where that holds their names, else each as its name needs)
+    const cw = Math.max(19, tap), tw = small ? IN - cw - 2 : IN, th = small ? Math.max(28, tap) : 29, gap = 2, all = tw - gap * (n - 1), need = PAGES.map(p => long(p.name, UI.slim())), sum = need.reduce((a, b) => a + b), even = all / n >= Math.max(...need) + 9; let x = X0;
+    l.tabs = PAGES.map((p, i) => { const w = i === n - 1 ? X0 + tw - x : Math.round(even ? all / n : need[i] + (all - sum) / n), b = { x, y, w, h: th }; x += w + gap; return b; });
+    if (small) l.close = { x: W - X0 - cw, y, w: cw, h: th };
+    y += th + 4; l.n = small ? rows : 7; l.body = { x: X0, y, w: IN, h: rh * l.n }; y += rh * l.n + (small ? 2 : 4);
+    l.lcd = { x: X0, y, w: small ? IN - 44 : IN, h: small ? 33 : 49 };
+    if (small) { l.back = { x: W - X0 - 41, y, w: 41, h: 33 }; y += 33 + 5; }
+    else { y += 53; l.back = { x: X0, y, w: 62, h: 16 }; l.close = { x: W - X0 - 52, y, w: 52, h: 16 }; y += 16 + 7; }
+    l.h = y; return l;
+  }
+  function fitMenu() {
+    // (as large as leaves the race most of the picture: two fifths of its width at most, a third on a large one, half on a small one; dots of a
+    // whole number of the screen's own, so every letter is even)
+    const ww = innerWidth, wh = innerHeight, dpr = devicePixelRatio || 1, tall = ww < wh * 0.8, touch = matchMedia('(pointer: coarse)').matches;
+    let best = null; finger = touch;
+    // (a finger's 40 of the page's pixels for everything, with a row less where the screen is very low; only then smaller)
+    for (const [tap, rows] of touch ? [[40, 6], [40, 5], [34, 6], [30, 6]] : [[0, 6]]) best = best || UI.dots(v => {
+      const most = tall ? ww - 12 : v > (dpr > 1.5 ? 1.5 : 2) ? ww * (ww >= 1900 ? 1 / 3 : 0.415) : Math.max(ww * 0.415, Math.min(ww - 16, 416)), t = Math.ceil(tap / v);
+      return [false, true].map(small => layout(Math.max(15, t), small, t, rows)).find(l => l.w * v <= most && l.h * v <= wh - (l.small ? 8 : 16));
+    });
+    if (!best) { const v = Math.max(1.25, Math.min(1.5, (ww - 12) / 208)); best = [v, layout(Math.max(15, touch ? Math.ceil(34 / v) : 15), true)]; }   // (no room for all of it: it scrolls)
+    [u, L] = best; art.size(L.w, L.h, u);
+    dlg.style.setProperty('--u', u + 'px'); dlg.classList.toggle('tall', tall);
+  }
+  const stops = () => [{ t: 'tabs' }, ...PAGES[page].rows.map(r => ({ t: 'row', r })), ...(PAGES[page].rows.some(waits) ? [{ t: 'reload' }] : []), { t: 'back' }, { t: 'close' }];
+  // (a row's place: rows of pictures share what the page's one-line rows leave)
+  const tiles = r => !!r.of && !r.line, rowBox = i => { const b = L.body, R = PAGES[page].rows, nt = R.filter(tiles).length, ht = nt ? (b.h - (R.length - nt) * L.rh) / nt : 0, at = q => Math.round(b.y + R.slice(0, q).reduce((h, r) => h + (tiles(r) ? ht : L.rh), 0)), y = at(i); return { x: b.x, y, w: b.w, h: at(i + 1) - y }; };
+  const tileBox = (i, j) => { const b = rowBox(i), n = PAGES[page].rows[i].of.length, w = (b.w - 4) / n; return { x: Math.round(b.x + 2 + j * w), y: b.y + 12, w: Math.round(w) - 1, h: b.h - 14 }; };
+  const reloadBox = () => { const b = rowBox(PAGES[page].rows.length); return { x: b.x + 2, y: b.y + (L.small ? 1 : 3), w: b.w - 4, h: Math.max(16, L.rh - 2) }; };
+
+  // ---- drawn ----
+  let slide = null;   // (a switch on its way: its row and since when)
+  function draw() {
+    if (!L || !UI.ready()) return;
+    const def = UI.wide(), sl = UI.slim(), P = PAGES[page], ST_ = stops(), at = ST_[idx] || ST_[0], now = performance.now();
+    c.clearRect(0, 0, L.w, L.h); panel(0, 0, L.w, L.h);
+    if (L.title) title(L.title, 'Effects');
+    PAGES.forEach((p, i) => {
+      const b = L.tabs[i], me = i === page; tab(b, p.name, p.icon, me);
+      if (hot && hot.t === 'tab' && hot.i === i && !me) mark({ x: b.x + 1, y: b.y + 1, w: b.w - 2, h: b.h - 2 }, YEL);
+    });
+    if (at.t === 'tabs') ring(L.tabs[page]);
+    sunk({ x: L.body.x - 1, y: L.body.y - 1, w: L.body.w + 2, h: L.body.h + 2 }, COL.plate);
+    // (few rows: the page's picture, large and faint, pressed into the plate under them)
+    const left = P.rows.some(tiles) ? 0 : L.n - P.rows.length - (P.rows.some(waits) ? 1 : 0);
+    if (left > 1) { const ic = ICON[P.icon], q = Math.min(4, Math.floor((left * L.rh - 6) / ic.length)), x = L.body.x + ((L.body.w - ic[0].length * q) >> 1), y = L.body.y + L.body.h - Math.round((left * L.rh + ic.length * q) / 2);
+      faint(P.icon, x, y, q); }
+    let red = null;
+    P.rows.forEach((r, i) => {
+      const b = rowBox(i), foc = at.r === r, fx = fixed(r);
+      if (i) rule(b.x + 1, b.y - 1, b.w - 2);
+      if (foc) box(b.x, b.y, b.w, b.h, COL.focus);
+      if (r.line) {
+        const o = r.of.find(q => q[0] === val(r)) || r.of[0], y = b.y + ((b.h - 8) >> 1), n = r.of.indexOf(o); text(r.label, b.x + 4, y, WH, def, K);
+        const w = Math.max(...r.of.map(q => long(q[1], def))) + 6, x1 = b.x + b.w - 11, x0 = x1 - w - 9; text(o[1], (x0 + 8 + x1) >> 1, y, YEL, def, K, 'center');
+        arrow(x0, y, -1, n > 0 ? G : '#525252'); arrow(x1, y, 1, n < r.of.length - 1 ? G : '#525252');
+      } else if (r.of) {
+        const v = val(r), o = r.of.find(q => q[0] === v) || r.of[0]; text(r.label, b.x + 4, b.y + 3, foc ? WH : '#e4e4e4', def, K);
+        text(o[1], b.x + b.w - 5, b.y + 3, fx ? '#c8c8c8' : YEL, def, K, 'right'); if (fx) icon('lock', b.x + b.w - 15 - long(o[1], def), b.y + 3, '#c8c8c8', K);
+        r.of.forEach((q, j) => {
+          const t = tileBox(i, j), me = q[0] === o[0], ph = t.h - 11;
+          round(t.x, t.y, t.w, t.h, me ? WH : K, 1); box(t.x + 1, t.y + 1, t.w - 2, t.h - 2, me ? G : '#444'); if (me) { box(t.x + 1, t.y + 1 + ph, t.w - 2, 1, GL); }
+          picture(q[0], t.x + 1, t.y + 1, t.w - 2, ph);
+          if (fx && !me) box(t.x + 1, t.y + 1, t.w - 2, ph, 'rgba(76, 76, 76, .62)');   // (fixed by the address: the others out of reach)
+          text(q[1], t.x + t.w / 2 - (r.of.length > 5 ? 1 : 0), t.y + ph + 2, me ? WH : fx ? '#8c8c8c' : '#d4d4d4', sl, me ? GD : 0, 'center');
+          if (hot && hot.t === 'opt' && hot.i === i && hot.j === j && !me && !fx) mark(t, YEL);
+        });
+      } else {
+        const y = b.y + ((b.h - 8) >> 1); text(r.label, b.x + 4, y, fx ? '#b8b8b8' : WH, def, K);
+        let k = null; if (slide && slide.r === r) { const f = (now - slide.t) / 90; if (f < 1) k = val(r) ? f : 1 - f; else slide = null; }
+        toggle(b.x + b.w - 33, b.y + ((b.h - 12) >> 1), val(r) && !held(r), { amber: held(r) || waits(r), held: held(r), fixed: fx, at: k });   // (amber: chosen, but off by itself, or on after a reload)
+        const sign = fx ? 'lock' : waits(r) ? 'again' : held(r) ? 'warn' : null; if (sign) icon(sign, b.x + b.w - 36 - ICON[sign][0].length, y, fx ? '#c8c8c8' : YEL, K);
+      }
+      if (foc) red = b;
+    });
+    if (red) mark(red);
+    const o = (t, green) => ({ green, down: down >= 0 && !!ST_[down] && ST_[down].t === t, focus: at.t === t });
+    if (P.rows.some(waits)) press(reloadBox(), view.raceView ? 'Reload now (this race is lost)' : 'Reload now', o('reload', true));
+    press(L.back, L.small ? undo ? ['Undo', 'reset'] : ['Reset', 'all'] : undo ? 'Undo reset' : 'Reset all', o('back'));
+    press(L.close, L.small ? '' : 'Close', o('close', true)); if (L.small) icon('cross', L.close.x + ((L.close.w - 7) >> 1), L.close.y + ((L.close.h - 8) >> 1), WH, GD);
+    tell(at, P, sl);
+  }
+  // the display: what the thing chosen does, what is up with it now, what it costs
+  function said(at, P) {
+    let r = at.r, o = null, tx = '', note = '', cost = null;
+    if (hot && hot.t === 'opt') { r = P.rows[hot.i]; o = r.of[hot.j]; }
+    if (r) {
+      const m = fixed(r); if (r.of) o = o && !m ? o : r.of.find(q => q[0] === val(r)) || r.of[0];
+      tx = o ? o[1] + ': ' + o[2][0].toLowerCase() + o[2].slice(1) : L.small && r.brief || r.text; cost = o ? null : r.cost;
+      note = m ? L.small ? 'Fixed by the address.' : 'Fixed by the page\'s address (' + m[0].slice(1) + '). Take that out to choose here.' : waits(r) ? 'Changes after a reload.' : held(r) ? r.why || (L.small ? 'Off for now. Press to try.' : SLOW) : r.note ? r.note() : '';
+    } else if (at.t === 'tabs') { const p = hot && hot.t === 'tab' ? PAGES[hot.i] : P; tx = p.text; }
+    else if (at.t === 'reload') tx = 'Starts the page again, with what you chose here.' + (view.raceView ? ' The race starts over.' : '');
+    else if (at.t === 'back') tx = undo ? 'Puts back what you had chosen.' : asCame() ? 'Everything is as it came.' : 'Every switch and choice back to how it came.';
+    else if (at.t === 'close') tx = 'Back to the game. What you chose is kept.';
+    return { tx, note, cost };
+  }
+  function tell(at, P, f) {
+    const b = L.lcd, { tx, note, cost } = said(at, P), room = b.w - 10;
+    display(b);
+    const a = lines(tx, room, f), n = note ? lines(note, room, f) : []; let y = b.y + (L.small ? 3 : 5);
+    for (const [s, col] of [...a.map(s => [s, COL.teal]), ...n.map(s => [s, YEL])].slice(0, L.small ? 3 : 4)) { text(s, b.x + 5, y, col, f); y += 10; }
+    if (cost != null && !L.small && a.length + n.length < 4) {   // (what it takes of the computer's time: bars)
+      const yy = b.y + b.h - 13; text('Work for the computer', b.x + 5, yy, COL.tealDim, f);
+      for (let i = 0; i < 3; i++) box(b.x + b.w - 60 + i * 9, yy + 1, 7, 6, i < cost ? ['#30b030', '#d0b020', '#e04020'][cost - 1] : '#262626');
+      text(['none', 'little', 'some', 'a lot'][cost], b.x + b.w - 5, yy, COL.tealDim, f, 0, 'right');
+    }
+  }
+
+  // ---- the page's part: a dialog, the canvas in it, and over it an element for each thing that can be chosen ----
   const css = document.createElement('style');
   css.textContent = `
     #fxbtn { position: fixed; z-index: 5; display: none; padding: 0; border: 0; background: #aaa; cursor: pointer;
       box-shadow: inset var(--b) var(--b) 0 #fff, inset calc(-1 * var(--b)) calc(-1 * var(--b)) 0 #555; outline: var(--b) solid transparent; }
     #fxbtn:hover, #fxbtn:focus-visible { outline-color: #ff5; }
     #fxbtn canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
-    #fxmenu { border: 0; padding: 0; background: transparent; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); cursor: auto; }
-    #fxmenu::backdrop { background: rgba(0, 0, 0, .55); }
-    #fxmenu .box { background: #aaa; padding: calc(var(--u) * 8) calc(var(--u) * 10) calc(var(--u) * 9); display: grid; gap: calc(var(--u) * 1.5);
-      box-shadow: inset var(--b) var(--b) 0 #fff, inset calc(-1 * var(--b)) calc(-1 * var(--b)) 0 #555; }
-    #fxmenu canvas { display: block; position: static; transform: none; image-rendering: pixelated; pointer-events: none; }   /* (the page centres every canvas absolutely: not these) */
-    #fxmenu .title { margin: 0 auto calc(var(--u) * 5); }
-    #fxmenu .it { display: flex; align-items: center; gap: calc(var(--u) * 10); min-height: calc(var(--u) * 11); padding: 0 calc(var(--u) * 4); cursor: pointer; outline: var(--b) solid transparent; }
-    #fxmenu .it:focus { outline-color: #ff5; }
-    #fxmenu .it .l { margin-right: auto; }
-    #fxmenu .v { min-width: calc(var(--u) * 24); }`;
+    /* (at the right, half way up; upright screens: along the bottom. No dark over the rest: the race is there to be seen) */
+    #fxmenu { border: 0; padding: 0; background: transparent; overflow: hidden auto; scrollbar-width: none; cursor: auto; outline: 0; max-width: 100vw; max-height: calc(100dvh - 4px);
+      margin: auto max(calc(var(--u) * 6), env(safe-area-inset-right)) auto auto; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+    #fxmenu.tall { margin: auto auto max(6px, env(safe-area-inset-bottom)); }
+    #fxmenu::backdrop { background: transparent; }
+    #fxmenu .in { position: relative; }
+    #fxmenu .hit { position: absolute; outline: 0; cursor: pointer; }
+    #fxmenu .hit[aria-disabled=true] { cursor: default; }`;
   document.head.appendChild(css);
   const btn = document.createElement('button'); btn.id = 'fxbtn'; btn.type = 'button'; btn.title = 'The HD effects, one by one (E)';
   const bc = document.createElement('canvas'); btn.appendChild(bc); document.body.appendChild(btn);
-  const dlg = document.createElement('dialog'); dlg.id = 'fxmenu';
-  dlg.innerHTML = '<div class="box"><canvas class="title" data-t="Effects"></canvas>' + ITEMS.map((it, i) => `<div class="it" tabindex="-1" data-i="${i}"><canvas class="l"></canvas><canvas class="v"></canvas></div>`).join('') + '</div>';
-  document.body.appendChild(dlg);
+  const dlg = document.createElement('dialog'); dlg.id = 'fxmenu'; dlg.setAttribute('aria-label', 'Effects');
+  const inn = document.createElement('div'); inn.className = 'in'; const hits = document.createElement('div'); inn.append(cv, hits); dlg.appendChild(inn); document.body.appendChild(dlg);
   for (const el of [btn, dlg]) for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) el.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
-  const rows = [...dlg.querySelectorAll('.it')];
-  let gu = 2, idx = 0;
-  // (text in the game's font, black, at the size of the game's own pixels: as the Wheel menu, lgffb.js)
-  function paint(cv, t) {
-    const font = hudFont(); if (!font) return;
-    if (t == null) t = cv.dataset.t || '';
-    const k = t + '@' + gu; if (cv.dataset.p === k) return; cv.dataset.p = k;
-    const dpr = devicePixelRatio || 1, u = gu * dpr * (cv.classList.contains('title') ? 1.2 : 1);
-    const m = document.createElement('canvas').getContext('2d'), w = t ? hudText(m, font, t, 0, 8 * u, u, 'left', 0, 0, '0,0,0', false) : 0;
-    cv.width = Math.max(1, Math.ceil(w)); cv.height = Math.ceil(9 * u);
-    cv.style.width = cv.width / dpr + 'px'; cv.style.height = cv.height / dpr + 'px';
-    if (t) hudText(cv.getContext('2d'), font, t, 0, 8 * u, u, 'left', 1, 0, '0,0,0', false);
+  let built = '';
+  // (for a finger the elements reach over the gaps round what is drawn, to 40 of the page's pixels)
+  const reach = (b, x = 1, y = 2) => finger ? { x: b.x - x, y: b.y - y, w: b.w + 2 * x, h: b.h + 2 * y } : b;
+  const reachTile = (i, j) => { if (!finger) return tileBox(i, j); const b = rowBox(i), w = (b.w - 4) / PAGES[page].rows[i].of.length; return { x: b.x + 2 + j * w, y: b.y + 8, w, h: b.h - 9 }; };
+  const reachEnd = s => { const b = s.t === 'reload' ? reloadBox() : L[s.t]; if (!finger) return b; if (s.t === 'reload') { const r = rowBox(PAGES[page].rows.length); return { ...r, h: L.rh }; } if (L.small) return reach(b, 1, s.t === 'close' ? 2 : 0); const y = L.lcd.y + L.lcd.h; return { x: b.x - 4, y, w: b.w + 8, h: L.h - y }; };
+  function build() {   // the elements over the picture, made again when the page of it or the size changes
+    const st = stops(), k = page + '|' + st.length + '|' + u + '|' + L.h; if (built !== k) {
+      built = k; hits.textContent = '';
+      const el = (b, i, role, label, j) => { const e = document.createElement('div'); e.className = 'hit'; e.tabIndex = -1; e.dataset.i = i; if (j != null) e.dataset.j = j; if (role) e.setAttribute('role', role); if (label) e.setAttribute('aria-label', label);
+        e.style.cssText = `left:${b.x * u}px;top:${b.y * u}px;width:${b.w * u}px;height:${b.h * u}px`; hits.appendChild(e); return e; };
+      st.forEach((s, i) => {
+        if (s.t === 'tabs') { PAGES.forEach((p, j) => el(reach(L.tabs[j]), i, 'tab', p.name + '. ' + p.text, j)); return; }
+        if (s.t === 'row') { const n = PAGES[page].rows.indexOf(s.r), of = s.r.of; el(rowBox(n), i, of ? 'radiogroup' : 'switch', s.r.label + (of ? '' : '. ' + s.r.text)); if (tiles(s.r)) of.forEach((o, j) => el(reachTile(n, j), i, 'radio', o[1] + '. ' + o[2], j)); else if (of) { const b = rowBox(n), h = b.w >> 1; el({ x: b.x + h, y: b.y, w: h >> 1, h: b.h }, i, 'button', 'Before', 'b'); el({ x: b.x + h + (h >> 1), y: b.y, w: b.w - h - (h >> 1), h: b.h }, i, 'button', 'Next', 'n'); } return; }
+        el(reachEnd(s), i, 'button', { reload: 'Reload now', back: 'Reset all', close: 'Close' }[s.t]);
+      });
+    }
+    for (const e of hits.children) { const s = st[+e.dataset.i], j = e.dataset.j; if (s.t === 'tabs') e.setAttribute('aria-selected', +j === page);
+      if (s.r) { if (!s.r.of) e.setAttribute('aria-checked', !!val(s.r) && !held(s.r)); else if (s.r.line) e.setAttribute('aria-valuetext', (s.r.of.find(o => o[0] === val(s.r)) || s.r.of[0])[1]); else if (j != null) e.setAttribute('aria-checked', s.r.of[j][0] === val(s.r)); e.setAttribute('aria-disabled', !!fixed(s.r)); } }
   }
-  function render() {
-    ITEMS.forEach((it, i) => { paint(rows[i].querySelector('.l'), it.label); paint(rows[i].querySelector('.v'), !it.k ? '' : (it.of || ['Off', 'On'])[on(it) ? 1 : 0] + (it.url && it.url.test(Q) ? ' (address)' : it.note ? it.note() : '')); });
+  function show() {   // everything as it stands now, the focus on the thing chosen
+    const n = stops().length; idx = Math.min(idx, n - 1); build(); draw();
+    const e = [...hits.children].find(q => +q.dataset.i === idx && (q.getAttribute('role') !== 'tab' || +q.dataset.j === page)); if (e && document.activeElement !== e) e.focus();
   }
-  const move = d => { idx = (idx + d + rows.length) % rows.length; rows[idx].focus(); };
-  const act = () => { const it = ITEMS[idx]; if (it.k) { flip(it); render(); } else close(); };
-  const tapKey = code => { const ev = { code, key: code.slice(3).toLowerCase(), repeat: false, preventDefault() {} }; key(ev, true); setTimeout(() => key(ev, false), 80); };
+  // (what is done to a row can bring the Reload row or take it away: the box stays on the thing it was on, not on its number. Reset all took
+  // that row away, the box slid on to Close, and the second press, meant as Undo, closed the menu)
+  const keep = f => { const s = stops()[idx], did = f(), st = stops(), i = st.findIndex(q => q.t === s.t && q.r === s.r); idx = i < 0 ? Math.min(idx, st.length - 1) : i; return did; };
+  const move = d => { hot = null; const n = stops().length; idx = (idx + d + n) % n; show(); };
+  const turnTo = (i, first) => { page = (i + PAGES.length) % PAGES.length; hot = null; slide = null; idx = first ? 1 : 0; show(); };
+  function change(r, v) {   // (a switch's knob slides over, a few pictures long)
+    if (!keep(() => set(r, v))) return; if (!r.of) { slide = { r, t: performance.now() }; const run = () => { draw(); if (slide && dlg.open) requestAnimationFrame(run); }; requestAnimationFrame(run); } show(); }
+  function step(d) {   // left and right: another page, another choice, a switch's knob to that side
+    const s = stops()[idx]; hot = null;
+    if (s.t === 'tabs') turnTo(page + d);
+    else if (s.r && s.r.of) { const j = s.r.of.findIndex(o => o[0] === val(s.r)); change(s.r, s.r.of[Math.max(0, Math.min(s.r.of.length - 1, j + d))][0]); show(); }
+    else if (s.r) change(s.r, d > 0);
+    else if (s.t === 'back' && d > 0 || s.t === 'close' && d < 0) move(d);   // (these two stand side by side)
+  }
+  function act() {
+    const s = stops()[idx];
+    if (s.t === 'tabs') move(1);
+    else if (s.r) { if (s.r.of) { const j = s.r.of.findIndex(o => o[0] === val(s.r)); change(s.r, s.r.of[(j + 1) % s.r.of.length][0]); } else change(s.r, held(s.r) || !FX[s.r.k]); }
+    else if (s.t === 'reload') { try { sessionStorage.setItem('stunts-restart-go', '1'); } catch (_) {} location.reload(); }   // (straight back into the game, not by way of the welcome screen: index.html)
+    else if (s.t === 'back') { keep(back); show(); }
+    else close();
+  }
+  let pAt = -1e4;   // (when P last went to the game to stop a race: it takes a picture or two to stop, and a second P just then set it going again)
+  const tapKey = code => { pAt = performance.now(); const ev = { code, key: code.slice(3).toLowerCase(), repeat: false, preventDefault() {} }; key(ev, true); setTimeout(() => key(ev, false), 80); };
   function open() {
     if (dlg.open || document.querySelector('dialog[open]')) return;
-    gu = Math.max(1.5, Math.min(3, document.getElementById('screen').getBoundingClientRect().height / 200));
-    dlg.style.setProperty('--u', gu + 'px'); dlg.style.setProperty('--b', Math.max(1, Math.round(gu)) + 'px');
-    if (racing()) tapKey('KeyP');   // (a race waits under the menu: paused, as when the page loses the focus, qol.js; any key goes on)
-    dlg.showModal(); paint(dlg.querySelector('.title'));
-    idx = 0; render(); rows[idx].focus();
+    window.stuntsFxUnder = window.stuntsPaused || mem.slice(0xA0000, 0xA0000 + 64000);   // (the screen without the game's PAUSE box, which would stand over the very thing looked at: main.js leaves it out while the menu is up)
+    if (window.qolLetGo) qolLetGo();   // (the gas held as it opened: let go of for the game, whose keys end here; else the car drove off by itself afterwards)
+    if (racing() && !window.stuntsPaused && performance.now() - pAt > 500) tapKey('KeyP');   // (a race waits under the menu: paused, as when the page loses the focus, qol.js; any key goes on, a second P too)
+    again = performance.now(); ran = -1; going = false; fitMenu(); dlg.showModal(); idx = 1; hot = null; down = -1; undo = null; show();
   }
-  function close() { if (dlg.open) dlg.close(); hud.drawn = null; }
+  function close() { if (dlg.open) dlg.close(); window.stuntsFxUnder = null; hud.drawn = null; }
   btn.addEventListener('click', open);
-  rows.forEach((r, i) => {
-    r.addEventListener('pointerenter', () => { idx = i; r.focus(); });
-    r.addEventListener('click', () => { idx = i; r.focus(); act(); });
+  addEventListener('resize', () => { if (dlg.open) { fitMenu(); built = ''; show(); } });
+  const hitOf = e => e.target.closest && e.target.closest('.hit');
+  // (the mouse chooses by moving, not by lying where the menu opened: the browser says 'over' for that too)
+  let mx = -1, my = -1, over = null; addEventListener('pointermove', e => { if (!dlg.open) { mx = e.clientX; my = e.clientY; over = null; } }, true);
+  hits.addEventListener('pointermove', e => {
+    const h = hitOf(e); if (!h || e.pointerType === 'touch' || e.clientX === mx && e.clientY === my) return; mx = e.clientX; my = e.clientY; if (h === over) return; over = h; const i = +h.dataset.i, s = stops()[i], j = h.dataset.j == null ? null : +h.dataset.j;
+    hot = s.t === 'tabs' ? { t: 'tab', i: j } : s.r && tiles(s.r) && j != null ? { t: 'opt', i: PAGES[page].rows.indexOf(s.r), j } : null; idx = i; show();
   });
-  // (a click on the backdrop closes it; not a press that began inside and ended out there)
+  hits.addEventListener('pointerleave', () => { hot = over = null; draw(); });
+  hits.addEventListener('pointerdown', e => { const h = hitOf(e); if (h) { down = +h.dataset.i; draw(); } });
+  for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { if (down >= 0) { down = -1; if (dlg.open) draw(); } }, true);
+  hits.addEventListener('click', e => {
+    const h = hitOf(e); if (!h) return; idx = +h.dataset.i; const s = stops()[idx], j = h.dataset.j;
+    if (s.t === 'tabs') { turnTo(+j); return; }
+    if (s.r && s.r.line) { if (j) step(j === 'b' ? -1 : 1); else show(); return; }
+    if (s.r && s.r.of) { if (j != null) change(s.r, s.r.of[j][0]); show(); return; }
+    act(); if (dlg.open) show();
+  });
+  // (a click beside it, on the race, closes it; not a press that began inside and ended out there)
   let downOut = false; dlg.addEventListener('pointerdown', e => { downOut = e.target === dlg; });
   dlg.addEventListener('click', e => { if (e.target === dlg && downOut) close(); });
   dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
   // keys: E opens it; while it's up, its keys, and none reach the game (nor their releases)
-  const swallow = new Set();
+  const swallow = new Set(), may = () => !OG_MODE && !typing() && !document.getElementById('setup') && !document.querySelector('dialog[open]');
   function onKey(e, down) {
     if (!down && swallow.has(e.code)) { swallow.delete(e.code); e.stopImmediatePropagation(); e.preventDefault(); return; }
     if (dlg.open) {
       e.stopImmediatePropagation(); e.preventDefault();
-      if (!down) return;
+      if (!down || e.repeat && !swallow.has(e.code)) return;   // (nor a key held since before it opened: the gas is not a step up)
       swallow.add(e.code);
       const c = e.code;
       if (c === 'ArrowUp' || (c === 'Tab' && e.shiftKey)) move(-1);
       else if (c === 'ArrowDown' || c === 'Tab') move(1);
-      else if ((c === 'Enter' || c === 'NumpadEnter' || c === 'Space' || c === 'ArrowLeft' || c === 'ArrowRight') && !e.repeat) act();
-      else if ((c === 'Escape' || c === 'KeyE') && !e.repeat) close();
+      else if (e.repeat) return;
+      else if (c === 'ArrowLeft') step(-1);
+      else if (c === 'ArrowRight') step(1);
+      else if (c === 'PageUp' || c === 'PageDown') turnTo(page + (c === 'PageUp' ? -1 : 1), true);
+      else if (c === 'Enter' || c === 'NumpadEnter' || c === 'Space') act();
+      else if (c === 'Escape' || c === 'KeyE') close();
       return;
     }
-    if (down && e.code === 'KeyE' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && !OG_MODE && !typing() && !document.getElementById('setup') && !document.querySelector('dialog[open]')) {   // (E: no key of the game's)
+    // (held on past the closing: its repeats end here too, and so does its release; pressed anew, it is the game's again)
+    if (down && swallow.has(e.code)) { if (e.repeat) { e.stopImmediatePropagation(); e.preventDefault(); return; } swallow.delete(e.code); }
+    if (down && e.code === 'KeyE' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && may()) {   // (E: no key of the game's)
       swallow.add(e.code); e.stopImmediatePropagation(); e.preventDefault(); open();
-    }
+    } else if (down && !e.repeat) pAt = e.code === 'KeyP' && !window.stuntsPaused ? performance.now() : -1e4;
   }
   addEventListener('keydown', e => onKey(e, true), true);
   addEventListener('keyup', e => onKey(e, false), true);
   // the button, on the Options screen (window.stuntsOptions, main.js) below the Wheel's (lgffb.js), in the game's button
-  // style; and a gamepad in the menu (qol.js leaves the game its keys alone while it's up): d-pad, A to switch, B to close
-  let drawn = '', pad = {};
-  const loop = () => {
+  // style; and a gamepad in the menu (qol.js leaves the game its keys alone while it's up): d-pad or stick, A to switch,
+  // B to close, the shoulder buttons for the pages
+  // (and opened with the right stick pressed in, button 11 of the standard mapping: the one the game has no use for (qol.js) that
+  // no thumb presses while steering, as it might the left one. Of a pad only: a wheel that shows as one numbers its buttons its own way)
+  let drawn = '', pad = {}, again = 0, ran = -1, going = false, stick = true, rep = 0;
+  const loop = t => {
     requestAnimationFrame(loop);
     const shown = !!window.stuntsOptions && !document.getElementById('setup') && !OG_MODE;
     const d = shown ? 'block' : 'none'; if (btn.style.display !== d) btn.style.display = d;
+    const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null;
     if (dlg.open) {
-      const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null;
-      const b = i => !!(gp && gp.buttons[i] && gp.buttons[i].pressed), y = gp && gp.axes[1] || 0;
-      const now = { u: b(12) || y < -0.6, d: b(13) || y > 0.6, a: b(0), x: b(1) || b(9) }, was = pad; pad = now;
-      if (now.u && !was.u) move(-1); if (now.d && !was.d) move(1); if (now.a && !was.a) act(); if (now.x && !was.x) close();
-    } else pad = { u: true, d: true, a: true, x: true };   // (the press that opened something isn't taken for one in here)
+      const b = i => !!(gp && gp.buttons[i] && gp.buttons[i].pressed), x = gp && gp.axes[0] || 0, y = gp && gp.axes[1] || 0;
+      const now = { u: b(12) || y < -0.6, d: b(13) || y > 0.6, l: b(14) || x < -0.6, r: b(15) || x > 0.6, a: b(0), x: b(1) || b(9) || b(11), p: b(4), n: b(5) }, was = pad; pad = now;
+      // (up and down: again and again after a moment while held, as a key repeats)
+      const go = now.u !== now.d, first = go && !(now.u ? was.u : was.d); if (first) rep = t + 400;
+      if (first || go && rep && t >= rep) { if (!first) rep = t + 110; move(now.u ? -1 : 1); } if (!go) rep = 0; if (now.l && !was.l) step(-1); if (now.r && !was.r) step(1);
+      if (now.p && !was.p) turnTo(page - 1, true); if (now.n && !was.n) turnTo(page + 1, true);
+      // (closed as the button is let go, not as it goes down: held on, it was an Esc or Enter for the game, qol.js)
+      if (now.a && !was.a) { if (stops()[idx].t === 'close') going = true; else act(); } if (now.x && !was.x) going = true;
+      if (going && !now.a && !now.x) close();
+      if (dlg.open && window.stuntsPaused) window.stuntsFxUnder = stuntsPaused;   // (as it was the moment it stopped)
+      if (dlg.open && t - again > 700) {   // (what is off by itself, the screen's rate: as they come. And a race whose clock still runs, the pause missed by a picture late just then: paused now)
+        again = t; draw(); const a = D + S.state + 320, k = view.raceView && !window.stuntsPaused && mem[D + S.game_replay_mode] === 0 ? mem[a] | mem[a + 1] << 8 : -1; if (k > 0 && ran >= 0 && k !== ran) { tapKey('KeyP'); ran = -1; } else ran = k;
+      }
+      stick = true;
+    } else {
+      pad = { u: true, d: true, l: true, r: true, a: true, x: true, p: true, n: true }; rep = 0;   // (the press that opened something isn't taken for one in here)
+      const was = stick; stick = !!(gp && gp.buttons[11] && gp.buttons[11].pressed); if (stick && !was && gp.mapping === 'standard' && !(window.stuntsWheel && stuntsWheel.active) && may()) open();
+    }
     if (!shown) return;
     const r = document.getElementById('screen').getBoundingClientRect(), u = r.height / 200;
     const hr = document.getElementById('gl') && document.getElementById('gl').getBoundingClientRect(), g = hr && hr.width ? hr : r, mg = g.height * 0.04;

@@ -5,7 +5,8 @@
 //   F9 / F7 / F8   mute, volume down / up (remembered)
 //   F6             your files (saved replays and tracks): download them; drop .TRK / .RPL files on the page
 //   gamepad        stick or d-pad steers (partly, by how far), RT/A accelerate, LT/B brake, RB/LB gear
-//                  up/down, X camera, Y dashboard, Start menu, Back restart; in menus: d-pad, A, B
+//                  up/down, X camera, Y dashboard, Start menu, Back restart, the right stick pressed in: the Effects menu (fx.js);
+//                  in menus: d-pad, A, B
 //   touch          on a phone or tablet: buttons over the race (steer, gas, brake, gears, camera, rewind, restart,
 //                  menu, HD); menus and the replay are tapped; where the game asks for a name (a high score, saving or
 //                  loading a replay or track) a Keyboard button brings up the phone's own keyboard
@@ -276,11 +277,15 @@
   };
 
   // ---- switching away: let go of every held key (their releases never arrive) and pause a race
-  const away = () => {
-    for (const c of held) send(c, false);
-    held.clear(); pad.release();
-    if (racing()) tap('KeyP');
+  // (letGo: everything the game still believes is held, whatever holds it: the keyboard, a gamepad, its joystick, a wheel, a
+  // finger on the touch buttons, Q's rewind. The Effects menu calls it as it opens (fx.js): what is let go of in there never
+  // reached the game, and the car drove off by itself afterwards)
+  const letGo = window.qolLetGo = () => {
+    touch.letGo(); for (const c of held) send(c, false);
+    held.clear(); pad.release(); k[1033] = k[1034] = k[1035] = 0; rewindStop();
+    if (window.stuntsWheel && stuntsWheel.letGo) stuntsWheel.letGo();
   };
+  const away = () => { letGo(); if (racing()) tap('KeyP'); };
   addEventListener('blur', away);
   document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
 
@@ -405,6 +410,7 @@
       cam3: ["#.......#", ".#.....#.", "..#...#..", "#########", "#.......#", "#.......#", "#.......#", "#########", ".#.....#."],
     };
     const iconOf = t => t === '@cam' ? 'cam' + (r8(S.cameramode) & 3) : t === '@opp' ? 'opp' + (r8(S.followOpponentFlag) ? 1 : 0) : t === '@look' ? (typeof OG_MODE !== 'undefined' && OG_MODE ? 'og' : 'hd') : t.slice(1);
+    const ups = [], letGo = () => { for (const f of ups) f(); };   // (each button let go of, as if the finger was lifted)
     let painted = 0;
     function paint() {
       const font = typeof hudFont === 'function' && hudFont(); if (!font) return;
@@ -440,6 +446,7 @@
       // sent once the hold is long enough)
       const HOLD = code === 'KeyR' ? 450 : 0; let held = 0, sent = false;
       const up = e => { if (e.pointerId !== id) return; id = null; clearTimeout(held); b.classList.remove('down'); if (sent) press(code, false); sent = false; };
+      ups.push(() => { if (id != null) up({ pointerId: id }); });
       b.addEventListener('pointerdown', e => {
         e.preventDefault(); e.stopPropagation();   // (not the game's mouse: main.js listens on the window)
         if (id != null) return;
@@ -475,10 +482,10 @@
       if (shown) paint();   // (a state an icon shows changed: the camera, the look; paint() does nothing otherwise)
       if (on === shown) return;
       shown = on; root.classList.toggle('on', on); if (on) paint();
-      if (!on) for (const b of root.querySelectorAll('button.down')) { b.classList.remove('down'); press(b.getAttribute('aria-label'), false); }
+      if (!on) letGo();
     }, 150);
     addEventListener('resize', () => { if (shown) paint(); });
-    return { root, used: () => used };
+    return { root, used: () => used, letGo };
   })();
 
   // ---- typing on a touch screen: where the game reads typed text (a high-score name, the save and load dialogs:

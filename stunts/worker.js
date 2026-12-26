@@ -22,7 +22,7 @@ onmessage = async e => {
     const names = [...new Set([...html.matchAll(/href="([^"?/]+\.(?:trk|rpl))"/gi)].map(m => decodeURIComponent(m[1])))];
     await Promise.all(names.map(async n => { const r = await fetch('tracks/' + encodeURIComponent(n)); if (r.ok) files[n.toUpperCase()] = new Uint8Array(await r.arrayBuffer()); }));
   } catch (_) {}
-  postMessage({ type: 'font', def: files['FONTDEF.FNT'], led: files['FONTLED.FNT'] });
+  postMessage({ type: 'font', def: files['FONTDEF.FNT'], led: files['FONTLED.FNT'], slim: files['FONTN.FNT'] });
   postMessage({ type: 'files', names: Object.keys(files) });   // (the game's own files: the page's import/export knows which names are taken)   // (the page's race display draws with the game's fonts)
   const k = new Int32Array(keys);
   const pc = new StuntsPC(StuntsCode, {
@@ -81,7 +81,10 @@ onmessage = async e => {
   const pau = StuntsCode.P.do_pau_restext;
   StuntsCode.P.do_pau_restext = function (r, m, P, e) {
     lastDown = 0;
+    // (the page has the screen as it was without the PAUSE box, for as long as that stands: the Effects menu shows it, fx.js)
+    postMessage({ type: 'pause', screen: new Uint8Array(memory).slice(0xA0000, 0xA0000 + 64000) });
     const ret = pau(r, m, P, e);
+    postMessage({ type: 'pause', screen: null });
     if (lastDown === 1) { pc.keyEvent(1, 1, 27); pc.keyEvent(1, 0, 0); }
     return ret;
   };

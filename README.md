@@ -113,6 +113,7 @@ Stunts has a lively community, and other projects take different routes. All but
 | <kbd>G</kbd> | Ghost car on or off |
 | <kbd>V</kbd> | 3D for glasses in a race: red and cyan, side by side, off |
 | <kbd>D</kbd> | Dashboard on or off |
+| <kbd>E</kbd> | Effects menu: time of day, looks, speed, sound |
 | <kbd>R</kbd> | Restart the race |
 | <kbd>Q</kbd> (hold) | Rewind the race, a second at a time (a rewound race says so) |
 | <kbd>Esc</kbd> | Race menu: replays, restart, quit |
@@ -120,7 +121,7 @@ Stunts has a lively community, and other projects take different routes. All but
 | <kbd>F10</kbd> | Screenshot: a PNG at your display's resolution |
 | <kbd>^</kbd> / <kbd>`</kbd> | How it runs: frames a second, the slowest frame, the game's own frames (the key left of 1) |
 
-Gamepad: stick or d-pad to steer, triggers to drive.
+Gamepad: stick or d-pad to steer, triggers to drive; press the right stick in for the Effects menu.
 
 Touch (a phone or tablet): buttons over the race, shown once the screen is touched: steer, accelerate,
 brake, gears (manual gearbox), camera, opponent's view (when racing one), rewind (hold), restart (hold), race menu and HD.
@@ -145,12 +146,13 @@ with WebGL at display resolution, interpolated between the game's own frames.
 | `stunts/tools/asm2js.py` | the same translation, offline, for development |
 | `stunts/cpu.js`, `dos.js`, `drv86.js`, `worker.js` | the emulated PC; the game runs in a worker |
 | `stunts/card-worklet.js`, `scorefeed.js` | the sound card: the game's own score, taken from its sequencer, played by instruments made in code |
-| `stunts/opl-worklet.js` | OPL2 FM synthesis in an AudioWorklet: the AdLib's sound (`?adlib`, or Sound card in the Effects menu) |
+| `stunts/opl-worklet.js` | OPL2 FM synthesis in an AudioWorklet: the AdLib's sound (`?adlib`, or New sound card off in the Effects menu) |
 | `stunts/hires-capture.js` | records, each game frame, what the original renderer would draw |
 | `stunts/hires-view.js` | redraws it in HD (three.js): shadows, interpolation, widescreen |
 | `stunts/hires-light.js` | the light by the hour (midday, sunset, dusk, night): sky, sun or moon, lit windows, headlights |
 | `stunts/hires-detail.js`, `hires-detail-a.js` to `-d.js` | more parts on the track's models (windows, sills, a tower's ladder), added to the game's own shapes by their names |
 | `stunts/qol.js`, `setup.js` | ghosts, track sharing, settings, the welcome screen |
+| `stunts/ui.js`, `fx.js` | the look of the page's own menus and panels (the drawing kit), the Effects menu |
 | `desktop/` | the same game as a desktop app (Electron) |
 | `stunts/tools/` | headless test runner (`qa.mjs`), replay check against DOS (`repcheck.js`), geometry gap checker (`gaps.*`), site build (`site.py`) |
 
