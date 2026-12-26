@@ -75,7 +75,7 @@
     // page, qol.js): the game picks its sound driver as it starts, so after a reload. Issue 13)
     { name: 'Sound', icon: 'sound', text: 'The music and the sounds.', rows: [
       // (which sound card plays: our own, or the AdLib as it was; at once, no reload: main.js, stuntsCard)
-      { label: 'New sound card', k: 'card', cost: 1, text: 'Fuller music and sounds, made from the game\'s own notes. Off: the AdLib sound of 1990.', brief: 'Fuller sound from the game\'s own notes. Off: the AdLib of 1990.', url: /[?&]adlib\b/, forced: false,
+      { label: 'New sound card', k: 'card', cost: 1, text: 'Fuller music and sounds, made from the game\'s own notes. Off: the AdLib sound of 1990.', brief: 'Off: the AdLib of 1990.', url: /[?&]adlib\b/, forced: false,
         then: () => { if (SOUND === 'ad' && actx) stuntsCard.play(); }, held: () => SOUND === 'ad' && !!stuntsCard.error, why: 'It could not play here: the AdLib does.', note: () => MT0 ? 'Not used: the MT-32 plays.' : SOUND === 'pc' ? 'Not used: the PC speaker plays.' : !SOUND ? 'Not used: no sound at all.' : '' },
       ...(HAS_ROMS ? [{ label: 'MT-32 music', k: 'mt32', cost: 0, text: 'Roland MT-32 music and sounds, from your own ROMs.', url: /[?&]adlib\b/.test(Q) ? /[?&]adlib\b/ : /[?&]mt32\b/, forced: !/[?&]adlib\b/.test(Q), now: () => MT0 }] : []),   // (?adlib wins over ?mt32: main.js)
     ] },
