@@ -29,21 +29,20 @@
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(out, 3)); g.setAttribute('tone', new T.Float32BufferAttribute(col, 1)); g.setAttribute('fnn', new T.Float32BufferAttribute(nor, 3)); return g;
   }
   class Clouds {
-    constructor(scene) {
-      const r = rng(1990); this.list = [];
+    constructor(scene, O = {}) {   // (O: count, seed: a second layer, hires-weather.js)
+      const r = rng(O.seed || 1990); this.list = [];
       const mat = this.mat = new T.ShaderMaterial({
         side: T.DoubleSide, uniforms: { haze: { value: new T.Color() }, foot: { value: new T.Color(0.5, 0.52, 0.56) }, ...root.StuntsLight.U } });
       // (written by the hour, or as the original's light has them: hires-light.js)
       root.StuntsLight.use(LIT => { mat.needsUpdate = true;
-        mat.vertexShader = '#include <common>\n#include <logdepthbuf_pars_vertex>\nattribute float tone; flat varying float vT; varying float vD;' + (LIT ? 'attribute vec3 fnn; flat varying vec3 vC; varying vec3 vW;' + LIT.SKY : '') + '\nvoid main() { vec4 w = instanceMatrix * vec4( position, 1.0 );' + (LIT ? LIT.CLOUD : '') + ' vT = tone; vD = distance( w.xyz, cameraPosition ); gl_Position = projectionMatrix * viewMatrix * w;\n#include <logdepthbuf_vertex>\n}';
+        mat.vertexShader = '#include <common>\n#include <logdepthbuf_pars_vertex>\nattribute float tone; flat varying float vT; varying float vD;' + (LIT ? 'attribute vec3 fnn; flat varying vec3 vC; varying vec3 vW;' + LIT.SKY + (LIT.CLOUDU || '') : '') + '\nvoid main() { vec4 w = instanceMatrix * vec4( position, 1.0 );' + (LIT ? LIT.CLOUD : '') + ' vT = tone; vD = distance( w.xyz, cameraPosition ); gl_Position = projectionMatrix * viewMatrix * w;\n#include <logdepthbuf_vertex>\n}';
         mat.fragmentShader = '#include <common>\n#include <logdepthbuf_pars_fragment>\nuniform vec3 haze; uniform vec3 foot; flat varying float vT; varying float vD;' + (LIT ? 'flat varying vec3 vC; varying vec3 vW;' + LIT.SKY : '') + '\nvoid main() {\n#include <logdepthbuf_fragment>\n' + (LIT ? '  if ( liOn > 0.5 ) { vec3 d = normalize( vW - cameraPosition ); gl_FragColor = vec4( liTone( mix( vC, skyAt( d ), 0.55 * smoothstep( 9000.0, 46000.0, vD ) ) ), 1.0 );\n  #include <encodings_fragment>\n  return; }\n' : '') + '  vec3 c = vT > 1.5 ? foot : vT > 0.5 ? vec3( 0.84, 0.86, 0.9 ) : vec3( 1.0 );\n  gl_FragColor = vec4( mix( c, haze, 0.55 * smoothstep( 9000.0, 46000.0, vD ) ), 1.0 );   // (paler far off, as the land is)\n  #include <encodings_fragment>\n}'; }, mat);
-      const per = Math.ceil(COUNT / KINDS);
+      const per = Math.ceil((O.count || COUNT) / KINDS);
       this.meshes = Array.from({ length: KINDS }, (_, k) => { const m = new T.InstancedMesh(shape(77 + k * 31), mat, per); m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.frustumCulled = false; scene.add(m); return m; });
       // (spread by cells, one in each, so no crowd and no empty quarter; the higher the larger)
       const side = Math.ceil(Math.sqrt(per * KINDS));
       for (let i = 0; i < per * KINDS; i++) { const h = r(); this.list.push({ x: ((i % side) + 0.15 + 0.7 * r()) / side * SPAN, z: ((Math.floor(i / side)) + 0.15 + 0.7 * r()) / side * SPAN, y: 4500 + h * 5200, s: 1400 + h * 1400 + r() * 1100, w: 0.75 + r() * 0.5, turn: r() * 6.283 }); }
     }
-    free(scene) { for (const m of this.meshes) { scene.remove(m); m.geometry.dispose(); m.dispose(); } this.mat.dispose(); }
     show(on) { for (const m of this.meshes) m.visible = on; }
     update(cam, t, horizon) {
       this.mat.uniforms.haze.value.copy(horizon);

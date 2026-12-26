@@ -155,16 +155,17 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, vec4 rf ) {
 `;
 
   // ---- the hour ----
-  const LI = { U, SKY, MATTE, SHADE, ROOF, HILLS, VERT, VMAIN, FRAG, CAR, WATER, HAZE, CLOUD, HOURS, moon: MOONS, skyAt, skyLight, name: 'original', on: false, P: null, dir: U.liDir.value };
+  const LI = { U, SKY, MATTE, SHADE, ROOF, HILLS, VERT, VMAIN, FRAG, CAR, WATER, HAZE, CLOUD, HOURS, moon: MOONS, skyAt, skyLight, name: 'original', on: false, made: 0, writes: 0, P: null, dir: U.liDir.value };
   // Who writes a shader by it: fn(LI), or fn(null) for the original's light, at once and again each time the one gives way to the other
   // (between two hours nothing is written: they differ by the uniforms only). of: its material, forgotten when that is thrown away
-  const users = new Set();
+  // (made: counted up by the weather as it adds to the texts, hires-weather.js: then written anew too. writes: how often they were)
+  const users = new Set(), write = l => { LI.writes++; LI.madeAt = LI.made; for (const f of users) f(l); };
   LI.use = (fn, of) => { users.add(fn); if (of) of.addEventListener('dispose', () => users.delete(fn)); fn(LI.P ? LI : null); };
   // the hour wanted: the address's, whatever is chosen; else the menu's choice
   LI.asked = ASKED || null; LI.want = FX => ASKED || (HOURS[FX.hour] ? FX.hour : 'original');
   // (o: any of the hour's values otherwise, for trying them)
   LI.set = (name, o) => {
-    const was = !!LI.P; if (!HOURS[name]) { LI.P = null; LI.name = 'original'; LI.on = false; U.liOn.value = 0; if (LI.starM) LI.starM.visible = LI.moonM.visible = false; if (was) for (const f of users) f(null); return; }
+    const was = !!LI.P; if (!HOURS[name]) { LI.P = null; LI.name = 'original'; LI.on = false; U.liOn.value = 0; if (LI.starM) LI.starM.visible = LI.moonM.visible = false; if (was) write(null); return; }
     const P = LI.P = Object.assign({}, HOURS[name], o), e = P.el * Math.PI / 180, a = P.az * Math.PI / 180; LI.name = name;
     U.liDir.value.set(Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a));
     for (const [k, v] of [['liHor', 'hor'], ['liZen', 'zen'], ['liGlow', 'glow']]) U[k].value.set(...P[v]);
@@ -172,7 +173,7 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, vec4 rf ) {
     U.liSun.value.set(...P.sunC).multiplyScalar(P.sun * k / Math.PI); U.liSkyI.value = P.sky * k / ks; U.liMir.value = P.mir == null ? P.sky : P.mir; U.liLamps.value = P.lamps || 0; U.liRod.value.set(...(P.rod || [1, 1, 1, 0])); U.liExp.value = P.exp; U.liHaze.value.set(4000, 34000, P.haze);
     const q = clamp(P.el, GLOW[0][0], GLOW[GLOW.length - 1][0]), i = Math.min(GLOW.length - 2, GLOW.findIndex((g, i) => i === GLOW.length - 1 || q <= GLOW[i + 1][0])), w = (q - GLOW[i][0]) / (GLOW[i + 1][0] - GLOW[i][0]), g = GLOW[i].map((x, k) => x + (GLOW[i + 1][k] - x) * w);
     U.liG.value.set(g[1] / 2, g[3] * g[3], g[4], 0); U.liGd.value.set(Math.cos(g[2]) * Math.cos(a), Math.sin(g[2]), Math.cos(g[2]) * Math.sin(a));
-    LI.land(LI.ground || new T.Color(0.018, 0.142, 0.015)); LI.ver = (LI.ver || 0) + 1; if (!was) for (const f of users) f(LI);
+    LI.land(LI.ground || new T.Color(0.018, 0.142, 0.015)); LI.ver = (LI.ver || 0) + 1; if (!was || LI.madeAt !== LI.made) write(LI);
   };
   // (the land's own light, on what looks down at it: its colour lit by the sun and the sky)
   LI.land = c => { LI.ground = c.clone(); U.liGround.value.set(c.r, c.g, c.b); U.liLand.value.set(0, 0, 0); const E = skyLight(new T.Vector3(0, 1, 0)).addScaledVector(U.liSun.value, U.liDir.value.y); U.liLand.value.set(c.r * E.x, c.g * E.y, c.b * E.z); };
@@ -288,7 +289,7 @@ void main() { float v;
       fragmentShader: 'varying vec2 q; float sea( vec2 c, float r ) { return smoothstep( 0.02, -0.02, length( q - c ) - r ); } void main() { float d = length( q ), w = fwidth( d ); vec3 c = vec3( 1.0, 0.99, 0.93 ); c = mix( c, vec3( 0.86, 0.89, 0.92 ), max( max( sea( vec2( -0.3, 0.25 ), 0.34 ), sea( vec2( 0.18, 0.42 ), 0.2 ) ), max( sea( vec2( -0.1, -0.35 ), 0.22 ), sea( vec2( 0.45, 0.02 ), 0.16 ) ) ) ); gl_FragColor = vec4( c, clamp( ( 0.985 - d ) / w + 0.5, 0.0, 1.0 ) ); }' }));
     pts.renderOrder = 0.4; mo.renderOrder = 0.5; for (const m of [pts, mo]) { m.frustumCulled = m.visible = false; view.domeScene.add(m); }
   };
-  LI.sky = view => { const P = LI.P, on = LI.on && view.dome.visible;
+  LI.sky = view => { const P = LI.P, on = LI.on && view.dome.visible; if (!LI.starM) LI.stars(view);
     LI.starM.visible = !!(on && P.stars); LI.moonM.visible = !!(on && P.disc); if (LI.starM.visible) { const u = LI.starM.material.uniforms; u.k.value = P.stars; u.px.value = view.r.getDrawingBufferSize(new T.Vector2()).y / 900; LI.starM.position.copy(view.dome.position); }
     if (LI.moonM.visible) { const p = view.dome.position; LI.moonM.position.copy(U.liDir.value).multiplyScalar(1e5).add(p); } };
   root.StuntsLight = LI;

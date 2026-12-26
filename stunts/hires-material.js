@@ -12,7 +12,7 @@
     if (lean) { o = Object.assign({}, o); delete o.envMap; delete o.envMapIntensity; }   // (nothing of it is drawn)
     const m = new (car && !lean ? T.MeshPhysicalMaterial : T.MeshStandardMaterial)(Object.assign({ vertexColors: true, flatShading: true, side: T.DoubleSide, roughness: 0.92, metalness: 0 }, lean && car ? { flatShading: false, side: o.side == null ? T.DoubleSide : o.side } : o));
     if (OG) { grain = 0; patch = 0; }
-    m.customProgramCacheKey = () => 'm' + grain + ':' + patch + ':' + car + ':' + !!(o.alphaToCoverage || o.transparent) + ':' + OG + ':' + (o.fog === false) + ':' + ENV.SH_HW + (lean ? ':lean' + (LIT ? 'lit' : '') + refl + (o.colorWrite === false) : '');
+    m.customProgramCacheKey = () => 'm' + grain + ':' + patch + ':' + car + ':' + !!(o.alphaToCoverage || o.transparent) + ':' + OG + ':' + (o.fog === false) + ':' + ENV.SH_HW + (lean ? ':lean' + (LIT ? 'lit' + LIT.made : '') + refl + (o.colorWrite === false) : '');
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, GI_U);
       sh.uniforms.shRawSun = SH_RAW.sun; sh.uniforms.shRawC0 = SH_RAW.c0; sh.uniforms.shRawC1 = SH_RAW.c1;
@@ -369,7 +369,7 @@ uniform float shRange; uniform vec2 shFade; uniform sampler2D shRawC0; uniform s
 uniform sampler2D tRefl; uniform float reflOn; uniform vec3 waterC; uniform vec2 reflRes; uniform float waterY; uniform vec4 ripple[ 2 ];
 uniform vec3 depthC; uniform float depthNear; uniform float depthFar; uniform float depthAmt;
 uniform vec4 roofU; uniform vec4 roofA[ ${NROOF} ]; uniform float roofLo[ ${NROOF} ]; uniform vec4 headP; uniform vec3 headD; uniform vec3 sunDirW;
-uniform float lookWater; uniform float lookT;${LIT ? LIT.FRAG : ''}
+uniform float lookWater; uniform float lookT;${LIT ? LIT.FRAG + (refl && LIT.MIRRORU || '') : ''}
 ${car ? 'varying vec3 vNormal; varying vec3 vViewPosition;' : ''}
 void main() {
   ${refl ? 'if ( vWPos.y < waterY ) discard;   // (the water\'s mirror image: nothing from under it)' : ''}
@@ -402,7 +402,7 @@ void main() {
   if ( roof ) col = base * ${LIT ? '( liOn > 0.5 ? ' + LIT.ROOF + ' : vec3( 0.55 ) )' : '0.55'};
   else {
     float shade = 1.0, lit = 1.0;
-    ${car ? 'vec3 cN = normalize( vNormal ) * ( gl_FrontFacing ? 1.0 : -1.0 ), sunW = normalize( sunDirW ); float turn = dot( cN, ( viewMatrix * vec4( sunW, 0.0 ) ).xyz );' : 'float turn = vFace.x;'}
+    ${car ? 'vec3 cN = normalize( vNormal ) * ( ' + (refl && LIT && LIT.MIRROR ? '! ' : '') + 'gl_FrontFacing ? 1.0 : -1.0 ), sunW = normalize( sunDirW ); float turn = dot( cN, ( viewMatrix * vec4( sunW, 0.0 ) ).xyz );' : 'float turn = vFace.x;'}
 #ifdef USE_SHADOWMAP
     float far = smoothstep( shFade.x, shFade.y, dist );   // (the shadows fade out far off, before their maps end)
     if ( receiveShadow && turn > ${LIT ? '( liOn > 0.5 ? 0.0 : 0.02 )' : '0.02'} && far < 1.0 ) {
@@ -427,7 +427,7 @@ void main() {
     }
     ${LIT && haze ? 'if ( liOn > 0.5 ) { ' + LIT.HAZE + ' } else ' : ''}${haze ? 'if ( dist > depthNear ) col = mix( col, depthC, depthAmt * smoothstep( depthNear, depthFar, dist ) );' : ''}
   }
-  ${LIT ? 'if ( liOn > 0.5 ) { if ( liLamps > 0.0 || vWin > 3.5 ) col = liNight( col, base, vWPos, rf ); col = liTone( col ); }\n  ' : ''}gl_FragColor = linearToOutputTexel( vec4( col, opacity * vCov ) );
+  ${LIT ? 'if ( liOn > 0.5 ) { if ( liLamps > 0.0 || vWin > 3.5 ) col = liNight( col, base, vWPos, rf ); col = liTone( col ); }\n  ' : ''}gl_FragColor = linearToOutputTexel( vec4( col, opacity * vCov ) );${refl && LIT && LIT.MIRROR ? LIT.MIRROR(solid, car) : ''}
 }`;
   }
   // cars: lit by the sun, the sky and a cool rim light, but only ever by scaling the palette colour as a whole (its hue stays

@@ -280,10 +280,12 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
     hourCan() { return LEAN; }
     // The time of day (hires-light.js), live: 'original' and the hours change every shader's text, two hours nothing but values. Only with
     // the original look's own shader (LEAN): the others have no such light
+    // And the weather (hires-weather.js), which stands on it: with 'original' chosen, by midday's
     setHour() {
-      const L = root.StuntsLight, h = LEAN ? L.want(FX) : 'original'; if (L.name === h) return;
-      const was = !!L.P; L.set(h); if (L.P && !L.starM) L.stars(this);
-      if (was !== !!L.P && this.seq != null) this.prewarm();   // (at once, under the menu: not in the middle of a race)
+      const L = root.StuntsLight, W = root.StuntsWeather, w = LEAN ? W.want(FX) : 'clear'; let h = LEAN ? L.want(FX) : 'original'; if (h === 'original' && w !== 'clear') h = 'day';
+      if (L.name === h && W.name === w) return;
+      const was = L.writes; W.set(w); L.set(h);
+      if (was !== L.writes && this.seq != null) this.prewarm();   // (at once, under the menu: not in the middle of a race)
     }
 
     // Every shader compiled up front, while the game loads, and again once a track's shapes are in: compiled at
@@ -731,7 +733,7 @@ void main() {
       root.StuntsLight.use(LIT => { mat.needsUpdate = true;
         // (the texture's repeat and offset round the circle: a ShaderMaterial does not apply them itself)
         mat.vertexShader = 'uniform vec2 uvT; varying vec2 vUv; ' + (LIT ? 'varying vec3 vDir; ' : '') + 'void main() { ' + (LIT ? 'vDir = mat3( modelMatrix ) * position; ' : '') + 'vUv = vec2(uv.x * uvT.x + uvT.y, uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
-        mat.fragmentShader = `uniform sampler2D map; uniform vec3 haze; uniform vec3 key; uniform float mode; uniform float hazeAmt; uniform float foot; varying vec2 vUv;${LIT ? ' varying vec3 vDir; uniform vec3 liGround;' + LIT.SKY + LIT.MATTE : ''}
+        mat.fragmentShader = `uniform sampler2D map; uniform vec3 haze; uniform vec3 key; uniform float mode; uniform float hazeAmt; uniform float foot; varying vec2 vUv;${LIT ? ' varying vec3 vDir; uniform vec3 liGround;' + LIT.SKY + LIT.MATTE + (LIT.HILLSU || '') : ''}
 void main() {
   if (${GAPVIZ ? 1 : 0} > 0) discard;
   vec4 t = texture2D(map, vUv);
@@ -1603,6 +1605,7 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       // (the baked light's mode: the sun lower, about 30 degrees up (?sunel=), its shadows near three times as long)
       const low = race && this.giOn && this.giAvail !== false, el = +((/[?&]sunel=([\d.]+)/.exec(root.location.search) || [])[1] || 30);
       const hr = race && LIT && LEAN && !low ? LIT : null; if (LIT) LIT.frame(this, !!hr); if (!hr && this.farAt) this.farFree();   // (the light by the hour, hires-light.js)
+      if (hr) root.StuntsWeather.frame(this, now);
       const sunDir = hr ? hr.dir.clone() : low ? new T.Vector3(-0.36, 0.538 * Math.tan(el * Math.PI / 180), 0.4).normalize() : race || !this.stageUp ? new T.Vector3(-0.36, 0.84, 0.4).normalize()
         : this.stageUp.clone().multiplyScalar(0.9).add(new T.Vector3(-0.38, 0, 0.22)).normalize();
       const ext = race ? 7000 : Math.ceil((this.stageR || 900) * 1.1), sc = this.sun.shadow.camera;
@@ -1659,6 +1662,7 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       // (the water's reflection, the whole scene drawn again: every other frame, the last one standing between)
       // (the sun's map is made in the picture itself, after this: with none yet, the first picture after an hour is chosen or left, no mirror)
       if (race && REFL_ON && FX.refl && fxLow() < 1 && (!this.r.shadowMap.enabled || this.sun.shadow.map) && this.waterInView()) { if ((this.reflN = (this.reflN || 0) + 1) % 2 || !REFL.on.value || this.reflFor !== 'race') { this.reflect(); this.reflFor = 'race'; } } else REFL.on.value = 0;
+      { const W = root.StuntsWeather, on = !!hr && W.wet && REFL_ON && FX.refl && fxLow() < 1 && (!this.r.shadowMap.enabled || !!this.sun.shadow.map); if (on) this.reflect(W); W.U.weRoad.value = on ? 1 : 0; if (!on) W.U.weSoft.value = 0; }   // (wet roads: a picture of their own, with little in it)
       { const cp = this.camPos || new T.Vector3();
         // (the roofs as strips: pieces in a row joined, so a long tunnel takes one slot and the nearest strips cover
         // every tunnel in view; ranked by the camera's or a car's distance to the strip, whichever is nearer: a TV
@@ -1814,12 +1818,15 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       return X.boxes.some(b => X.fr.intersectsBox(b));
     }
 
-    reflect() {
+    // W (hires-weather.js), for wet roads: only what stands near, and what moves, into a picture of its own; drawn every time, as it is
+    // little: from an old one the car's image would lag behind the car
+    reflect(W) {
       if (LIT && LIT.on && this.r.shadowMap.enabled && !this.sun.shadow.map) return;   // (a race's first picture, or another light's: its shadow map comes with the picture itself, and the shaders can't be drawn without one)
       const r = this.r, sz = r.getDrawingBufferSize(new T.Vector2()), q = 1, w = Math.max(1, sz.x >> q), h = Math.max(1, sz.y >> q);   // (half the picture's width and height: with the picture at about a million pixels, a quarter million)
       if (this.reflRT && (this.reflRT.texture.encoding === T.sRGBEncoding) !== !!LIT) { this.reflRT.dispose(); this.reflRT = null; }
       if (!this.reflRT) { this.reflRT = new T.WebGLRenderTarget(w, h, { depthBuffer: true }); if (LIT) this.reflRT.texture.encoding = T.sRGBEncoding; }   // (by the hour: kept in the screen's own steps, no bands in the dark)
-      if (this.reflRT.width !== w || this.reflRT.height !== h) this.reflRT.setSize(w, h);
+      if (W && !this.roadRT) { this.roadRT = new T.WebGLMultisampleRenderTarget(w, h, { depthBuffer: true }); this.roadRT.texture.encoding = T.sRGBEncoding; }   // (its edges smoothed: at half size they stood in steps)
+      const RT = W ? this.roadRT : this.reflRT; if (RT.width !== w || RT.height !== h) RT.setSize(w, h);
       const wc = this.rw(this.S.skybox_wat_color) & 255, p = this.pal, lv = 0.5;
       REFL.waterC.value.setRGB(...lin([p[wc * 3] / 63, p[wc * 3 + 1] / 63, p[wc * 3 + 2] / 63]));
       const cam = this.reflCam || (this.reflCam = new T.Camera());
@@ -1827,14 +1834,20 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       cam.projectionMatrix.copy(this.cam.projectionMatrix); cam.projectionMatrixInverse.copy(this.cam.projectionMatrixInverse);
       const mirror = new T.Matrix4().makeTranslation(0, lv, 0).multiply(new T.Matrix4().makeScale(1, -1, 1)).multiply(new T.Matrix4().makeTranslation(0, -lv, 0));
       cam.matrixWorld.copy(mirror).multiply(this.cam.matrixWorld); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
-      REFL.on.value = 0; REFL.tex.value = null;   // (not bound while it is drawn into)
-      const hide = [this.ground, this.stage, this.dynShadow.mesh], vis = hide.map(o => o.visible);
+      const on = REFL.on.value, tex = REFL.tex.value; REFL.on.value = 0; REFL.tex.value = null;   // (not bound while it is drawn into)
+      if (W) {   // (nothing further than its picture shows; in 3D a little wider than the screen, for either eye)
+        const P = cam.projectionMatrix.elements, n = P[14] / (P[10] - 1), f = 2200; P[10] = -(f + n) / (f - n); P[14] = -2 * f * n / (f - n); if (root.stuntsStereo) { P[0] *= 0.94; P[8] *= 0.94; } cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+        // (where a place on the road is in it: the mirrored camera sees what lies in the mirror itself where the real one does)
+        W.U.weRoadM.value.makeScale(0.5, 0.5, 1).setPosition(0.5, 0.5, 0).multiply(cam.projectionMatrix).multiply(this.cam.matrixWorldInverse); W.U.weRoad.value = 0; W.U.tRoad.value = null; W.U.weMir.value = 1;
+      }
+      const near = W && [this.statics, this.dyn.mesh, this.dynCar.mesh, this.ghostBuf && this.ghostBuf.mesh], land = o => { const g = o.userData; return g.land != null ? g.land : (g.land = this.isTerrain(g.hi) || this.isHillRoad(g.hi)); };   // (the land's own slopes: never, they would paint the road the colour of grass)
+      const hide = W ? this.scene.children.filter(o => o.visible && !o.isLight && !near.includes(o)).concat(this.statics.children.filter(land)) : [this.ground, this.stage, this.dynShadow.mesh], vis = hide.map(o => o.visible);
       hide.forEach(o => { o.visible = false; });
       const prevT = r.getRenderTarget(), sm = r.shadowMap.autoUpdate;
-      r.setRenderTarget(this.reflRT); r.clear();
+      r.setRenderTarget(RT); r.clear();
       // (by the hour the water works the sky out itself: see-through here, so its place is known)
       const lit = LIT && LIT.on, dv = this.dome.visible; if (lit) { this.dome.visible = false; LIT.sky(this); }
-      if (dv) r.render(this.domeScene, cam);
+      if (dv && !W) r.render(this.domeScene, cam);
       this.dome.visible = dv; if (lit) LIT.sky(this);
       // (the one clipping plane kept on for good, clipping nothing but here: switched on and off, every material took another
       // shader program twice each time, issue 37)
@@ -1854,6 +1867,7 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       for (let i = 0; i < sw.length; i += 2) if (sw[i + 1]) sw[i].material = sw[i + 1]; else sw[i].visible = true;
       CLIP.constant = 1e9; r.shadowMap.autoUpdate = sm; r.setRenderTarget(prevT);
       hide.forEach((o, i) => { o.visible = vis[i]; });
+      if (W) { W.U.weMir.value = 0; W.U.tRoad.value = RT.texture; REFL.on.value = on; REFL.tex.value = tex; W.soft(this, cam); return; }
       this.mirWas = true; REFL.tex.value = this.reflRT.texture; REFL.res.value.copy(sz); REFL.level.value = lv; REFL.on.value = /[?&]reflall/.test(root.location.search) ? 2 : 1;
     }
 
