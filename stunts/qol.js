@@ -98,7 +98,7 @@
   }
   let perfOn = false;
   const perfShow = on => {
-    perfOn = on; perf.style.display = on ? 'block' : 'none'; if (on) perfDraw([['Pictures', '...']]); store('stunts-perf', on ? '1' : '0');
+    if (on === perfOn) return; perfOn = on; perf.style.display = on ? 'block' : 'none'; if (on) perfDraw([['Pictures', '...']]); store('stunts-perf', on ? '1' : '0');
     if (typeof view !== 'undefined' && view && view.profInit && view.modern) view.profInit().on = on;
     if (window.stuntsPerfLog && typeof view !== 'undefined' && view) stuntsPerfLog.on(on);   // (every picture kept, to send: perflog.js)
     if (!on) return;
