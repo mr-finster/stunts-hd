@@ -2252,7 +2252,7 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
     // shadow's edge does. What moves (a piece the game itself draws) casts into the near map only; the cars into their own
     farSun(hr) {
       const L = this.sun, sh = L.shadow, sc = sh.camera, key = this.worldVer + ':' + hr.ver, want = Math.min(this.r.capabilities.maxTextureSize, this.farMax || (this.phone ? 4096 : 8192));
-      if (!this.r.shadowMap.enabled) return;   // (shadows off: nothing to work out)
+      if (!this.r.shadowMap.enabled) { if (this.farAt) this.farFree(); return; }   // (shadows off: nothing to work out, and the map's memory given back)
       if (!this.farDirty && this.farAt === key && sh.map) { this.farBias(sh, sc); return; }
       const mb = this.mapBox, d = hr.dir, ax = new T.Vector3().crossVectors(L.up, d).normalize(), ay = new T.Vector3().crossVectors(d, ax), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], v = new T.Vector3();
       if (!mb || mb.x0 > mb.x1) return;
