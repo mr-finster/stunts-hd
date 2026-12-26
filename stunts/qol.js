@@ -58,7 +58,7 @@
     osd.style.opacity = 1; osdT = setTimeout(() => { osd.style.opacity = 0; }, ms || Math.max(1600, t.length * 45));   // (a long one: long enough to read)
   };
 
-  // ---- a question over the game, in a box of the same kind; answered by a finger, the mouse or the keys: Y for yes; N, Esc or Enter for no
+  // ---- a question over the game, in a box of the same kind; answered by a finger, the mouse or the keys: Y for yes, or Enter with that button marked (Tab); N, Esc or Enter for no
   const ask = (() => {
     const box = document.createElement('div'); box.id = 'rsask'; const css = document.createElement('style');
     css.textContent = `
@@ -68,7 +68,7 @@
     document.head.appendChild(css);
     const art = UI.sheet(), no = UI.button('Cancel'), p = document.createElement('div'); let yes = null, then = null, words = null;
     p.append(art.cv, no.el); box.appendChild(p); document.body.appendChild(box); box.setAttribute('role', 'alertdialog');
-    const api = { get up() { return !!then; }, put(title, text, word) { return new Promise(res => { if (then) api.answer(false); if (!UI.ready()) return res(null); then = res; words = [title, text, word]; paint(); box.classList.add('on'); }); },   // (null: no letters to ask with)
+    const api = { get up() { return !!then; }, get onYes() { return !!yes && document.activeElement === yes.el; }, put(title, text, word) { return new Promise(res => { if (then) api.answer(false); if (!UI.ready()) return res(null); then = res; words = [title, text, word]; paint(); box.classList.add('on'); }); },   // (null: no letters to ask with)
       answer(v) { const f = then; then = null; box.classList.remove('on'); if (f) f(v); } };
     function paint() {
       const [title, text, word] = words, sl = UI.slim(), W = 176, u = Math.min(StuntsRace.px(), (innerWidth - 12) / W), h = Math.max(18, coarse.matches ? Math.ceil(40 / u) : 0), ls = UI.lines(text, W - 25, sl), lh = ls.length * 10 + 5, y = 27 + lh, w = (W - 20) >> 1;
@@ -323,7 +323,7 @@
   };
   const swallowed = new Set();
   window.qolKey = (e, down) => {
-    if (ask.up && down) { if (!e.repeat) { if (e.code === 'KeyY') ask.answer(true); else if (/^(KeyN|Escape|Enter|NumpadEnter)$/.test(e.code)) ask.answer(false); } return true; }   // (a question up: nothing reaches the game; keys let go do, the Enter that picked Re-Start Driving)
+    if (ask.up && down) { if (!e.repeat) { if (e.code === 'KeyY' || ask.onYes && /^(Enter|NumpadEnter|Space)$/.test(e.code)) ask.answer(true); else if (/^(KeyN|Escape|Enter|NumpadEnter)$/.test(e.code)) ask.answer(false); } return true; }   // (a question up: nothing reaches the game; keys let go do, the Enter that picked Re-Start Driving)
     if (!down && swallowed.has(e.code)) { swallowed.delete(e.code); if (e.code === 'KeyQ') rewindStop(); return true; }   // (Q let go: the rewind stops)
     let mine = false;
     if (e.code === 'KeyR' && !(typeof typing === 'function' && typing()) && racing()) { if (down && !e.repeat) restart(); mine = true; }
