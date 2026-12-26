@@ -259,7 +259,18 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
       this.aoPass = !OG && root.StuntsAO && /[?&](ao|full)\b/.test(Q) ?   // (off unless ?ao or ?full: a pass over the whole picture each frame, for little to see, issue 37)
          new root.StuntsAO(r) : null;
       this.seq = -1; this.lastFrame = 0;
+      r.domElement.addEventListener('webglcontextrestored', () => this.restored());
       this.prewarm();
+    }
+
+    // The graphics chip taken away and given back (a phone back from another app, its driver started anew): three.js makes its own things
+    // again (its listener ran before this one), but the shadow maps, the headlights' picture and the mirrors were made by hand here:
+    // forgotten, not freed (they went with the old chip), and made as they are next wanted. With the dead ones every draw was refused
+    restored() {
+      for (const l of [this.sun, this.nearSun, ...(this.carSuns || [])]) if (l) { l.shadow.map = null; l.shadow.needsUpdate = true; l.userData.parked = false; }
+      root.StuntsLight.lost(); this.shadowHw(!/[?&]shpack\b/.test(Q)); if (!/[?&]shevery\b/.test(Q)) this.shadowSkip();
+      this.farAt = this.shHeld = this.reflRT = this.roadRT = this.readyFor = null; this.farDirty = true; REFL.on.value = 0; REFL.tex.value = null;
+      const P = this.prof; if (P) { P.q = null; P.pend.length = P.pool.length = 0; if (P.gpu) this.r.getContext().getExtension('EXT_disjoint_timer_query_webgl2'); }   // (the performance box's clocks too)
     }
 
     // The Effects menu's switches (fx.js), live: the shadow maps on or off (every material compiled again: its shader

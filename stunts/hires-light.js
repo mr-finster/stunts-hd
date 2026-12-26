@@ -264,6 +264,8 @@ void main() { float v;
   else { vec2 o = st.xy * 0.5; v = min( min( e( q + o ), e( q - o ) ), min( e( q + vec2( o.x, -o.y ) ), e( q + vec2( -o.x, o.y ) ) ) ); v = pl.x + pl.y * q.x + pl.z * q.y - min( v, texture2D( b, q ).r ) + ( abs( pl.y ) + abs( pl.z ) ) * st.x * 2.0; }
   gl_FragDepthEXT = clamp( v, 0.0, 1.0 ); gl_FragColor = vec4( 1.0 ); }` })); m.frustumCulled = false; tq.sc = new T.Scene(); tq.sc.userData.part = 'shadows, thin things taken out'; tq.sc.add(m); tq.cam = new T.Camera();
   }
+  // (the graphics chip lost and given back: these went with it, slots() makes them again)
+  LI.lost = () => { thin = none = LI.headRT = null; U.tThin.value = U.tHead.value = null; LI.headN = 0; U.liThin.value = 0; };
   LI.thinFree = () => { if (thin) { thin.free(); thin = null; U.tThin.value = none.d; } U.liThin.value = 0; };
   LI.thin = view => {
     const r = view.r, gl = r.getContext(), sh = view.sun.shadow, n = sh.map ? sh.mapSize.x : 0, half = n >> 1, src = n && sh.map.texture;
