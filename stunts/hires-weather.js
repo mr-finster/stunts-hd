@@ -33,7 +33,7 @@
       day: { hor: [0.24, 0.3, 0.35], zen: [0.04, 0.056, 0.095], glow: [0, 0, 0], sun: 0.11, sky: 3.4, mir: 2.1, haze: 0.2 },
       sunset: { hor: [0.75, 0.3, 0.13], zen: [0.055, 0.045, 0.11], glow: [0.4, 0.14, 0.05], sun: 0.84, sky: 2.55, mir: 0.68, haze: 0.2 } },
   };
-  const F = v => ({ value: v }), U = Object.assign(LI.U, { weSky: F(new T.Vector3(-4, 2, 10)), weWet: F(0), weSnow: F(0), weRain: F(0), weFog: F(new T.Vector4()), weT: F(0), weG: F(new T.Vector3()), weCl: F(new T.Vector4(1, 1, 1, 0)), weFar: F(new T.Vector2(0, 0.55)),
+  const F = v => ({ value: v }), U = Object.assign(LI.U, { weSky: F(new T.Vector3(-4, 2, 10)), weWet: F(0), weRef: F(new T.Vector4(0.13, 0.8, 0.62, 3)), weDim: F(0.4), weSnow: F(0), weRain: F(0), weFog: F(new T.Vector4()), weT: F(0), weG: F(new T.Vector3()), weCl: F(new T.Vector4(1, 1, 1, 0)), weFar: F(new T.Vector2(0, 0.55)),
     tRoad: F(null), weRoad: F(0), weRoadM: F(new T.Matrix4()), weMir: F(0),   // (the wet road's mirror picture, whether there is one, the matrix it was drawn with; 1 while it is drawn)
     tCov: F(null), weEye: F(new T.Vector3()), weFoot: F(0),   // (what is under cover, see cover; the camera, in 3D the middle of the two eyes; the sky's colour over the mountains' foot)
     tSoft: F(null), weSoft: F(0) });   // (the smeared picture of what stands further off, see soft below; how much of it shows)
@@ -58,7 +58,7 @@ vec3 skyAt(`);
   // up, no edge where it begins): each flat face of a bank mirroring by its own turn showed as a wedge, light or dark. The picture thins out as the road leaves the level it was drawn for: no edge to either)
   swap('FRAG', was, SKY, 'vec3 liMatte(', 'vec3 liDry(', 'col += base * c * liLamps;', 'float fo = 1.0 - weFogAt( p ); col += base * c * ( liLamps * fo ); vec3 dim = col;', 'return col; }', 'return mix( dim, col, fo ); }');   // (after sunset: lamps and lit windows fade in the fog as the land does)
   LI.FRAG += `
-uniform float weWet; uniform float weRain; uniform float weT; uniform vec3 weG; uniform sampler2D tRoad; uniform float weRoad; uniform mat4 weRoadM; uniform sampler2D tSoft; uniform float weSoft; flat varying float weBase;
+uniform float weWet; uniform vec4 weRef; uniform float weDim; uniform float weRain; uniform float weT; uniform vec3 weG; uniform sampler2D tRoad; uniform float weRoad; uniform mat4 weRoadM; uniform sampler2D tSoft; uniform float weSoft; flat varying float weBase;
 ${COV}
 float weHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 // (rings where drops fall: one to a square of the ground at a time, elsewhere in it each time; small, thin and soon gone, none right by the eye, none under a roof or a deck)
@@ -79,8 +79,8 @@ vec3 liMatte( vec3 base, vec3 N, vec3 V, vec3 E, float nl, float lit ) {
   }
   if ( weWet < 0.01 || N.y < ( paved ? 0.4 : 0.7 ) || paved && mx > 0.4 ) return liDry( base, N, V, E, nl, lit );
   if ( ! paved ) return liDry( base * 0.88, N, V, E, nl, lit );
-  vec2 cv = weCov( vWPos.xz ); float w = weWet * smoothstep( 0.4, 0.85, N.y ) * ( 1.0 - max( 0.0, cv.y - 0.2 ) * 1.25 ); if ( w < 0.004 ) return liDry( base, N, V, E, nl, lit ); vec3 c = liDry( base * ( 1.0 - 0.3 * w ), N, V, E, nl, lit );
-  float up = clamp( V.y, 0.0, 1.0 ), s = 90.0 * ( 1.0 - N.y ) * smoothstep( 0.0, 150.0, abs( vWPos.y - waterY ) ), f = 1.0 - up, h; f *= f; f = 0.05 + 0.75 * f * f; h = max( 0.12 - abs( f - 0.5 ), 0.0 ); f = min( f, 0.5 ) - h * h * 2.083; f *= w / ( 1.0 + s );   // (never more than half: it stays a road; eased into that, no line where it begins)
+  vec2 cv = weCov( vWPos.xz ); float w = weWet * smoothstep( 0.4, 0.85, N.y ) * ( 1.0 - max( 0.0, cv.y - 0.2 ) * 1.25 ); if ( w < 0.004 ) return liDry( base, N, V, E, nl, lit ); vec3 c = liDry( base * ( 1.0 - weDim * w ), N, V, E, nl, lit );
+  float up = clamp( V.y, 0.0, 1.0 ), s = 90.0 * ( 1.0 - N.y ) * smoothstep( 0.0, 150.0, abs( vWPos.y - waterY ) ), f = 1.0 - up, h; f = weRef.x + weRef.y * pow( f, weRef.w ); h = max( 0.12 - abs( f - weRef.z ), 0.0 ); f = min( f, weRef.z ) - h * h * 2.083; f *= w / ( 1.0 + s );   // (weRef: how much it mirrors looked straight down on, how much more at a flat look, the most: it stays a road, eased into that, no line where it begins; how fast it comes. weDim: how much darker the wet asphalt itself is)
   vec3 mi = skyAt( normalize( vec3( -V.x, up + 0.05 * s, -V.z ) ) ) * min( liMir, weSky.z );
   if ( weRoad > 0.5 ) { float y = abs( vWPos.y - waterY ), k = 1.0 - smoothstep( 2.0, 24.0, y ); if ( y < 150.0 ) { vec4 q = weRoadM * vec4( vWPos, 1.0 ); q.xy /= q.w;
     if ( q.w > 0.0 && weSoft > 0.0 ) { vec4 m = textureLod( tSoft, 0.5 + ( q.xy - 0.5 ) * ${WIDE}, 0.0 ) * ( weSoft * ( 1.0 - smoothstep( 2.0, 150.0, y ) ) ); mi = mi * ( 1.0 - m.a ) + m.rgb; }   // (hills, ramps and buildings: faint, and soft)
