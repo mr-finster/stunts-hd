@@ -117,7 +117,7 @@
           ['Pictures', `${Math.round(rc ? rc.pics : n / dt)} a second`, rc ? `screen ${Math.round(n / dt)} Hz` : ''],
           ['Slowest', worst.toFixed(1) + ' ms', rc && rc.uneven >= 0.01 ? `${Math.round(rc.uneven * 100)}% uneven` : ''],
           ['Size', gl && !gl.hidden && gl.width ? `${gl.width} x ${gl.height}` : '', I ? `game ${Math.round((g - g0) / dt)}/s` : ''],
-          ...(ps ? [ps.gpu ? ['Chip', ps.gpuAll.toFixed(1) + ' ms', ps.gpu.filter(x => x[1] >= 0.05).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ')] : ['Chip', '', 'no clock in this browser'], ['Page', ps.cpu.toFixed(1) + ' ms', 'for the 3D view']] : [])]);
+          ...(ps ? [ps.gpu ? ['Chip', ps.gpuAll.toFixed(1) + ' ms', 'in parts that overlap: ' + ps.gpu.filter(x => x[1] >= 0.05).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ')] : ['Chip', '', 'no clock in this browser'], ['Page', ps.cpu.toFixed(1) + ' ms', 'for the 3D view']] : [])]);
         n = 0; worst = 0; t0 = now; g0 = g;
       }
       requestAnimationFrame(tick);

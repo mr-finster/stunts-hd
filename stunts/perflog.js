@@ -5,7 +5,8 @@
 // the view's own clock and the camera moved on, what the game had delivered; what ran at that moment (every setting as chosen, and
 // as it really was); and what else happened then (the picture's size changed, a shader made, a long task). And a speed test, at the
 // end of this file: each setting switched in turn, and what it costs. Nothing about the player: the computer's graphics chip,
-// browser and screen, the game's settings, and of the track its scenery, how many pieces it has and whether there is water.
+// browser and screen, the game's settings, and of the track its scenery, how many pieces it has, whether there is water, and where the
+// camera was in each picture (so the way driven could be drawn from it).
 'use strict';
 (function (root) {
   const COLS = ['t', 'start', 'drew', 'js', 'view', 'gf', 'arrived', 'clock', 'ease', 'period', 'late', 'x', 'y', 'z', 'yaw', 'pitch', 'px', 'turn', 'calls', 'tris', 'heap', 'slept', 'fid', 'display', 'rest', 'bits', 'parts'];
@@ -158,12 +159,14 @@
     // (the chip's times: picture: [until its answer came, part, ms, part, ms ...], the parts by their place in the list)
     const first = m ? out[0][iOf.fid] || (out.find(a => a[iOf.fid] != null) || [])[iOf.fid] || 0 : 0, G = {}, t0 = m ? out[0][0] : 0;
     for (const [f, g] of gpu) if (f >= first && !g.lost) { const a = [g.wait]; for (const k in g) if (k !== 'wait') { const i = bit(k); if (i >= 0) a.push(i, +g[k].toFixed(3)); } G[f] = a; }
+    // (the screen's rate: the middle one of the last gaps between refreshes; res.disp leans to the short ones, on purpose)
+    const gaps = out.slice(-120).map((a, i, l) => i ? a[0] - l[i - 1][0] : 0).filter(x => x > 2 && x < 40).sort((a, b) => a - b);
     if (!now) look(); const st = backTo(t0), S = view.sun && view.sun.shadow;
     return { log: 'stunts-perf', v: 2, saved: new Date().toISOString(), at: +clock().toFixed(1),
       version: (root.StuntsSetup && StuntsSetup.version || '') + ' ' + root.stuntsBuild, game: StuntsCode.VER ? StuntsCode.VER.name : 'Stunts 1.1', address: address(),
       browser: navigator.userAgent, app: !!root.stuntsHost, cores: navigator.hardwareConcurrency, memoryGB: navigator.deviceMemory,
       gpu: di ? gl.getParameter(di.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), samples: gl.getParameter(gl.SAMPLES), gpuClock: !!(view.prof && view.prof.gpu),
-      screen: [screen.width, screen.height], window: [innerWidth, innerHeight], pixelRatio: devicePixelRatio, fullscreen: !!document.fullscreenElement, touch: navigator.maxTouchPoints > 0, refreshMs: +res.disp.toFixed(3),
+      screen: [screen.width, screen.height], window: [innerWidth, innerHeight], pixelRatio: devicePixelRatio, fullscreen: !!document.fullscreenElement, touch: navigator.maxTouchPoints > 0, refreshMs: +(gaps[gaps.length >> 1] || res.disp).toFixed(3),
       picture: [glCanvas.width, glCanvas.height], display: [hc.width, hc.height], res: { kmax: res.kmax, k: res.k, kmin: res.kmin, hold: res.hold, fast: res.fast }, stereo: root.stuntsStereo | 0,
       shadowMaps: { track: S && S.mapSize.x, near: view.nearSun && view.nearSun.shadow.mapSize.x, car: view.carSuns && view.carSuns[0].shadow.mapSize.x }, sound: sound(),
       effects: root.stuntsFx, now, race: now.running.state === 'menu' ? drove : undefined, start: st.start, changes: st.changes, speed: last, parts: names, page: page.filter(p => p[0] >= t0 - 1000).map(p => [p[0], p[1], Object.fromEntries(Object.entries(p[2]).map(([k, x]) => [k, [+x[0].toFixed(2), +x[1].toFixed(2)]]))]),

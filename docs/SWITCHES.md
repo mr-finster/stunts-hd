@@ -75,8 +75,8 @@ The box shows with `?perf` or the key left of 1. It has two buttons, for a phone
   road, sky, scene; one picture in 33 with the scene and the sky taken apart: clouds, rain or snow, smoke, cars, stars),
   the page's time for the race display, how much of its thread's time the sound card takes, and how evenly the motion went on. Also every
   setting of the Effects menu as chosen and as it really ran, each change with its time, what was not as chosen and why (the
-  address, or switched off by itself); saved from a menu, also as it was in the race before it; and of the track its scenery, number of pieces and squares of water. Nothing about the
-  player: no names, no track's name, no text typed; of the address only the switches.
+  address, or switched off by itself); saved from a menu, also as it was in the race before it; and of the track its scenery, number of pieces and squares of water, and where the camera was in each picture (the way driven
+  could be drawn from that). Nothing about the player: no names, no track's name, no text typed; of the address only the switches.
 - **Alt and that key, or "Speed test"**: says what each setting costs. In a race, stopped at a view worth testing, it switches
   every setting in turn to the other state and back, every hour and weather, and what a wet
   road mirrors of far things, in several short rounds, for about a minute (a slow computer takes a little longer). Hands off meanwhile; Esc or Stop ends it. So does the race going on or another view (a gamepad). Everything is put back as it was and nothing of it is

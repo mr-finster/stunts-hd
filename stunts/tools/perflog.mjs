@@ -6,7 +6,9 @@ const L = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')), top = +(process.
 const q = (a, p) => { a = a.filter(x => x != null && x === x).sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(p * a.length))] : NaN; }, f = (x, d = 1) => x == null || x !== x ? '-' : x.toFixed(d), line = (n, a, d) => console.log('  ' + n.padEnd(34) + ['median ' + f(q(a, .5), d), '95% ' + f(q(a, .95), d), '99% ' + f(q(a, .99), d), 'worst ' + f(q(a, 1), d)].join('   '));
 const mean = a => { a = a.filter(x => x != null && x === x); return a.length ? a.reduce((s, x) => s + x, 0) / a.length : NaN; }, say = v => v === true ? 'on' : v === false ? 'off' : v == null ? '(none)' : v === '' ? 'nothing' : String(v), many = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 console.log(`${L.game}, version ${L.version}, address ${L.address || '(none)'}, ${L.app ? 'the app' : 'browser'}\n${L.browser}\n${L.gpu}, ${L.cores} cores, antialiasing ${L.samples}`);
-console.log(`screen ${L.screen.join('x')} at ${L.pixelRatio}, window ${L.window.join('x')}${L.fullscreen ? ' fullscreen' : ''}, refresh ${f(1000 / L.refreshMs, 0)} Hz; 3D ${L.picture.join('x')} (${f(L.picture[0] * L.picture[1] / 1e6)} Mpx, scale ${f(L.res.k, 2)}), overlay ${L.display.join('x')}`);
+// (the screen's rate: the middle gap of the last refreshes (refreshMs itself was too short in the logs up to 26 December 2026)
+const gaps = L.rows.slice(-120).map((r, i, l) => i ? r[0] - l[i - 1][0] : 0).filter(x => x > 2 && x < 40), refresh = gaps.length ? q(gaps, .5) : L.refreshMs;
+console.log(`screen ${L.screen.join('x')} at ${L.pixelRatio}, window ${L.window.join('x')}${L.fullscreen ? ' fullscreen' : ''}, refresh ${f(1000 / refresh, 0)} Hz; 3D ${L.picture.join('x')} (${f(L.picture[0] * L.picture[1] / 1e6)} Mpx, scale ${f(L.res.k, 2)}), overlay ${L.display.join('x')}`);
 // the chip's times: in the logs of version 2 as [until its answer came, part, ms, part, ms ...], before that { part: ms, wait }
 const chipOf = g => { if (!g) return null; if (!Array.isArray(g)) { const { wait, lost, ...of } = g; return { wait, of }; } const of = {}; for (let i = 1; i < g.length; i += 2) of[L.parts[g[i]]] = g[i + 1]; return { wait: g[0], of }; };
 const t0 = L.rows.length ? L.rows[0][0] : 0, at = t => f((t - t0) / 1000, 1) + ' s';
@@ -30,7 +32,7 @@ else {
 if (L.speed) {
   const S = L.speed, chip = /^graphics/.test(S.clock), sg = x => x == null ? '-' : (x > 0 ? '+' : '') + x.toFixed(2);
   console.log(`\nSPEED TEST, one still view (${S.still.camera}, ${S.still.size}, ${S.still.hour}, ${S.still.weather}): ${many(S.rounds, 'full round')}${S.short ? ' and a part (cut short: too slow here to go on)' : ''}, ${S.pictures} pictures, ${S.seconds} s`);
-  console.log(`  ${chip ? 'the graphics chip' : S.clock}: ${f(S.chip, 2)} ms a picture (at the start ${f(S.drift[0], 2)}, at the end ${f(S.drift[1], 2)}); the page: ${f(S.page, 2)} ms`);
+  console.log(`  ${chip ? 'the graphics chip, parts added up' : S.clock}: ${f(S.chip, 2)} ms a picture (at the start ${f(S.drift[0], 2)}, at the end ${f(S.drift[1], 2)}); the page: ${f(S.page, 2)} ms`);
   const row = x => '  ' + (x.name || x.set).padEnd(24) + (x.kind === 'switch' ? x.now ? 'on' : 'off' : '').padEnd(5) + (sg(x.chip) + ' ms').padStart(10) + ('+-' + f(x.off, 2)).padStart(8) + (x.share == null ? '-' : (x.share * 100).toFixed(0) + '%').padStart(7) + '  ' + x.sure.padEnd(19) + (sg(x.page) + ' ms').padStart(9) + '  ' + x.pageSure + (x.note ? '   (' + x.note + ')' : '') + (x.ran && x.set === 'weather' && x.ran.hour !== S.still.hour ? `   (with ${x.ran.hour})` : '');
   const by = (a, b) => (b.chip ?? -1e9) - (a.chip ?? -1e9), head = w => console.log('\n  ' + w.padEnd(29) + (chip ? 'chip' : 'to finish').padStart(10) + 'give'.padStart(8) + 'share'.padStart(7) + '  how sure             page  how sure');
   const sw = S.table.filter(x => x.kind === 'switch').sort(by), one = S.table.filter(x => x.kind !== 'switch').sort(by);
@@ -58,12 +60,14 @@ if (I.bits != null && P.some(p => p.bits)) line('bits of fire, smoke, dust flyin
 // (each shadow map, mirror picture and so on under its own name; those not drawn in each picture: how often, and what they cost when drawn)
 const cats = [...new Set(P.flatMap(p => p.cut ? [] : Object.keys(p.g)))], W = P.filter(p => p.gpu != null && !p.cut), cost = c => W.reduce((s, p) => s + (p.g[c] || 0), 0) / (W.length || 1);
 if (cats.length) {
-  line('graphics chip, all', W.map(p => p.gpu));
+  line('graphics chip, parts added up', W.map(p => p.gpu)); console.log('      (they overlap on some chips: that can be far more than a picture took of it; the time between pictures says whether it kept up)');
   for (const c of cats.sort((a, b) => cost(b) - cost(a))) { const a = W.map(p => p.g[c]).filter(x => x != null); line('  ' + c, a); if (a.length < W.length * 0.98) console.log(`      (in ${f(100 * a.length / W.length, 0)}% of the pictures: ${f(cost(c), 2)} ms spread over all)`); }
   line('  until its answer came', P.map(p => p.wait));
   const X = P.filter(p => p.cut); if (X.length) { const k = [...new Set(X.flatMap(p => Object.keys(p.g)))].filter(c => /^(scene|sky),/.test(c)), av = c => X.reduce((s, p) => s + (p.g[c] || 0), 0) / X.length; console.log(`  the scene and the sky taken apart (${X.length} pictures; a little dearer so): ` + k.sort((a, b) => av(b) - av(a)).map(c => c + ' ' + av(c).toFixed(2)).join('; ')); }
 } else console.log('  (no graphics chip times in this browser)');
-for (const s of [0, 1, 2]) { const a = P.filter(p => p.sh === s && p.gpu != null); if (a.length > 5) line(`  with ${['the far', 'the near', 'both'][s]} shadow map drawn`, a.map(p => p.gpu)); }
+// (which shadow maps, by the parts' own names: with an hour chosen the far one is drawn once a track, and a turn says nothing. The first logs had one name for them all: by the turn)
+const named = P.some(p => Object.keys(p.g).some(c => /^shadows, /.test(c))), maps = p => named ? ('shadows, far' in p.g || 'shadows, whole track' in p.g ? 'shadows, near' in p.g ? 2 : 0 : 'shadows, near' in p.g ? 1 : 3) : p.sh;
+for (const s of [0, 1, 2]) { const a = P.filter(p => maps(p) === s && p.gpu != null); if (a.length > 5) line(`  with ${['the far', 'the near', 'both'][s]} shadow map drawn`, a.map(p => p.gpu)); }
 line('draws a picture', P.map(p => p.calls), 0);
 // (the page's time by what took it, second by second: only the seconds with driving in them)
 if (L.page && L.page.length) { const on = L.page.filter(s => P.some(p => p.t >= s[0] && p.t < s[0] + 1000)), n = on.reduce((s, x) => s + x[1], 0) || 1, A = {}; for (const s of on) for (const [k, [ms, w]] of Object.entries(s[2])) { const a = A[k] = A[k] || [0, 0]; a[0] += ms; a[1] = Math.max(a[1], w); }
@@ -75,7 +79,7 @@ if (L.now) {
   const water = p => Object.keys(p.g).filter(k => /^mirror/.test(k)).map(k => k.slice(8)).join(' and ') || 'none', put = (k, v, p) => { const a = got[k] = got[k] || {}; (a[v] = a[v] || []).push(p); };
   for (const p of P) { while (i < L.changes.length && L.changes[i][0] <= p.t + 40) { const c = L.changes[i++]; if (c[1] === 'running') s[c[2]] = c[4]; } for (const k of keys) if (s[k] != null) put(k, say(s[k]), p); if (p.gpu != null) put('mirror picture', water(p), p); }
   const out = Object.entries(got).map(([k, a]) => [k, Object.entries(a).filter(x => x[1].length >= 30)]).filter(x => x[1].length > 1);
-  if (out.length) { console.log('\nthe drive split by what ran (averages, ms a picture; other things may have differed too: the speed test compares like with like)');
+  if (out.length) { console.log('\nthe drive split by what ran (averages, ms a picture, the parts of the chip added up; other things may have differed too: the speed test compares like with like)');
     for (const [k, a] of out) for (const [v, p] of a.sort((x, y) => mean(y[1].map(p => p.gpu ?? p.js)) - mean(x[1].map(p => p.gpu ?? p.js)))) console.log(`  ${(k + ' ' + v).padEnd(34)} chip ${f(mean(p.map(x => x.gpu)), 2).padStart(6)}   page ${f(mean(p.map(x => x.js)), 2).padStart(6)}   late ${f(100 * p.filter(x => x.dt > want * 1.4).length / p.length).padStart(5)}%   ${p.length} pictures`); }
 }
 console.log('');
