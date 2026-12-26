@@ -305,7 +305,7 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
     madeWith() { return (FX.detail ? 'detail' : '') + (LIT ? 'lit' : ''); }
     // static track meshes, one instanced mesh per (shape, paint job)
     buildWorld() {
-      const W = this.W, H_ = H, n = W[1]; this.madeFor = this.madeWith();
+      const W = this.W, H_ = H, n = W[1]; this.madeFor = this.madeWith(); this.shapesGood = new Map();
       for (const m of this.statics.children) m.dispose && m.dispose();
       this.statics.clear();
       if (!this.loStatics) { this.loStatics = new T.Group(); this.scene.add(this.loStatics); }
@@ -2873,9 +2873,18 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       // frame, the first answer stands)
       const mk = ptr * 256 + paint, memo = this.shapeMemo && this.shapeMemo.get(mk);
       if (memo) return memo;
-      const r_ = this.shapeOnce(ptr, paint);
+      // (the game leaves a race and throws its models away while the last moments of it are still drawn, a picture or two: a track shape whose
+      // list of faces is no longer what it was is drawn as it was last read)
+      const sum = this.raceView && this.shapeName(ptr) ? this.facesSum(ptr) : null, good = sum != null && this.shapesGood.get(mk), r_ = good && good.sum !== sum ? good.sh : this.shapeOnce(ptr, paint);
+      if (sum != null && !good && r_) this.shapesGood.set(mk, { sum, sh: r_ });
       if (this.shapeMemo && r_) this.shapeMemo.set(mk, r_);
       return r_;
+    }
+    // (the faces' own bytes: the game moves points about, as the start banner's, never these)
+    facesSum(ptr) {
+      const m = this.mem, np = this.rw(ptr + 6) & 0xFF, k = 2 + (this.rw(ptr + 8) & 0xFF); let h = np * 256 + k, q = this.far(ptr + 10);
+      for (let i = 0; i < np; i++) for (let e = q + k + (VCOUNT[m[q]] || 0); q < e; q++) h = h * 31 + m[q] | 0;
+      return h;
     }
     // A car's 24 wheel points (its shape's points 8 to 31, six a wheel) as they stand at rest, straight ahead. In a race the game
     // moves them in the shape itself, for the springs and the steering (sub_204AE), in whole units and for its newest frame, not
