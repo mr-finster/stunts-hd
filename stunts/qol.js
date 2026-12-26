@@ -281,7 +281,7 @@
   // finger on the touch buttons, Q's rewind. The Effects menu calls it as it opens (fx.js): what is let go of in there never
   // reached the game, and the car drove off by itself afterwards)
   const letGo = window.qolLetGo = () => {
-    touch.letGo(); for (const c of held) send(c, false);
+    touch.letGo(); StuntsRace.letGo(); for (const c of held) send(c, false);
     held.clear(); pad.release(); k[1033] = k[1034] = k[1035] = 0; rewindStop();
     if (window.stuntsWheel && stuntsWheel.letGo) stuntsWheel.letGo();
   };
@@ -446,8 +446,9 @@
     let shown = false;
     setInterval(() => {
       const age = view ? performance.now() - (view.lastFrame || 0) : 1e9;
-      // (Q held: winding back runs as the Replay Menu does, the replay mode on for a moment; they stay, Q stays held)
-      const race = view && view.raceView && (rwHeld || (r8(S.game_replay_mode) === 0 && (racing() || (shown && age < 2000))));
+      // (paused, HD switched: the picture drawn once more is no race going on, and brought them back for those 2 s.
+      // Q held: winding back runs as the Replay Menu does, the replay mode on for a moment; they stay, Q stays held)
+      const race = view && view.raceView && !window.stuntsPaused && (rwHeld || (r8(S.game_replay_mode) === 0 && (racing() || (shown && age < 2000))));
       const on = used && !!race && !document.getElementById('setup');
       root.classList.toggle('auto', !!r8(PS + cs(0xcc)));   // (gears up and down only with the manual gearbox)
       if (shown) paint();   // (a state an icon shows changed: the camera, the look; paint() does nothing otherwise)

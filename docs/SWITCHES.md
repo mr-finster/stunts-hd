@@ -44,7 +44,7 @@ Some notes on reading the tables:
 | `tod` | `dusk`, `night` | A mock-up of other times of day: a colour tint over the 3D view and matching sky colours, and headlights at night. | main.js, hires-view.js |
 | `reflall` | none | Makes water a full mirror at every angle, instead of reflecting mostly at shallow angles. | hires-view.js |
 | `pv` | three numbers: `tilt,shift,zoom`, default `0.19,-0.1,0.96` | Tries another camera framing for the track preview. | hires-view.js |
-| `nohud` | none | Hides the page's race display (time, speed and camera in the screen's corners). | main.js |
+| `nohud` | none | Hides the page's race display (the clock, the speed, revs and gear, the track's name and the keys, in the screen's corners). | main.js |
 | `pagehud` | none | Shows an older speed and gear readout drawn by the page while driving without the dashboard. | qol.js |
 
 ## Performance testing

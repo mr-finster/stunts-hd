@@ -15,6 +15,7 @@
 //   StuntsRace.hide(hc)      nothing
 //   StuntsRace.dot(hc)       the dot's size, in the screen's pixels
 //   StuntsRace.press(code, down)   a key pressed by the mouse or a finger (qol.js, for its buttons)
+//   StuntsRace.letGo()      whatever of them is held, let go of
 //   StuntsRace.low           how high the plates at the bottom reach, in the page's px from the window's lower edge (qol.js: its driving buttons stand above)
 'use strict';
 const StuntsRace = (() => {
@@ -83,21 +84,23 @@ const StuntsRace = (() => {
   R.face = face;
 
   // ---- what a mouse or a finger can press: see-through elements over the keys' lines, set up again only when those change
-  let box = null, boxAt = '';
+  let box = null, boxAt = '', finger1 = 0, where = null;
+  const letGo = R.letGo = really => { const d = down; down = null; if (d) R.press(d, false, !!really); };
   function hits(list) {
     const k = JSON.stringify(list) + W + '|' + H; if (k === boxAt) return; boxAt = k;
     if (!box) {
       if (!list.length) return;
       box = document.createElement('div'); box.id = 'hudkeys'; box.style.cssText = 'position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 3; touch-action: none; user-select: none; -webkit-user-select: none';
       const of = e => e.target.closest('[data-code]'), code = e => { const b = of(e); return b && b.dataset.code; };
-      box.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (down || e.button) return; down = code(e); try { of(e).setPointerCapture(e.pointerId); } catch (_) {} R.press(down, true); });   // (not the game's mouse: main.js listens on the window)
-      for (const ev of ['pointerup', 'pointercancel']) box.addEventListener(ev, e => { e.stopPropagation(); const d = down; down = null; const r = d && e.target.getBoundingClientRect(); if (d) R.press(d, false, ev === 'pointerup' && e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom); });   // (slid off it: nothing)
+      box.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const b = of(e); if (down || e.button || !b) return; down = b.dataset.code; finger1 = e.pointerId; where = b.getBoundingClientRect(); R.press(down, true); });   // (not the game's mouse: main.js listens on the window)
+      // (let go of: listened for on the window, as the line pressed may be gone by then, set up anew with what the press changed)
+      for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, e => { if (!down || e.pointerId !== finger1) return; e.stopPropagation(); const r = where; letGo(ev === 'pointerup' && e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom); }, true);   // (slid off it: nothing)
       box.addEventListener('pointermove', e => { e.stopPropagation(); if (e.pointerType === 'mouse') { hot = code(e); wake(); } });
       box.addEventListener('pointerout', () => { hot = null; });
       box.addEventListener('contextmenu', e => e.preventDefault());
       document.body.appendChild(box);
     }
-    box.textContent = ''; box.style.display = list.length ? '' : 'none'; if (!list.length) { hot = null; if (down) { const d = down; down = null; R.press(d, false); } return; }
+    box.textContent = ''; box.style.display = list.length ? '' : 'none'; if (!list.length) { hot = null; letGo(); return; }
     box.style.width = W / dpr + 'px'; box.style.height = H / dpr + 'px';
     const half = window.stuntsStereo === 2 && typeof OG_MODE !== 'undefined' && !OG_MODE && plates.time ? .5 : 1;   // (3D side by side: over the left half's)
     for (const [x, y, w, h, k] of list) {
@@ -121,7 +124,8 @@ const StuntsRace = (() => {
     const T = window.qolTouch, f = !!(T && T.used()), k = [kind, hc.width, hc.height, devicePixelRatio, f, T && T.top].join(), c = hc.getContext('2d');
     if (k === at && hud.drawn) return c; at = k;
     hc.hidden = false; dpr = devicePixelRatio || 1; W = hc.width; H = hc.height; q = dot(hc); m = Math.round(H * (f ? .03 : .032)); finger = f; small = f && H / dpr < 560 || H / q < 215; plates = {}; boxAt = '';
-    c.clearRect(0, 0, W, H); c.imageSmoothingEnabled = false; CLOCK = CLOCK || strip(8, 13, 2); SPEED = SPEED || strip(10, 17, 3); return c;
+    hud.drawn = null; c.clearRect(0, 0, W, H); c.imageSmoothingEnabled = false;   // (drawn: null, or the same numbers would leave it empty, as while the row along a phone's top took its place at the start)
+    CLOCK = CLOCK || strip(8, 13, 2); SPEED = SPEED || strip(10, 17, 3); return c;
   }
 
   const speedW = (d, sl) => CLOCK.long('888') + UI.long('mph', sl) + 25 + Math.max(1, d.gears | 0) * 9;   // (the speed's plate, the low one)

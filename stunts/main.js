@@ -385,7 +385,7 @@ function drawHud(t, race, shown) {
   // draws its clock only once the throttle is first pressed); not while 3D frames have stopped (a menu over the race), with
   // the dashboard, or in a replay (which keep the game's own)
   const D = StuntsCode.DSEG << 4, Sy = StuntsCode.SYM, hc = document.getElementById('hud');
-  const live = !!(race && hud.def && view && t - (view.lastFrame || 0) < 300);
+  const live = !!(race && hud.def && view && !window.stuntsPaused && t - (view.lastFrame || 0) < 300);   // (nor paused, its picture drawn once more in the other look)
   if (live) hud.menuAt = 0;
   const on = live && !mem[D + Sy.dashb_toggle] && !mem[D + Sy.game_replay_mode];
   const lit = LIGHT && !OG_MODE && view && view.giAvail !== false, LI = lit && ['KeyL', 'L', 'Lighting', view.giOn ? 'Realistic' : 'Classic', 'Lighting', 'scene'];
@@ -401,7 +401,7 @@ function drawHud(t, race, shown) {
     hc.hidden = false;
     // (the version, bottom left: the newest in the changelog, and the site's build)
     const ver = window.StuntsSetup && StuntsSetup.version ? 'V' + StuntsSetup.version + (/^[0-9a-f]+$/.test(self.stuntsBuild) ? ' ' + self.stuntsBuild.slice(0, 6).toUpperCase() : '') : '';
-    const back = OG_MODE && view.raceView && mem[D + Sy.game_replay_mode] && window.qolTouch && qolTouch.used();   // (the original's look over a stopped replay: a finger has no H to come back with)
+    const back = OG_MODE && view.raceView && (mem[D + Sy.game_replay_mode] || window.stuntsPaused) && window.qolTouch && qolTouch.used();   // (the original's look over a stopped replay or a paused race: a finger has no H to come back with)
     StuntsRace.menu(hc, { ver, keys: shown ? [HD, LI, FX].filter(Boolean) : back ? [HD] : [] });
     return;
   }

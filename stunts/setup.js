@@ -410,6 +410,7 @@
             <span><kbd>V</kbd></span><span>3D for glasses in a race: red and cyan, side by side, off</span>
             <span><kbd>D</kbd></span><span>Dashboard on and off</span>
             <span><kbd>E</kbd></span><span>Effects menu: time of day, looks, speed, sound</span>
+            <span><kbd>I</kbd></span><span>Import or export a track (in the track menu)</span>
             <span><kbd>R</kbd></span><span>Restart the race</span>
             <span><kbd>Q</kbd> (hold)</span><span>Rewind the race</span>
             <span><kbd>Esc</kbd></span><span>Race menu: replays, restart, quit</span>
@@ -417,7 +418,7 @@
             <span><kbd>F10</kbd></span><span>Screenshot (PNG at your display's resolution)</span>
             <span><kbd>^</kbd> / <kbd>&#96;</kbd></span><span>How it runs: frames a second, slowest frame (the key left of 1)</span>
           </div>
-          <p style="margin-top:.7rem">Gamepad: stick or d-pad to steer, triggers to drive; press the right stick in for the Effects menu.</p>
+          <p style="margin-top:.7rem">Gamepad: stick or d-pad to steer, triggers to drive; press the right stick in for the Effects menu. In the track menu, Y opens Import / Export.</p>
           <p>Touch: buttons over the race, once the screen is touched. On a phone, <a href="?perf">add ?perf to the address</a> to see how it runs.</p>
         </div></span>
       <span class="info"><button class="lnk" aria-expanded="false">${SIGN.opp}Known issues</button>
@@ -443,6 +444,8 @@
             <li>Cars stand on the road: they hung a little over it, more after each landing, and their shadows began short of the tyres.</li>
             <li>The Effects menu (E, or the right stick pressed in) made anew, in the style of the game's replay panel: pages, real switches, little pictures to choose by, and a line on what each does and costs. It stands beside the race, so every change shows at once, and fits a phone.</li>
             <li>Time of day in races: midday, sunset, dusk or night, chosen in the Effects menu and seen at once. Long shadows and a pink sky at sunset; moonlight, stars, lit windows and headlights at night. Original, the game's own light, is what you start with.</li>
+            <li>The race display made anew: small instruments in the corners for the clock, the speed, the revs and the gear, easy to read over anything. Its keys can be clicked, and on a phone each is a button.</li>
+            <li>Import / Export made anew: a map shows the track before you add it, and it works with a finger, the keys or a gamepad (I or Y in the track menu).</li>
             <li>A new sound card: the game's own notes, engines and crashes, played by fuller instruments made in code, nothing to download. The AdLib's sound of 1990 is one choice away in the Effects menu, at once.</li>
             <li>Detailed models: more to see on the track's buildings and pieces (offices, barns, gas stations, bridges, loops and more), in the game's own flat colours. Detailed models in the Effects menu switches them off, for the game's plain ones.</li>
             <li>Clouds with depth in races: solid ones at places of their own, near ones sliding past far ones as you drive (Effects menu: Clouds with depth, off for the game's flat ones).</li>
