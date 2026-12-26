@@ -72,11 +72,11 @@ The box shows with `?perf` or the key left of 1. It has two buttons, for a phone
   part by name (each shadow map, the headlights' depth picture, the mirror picture of the water or of a wet road, sky, scene; one
   picture in 33 with the scene and the sky taken apart: clouds, rain or snow, smoke, cars, stars), and how evenly the motion went on. Also every
   setting of the Effects menu as chosen and as it really ran, each change with its time, what was not as chosen and why (the
-  address, or switched off by itself), and of the track its scenery, number of pieces and squares of water. Nothing about the
+  address, or switched off by itself); saved from a menu, also as it was in the race before it; and of the track its scenery, number of pieces and squares of water. Nothing about the
   player: no names, no track's name, no text typed; of the address only the switches.
 - **Alt and that key, or "Speed test"**: says what each setting costs. In a race, stopped at a view worth testing, it switches
   every setting in turn to the other state and back, and every hour and weather, in several short rounds, for about a minute (a
-  slow computer takes a little longer). Hands off meanwhile; Esc or Stop ends it. Everything is put back as it was and nothing of it is
+  slow computer takes a little longer). Hands off meanwhile; Esc or Stop ends it. So does the race going on or another view (a gamepad). Everything is put back as it was and nothing of it is
   kept in the browser. Then the log is saved by itself, with a table: each setting's milliseconds a picture on the chip and on the page, its
   share, and how sure that is. Without a graphics clock (Safari, Firefox) it measures the time to finish a picture instead. What
   only shows while driving (dust, explosions, fireworks) it cannot try: compare drives for those.

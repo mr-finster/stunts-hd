@@ -17,6 +17,7 @@ else {
   const list = o => Object.entries(o).filter(([k]) => k !== 'notAsChosen').map(([k, v]) => k + ' ' + say(v)).join(', ');
   const same = JSON.stringify(L.start) === JSON.stringify(L.now);
   console.log('\nsettings, as chosen: ' + list(L.now.chosen) + '\nsettings, as they ran: ' + list(L.now.running)); if (L.now.running.notAsChosen) console.log('not as chosen: ' + L.now.running.notAsChosen);
+  if (L.race) console.log('saved from a menu; in the race before it, as chosen: ' + list(L.race.chosen) + '\n  as they ran: ' + list(L.race.running) + (L.race.running.notAsChosen ? '\n  not as chosen: ' + L.race.running.notAsChosen : ''));
   if (L.sound) console.log('sound: ' + list(L.sound)); if (L.shadowMaps) console.log('shadow maps, dots across: ' + list(L.shadowMaps));
   if (!same) console.log('(these are as the log ended; ' + (L.start.running.state === 'menu' ? 'it began in a menu' : 'at its start, what differed: ' + (Object.keys(L.start.running).filter(k => L.start.running[k] !== L.now.running[k] && k !== 'notAsChosen').map(k => k + ' ' + say(L.start.running[k])).join(', ') || 'nothing that ran')) + ')');
   // (one that comes and goes, as the camera, told once with how often; a race begun or left changes all of them at once: said as that)

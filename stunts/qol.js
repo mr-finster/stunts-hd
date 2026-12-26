@@ -47,7 +47,7 @@
   // a second (20 in a race, as in 1990) and the 3D view's size; kept on or off from visit to visit. At the top in the middle:
   // clear of a phone's rounded corners and notch, and of the touch buttons and the track's name on the right
   const perf = document.createElement('div');
-  perf.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:max(8px, env(safe-area-inset-top));padding:.35em .6em;background:rgba(0,0,0,.65);color:#9f9;font:600 12px/1.45 ui-monospace,Menlo,monospace;border-radius:4px;pointer-events:none;white-space:pre;z-index:10;display:none';
+  perf.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:max(8px, env(safe-area-inset-top));padding:.35em .6em;background:rgba(0,0,0,.65);color:#9f9;font:600 12px/1.45 ui-monospace,Menlo,monospace;border-radius:4px;pointer-events:none;white-space:pre-wrap;width:max-content;max-width:calc(100vw - 16px);box-sizing:border-box;z-index:10;display:none';
   const perfT = document.createElement('div'); perf.appendChild(perfT); if (window.stuntsPerfLog) perf.appendChild(stuntsPerfLog.buttons(t => say(t)));   // (its text; and two buttons, for a phone, or the mouse: the log saved, the speed test: perflog.js)
   document.body.appendChild(perf);
   let perfOn = false;
