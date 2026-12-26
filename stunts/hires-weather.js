@@ -150,10 +150,12 @@ vec3 liMatte( vec3 base, vec3 N, vec3 V, vec3 E, float nl, float lit ) {
   // stands on its head in the real one), half way to grey in the sky's tint (grass made the road a lawn); then that picture
   // smeared, mostly up and down, each thing by how high it is: a road rough by so many degrees spreads what it mirrors by
   // Y / (Y + the eye's height), so a foot stays by its foot and a top melts away. No pixel of the screen does more than one read of it
-  const SOFT = 0.7, SW = 320, SH = 320, OW = 160, OH = 80;
+  const SOFT = 1, SW = 320, SH = 320, OW = 160, OH = 80;
   function standing(view) {   // (one mesh of all that stands: place, the face's turn, colour)
-    const pos = [], nor = [], col = [], a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), n = new T.Vector3(), e = new T.Vector3(), M = new T.Matrix4(), mean = new Map();
-    const each = (im, j, f) => { const g = im.geometry, P = g.getAttribute('position'), C = g.getAttribute('color'), pat = g.getAttribute('pat'), I = g.index, k = I ? I.count : P.count, at = i => I ? I.getX(i) : i; if (j < 0) M.identity(); else im.getMatrixAt(j, M);
+    const pos = [], nor = [], col = [], a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), n = new T.Vector3(), e = new T.Vector3(), M = new T.Matrix4(), mean = new Map(), plain = new Map(), DT = root.StuntsDetail;
+    // (a shape with parts of ours added: the game's own, without them. Smeared they do not tell, and on a track of trees they were 40% more to draw)
+    const geo = im => { const u = im.userData; if (!DT || !DT.of(view.shapeName(u.hi))) return im.geometry; const k = u.hi + ':' + u.paint + ':' + u.layer, p = Math.max(0, u.paint); if (!plain.has(k)) plain.set(k, view.shapeGeo(u.hi, p, u.layer, view.shapeOnce(u.hi, p, true)) || im.geometry); return plain.get(k); };
+    const each = (im, j, f) => { const g = geo(im), P = g.getAttribute('position'), C = g.getAttribute('color'), pat = g.getAttribute('pat'), I = g.index, k = I ? I.count : P.count, at = i => I ? I.getX(i) : i; if (j < 0) M.identity(); else im.getMatrixAt(j, M);
       for (let i = 0; i + 2 < k; i += 3) { const q = at(i); if (pat && pat.getX(q) < 0.5) continue; a.fromBufferAttribute(P, q).applyMatrix4(M); b.fromBufferAttribute(P, at(i + 1)).applyMatrix4(M); c.fromBufferAttribute(P, at(i + 2)).applyMatrix4(M);
         n.subVectors(b, a).cross(e.subVectors(c, a)); const s = n.length() / 2; if (s < 1) continue; f(n.divideScalar(s * 2), s, C, q); } };
     for (const im of view.statics.children) {
