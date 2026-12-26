@@ -125,6 +125,7 @@ The keys show at the race's start and fold away after a few seconds; they come b
 when the mouse moves, and can be clicked.
 
 Gamepad: stick or d-pad to steer, triggers to drive; press the right stick in for the Effects menu.
+In the track menu, Y opens Import / Export (I on the keyboard).
 
 Touch (a phone or tablet): buttons over the race, shown once the screen is touched: steer, accelerate,
 brake, gears (manual gearbox), camera, opponent's view (when racing one), rewind (hold), restart (hold), race menu, HD, Effects,

@@ -622,15 +622,10 @@
   }
 
   // ---- the Wheel menu (wheelMenu): a button on the game's Options screen (worker.js says while run_option_menu runs:
-  // window.stuntsOptions, main.js), in the game's button style as the track menu's Import / Export (qol.js), at the same
-  // place; it opens a box of the same make with all the wheel's settings, worked with the mouse, the keys (arrows, Enter,
+  // window.stuntsOptions, main.js), of the page's kit (ui.js) as the track menu's Import / Export (qol.js); it opens a box in the style of the game's dialogs with all the wheel's settings, worked with the mouse, the keys (arrows, Enter,
   // Esc) or the wheel itself (d-pad, Confirm, Back)
   const wcss = document.createElement('style');
   wcss.textContent = `
-    #whlbtn { position: fixed; z-index: 5; display: none; padding: 0; border: 0; background: #aaa; cursor: pointer;
-      box-shadow: inset var(--b) var(--b) 0 #fff, inset calc(-1 * var(--b)) calc(-1 * var(--b)) 0 #555; outline: var(--b) solid transparent; }
-    #whlbtn:hover, #whlbtn:focus-visible { outline-color: #ff5; }
-    #whlbtn canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
     #whlmenu { border: 0; padding: 0; background: transparent; max-width: calc(100vw - 24px); cursor: auto; overflow: visible; }
     #whlmenu::backdrop { background: rgba(0, 0, 0, .55); }
     #whlmenu .box { background: #aaa; padding: calc(var(--u) * 8) calc(var(--u) * 10) calc(var(--u) * 9); display: grid; gap: calc(var(--u) * 1.5);
@@ -668,13 +663,12 @@
     { label: () => 'Set up buttons', value: () => '', act: () => learnControls('buttons'), show: () => !!dev },
     { label: () => 'Close', value: () => '', act: () => closeMenu() },
   ];
-  const wbtn = document.createElement('button'); wbtn.id = 'whlbtn'; wbtn.type = 'button'; wbtn.title = 'The steering wheel\'s settings';
-  const wbc = document.createElement('canvas'); wbtn.appendChild(wbc); document.body.appendChild(wbtn);
+  const opener = StuntsUI.opener('whlbtn', 'Wheel', 'wheel', 'The steering wheel\'s settings');
   const dlg = document.createElement('dialog'); dlg.id = 'whlmenu';
   dlg.innerHTML = '<div class="box"><canvas class="title" data-t="Wheel"></canvas><canvas class="note" data-t="1:1 steering produces wrong replay data"></canvas>' + ITEMS.map((it, i) => `<div class="it" tabindex="-1" data-i="${i}"><canvas class="l"></canvas>`
     + (it.step ? '<button class="b" type="button" data-d="-1" tabindex="-1"><canvas data-t="-"></canvas></button><canvas class="v"></canvas><button class="b" type="button" data-d="1" tabindex="-1"><canvas data-t="+"></canvas></button>' : '<canvas class="v"></canvas>') + '</div>').join('') + '</div>';
   document.body.appendChild(dlg);
-  for (const el of [wbtn, dlg]) for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) el.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
+  for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) dlg.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
   const rows = [...dlg.querySelectorAll('.it')];
   let gu = 2, menuIdx = 0;
   // (text in the game's font, black, drawn at the size of the game's own pixels: as qol.js's boxes)
@@ -719,7 +713,7 @@
     menuIdx = 0; renderMenu(); rows[menuIdx].focus();
   }
   function closeMenu() { if (learn) learn.cancel = true; if (dlg.open) dlg.close(); }   // (closed under a setup, as when leaving Options: the setup cancelled)
-  wbtn.addEventListener('click', openMenu);
+  opener.el.addEventListener('click', openMenu);
   rows.forEach((r, i) => {
     r.addEventListener('pointerenter', () => { if (!r.hidden && !learn) { menuIdx = i; r.focus(); } });
     r.addEventListener('click', e => {
@@ -735,22 +729,9 @@
   dlg.addEventListener('cancel', e => { e.preventDefault(); if (learn) learn.cancel = true; else closeMenu(); });
   // the button: on the Options screen, at the right of the view, below the game's title (at the corner, where the track
   // menu's Import / Export is, it covered the title)
-  let wdrawn = '';
   const wplace = () => {
     const on = !!window.stuntsOptions && !document.getElementById('setup');
-    const d = on ? 'block' : 'none'; if (wbtn.style.display !== d) wbtn.style.display = d;
-    if (!on) { if (dlg.open) closeMenu(); return; }
-    const r = document.getElementById('screen').getBoundingClientRect(), u = r.height / 200;
-    const hr = document.getElementById('gl') && document.getElementById('gl').getBoundingClientRect(), g = hr && hr.width ? hr : r, mg = g.height * 0.04;
-    const w = Math.round(60 * u), h = Math.round(13 * u);
-    wbtn.style.left = Math.round(g.right - mg - w) + 'px'; wbtn.style.top = Math.round(g.top + mg * 0.6 + 24 * u) + 'px';
-    wbtn.style.width = w + 'px'; wbtn.style.height = h + 'px'; wbtn.style.setProperty('--b', Math.max(1, Math.round(u)) + 'px');
-    const dpr = devicePixelRatio || 1, k = w + 'x' + h + '@' + dpr, font = typeof hudFont === 'function' && hudFont();
-    if (wdrawn !== k && font) {
-      wdrawn = k; wbc.width = Math.round(w * dpr); wbc.height = Math.round(h * dpr);
-      const c = wbc.getContext('2d'), uu = u * dpr; c.clearRect(0, 0, wbc.width, wbc.height);
-      hudText(c, font, 'Wheel', wbc.width / 2, wbc.height / 2 + 3 * uu, uu * 0.75, 'center', 1, 0, '0,0,0', false);
-    }
+    opener.place(on, 24, 0, 74); if (!on && dlg.open) closeMenu();
   };
   const wloop = () => { wplace(); requestAnimationFrame(wloop); }; requestAnimationFrame(wloop);
 

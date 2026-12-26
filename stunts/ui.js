@@ -16,6 +16,11 @@
 //   StuntsUI.dots(fits, min, max)  the dot size rule, for a menu: the largest size (in the page's px) that fits; see there
 //   StuntsUI.whole(px)           the same for something small on the picture: that size, to the screen's nearest whole pixels
 //   StuntsUI.sheet()             a painter with a canvas of its own (cv, to put in the page) and size(w, h, u), in dots, u px a dot
+//   StuntsUI.opener(id, word, icon, tip)  a button that opens one of the page's menus, at the top right of the picture: { el, place(on,
+//                                y, n, least) }: on: whether it is there now; y: how far down, in the game's own pixels; n: how
+//                                many of its like come before it; least: its width at least, in dots, for a few of one size. Call place each frame; it draws only when something changed
+//   StuntsUI.face()              the slim alphabet as a font for the page's real text boxes: its name for font-family, to be shown at
+//                                8 dots (font-size) on lines of 10; '' before the letters are there
 //   StuntsUI.painter(c)          a painter: the kit's shapes, drawn into the canvas context c:
 //     box(x, y, w, h, col)               a filled box
 //     round(x, y, w, h, col, r)          the same with stepped corners, r 0 to 4
@@ -52,6 +57,11 @@ const StuntsUI = (() => {
     lock: ['..###..', '.#...#.', '.#...#.', '#######', '###.###', '###.###', '#######'],
     again: ['..###.#', '.#...##', '#...###', '#......', '#.....#', '.#...#.', '..###..'],
     warn: ['..#..', '..#..', '..#..', '..#..', '.....', '..#..'],
+    out: ['.....###.....', '....#####....', '...#######...', '..#########..', '.....###.....', '.....###.....', '.....###.....', '.............', '##.........##', '##.........##', '#############', '#############'],
+    in: ['.....###.....', '.....###.....', '.....###.....', '..#########..', '...#######...', '....#####....', '.....###.....', '.............', '##.........##', '##.........##', '#############', '#############'],
+    swap: ['...#....###..', '..###...###..', '.#####..###..', '..###...###..', '..###...###..', '..###..#####.', '..###...###..', '..###....#...'],
+    wheel: ['...#####...', '.##.....##.', '.#.......#.', '#.........#', '#...###...#', '#####.#####', '#...###...#', '#....#....#', '.#...#...#.', '.##..#..##.', '...#####...'],
+    tick: ['......##', '.....###', '....###.', '##.###..', '######..', '.####...', '..##....'],
     cross: ['##....##', '###..###', '.######.', '..####..', '..####..', '.######.', '###..###', '##....##'],
     on: ['.###.#...#', '#...###..#', '#...##.#.#', '#...##..##', '.###.#...#'], off: ['.##..###.###', '#..#.#...#..', '#..#.##..##.', '#..#.#...#..', '.##..#...#..'],
     // (the race's: the buttons of a touch screen, qol.js, and the race display, racehud.js; one with a state: one for each)
@@ -172,5 +182,71 @@ const StuntsUI = (() => {
     p.cv = cv; p.size = (w, h, u) => { cv.width = w; cv.height = h; cv.style.width = w * u + 'px'; cv.style.height = h * u + 'px'; };
     return p;
   }
-  return { COL, ICON, ready, wide, slim, long, lines, dots, whole, painter, sheet };
+
+  // ---- the buttons that open the page's menus: stone, a picture and a word, one under the other at the top right of the
+  // picture (its margin, 4% of the height, as the "(H) HD MODE" has at the top left); for a finger, 40 px high at least
+  const coarse = matchMedia('(pointer: coarse)');
+  function opener(id, word, ic, tip) {
+    const el = document.createElement('button'), a = sheet(); el.id = id; el.type = 'button'; el.title = tip; el.setAttribute('aria-label', word); el.appendChild(a.cv);
+    el.style.cssText = 'position: fixed; z-index: 5; display: none; padding: 0; border: 0; background: none; outline: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent';
+    let over = false, down = false, drawn = '';
+    for (const [ev, f] of [['pointerenter', e => { over = e.pointerType !== 'touch'; }], ['pointerleave', () => { over = down = false; }], ['pointerdown', () => { down = true; }], ['pointerup', () => { down = false; }], ['pointercancel', () => { down = false; }]]) el.addEventListener(ev, f);
+    for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) el.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
+    document.body.appendChild(el);
+    function place(on, y, n = 0, least = 0) {
+      const d = on ? 'block' : 'none'; if (el.style.display !== d) { el.style.display = d; over = down = false; }
+      if (!on || !ready()) return;
+      const r = document.getElementById('screen').getBoundingClientRect(), hr = document.getElementById('gl').getBoundingClientRect(), g = hr.width ? hr : r, mg = g.height * 0.04;
+      const u = whole(Math.max(1.6, r.height / 285)), h = Math.max(18, coarse.matches ? Math.ceil(40 / u) : 0), pic = ICON[ic], w = Math.max(least, 33 + long(word, slim()));
+      let top = Math.round(g.top + mg * 0.6 + y * r.height / 200 + n * (h + 4) * u), right = Math.round(innerWidth - g.right + mg); const side = innerWidth - g.right, foc = el.matches(':focus-visible');
+      // (black beside the picture or over it, a phone's: there, clear of what the game shows; over it side by side)
+      if (side >= w * u + 1) right = Math.round((side - w * u) / 2); else if (g.top >= h * u + 8) { top = Math.round(g.top - h * u - 6); right += Math.round(n * (w + 4) * u); }
+      const k = [u, w, h, top, right, over, down, foc].join(); if (k === drawn) return; drawn = k;
+      el.style.top = `max(${top}px, env(safe-area-inset-top))`; el.style.right = `max(${right}px, env(safe-area-inset-right))`;
+      a.size(w, h, u); a.button(0, 0, w, h, false, down); const f = down ? 1 : 0;
+      a.icon(ic, 7 + ((13 - pic[0].length) >> 1), ((h - pic.length) >> 1) + f, COL.white, K); a.text(word, 26, ((h - 8) >> 1) + f, COL.white, slim(), K);
+      if (foc) { a.mark({ x: 0, y: 0, w, h }); a.mark({ x: 1, y: 1, w: w - 2, h: h - 2 }); } else if (over) a.mark({ x: 1, y: 1, w: w - 2, h: h - 2 }, COL.yellow);
+    }
+    return { el, place };
+  }
+
+  // ---- the slim alphabet as a real font, made here from the game's own dots: in a text box the page's letters can be
+  // chosen, copied and typed, and still be the game's. Each row of a letter's dots: its runs, as boxes. 128 units to a dot,
+  // 8 dots to the font's size, a dot of it on the screen's own pixels wherever the page's dots are
+  let faced = null;
+  function face() {
+    const f = slim(); if (!f) return ''; if (faced === f) return 'stunts-slim';
+    faced = f;
+    try {
+      const U = 128, w16 = (...v) => v.flatMap(n => [n >> 8 & 255, n & 255]), w32 = (...v) => v.flatMap(n => w16(n >>> 16, n)), txt = s => [...s].map(c => c.charCodeAt(0)), pad4 = a => { while (a.length & 3) a.push(0); return a; };
+      const fixed = f[0x10] | f[0x11] << 8, glyf = [], loca = [0], hmtx = []; let most = 0;
+      const add = (rows, w) => {   // (rows: 8 of them, each a list of runs [from, to])
+        const pts = [], ends = []; rows.forEach((q, r) => { for (const [a, b] of q) { pts.push([a, 8 - r], [b, 8 - r], [b, 7 - r], [a, 7 - r]); ends.push(pts.length - 1); } });
+        hmtx.push(...w16(w * U, pts.length ? Math.min(...pts.map(p => p[0])) * U : 0)); most = Math.max(most, pts.length);
+        if (pts.length) { const xs = pts.map(p => p[0] * U), ys = pts.map(p => p[1] * U), step = v => w16(...v.map((n, i) => n - (i ? v[i - 1] : 0)));
+          const g = [...w16(ends.length, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), ...ends, 0), ...pts.map(() => 1), ...step(xs), ...step(ys)]; for (const b of pad4(g)) glyf.push(b); }
+        loca.push(glyf.length);
+      };
+      add([], 4);
+      for (let ch = 32; ch < 127; ch++) {
+        const o = f[0x16 + 2 * ch] | f[0x17 + 2 * ch] << 8, w = o ? fixed || f[o] : 4, at = fixed ? o : o + 1, nb = (w + 7) >> 3;
+        add(o ? Array.from({ length: 8 }, (_, r) => { const q = []; for (let b = 0; b < w; b++) if (f[at + r * nb + (b >> 3)] & (0x80 >> (b & 7))) { if (q.length && q[q.length - 1][1] === b) q[q.length - 1][1]++; else q.push([b, b + 1]); } return q; }) : [], w);
+      }
+      const N = loca.length - 1, names = [[1, 'stunts-slim'], [2, 'Regular'], [4, 'stunts-slim'], [6, 'stunts-slim']]; let at = 0;
+      const recs = names.flatMap(([id, s]) => { const r = w16(3, 1, 0x409, id, s.length * 2, at); at += s.length * 2; return r; });
+      const T = {
+        'OS/2': [...w16(4, 5 * U, 400, 5, 0, ...Array(10).fill(U), 0), ...Array(10).fill(0), ...w32(1, 0, 0, 0), ...txt('none'), ...w16(0x40, 32, 126, 8 * U, -2 * U, 0, 8 * U, 2 * U), ...w32(1, 0), ...w16(5 * U, 7 * U, 0, 32, 1)],
+        cmap: [...w16(0, 1, 3, 1), ...w32(12), ...w16(4, 32, 0, 4, 4, 1, 0, 126, 0xFFFF, 0, 32, 0xFFFF, 1 - 32, 1, 0, 0)],
+        glyf, head: [...w32(0x10000, 0x10000, 0, 0x5F0F3CF5), ...w16(3, 8 * U), ...w32(0, 0, 0, 0), ...w16(0, 0, 8 * U, 8 * U, 0, 8, 2, 1, 0)],
+        hhea: [...w32(0x10000), ...w16(8 * U, -2 * U, 0, 8 * U, 0, 0, 8 * U, 1, 0, 0, 0, 0, 0, 0, 0, N)],
+        hmtx, loca: w32(...loca), maxp: [...w32(0x10000), ...w16(N, most, most >> 2, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0)],
+        name: [...w16(0, names.length, 6 + 12 * names.length), ...recs, ...names.flatMap(([, s]) => w16(...txt(s)))], post: [...w32(0x30000, 0), ...w16(-U, U), ...w32(fixed ? 1 : 0, 0, 0, 0, 0)],
+      };
+      const tags = Object.keys(T).sort(), dir = [], body = []; let off = 12 + 16 * tags.length;
+      for (const t of tags) { const n = T[t].length, b = pad4(T[t]); let sum = 0; for (let i = 0; i < b.length; i += 4) sum = sum + ((b[i] << 24 | b[i + 1] << 16 | b[i + 2] << 8 | b[i + 3]) >>> 0) >>> 0; dir.push(...txt(t), ...w32(sum, off, n)); for (const v of b) body.push(v); off += b.length; }
+      const ff = new FontFace('stunts-slim', Uint8Array.from([...w32(0x10000), ...w16(tags.length, 128, 3, tags.length * 16 - 128), ...dir, ...body]).buffer); document.fonts.add(ff); ff.load().catch(() => {});   // (a browser that won't have it: the next font named)
+    } catch (_) {}
+    return 'stunts-slim';
+  }
+  return { COL, ICON, ready, wide, slim, long, lines, dots, whole, painter, sheet, opener, face };
 })();
