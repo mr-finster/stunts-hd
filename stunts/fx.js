@@ -268,7 +268,7 @@
     #fxmenu .hit { position: absolute; outline: 0; cursor: pointer; }
     #fxmenu .hit[aria-disabled=true] { cursor: default; }`;
   document.head.appendChild(css);
-  const opener = UI.opener('fxbtn', 'Effects', 'scene', 'The HD effects, one by one (E)');
+  const opener = UI.opener('fxbtn', 'Effects', 'looks', 'The HD effects, one by one (E)');
   const dlg = document.createElement('dialog'); dlg.id = 'fxmenu'; dlg.setAttribute('aria-label', 'Effects');
   const inn = document.createElement('div'); inn.className = 'in'; const hits = document.createElement('div'); inn.append(cv, hits); dlg.appendChild(inn); document.body.appendChild(dlg);
   for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) dlg.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)

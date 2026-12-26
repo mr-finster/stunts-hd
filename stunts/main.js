@@ -400,7 +400,8 @@ function drawHud(t, race, shown) {
     if (t - hud.menuAt < 60) { StuntsRace.hide(hc); return; }   // (about a game frame: long enough for the last race picture to go)
     hc.hidden = false;
     // (the version, bottom left: the newest in the changelog, and the site's build)
-    const ver = window.StuntsSetup && StuntsSetup.version ? 'V' + StuntsSetup.version + (/^[0-9a-f]+$/.test(self.stuntsBuild) ? ' ' + self.stuntsBuild.slice(0, 6).toUpperCase() : '') : '';
+    // (not where it would lie on the replay's panel: a phone upright)
+    const ver = window.StuntsSetup && StuntsSetup.version && !(view.raceView && mem[D + Sy.game_replay_mode] && hc.width < hc.height * 1.6) ? 'V' + StuntsSetup.version + (/^[0-9a-f]+$/.test(self.stuntsBuild) ? ' ' + self.stuntsBuild.slice(0, 6).toUpperCase() : '') : '';
     const back = OG_MODE && view.raceView && (mem[D + Sy.game_replay_mode] || window.stuntsPaused) && window.qolTouch && qolTouch.used();   // (the original's look over a stopped replay or a paused race: a finger has no H to come back with)
     StuntsRace.menu(hc, { ver, keys: shown ? [HD, LI, FX].filter(Boolean) : back ? [HD] : [] });
     return;
