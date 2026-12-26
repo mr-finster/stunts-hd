@@ -177,7 +177,7 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, vec4 rf ) {
   };
   // (the land's own light, on what looks down at it: its colour lit by the sun and the sky)
   LI.land = c => { LI.ground = c.clone(); U.liGround.value.set(c.r, c.g, c.b); U.liLand.value.set(0, 0, 0); const E = skyLight(new T.Vector3(0, 1, 0)).addScaledVector(U.liSun.value, U.liDir.value.y); U.liLand.value.set(c.r * E.x, c.g * E.y, c.b * E.z); };
-  LI.frame = (view, race) => { if (!race && LI.starM) LI.starM.visible = LI.moonM.visible = false; LI.on = !!race; U.liOn.value = race ? 1 : 0; if (race && !LI.ground.equals(view.groundMat.color)) LI.land(view.groundMat.color); };
+  LI.frame = (view, race) => { slots(view.r); if (!race && LI.starM) LI.starM.visible = LI.moonM.visible = false; LI.on = !!race; U.liOn.value = race ? 1 : 0; if (race && !LI.ground.equals(view.groundMat.color)) LI.land(view.groundMat.color); };
 
   // ---- after sunset ----
   // which faces of a piece are windows, by the game's own materials (42 its glass, and the office's black panes, 0: large and
@@ -229,9 +229,7 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, vec4 rf ) {
   }
   // (M: the player's car, where it is drawn; none: seen from inside. fwd: the way the camera looks. draw: their depth picture anew in this picture)
   LI.lights = (view, M, inCar, fwd, draw) => {
-    if (!thin) LI.thin({ r: view.r, sun: { shadow: {} } });
     U.liPx.value = 2 / (view.cam.projectionMatrix.elements[5] * view.r.getDrawingBufferSize(SZ).y); { const k = 0.031 * view.cam.projectionMatrix.elements[5]; U.liRound.value.set(k * SZ.y / SZ.x, k); }
-    if (!LI.headRT) { LI.headRT = headMap(view.r); U.tHead.value = LI.headRT.depthTexture; }
     U.liHead.value.w = 0; if (!LI.on || !LI.P.lamps) return;
     lamps(view, fwd); if (LI.headOff) return;
     const p = new T.Vector3(), d = new T.Vector3();
@@ -250,7 +248,10 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, vec4 rf ) {
     if (cmp) { r.state.bindTexture(gl.TEXTURE_2D, P.get(d).__webglTexture); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL); r.state.unbindTexture(); }
     r.setRenderTarget(was); return { t, d, w, h, free() { gl.deleteFramebuffer(fb); P.remove(t); d.dispose(); } };
   };
-  const SZ = new T.Vector2(); let thin = null, tq = null;
+  const SZ = new T.Vector2(); let thin = null, none = null, tq = null;
+  // (both shadow slots always filled, whatever is on screen: the chip refuses every draw of a shader that names an empty one. The track's
+  // screen after a race showed no track and no land)
+  const slots = r => { if (!none) none = depths(r, 1, 1, true); if (!U.tThin.value) U.tThin.value = none.d; if (!LI.headRT) { LI.headRT = headMap(r); U.tHead.value = LI.headRT.depthTexture; } };
   function quad() {
     if (tq) return; const m = tq = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: true, depthWrite: true, depthFunc: T.AlwaysDepth, extensions: { fragDepth: true }, uniforms: { a: { value: null }, b: { value: null }, pl: V(), st: { value: new T.Vector3() } },
       vertexShader: 'varying vec2 q; void main() { q = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
@@ -263,10 +264,10 @@ void main() { float v;
   else { vec2 o = st.xy * 0.5; v = min( min( e( q + o ), e( q - o ) ), min( e( q + vec2( o.x, -o.y ) ), e( q + vec2( -o.x, o.y ) ) ) ); v = pl.x + pl.y * q.x + pl.z * q.y - min( v, texture2D( b, q ).r ) + ( abs( pl.y ) + abs( pl.z ) ) * st.x * 2.0; }
   gl_FragDepthEXT = clamp( v, 0.0, 1.0 ); gl_FragColor = vec4( 1.0 ); }` })); m.frustumCulled = false; tq.sc = new T.Scene(); tq.sc.add(m); tq.cam = new T.Camera();
   }
-  LI.thinFree = () => { if (thin && thin.w > 1) { thin.free(); thin = null; U.tThin.value = null; } U.liThin.value = 0; };
+  LI.thinFree = () => { if (thin) { thin.free(); thin = null; U.tThin.value = none.d; } U.liThin.value = 0; };
   LI.thin = view => {
     const r = view.r, gl = r.getContext(), sh = view.sun.shadow, n = sh.map ? sh.mapSize.x : 0, half = n >> 1, src = n && sh.map.texture;
-    if (!n) { if (!thin) { thin = depths(r, 1, 1, true); U.tThin.value = thin.d; } return; }   // (none yet: a stand-in, or the chip refuses every draw that names one)
+    if (!n) return;
     quad();
     if (!thin || thin.w !== half) { if (thin) thin.free(); thin = depths(r, half, half, true); U.tThin.value = thin.d; }
     const u = tq.material.uniforms, M = sh.matrix.elements, D = M[0] * M[9] - M[8] * M[1], q = n >> 2, A = depths(r, q, q), B = depths(r, q, q), was = r.getRenderTarget(), ac = r.autoClear, tx = r.properties.get(src).__webglTexture;
