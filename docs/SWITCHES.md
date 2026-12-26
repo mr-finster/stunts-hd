@@ -54,6 +54,7 @@ Some notes on reading the tables:
 | `noshadow` | none | Turns shadows off and locks them off in the Effects menu. | hires-view.js, fx.js |
 | `norefl` | none | Turns water reflections off and locks them off in the Effects menu. | hires-view.js, fx.js |
 | `flat` | none | Draws everything in plain colours with no lighting or shadow work, to measure what the rest of the picture costs. | hires-view.js |
+| `noclouds3d` | none | The game's own flat clouds in races, in place of the solid ones with depth (`stunts/hires-clouds.js`). The Effects menu's "Clouds with depth" does the same without a reload. |
 | `zslice` | a whole number; `?zslice` alone means `4` | How the HD view sorts near from far. Default (no switch): one plain depth range. `zslice=K`: the view drawn in K depth ranges, farthest first. **`zslice=0` is the old path**: the logarithmic depth written for every pixel, as before the default changed. | hires-view.js |
 | `fullshader` | none | **Old path.** Draws the HD view with the renderer's standard, film-grade material, patched, as up to 1.5.24, instead of the original look's own short shader. The picture should be the same: for comparing, or if something looks wrong. | hires-view.js, hires-material.js |
 | `shpack` | none | **Old path.** Shadow maps in the old format (colour pictures of packed depths, four lookups a map) instead of depth textures the graphics chip compares itself. | hires-view.js |

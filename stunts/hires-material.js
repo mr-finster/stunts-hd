@@ -4,7 +4,7 @@
 'use strict';
 (function (root) {
   const T = root.THREE;
-  let ENV, OG, GI_U, SH_RAW, SUN_DIR, ROOF, LINE_PX, CAR_P, HEAD, RIPPLE, CARPIC, SH_RANGE, SH_FADE, REFL, DEPTH, CARENV, ZVP, ZBIAS, ZSLICE, ONE_FRONT, NOCULL, shHw, NROOF, OG_SHADOW, SLOPE_K, GI_GLSL, RANKS, TIE_D;
+  let ENV, OG, GI_U, SH_RAW, SUN_DIR, ROOF, LINE_PX, CAR_P, HEAD, RIPPLE, CARPIC, SH_RANGE, SH_FADE, REFL, DEPTH, CARENV, ZVP, ZBIAS, ZSLICE, ONE_FRONT, NOCULL, shHw, NROOF, OG_SHADOW, SLOPE_K, GI_GLSL, RANKS, TIE_D, LOOK;
   // lit, fogged, shadowed; plus the original's 4x4 stipple masks and a depth bias for decals
   // grain: subtle world-space texture (asphalt, walls, ground); patch: broad colour variation (ground)
   function modernMaterial(o, grain = 0, patch = 0, car = false) {
@@ -294,7 +294,7 @@ float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
 #include <tonemapping_fragment>`)
         .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.a *= cov < 1.0 ? min(1.0, cov * 1.1) : 1.0;')   // (as see-through as the share of dots, a little more, at every distance: it was solid up close); solid close by: the deck you drive on is not a window)
         .replace('#include <logdepthbuf_fragment>', `#include <logdepthbuf_fragment>\n#if defined( USE_LOGDEPTHBUF ) && defined( USE_LOGDEPTHBUF_EXT )\n{ float d0 = gl_FragDepthEXT, rk = floor((vRank + 0.5) / ${RANKS}.0), ti = vRank - rk * ${RANKS}.0; gl_FragDepthEXT = vSpin > 0.5 ? d0 : d0 - rk * (0.6 * min(fwidth(d0), 1e-4) + 1e-5) - ti * ${TIE_D}; }\n#endif`);   // (decals over their base by the surface's own depth slope: nothing farther off shows through what is in front)
-      if (lean) leanShader(sh, car, refl, o);
+      if (lean) { sh.uniforms.lookWater = LOOK.water; sh.uniforms.lookT = LOOK.t; leanShader(sh, car, refl, o); }
     };
     if (lean && !refl) m.userData.refl = modernMaterial(Object.assign({}, o, { refl: true }), grain, patch, car);   // (the same, cut at the water's level: only for its mirror image, see reflect)
     return m;
@@ -359,6 +359,7 @@ uniform float shRange; uniform vec2 shFade; uniform sampler2D shRawC0; uniform s
 uniform sampler2D tRefl; uniform float reflOn; uniform vec3 waterC; uniform vec2 reflRes; uniform float waterY; uniform vec4 ripple[ 2 ];
 uniform vec3 depthC; uniform float depthNear; uniform float depthFar; uniform float depthAmt;
 uniform vec4 roofU; uniform vec4 roofA[ ${NROOF} ]; uniform float roofLo[ ${NROOF} ]; uniform vec4 headP; uniform vec3 headD; uniform vec3 sunDirW;
+uniform float lookWater; uniform float lookT;
 ${car ? 'varying vec3 vNormal; varying vec3 vViewPosition;' : ''}
 void main() {
   ${refl ? 'if ( vWPos.y < waterY ) discard;   // (the water\'s mirror image: nothing from under it)' : ''}
@@ -376,6 +377,11 @@ void main() {
       rip += sin( d * 0.06 - age * 14.0 ) * exp( -u * u ) * exp( -age * 0.7 ) * step( d, front + 120.0 );
     }
     ruv.y += rip * 0.02; base *= 1.0 + rip * 0.06;
+    // (moving water: slow waves along and across, bending the mirror image, less the further off)
+    if ( lookWater > 0.0 ) {
+      vec2 q = vWPos.xz; float near = lookWater / ( 1.0 + dist * 0.0006 ), a = sin( q.x * 0.021 + lookT * 1.1 ) + sin( q.y * 0.027 - lookT * 0.9 + q.x * 0.008 ), b = sin( ( q.x + q.y ) * 0.013 + lookT * 0.7 );
+      ruv += vec2( a, a + b ) * 0.0035 * near; base *= 1.0 + 0.05 * near * ( a + b );
+    }
     base = mix( base, textureLod( tRefl, ruv, 0.0 ).rgb * 0.82, fres );   // (the water's own colour stays first)
   }`}
   // (under a tunnel's roof: the same shade all over. First the box round all the near ones, then each)
@@ -431,5 +437,5 @@ void main() {
           col = base * 0.55 * mix( 0.5, 1.0, li ) + env * ( 0.12 + 0.88 * pow( fc, 4.0 ) ) * 0.55 + vec3( 1.0, 0.97, 0.9 ) * pow( max( dot( Rw, sunW ), 0.0 ), 400.0 ) * 3.0 * lit;
         } }
     }`;
-  root.StuntsMaterial = env => { ENV = env; ({ OG, GI_U, SH_RAW, SUN_DIR, ROOF, LINE_PX, CAR_P, HEAD, RIPPLE, CARPIC, SH_RANGE, SH_FADE, REFL, DEPTH, CARENV, ZVP, ZBIAS, ZSLICE, ONE_FRONT, NOCULL, shHw, NROOF, OG_SHADOW, SLOPE_K, GI_GLSL, RANKS, TIE_D } = env); return modernMaterial; };   // (SH_HW read from env each time: it is set after the page starts)
+  root.StuntsMaterial = env => { ENV = env; ({ OG, GI_U, SH_RAW, SUN_DIR, ROOF, LINE_PX, CAR_P, HEAD, RIPPLE, CARPIC, SH_RANGE, SH_FADE, REFL, DEPTH, CARENV, ZVP, ZBIAS, ZSLICE, ONE_FRONT, NOCULL, shHw, NROOF, OG_SHADOW, SLOPE_K, GI_GLSL, RANKS, TIE_D, LOOK } = env); return modernMaterial; };   // (SH_HW read from env each time: it is set after the page starts)
 })(window);

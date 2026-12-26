@@ -19,6 +19,10 @@
     { label: 'Water reflections', k: 'refl', url: /[?&]norefl\b/, forced: false, note: () => FX.refl && low() >= 1 ? ' (auto off)' : '' },
     { label: 'HD explosions', k: 'boom', then: () => Atomics.store(ogI, 3, FX.boom ? 0 : 1) },   // (off: the original's own, hires-capture.js)
     { label: 'Car crumpling', k: 'crumple' },
+    // (small additions to the look, off until chosen: what the wheels throw up, the water moving)
+    { label: 'Clouds with depth', k: 'sky3d' },
+    { label: 'Dust and tyre smoke', k: 'dust' },
+    { label: 'Moving water', k: 'waves', note: () => FX.waves && !FX.refl ? ' (needs reflections)' : '' },
     { label: 'Full resolution', k: 'full', url: /[?&]full\b/, forced: true, then: () => fit() },
     // (a fast screen: every refresh drawn, twice the pictures and about twice the power, or every other; main.js resTick)
     { label: 'Full refresh rate', k: 'fast', then: () => { res.fast = FX.fast; res.fastAt = 0; res.fastHold = 60000; }, note: () => !FX.fast ? '' : res.disp >= 10 ? ' (for 120 Hz)' : res.fast ? '' : ' (auto off)' },

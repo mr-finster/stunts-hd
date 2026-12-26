@@ -11,7 +11,7 @@
   // the HD effects one by one (the Effects menu, fx.js; kept as JSON in localStorage 'stunts-fx'); the address's switches
   // still win: ?noshadow, ?norefl off whatever is kept, ?grass, ?full on (issue 41)
   const Q = root.location ? root.location.search : '';
-  const FX = root.stuntsFx = Object.assign({ shadows: true, refl: true, boom: true, crumple: true, grass: false, aa: true, full: false, auto: true, fast: true, low: 0 },
+  const FX = root.stuntsFx = Object.assign({ shadows: true, refl: true, boom: true, crumple: true, grass: false, aa: true, full: false, auto: true, fast: true, dust: false, waves: false, sky3d: true, low: 0 },
     (() => { try { return JSON.parse(root.localStorage.getItem('stunts-fx')) || {}; } catch (_) { return {}; } })());
   // (effects lowered by themselves on a computer that can't keep up, FX.low: 1 no water reflections or grass, 2 no shadows
   // either; counted up by the page while pictures still come late at the lowest resolution (main.js, resTick), kept with
@@ -1309,7 +1309,11 @@ void main() {
       if (this.dynCarSh) this.dynCarSh.fill(this, race ? cars : [], ease, false);
       this.dynFlat.fill(this, flat, ease, true);
       this.bgDyn.fill(this, back, ease, true);
-      this.cloudDyn.fill(this, race ? this.cloudSky(clouds, cur) : clouds, ease, true);
+      // (in a race: clouds with depth, hires-clouds.js, for the game's flat ones, wherever it has any; off in the Effects menu: the game's)
+      if (clouds.length) this.hasClouds = this.worldVer;
+      const deep = race && FX.sky3d && root.StuntsClouds && this.hasClouds === this.worldVer; if (deep && !this.clouds3 && !/[?&]noclouds3d\b/.test(Q)) this.clouds3 = new root.StuntsClouds(this.scene);
+      if (this.clouds3) { this.clouds3.show(!!deep && this.cloudMat.visible); if (deep) this.clouds3.update(this.camPos, now / 1000, this.domeMat.uniforms.horizon.value); }
+      this.cloudDyn.fill(this, race ? deep && this.clouds3 ? [] : this.cloudSky(clouds, cur) : clouds, ease, true);
 
       // ground, fog and sky from the original's sky picture (as drawn for the game frame's camera)
       const b = I[0], base = 16 + b * H.BUF;
@@ -1499,6 +1503,7 @@ void main() {
       const sh = this.sun.shadow; sh.autoUpdate = turn === 2; if (turn !== 2) sh.needsUpdate = turn === 0;
       this.slot = true;   // (one timed redraw a frame: the car's reflections, see takeSlot)
       if (this.carSuns && !this.ogHide) { this.carSunsAt(race, cars, ease, sunDir); if (turn === 1 || turn === 2) this.nearSunAt(race, fwd, sunDir); }
+      { LOOK.water.value = race && FX.waves ? 1 : 0; LOOK.t.value = now / 1000 % 3600; }
       this.explosions(now, race, camWorld);
       this.tyreMarks(race, cars, ease);
       this.contactShadows(race, cars, ease);
@@ -1721,6 +1726,36 @@ void main() {
       // e.g. the Indy and the Countach steering left and right; fixed, not learned, so the first race is right too)
       const a = (this.steerS && this.steerS[ci]) || 0;
       return Math.max(-STEER_MAX, Math.min(STEER_MAX, -a * STEER_SHOW));
+    }
+
+    // What the wheels throw up: off the road, chips of the ground's own colour; sliding on the road, pale smoke. Flat triangles, as the
+    // explosions'. From each car's rear wheels, where the game has them (car_whlWorldCrds1), by its speed and what each stands on
+    wheelDust(X, dt, rnd) {
+      const D = this.D << 4, s16 = v => (v << 16) >> 16, gc = this.groundMat.color, soil = [gc.r * 0.55 + 0.1, gc.g * 0.5 + 0.045, gc.b * 0.5 + 0.012], turf = [gc.r * 1.5, gc.g * 1.5, gc.b * 1.2], SM = [[0.5, 0.5, 0.52], [0.6, 0.6, 0.62], [0.7, 0.7, 0.72]].map(lin);
+      for (const ci of [2, 3]) {
+        if (ci === 3 && !this.mem[D + this.S.gameconfig + 6]) continue;
+        const st = this.S.state + 0x152 + (ci - 2) * this.O.car, at = o => D + ((st + this.O.cs(o)) & 0xFFFF);
+        const mph = (this.mem[at(0x2C)] | this.mem[at(0x2C) + 1] << 8) / 256, slide = this.mem[at(0xC7)], crashed = this.mem[at(0xC9)];
+        if (mph < 12 || crashed) continue;
+        const c = this.cur.st && this.cur.st[ci - 2]; if (!c) continue;
+        const fx = c[2], fz = c[10], dir = Math.hypot(fx, fz) || 1;   // (the car's own axis along its length)
+        // (the wheels' places in the game now, set back by as much as the car is drawn behind it: the view plays a little late)
+        const rl = o => { const a = at(o); return (this.mem[a] | (this.mem[a + 1] << 8) | (this.mem[a + 2] << 16) | (this.mem[a + 3] << 24)) / 64; }, q = this.prev && this.prev.st && this.prev.st[ci - 2], e = q ? this.easeA : 1;
+        const back = [[3, 0, 1], [7, 4, 1], [11, 8, -1]].map(([i, o, s]) => (q ? q[i] + (c[i] - q[i]) * e : c[i]) - s * rl(o));
+        const w = [0, 1, 2, 3].map(k => { const a = st + this.O.cs(0x74) + k * 6; return [s16(this.rw(a)) + back[0], s16(this.rw(a + 2)) + back[1], -s16(this.rw(a + 4)) + back[2]]; });
+        const along = w.map(p => (p[0] - back[0] - rl(0)) * fx + (p[2] - back[2] + rl(8)) * fz), v0 = this.dustV || (this.dustV = {}), was = v0[ci]; v0[ci] = [c[3], c[7], c[11]];
+        const go = was ? Math.sign((c[3] - was[0]) * fx + (c[11] - was[2]) * fz) || v0['s' + ci] || 1 : 1; v0['s' + ci] = go;
+        for (let k = 0; k < 4; k++) {
+          if (along[k] * go > 0) continue;   // (the wheels behind)
+          const sf = this.mem[at(0xC2) + k], off = sf >= 2 && sf <= 4, sm = !off && sf === 1 && slide; if (!off && !sm) continue;
+          let n = (off ? Math.min(1, mph / 70) * 120 : 170) * dt; n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
+          for (let i = 0; i < n && X.parts.length < X.N - 200; i++) {
+            const back = -go * mph * (off ? rnd(0.5, 1.6) : rnd(0.1, 0.6)), side = rnd(-1, 1), p = new T.Vector3(w[k][0] + rnd(-6, 6), w[k][1] + rnd(1, 5), w[k][2] + rnd(-6, 6));
+            X.parts.push(off ? { p, v: new T.Vector3(fx / dir * back - fz / dir * side * 28, rnd(25, 60 + mph * 0.8), fz / dir * back + fx / dir * side * 28), g: 230, life: rnd(0.3, 0.75), age: 0, size: rnd(1.5, 4.8), rot: rnd(0, 6.3), spin: rnd(-9, 9), c: Math.random() < 0.6 ? soil : turf, keep: true }
+              : { p, v: new T.Vector3(fx / dir * back + rnd(-14, 14), rnd(10, 26), fz / dir * back + rnd(-14, 14)), g: -6, life: rnd(0.45, 1), age: 0, size: rnd(2.5, 6), puff: true, rot: rnd(0, 6.3), spin: rnd(-2, 2), c: SM[(Math.random() * 3) | 0], keep: true });
+          }
+        }
+      }
     }
 
     // Tyre marks: off the road (a wheel's surface in the car's state, car_surfaceWhl: 2..4 dirt, grass) each
@@ -2379,6 +2414,7 @@ void main() {
             life: rnd(0.25, 0.6), age: 0, size: rnd(3, 8), flame: true, rot: rnd(0, 6.3), spin: rnd(-5, 5) });
         }
       }
+      if (race && FX.dust && dt > 0) this.wheelDust(X, dt, rnd);
       if (!race) { X.cars = {}; X.splash = {}; }
       // move, age, drop the dead
       X.parts = X.parts.filter(q => { q.age += dt; if (q.age < 0) return true; q.v.y -= q.g * dt; q.p.addScaledVector(q.v, dt); q.rot += q.spin * dt; return q.age < q.life; }).slice(-X.N);
@@ -2388,7 +2424,7 @@ void main() {
       let n = 0;
       for (const q of X.parts) {
         if (q.age < 0) continue;
-        const f = q.age / q.life, s = q.size * (q.smoke ? 0.6 + f * 0.6 : 1 - f * 0.75);
+        const f = q.age / q.life, s = q.size * (q.smoke ? 0.6 + f * 0.6 : q.puff ? (0.5 + f) * Math.min(1, (1 - f) * 3) : 1 - f * 0.75);
         const col = q.smoke ? SMOKE : q.flame ? FIRE[Math.min(3, (f * 4) | 0)] : q.keep || f <= 0.7 ? q.c : FIRE[3];   // (splash drops keep their colour)
         for (let k = 0; k < 3; k++) {
           const a = q.rot + k * 2.0944, cx = Math.cos(a) * s, sy = Math.sin(a) * s, o = n * 9 + k * 3;
@@ -2902,6 +2938,9 @@ void main() {
     }
 
     render(now, keep) {
+      // (one picture in twenty timed, box or no box, where the graphics chip has a clock: how much room it has left, for a sharper picture
+      // where the screen has more pixels than the view (main.js sharpen))
+      const P = this.prof, some = this.timeSome && !(P && P.on) && (this.profN = (this.profN | 0) + 1) % 20 === 0; if (some) { this.profInit().on = true; try { return this.render(now, keep); } finally { this.prof.on = false; } }
       if (this.prof && this.prof.on) { this.prof.fid++; const t0 = performance.now(), ok = this.modern ? this.renderModern(now, keep) : this.renderClassic(now, keep); this.prof.frame(t0, performance.now()); return ok; }
       return this.modern ? this.renderModern(now, keep) : this.renderClassic(now, keep);
     }
@@ -2972,7 +3011,10 @@ void main() {
 
   // (the nearest the camera draws: small, so the in-car view never cuts away a wall or road right beside it; the
   // logarithmic depth buffer keeps its precision however near)
-  const NEAR = 1, FAR = 400000;
+  // (NEAR: nothing nearer is drawn; the game's own limit is 12. A depth picture's steps grow with the square of the distance, over
+  // this: at 1 they were 6 units at 10,000, more than a window lies in front of its wall, and distant windows, signs and road lines
+  // came and went through what they lie on)
+  const NEAR = 10, FAR = 400000;
   const LAYER = 4;
   const HZ_R = 56000;   // the race horizon's distance (the fog's far end is 60000)
   const HD_SKY = /[?&]hdsky/.test(root.location ? root.location.search : '');
@@ -3012,6 +3054,7 @@ vec4 giTap( vec3 p ) {
   // baked light's mode the sun's, are also read as plain depths: from their colour pictures, drawn as before)
   let SH_HW = false;
   let LEAN = false;
+  const LOOK = { water: { value: 0 }, t: { value: 0 } };   // (the water moving, 0 or 1, and the time: hires-material.js)
   const SH_RAW = { sun: { value: null }, c0: { value: null }, c1: { value: null } };
   const shHw = s => !SH_HW ? s : 'precision highp sampler2DShadow;\n' + s.replace('uniform sampler2D directionalShadowMap[', 'uniform sampler2DShadow directionalShadowMap[').split('sampler2D shadowMap').join('sampler2DShadow shadowMap').split('sampler2D depths').join('sampler2DShadow depths')
     .replace('return step( compare, unpackRGBAToDepth( texture2D( depths, uv ) ) );', 'return texture( depths, vec3( uv, compare ) );');   // (the renderer's own filter, the car select's stage: each texel compared at its middle)
@@ -3065,6 +3108,8 @@ vec4 giTap( vec3 p ) {
     // same for a decal and the face under it, a whole rank between them)
     float zSl = ${cl == null ? 'zG' : `min(zG, ${cl} * ${ZL})`};
     gl_Position.z += projectionMatrix[3][2] * (exp(clamp((zRk * 1e-5 + zTi * ${TIE_D}) * ${ZL} + zRk * 0.6 * zSl, -20.0, 20.0)) - 1.0);
+    // (and never less than four steps of the depth picture itself a rank (24 bits: 2^-23 here), or a detail far off is rounded into its base)
+    gl_Position.z -= clamp(zRk, -1.0, 8.0) * 4.0 * 1.1920929e-7 * gl_Position.w;
   } else {
     float zFw = 0.5 * abs(projectionMatrix[2][2]) * zG / max(abs(zN.z), 1e-9);
     gl_Position.z -= 2.0 * (zRk * (0.6 * ${cl == null ? 'zFw' : `min(zFw, ${cl})`} + 1e-5) + zTi * ${TIE_D}) * gl_Position.w;
@@ -3162,7 +3207,7 @@ vec4 giTap( vec3 p ) {
 
   const mirror = R => { const m = R.clone(), e = m.elements; e[2] = -e[2]; e[6] = -e[6]; e[8] = -e[8]; e[9] = -e[9]; return m; };
   // (the material: hires-material.js; a frame's shapes in one buffer: hires-dynbuf.js)
-  const modernMaterial = root.StuntsMaterial({ get SH_HW() { return SH_HW; }, get LEAN() { return LEAN; }, OG, GI_U, SH_RAW, SUN_DIR, ROOF, LINE_PX, CAR_P, HEAD, RIPPLE, CARPIC, SH_RANGE, SH_FADE, REFL, DEPTH, CARENV, ZVP, ZBIAS, ZSLICE, ONE_FRONT, NOCULL, shHw, NROOF, OG_SHADOW, SLOPE_K, GI_GLSL, RANKS, TIE_D });
+  const modernMaterial = root.StuntsMaterial({ get SH_HW() { return SH_HW; }, get LEAN() { return LEAN; }, LOOK, OG, GI_U, SH_RAW, SUN_DIR, ROOF, LINE_PX, CAR_P, HEAD, RIPPLE, CARPIC, SH_RANGE, SH_FADE, REFL, DEPTH, CARENV, ZVP, ZBIAS, ZSLICE, ONE_FRONT, NOCULL, shHw, NROOF, OG_SHADOW, SLOPE_K, GI_GLSL, RANKS, TIE_D });
   const DynBuf = root.StuntsDynBuf({ atCamera, lin, NOSEC, RANKS, SMOOTH_ANGLE });
   // the tunnel roofs' extents in the world (x0, z0, x1, z1, the roof's underside), pieces that meet edge to edge at
   // the same height joined into one strip

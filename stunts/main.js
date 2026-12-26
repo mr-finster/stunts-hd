@@ -290,7 +290,7 @@ addEventListener('keyup', e => key(e, false));
 const WIDE = MODERN && !/[?&]narrow/.test(location.search);
 // (?full, or Full resolution in the Effects menu, fx.js)
 const fullRes = () => /[?&]full\b/.test(location.search) || !!(window.stuntsFx && stuntsFx.full);
-const res = { k: (() => { try { const v = +localStorage.getItem('stunts-res'); return v > 0.05 && v <= 1 ? v : 1; } catch (_) { return 1; } })(),
+const res = { k: (() => { try { const v = +localStorage.getItem('stunts-res'); return v > 0.05 && v <= 4 ? v : 1; } catch (_) { return 1; } })(),
   disp: 16.7, rawAt: 0, n: 0, late: 0, since: 0, upAt: 0, slow: 0, bad: 0, hold: 30000,
   fast: (() => { try { return localStorage.getItem('stunts-fast') !== '0'; } catch (_) { return true; } })(), fastAt: 0, fastHold: 60000 };   // (fast: every refresh of a fast screen drawn, see resTick)   // (bad: the size last found too much, hold: how long until it is tried again, see resTick)
 function fit() {
@@ -308,8 +308,9 @@ function fit() {
   // and text stay at the screen's own; ?full: every pixel, always; ?lite: at most about 0.6 million; issue 37)
   const px = Math.round(gw) * Math.round(240 * s), full = fullRes();
   const cap = full ? dpr : Math.min(dpr, Math.sqrt((LITE ? 0.6e6 : 5.2e6) / px)), floor = Math.min(cap, Math.sqrt(0.5e6 / px));
-  res.kmin = Math.min(1, floor / cap); res.k = Math.max(res.k, res.kmin);
-  if (res.px !== px) { res.px = px; res.bad = 0; res.hold = 30000; }   // (another window: nothing known of it yet)
+  // (over 1: a screen with more pixels than that, and a chip with room to spare, see sharpen; never past the screen's own)
+  res.kmin = Math.min(1, floor / cap); res.kmax = LITE || PHONE ? 1 : dpr / cap; res.k = Math.min(res.kmax, Math.max(res.k, res.kmin));
+  if (res.px !== px) { res.px = px; res.bad = 0; res.hold = 30000; res.room = []; }   // (another window: nothing known of it yet)
   if (view) view.resize(Math.round(gw), Math.round(240 * s), full ? cap : Math.max(floor, cap * res.k), gw / (320 * s));
 }
 // The race display: time, speed and camera in the font and style of the game's race messages ("Fasten your
@@ -545,6 +546,20 @@ function pointerBox() {
 // The 3D view's resolution, to what the graphics chip keeps up with: in a race, the pictures that came late (over 1.4 times the
 // screen's interval apart) counted each second; a tenth or more late, 15% fewer pixels' worth; none late for 2 seconds, 15% more,
 // up to the cap (fit). Kept from race to race and visit to visit (a laptop on battery starts where it settled; issue 37)
+// A sharper picture where there is room for one: the 3D view is held to 5.2 million pixels, whatever draws it, and a large Retina or 4K
+// screen has three to five times that, so the view was stretched over it, on a strong chip with most of its time to spare. The chip's
+// own clock says how much (hires-view.js, one picture in twenty timed): the size is set, in one step, to what takes three fifths of the
+// time there is between pictures, and left alone unless that comes out a good deal different. No clock (Safari): as it was
+function sharpen(t) {
+  const p = view && view.prof && view.prof.stats; if (view) view.timeSome = res.kmax > 1.05 && !fullRes();
+  if (!(res.kmax > 1.05) || !p || !p.gpu || p === res.seen || (window.stuntsFx && stuntsFx.auto === false)) return false;
+  res.seen = p; const sh = (p.gpu.find(x => x[0] === 'shadows') || [0, 0])[1], rest = p.gpuAll - sh; if (!(rest > 0.05)) return false;
+  (res.room = res.room || []).push([sh, rest / (res.k * res.k)]); if (res.room.length < 5) return false;
+  const mid = i => res.room.map(x => x[i]).sort((a, b) => a - b)[res.room.length >> 1], s0 = mid(0), r1 = mid(1); res.room = [];
+  const gap = res.disp < 10 && !(res.fast || FPS120) ? 2 * res.disp : res.disp, to = Math.max(1, Math.min(res.kmax, res.bad > 1 ? res.bad * 0.9 : 9, Math.sqrt(Math.max(0, gap * 0.6 - s0) / r1)));
+  if (res.k < 1 || to > res.k * 0.8 && to < Math.min(res.k * 1.15, res.kmax * 0.99)) return false;
+  res.k = to; res.upAt = t; return true;
+}
 function resTick(t, drew, racing) {
   const raw = t - res.rawAt; res.rawAt = t;
   if (raw > 2 && raw < 40) res.disp = raw < res.disp ? res.disp * 0.8 + raw * 0.2 : res.disp + (raw - res.disp) * 0.002;   // (the screen's interval)
@@ -560,6 +575,7 @@ function resTick(t, drew, racing) {
   if (quick) {
     const may = !PHONE && !LITE && !(window.stuntsFx && stuntsFx.fast === false), was = res.fast;
     if (!may) res.fast = false;
+    else if (res.fast && res.late / res.n >= 0.08 && res.k > 1.01) { res.bad = res.k; res.k = Math.max(1, res.k * 0.8); res.room = []; res.upAt = t; res.n = res.late = 0; res.since = t; fit(); return; }   // (the extra sharpness goes first)
     else if (res.fast && res.late / res.n >= 0.08) { if (res.fastAt) res.fastHold = Math.min(960000, res.fastHold * 2); res.fast = false; res.fastAt = t; }
     else if (!res.fast && !res.late && (res.k >= 1 || fullRes()) && t - res.fastAt > res.fastHold && t - res.upAt > 5000) { res.fast = true; res.fastAt = t; }
     if (res.fast !== was) { try { localStorage.setItem('stunts-fast', res.fast ? '1' : '0'); } catch (_) {} res.n = res.late = 0; res.since = t; return; }
@@ -577,6 +593,7 @@ function resTick(t, drew, racing) {
   // 30 steps a minute, each a new picture buffer and a visible hitch, worst on a wide screen)
   if (slow) { if (res.bad && res.k >= res.bad * 0.97) res.hold = Math.min(300000, res.hold * 2); res.bad = res.k; res.k = Math.max(res.kmin || 0.05, res.k * 0.85); res.upAt = t; }
   else if (!res.late && res.k < 1 && t - res.upAt > (res.bad && res.k * 1.15 >= res.bad * 0.97 ? res.hold : 2000)) { res.k = Math.min(1, res.k * 1.15); res.upAt = t; }
+  if (!slow) sharpen(t);
   res.n = res.late = 0; res.since = t;
   if (res.k !== k0) { fit(); try { localStorage.setItem('stunts-res', res.k.toFixed(3)); } catch (_) {} }
 }

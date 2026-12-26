@@ -52,7 +52,7 @@
       browser: navigator.userAgent, app: !!root.stuntsHost, cores: navigator.hardwareConcurrency, memoryGB: navigator.deviceMemory,
       gpu: di ? gl.getParameter(di.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), samples: gl.getParameter(gl.SAMPLES), gpuClock: !!(view.prof && view.prof.gpu),
       screen: [screen.width, screen.height], window: [innerWidth, innerHeight], pixelRatio: devicePixelRatio, fullscreen: !!document.fullscreenElement, refreshMs: +res.disp.toFixed(3),
-      picture: [glCanvas.width, glCanvas.height], display: [document.getElementById('hud').width, document.getElementById('hud').height], res: { k: res.k, kmin: res.kmin, hold: res.hold, fast: res.fast }, effects: root.stuntsFx, stereo: root.stuntsStereo | 0,
+      picture: [glCanvas.width, glCanvas.height], display: [document.getElementById('hud').width, document.getElementById('hud').height], res: { kmax: res.kmax, k: res.k, kmin: res.kmin, hold: res.hold, fast: res.fast }, effects: root.stuntsFx, stereo: root.stuntsStereo | 0,
       cols: COLS, rows: out, graphics: G, events };
   }
   function save() {

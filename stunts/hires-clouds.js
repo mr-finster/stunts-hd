@@ -1,0 +1,57 @@
+// Clouds with depth for the HD view's races. The game's clouds are flat pictures at a heading, as far off as anything can be: they
+// turn with the view but never come nearer. Here they are solid, at places of their own in the world: near ones slide past the far
+// ones as you drive, and each shows another side as you turn round it. Still the game's look: many-sided, flat, white with a grey
+// foot, and nothing between. A field of them that goes with the camera without end (one left behind comes up again ahead, grown
+// from nothing where it can't be seen to), drifting a little on the wind
+'use strict';
+(function (root) {
+  const T = root.THREE;
+  const SPAN = 104000, FAR_ = 47000, COUNT = 54, KINDS = 4;   // (the field's width, where a cloud begins and ends, how many, how many shapes)
+  function rng(s) { return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+  // one shape, about 1 wide each way from its middle and flat below: puffs run together, the larger ones in the middle
+  function shape(seed) {
+    const r = rng(seed), out = [], col = [], n = 5 + Math.floor(r() * 3);
+    for (let i = 0; i < n; i++) {
+      const u = n > 1 ? i / (n - 1) * 2 - 1 : 0, big = 1 - Math.abs(u) * 0.55, R = (0.3 + 0.16 * r()) * big, cx = u * 0.72 + (r() - 0.5) * 0.12, cz = (r() - 0.5) * 0.42, cy = R * (0.35 + 0.35 * r());
+      const g = new T.IcosahedronGeometry(1, 1), p = g.attributes.position, seen = new Map();
+      for (let k = 0; k < p.count; k++) {
+        const key = [p.getX(k), p.getY(k), p.getZ(k)].map(x => x.toFixed(3)).join(); let j = seen.get(key); if (j == null) seen.set(key, j = 0.86 + 0.28 * r());
+        p.setXYZ(k, cx + p.getX(k) * R * 1.25 * j, Math.max(0, cy + p.getY(k) * R * 0.85 * j), cz + p.getZ(k) * R * j);
+      }
+      for (let k = 0; k < p.count; k += 3) {
+        const v = [0, 1, 2].map(q => new T.Vector3().fromBufferAttribute(p, k + q)), nn = v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0]));
+        if (nn.lengthSq() < 1e-12) continue; nn.normalize();
+        // (three flat tones: the top and sides white, the sides away from the sun a shade off it, and the foot grey)
+        const tone = nn.y < -0.25 ? 2 : nn.y < 0.35 && nn.x * -0.36 + nn.z * 0.4 < -0.12 ? 1 : 0;
+        for (const q of v) { out.push(q.x, q.y, q.z); col.push(tone); }
+      }
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(out, 3)); g.setAttribute('tone', new T.Float32BufferAttribute(col, 1)); return g;
+  }
+  class Clouds {
+    constructor(scene, horizon) {
+      const r = rng(1990); this.list = []; this.haze = horizon;
+      const mat = this.mat = new T.ShaderMaterial({
+        side: T.DoubleSide, uniforms: { haze: { value: new T.Color() }, foot: { value: new T.Color(0.5, 0.52, 0.56) } },
+        vertexShader: '#include <common>\n#include <logdepthbuf_pars_vertex>\nattribute float tone; flat varying float vT; varying float vD;\nvoid main() { vec4 w = instanceMatrix * vec4( position, 1.0 ); vT = tone; vD = distance( w.xyz, cameraPosition ); gl_Position = projectionMatrix * viewMatrix * w;\n#include <logdepthbuf_vertex>\n}',
+        fragmentShader: '#include <common>\n#include <logdepthbuf_pars_fragment>\nuniform vec3 haze; uniform vec3 foot; flat varying float vT; varying float vD;\nvoid main() {\n#include <logdepthbuf_fragment>\n  vec3 c = vT > 1.5 ? foot : vT > 0.5 ? vec3( 0.84, 0.86, 0.9 ) : vec3( 1.0 );\n  gl_FragColor = vec4( mix( c, haze, 0.55 * smoothstep( 9000.0, 46000.0, vD ) ), 1.0 );   // (paler far off, as the land is)\n  #include <encodings_fragment>\n}' });
+      const per = Math.ceil(COUNT / KINDS);
+      this.meshes = Array.from({ length: KINDS }, (_, k) => { const m = new T.InstancedMesh(shape(77 + k * 31), mat, per); m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.frustumCulled = false; scene.add(m); return m; });
+      // (spread by cells, one in each, so no crowd and no empty quarter; the higher the larger)
+      const side = Math.ceil(Math.sqrt(per * KINDS));
+      for (let i = 0; i < per * KINDS; i++) { const h = r(); this.list.push({ x: ((i % side) + 0.15 + 0.7 * r()) / side * SPAN, z: ((Math.floor(i / side)) + 0.15 + 0.7 * r()) / side * SPAN, y: 4500 + h * 5200, s: 1400 + h * 1400 + r() * 1100, w: 0.75 + r() * 0.5, turn: r() * 6.283 }); }
+    }
+    show(on) { for (const m of this.meshes) m.visible = on; }
+    update(cam, t, horizon) {
+      this.mat.uniforms.haze.value.copy(horizon);
+      const M = this.m || (this.m = new T.Matrix4()), wrap = (v, c) => { const d = v - c; return c + d - Math.floor(d / SPAN + 0.5) * SPAN; };
+      this.list.forEach((c, i) => {
+        const x = wrap(c.x + t * 55, cam.x), z = wrap(c.z + t * 18, cam.z), d = Math.hypot(x - cam.x, z - cam.z);
+        const k = Math.max(0, Math.min(1, (FAR_ - d) / 7000)), s = c.s * k * k * (3 - 2 * k), a = c.turn, C = Math.cos(a) * s, S = Math.sin(a) * s;   // (at the field's edge it grows from nothing)
+        M.set(C, 0, S, x, 0, s * c.w, 0, c.y, -S, 0, C, z, 0, 0, 0, 1); this.meshes[i % KINDS].setMatrixAt(Math.floor(i / KINDS), M);
+      });
+      for (const m of this.meshes) m.instanceMatrix.needsUpdate = true;
+    }
+  }
+  root.StuntsClouds = Clouds;
+})(window);
