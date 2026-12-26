@@ -321,16 +321,22 @@ float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
     if ( spin < -0.5 ) { if ( fW.y < 0.0 ) fW = -fW; vFace.y = clamp( 1.0 + ${SLOPE_K.toFixed(2)} * ( dot( fW, sW ) - sW.y ), 0.5, 1.35 ); }   // (a hill's slopes: lighter turned towards the sun, darker turned away)
     float pm = floor( pat + 0.5 ); vCov = 1.0;
     ${solid ? 'if ( pm < 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );' : `if ( pm < 65535.0 ) { float n = 0.0; for ( int i = 0; i < 16; i ++ ) n += mod( floor( pm / exp2( float( i ) ) ), 2.0 ); n /= 16.0; if ( n <= 0.0 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); vCov = n < 1.0 ? min( 1.0, n * 1.1 ) : 1.0; }   // (the stipple mask: as see-through as the share of its dots)`}
-  }`);
+  }${car ? '' : `
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 2
+  // (a car's shadow on anything but a car: looked up right where the point is. The offsets that keep a face from shading itself
+  // (along its normal, and shadowBias) are for the car alone, only cars being in these maps: on the road they left out what is under some
+  // 2.6 units over it, a strip of light between each wheel and its shadow, and the car seemed to float)
+  vDirectionalShadowCoord[ 1 ] = directionalShadowMatrix[ 1 ] * worldPosition; vDirectionalShadowCoord[ 2 ] = directionalShadowMatrix[ 2 ] * worldPosition;
+#endif`}`);
     sh.vertexShader = v;
     if (o.colorWrite === false) { sh.fragmentShader = `varying vec3 vWPos; uniform float waterY;\nvoid main() {${refl ? ' if ( vWPos.y < waterY ) discard;' : ''} gl_FragColor = vec4( 1.0 ); }`; return; }
-    const hard = (i, c) => `smoothstep( 0.42, 0.58, ${`( ${c}.z + directionalLightShadows[ ${i} ].shadowBias > 1.0 ? 1.0 : textureLod( directionalShadowMap[ ${i} ], vec3( ${c}.xy, ${c}.z + directionalLightShadows[ ${i} ].shadowBias ), 0.0 ) )`} )`;
+    const hard = (i, c, b = ` + directionalLightShadows[ ${i} ].shadowBias`) => `smoothstep( 0.42, 0.58, ${`( ${c}.z${b} > 1.0 ? 1.0 : textureLod( directionalShadowMap[ ${i} ], vec3( ${c}.xy, ${c}.z${b} ), 0.0 ) )`} )`;
     // (a car's shadow: how far along the sun's ray the car is, for its shadow a little lighter the higher it flies; only the
     // taps that see the car count, so the edge doesn't come out darker than the middle)
     const carS = (i, raw) => `
       { vec3 c = vDirectionalShadowCoord[ ${i} ].xyz; float e = max( abs( c.x - 0.5 ), abs( c.y - 0.5 ) ) * 2.0;
         if ( e < 1.0 ) {
-          float s = ${hard(i, 'c')}; s = mix( mix( s, 1.0, smoothstep( 0.8, 0.98, e ) ), 1.0, far ); lit = min( lit, s );
+          float s = ${car ? hard(i, 'c') : hard(i, 'c', '')}; s = mix( mix( s, 1.0, smoothstep( 0.8, 0.98, e ) ), 1.0, far ); lit = min( lit, s );
           if ( s < 0.999 ) {
             vec2 tx = 1.5 / directionalLightShadows[ ${i} ].shadowMapSize; float lim = c.z - 0.0004, d0 = unpackRGBAToDepth( textureLod( ${raw}, c.xy, 0.0 ) ), sum = 0.0, n = 0.0, d;
             if ( d0 < lim ) { sum += d0; n += 1.0; }

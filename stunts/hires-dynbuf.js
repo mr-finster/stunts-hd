@@ -57,7 +57,7 @@
           // a front wheel turned about its centre by the car's steering (shape space)
           const st = p.front ? view.steerOf(o, p) : 0, sc = Math.cos(st), ss = Math.sin(st), wc0 = p.wheelCtr;
           // (a crashed car's wheel moves whole, as the body does at its centre: still round, still on the car)
-          let wsh = null;
+          let wsh = null; const wy = p.wheel && o.wy && p.wheelAt != null ? o.wy[p.wheelAt] : 0;   // (each wheel on its own spring, on the road: see onRoad)
           if (o.crumple && p.wheel && wc0) { const q = crumple(wc0[0], wc0[1], -wc0[2], o.crumple); wsh = [q[0] - wc0[0], q[1] - wc0[1], q[2] + wc0[2]]; }
           for (let k = 0; k < t.length; k += 3, v++) {
             if (p.wheel) { const w = p.wheel[k / 3], rim = w >= 2 ? 2 : 0; this.spin[v] = 1 + rim + ((w - rim + turn) % 1 + 1) % 1; } else this.spin[v] = p.slope ? -1 : p.glass ? 0.25 : 0;   // 0: not a wheel; 1..2 tyre, 3..4 rim; -1 a hill's face (shaded by the sun)
@@ -65,6 +65,7 @@
             if (o.crumple && !p.wheel) [x, y, z] = crumple(x, y, z, o.crumple);
             if (st) { const dx = t[k] - wc0[0], dz = t[k + 2] - wc0[2]; x = wc0[0] + dx * sc - dz * ss; z = -(wc0[2] + dx * ss + dz * sc); }
             if (wsh) { x += wsh[0]; y += wsh[1]; z += wsh[2]; }
+            y += wy;
             const j = v * 3;
             P[j] = M[0] * x + M[1] * y + M[2] * z + M[3];
             P[j + 1] = M[4] * x + M[5] * y + M[6] * z + M[7];

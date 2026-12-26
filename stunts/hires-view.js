@@ -907,20 +907,104 @@ void main() {
       f.objs.push({ ptr: hi, paint: m[D + cfg + 11], flags: 0, mask: new Int32Array(8).fill(-1), wp: [x, y, -z], pos: new T.Vector3(), Wm: [c, 0, s, x, 0, 1, 0, y, -s, 0, c, z] });
     }
 
-    // The game keeps a car's origin CAR_Y above the road and its wheels reach a little below the origin: cars
-    // are lowered along their own up axis until the wheels touch (else they float over their shadows).
-    // Done once per game frame, as it arrives, so the camera and the drawing see the same place.
+    // A car stands on its wheels. The game keeps its origin some 6 units and the road's own offset over the road, and that
+    // offset is not one number: 2 on the flat at the start, 2.8 after a landing, -2 to 4 on hills and banks, where its road is
+    // a plane and the drawn one is made of faces. Lowered by a constant, as it was (7.35), a car hung 0.65 to 1.5 units over the
+    // road, a dozen pixels on a big screen. So, for each picture, where the drawn car is then: a ray down through each wheel to
+    // the drawn road (roadUnder); the body goes down and leans with them, each wheel the rest of its own way, as on its spring.
+    // What the game knows of each wheel is kept with its frame (f.st, wheelState) and eased with the car: its spring's travel
+    // (car_rc2, in 1/64 units: out, up to 6 units in the air) and whether it touches the ground (car_surfaceWhl, 0: no). It was read from the car's
+    // shape as the game had it by then, a frame and a half further on: the wheels hung through the road before a jump.
+    // o.raw: the car's place as the game has it, o.wy: each wheel's way up from its place in the shape.
     sinkCars(f) {
       if (!f.cam) return;
-      const ptrs = new Set();
-      for (const i of [2, 3]) for (const k of [4, 6]) ptrs.add(this.rw(this.S.trkObjectList + i * 14 + k));
-      for (const o of f.objs) {
-        if (!ptrs.has(o.ptr)) continue;
-        const sh = this.shape(o.ptr, o.paint);
-        if (sh.wheelMin == null) { sh.wheelMin = 0; let w = Infinity; for (const p of sh.prims) if (p.wheel) for (let i = 1; i < p.tri.length; i += 3) w = Math.min(w, p.tri[i]); if (w < Infinity) sh.wheelMin = w; }
-        const k = CAR_Y + sh.wheelMin, W = o.Wm;
-        if (k > 0 && k < 20) { W[3] -= W[1] * k; W[7] -= W[5] * k; W[11] -= W[9] * k; }
+      for (const i of [2, 3]) {
+        const ptrs = [4, 6].map(k => this.rw(this.S.trkObjectList + i * 14 + k)), ws = this.wheelState(i);
+        for (const o of f.objs) if (ptrs.includes(o.ptr)) { o.raw = o.Wm; o.ci = i; o.ws = ws; o.rest = this.wheelRest(ptrs[0], o.paint); o.Wm = this.onRoad(o, o.raw, ws.out, ws.on); }
+        (f.ws || (f.ws = []))[i - 2] = ws;
       }
+    }
+
+    wheelState(ci) {
+      const st = this.S.state + 0x152 + (ci - 2) * this.O.car, K = [0, 1, 2, 3], surf = K.map(k => this.mem[(this.D << 4) + ((st + this.O.cs(0xC2) + k) & 0xFFFF)]);
+      return { out: K.map(k => this.s16(this.rw(st + this.O.cs(0x54) + k * 2)) / 64), surf, on: surf.map(s => s ? 1 : 0) };
+    }
+
+    // a car's wheels at rest, from its full shape: each one's middle and lowest point (shape space), the lowest of all,
+    // and how far up one may go: not above the body's underside
+    wheelRest(ptr, paint) {
+      const sh = this.shape(ptr, paint);
+      if (sh.wheelRest !== undefined) return sh.wheelRest;
+      const w = [];
+      for (const p of sh.prims) if (p.wheel && p.wheelAt != null && p.wheelCtr) { let lo = Infinity; for (let i = 1; i < p.tri.length; i += 3) lo = Math.min(lo, p.tri[i]); w[p.wheelAt] = [p.wheelCtr[0], lo, p.wheelCtr[2]]; }
+      // (one the shape doesn't draw, the Jaguar's rear ones behind its body: from its points alone, its middle and radius; its rear
+      // two the other way round, left first, where the game's own wheels are left, right, right, left)
+      if (sh.atRest) for (let k = 0; k < 4; k++) if (!w[k]) { const j = k > 1 && sh.atRest[36] < 0 ? 5 - k : k, v = i => sh.atRest.slice((j * 6 + i) * 3, (j * 6 + i) * 3 + 3), a = v(0), b = v(1), c = v(3); w[k] = [(a[0] + c[0]) / 2, a[1] - dist(a, b) * 0.985, a[2]]; }
+      const lo = Math.min(...w.filter(Boolean).map(v => v[1])); let body = 0; for (const p of sh.prims) if (!p.wheel) for (let i = 1; i < p.tri.length; i += 3) body = Math.min(body, p.tri[i]);
+      return sh.wheelRest = sh.atRest && w.filter(Boolean).length === 4 ? { w, lo, max: Math.min(body - 0.3, Math.max(...w.map(v => v[1])) + 1) } : { lo: isFinite(lo) ? lo : 0 };   // (its wheels as the game last moved them: lowered whole, as before)
+    }
+
+    // the car's place (rows of a 3x4) set on the road from the game's own, M; out, on: its wheels then (see sinkCars)
+    onRoad(o, M, out, on, now) {
+      const R = o.rest, W = M.slice(), up = [M[1], M[5], M[9]];
+      if (!R.w) { for (let k = 0; k < 3; k++) W[k * 4 + 3] -= up[k] * (CAR_Y + R.lo); o.wy = null; return W; }
+      const c = R.w.map((w, k) => {
+        const h = WHEEL_Y + out[k], g = this.roadUnder([0, 4, 8].map(r => M[r] * w[0] - M[r + 1] * h - M[r + 2] * w[2] + M[r + 3]), up);
+        if (g == null) return ROAD_Y;
+        // (further off than the game's road ever is, a wheel it has touching isn't: over the first of a bank, whose faces its plane
+        // is well over. Let go little by little, as by one in the air: no jump as it touches or leaves)
+        const t = g > 4.5 ? Math.min(1, (g - 4.5) / 6) : g < -8 ? Math.min(1, (-8 - g) / 4) : 0;
+        return on[k] * (t ? (g > 0 ? 4.5 : -8) * (1 - t) + ROAD_Y * t : g) + (1 - on[k]) * Math.min(g, ROAD_Y);
+      });
+      // (the body: down by what its wheels are on the whole, tilted with them front to back and side to side, the rest each wheel's own)
+      const w = R.w; let tz = (c[0] + c[1] - c[2] - c[3]) / (w[0][2] + w[1][2] - w[2][2] - w[3][2]), tx = (c[1] + c[2] - c[0] - c[3]) / (w[1][0] + w[2][0] - w[0][0] - w[3][0]);
+      let mid = (c[0] + c[1] + c[2] + c[3]) / 4 - tz * (w[0][2] + w[1][2] + w[2][2] + w[3][2]) / 4; const up_ = () => w.map((v, k) => mid + tx * v[0] + tz * v[2] - c[k] - out[k] + R.lo - v[1]);
+      mid -= Math.max(0, Math.max(...up_().map((y, k) => y + w[k][1])) - R.max);   // (never so low that the body goes into the road: a hard landing pushes the wheels up past where the shape has room for them)
+      // (the body follows its wheels a little late: the road under a wheel can step from one picture to the next, the edge of a bank or a
+      // ramp, and with the camera steady on the car's own path the whole car hopped on the screen; the wheels stay on the road)
+      if (now != null) { const Q = this.bodyS || (this.bodyS = new Map()), q = Q.get(o.ci), dt = q ? (now - q.t) / 1000 : 0; if (q && dt < 0.2 && dt >= 0 && Math.hypot(M[3] - q.p[0], M[7] - q.p[1], M[11] - q.p[2]) < 500) { const e = 1 - Math.exp(-dt / BODY_LAG); mid = q.v[0] + (mid - q.v[0]) * e; tz = q.v[1] + (tz - q.v[1]) * e; tx = q.v[2] + (tx - q.v[2]) * e; } Q.set(o.ci, { t: now, p: [M[3], M[7], M[11]], v: [mid, tz, tx] }); }
+      const wy = up_();
+      const X = new T.Vector3(M[0] - up[0] * tx, M[4] - up[1] * tx, M[8] - up[2] * tx), Z = new T.Vector3(M[2] + up[0] * tz, M[6] + up[1] * tz, M[10] + up[2] * tz).normalize(), Y = Z.clone().cross(X).normalize(); X.crossVectors(Y, Z);
+      for (let k = 0; k < 3; k++) { W[k * 4] = X.getComponent(k); W[k * 4 + 1] = Y.getComponent(k); W[k * 4 + 2] = Z.getComponent(k); W[k * 4 + 3] -= up[k] * (WHEEL_Y + R.lo + mid); }
+      o.wy = wy; return W;
+    }
+
+    // How far under point p, against the car's up, the drawn road lies (less than 0: over it): the topmost face turned that way
+    // from 12 over it to 14 under it, of the track's pieces and the land (their own places, wherever they're drawn from this
+    // frame), or the plain. null: nothing there. The faces near a car are kept till it has moved on 40 units
+    roadUnder(p, up) {
+      const N = this.roadNear || (this.roadNear = []);
+      let L = N.find(q => q.ver === this.worldVer && Math.max(Math.abs(q.x - p[0]), Math.abs(q.y - p[1]), Math.abs(q.z - p[2])) < 60);
+      if (!L) {
+        const E = 160, [x, y, z] = p, t = []; if (N.length > 3) N.shift(); N.push(L = { ver: this.worldVer, x, y, z, t });
+        for (const [ptr, list] of this.wkey) {
+          if (this.isScenery(ptr)) continue;
+          for (const e of list) {
+            if (e.lo || Math.abs(e.x - x) > 1200 || Math.abs(-e.z - z) > 1200) continue;   // (its z the game's, the other way)
+            if (!e.road) {   // (its faces in the world, each with its box; once a piece)
+              const g = e.im.geometry, a = g.attributes.position, v = new T.Vector3(), P = new Float32Array(a.count * 3), pat = g.attributes.pat; let n = 0;
+              for (let i = 0; i + 2 < a.count; i += 3) { if (pat && pat.getX(i) < 0.5) continue; for (let k = 0; k < 3; k++, n += 3) v.fromBufferAttribute(a, i + k).applyMatrix4(e.m).toArray(P, n); }
+              e.road = P.subarray(0, n);
+            }
+            const P = e.road, far = (i, c) => Math.min(P[i], P[i + 3], P[i + 6]) > c + E || Math.max(P[i], P[i + 3], P[i + 6]) < c - E;
+            for (let i = 0; i < P.length; i += 9) if (!far(i, x) && !far(i + 1, y) && !far(i + 2, z)) {
+              const A = [P[i], P[i + 1], P[i + 2]], b = [P[i + 3] - A[0], P[i + 4] - A[1], P[i + 5] - A[2]], c = [P[i + 6] - A[0], P[i + 7] - A[1], P[i + 8] - A[2]], n = [b[1] * c[2] - b[2] * c[1], b[2] * c[0] - b[0] * c[2], b[0] * c[1] - b[1] * c[0]], l = Math.hypot(...n);
+              if (l > 1e-3) t.push({ A, b, c, n: n.map(v => v / l), l });
+            }
+          }
+        }
+      }
+      let g = up[1] > 0.6 ? p[1] / up[1] : Infinity;   // (the plain, at 0)
+      if (g > 14 || g < -12) g = Infinity;
+      for (const { A, b, c, n, l } of L.t) {
+        const nu = n[0] * up[0] + n[1] * up[1] + n[2] * up[2]; if (Math.abs(nu) < 0.6) continue;
+        const dx = p[0] - A[0], dy = p[1] - A[1], dz = p[2] - A[2], d = (n[0] * dx + n[1] * dy + n[2] * dz) / nu;
+        if (d < -12 || d > 14 || d >= g) continue;
+        const x = dx - up[0] * d, y = dy - up[1] * d, z = dz - up[2] * d;   // (the point on the face's plane; in the triangle?)
+        const v = ((y * c[2] - z * c[1]) * n[0] + (z * c[0] - x * c[2]) * n[1] + (x * c[1] - y * c[0]) * n[2]) / l, w = ((b[1] * z - b[2] * y) * n[0] + (b[2] * x - b[0] * z) * n[1] + (b[0] * y - b[1] * x) * n[2]) / l;
+        if (v > -1e-3 && w > -1e-3 && v + w < 1.001) g = d;
+      }
+      return g === Infinity ? null : g;
     }
 
     // The game draws cars from camera-space integers and an integer camera: their places jitter by a unit or
@@ -945,7 +1029,7 @@ void main() {
     aimCam(cur, ease, q, cp) {
       const mode = cur.mode != null ? cur.mode : this.mem[(this.D << 4) + this.S.cameramode];
       if (mode !== 1 && mode !== 3) { this.aim = null; return; }
-      const idx = this.mem[(this.D << 4) + this.S.followOpponentFlag] ? 3 : 2;
+      const idx = cur.who;
       const ptrs = [4, 6].map(f => this.rw(this.S.trkObjectList + idx * 14 + f));
       let o = null, bd = Infinity;
       for (const c of cur.objs) if (ptrs.includes(c.ptr)) { const d = (c.Wm[3] - cp.x) ** 2 + (c.Wm[7] - cp.y) ** 2 + (c.Wm[11] - cp.z) ** 2; if (d < bd) { bd = d; o = c; } }
@@ -966,9 +1050,6 @@ void main() {
       q.setFromEuler(new T.Euler(pitch - pitchC, yaw + yawC, 0, 'YXZ')).invert();
     }
 
-    // The chase camera (camera mode 2) as in a modern racer: the game's camera swings around the followed
-    // car's vertical axis, trailing the angle the game puts it at, so the car is seen to turn and slide.
-    // Distance, height, pitch and the car's place on screen stay the game's. Changes q and cp in place.
     // The in-car camera kept clear of the track: eased between the game's places it could pass a little under a banked
     // road or into a wall beside it, and faces aren't drawn from behind: the road vanished and the ground below showed
     // through. Rays from just above it, down its own up axis and down the world's, and from beside it to either side,
@@ -1000,42 +1081,59 @@ void main() {
       this.raceReset = gfr + 20 < (this.followGf || 0); this.followGf = gfr;
       if (this.raceReset) { this.follow = null; this.aim = null; }
       if ((cur.mode != null ? cur.mode : this.mem[(this.D << 4) + this.S.cameramode]) !== 2) { this.follow = null; return; }
-      // the followed car (player, or the opponent with F): its shapes from the track object list, the one
-      // nearest the camera, eased like the car that is drawn
-      const idx = this.mem[(this.D << 4) + this.S.followOpponentFlag] ? 3 : 2;
-      const ptrs = [4, 6].map(f => this.rw(this.S.trkObjectList + idx * 14 + f));
-      const near = (objs, p) => { let best = null, bd = Infinity; for (const o of objs) if (ptrs.includes(o.ptr)) { const d = (o.Wm[3] - p.x) ** 2 + (o.Wm[7] - p.y) ** 2 + (o.Wm[11] - p.z) ** 2; if (d < bd) { bd = d; best = o; } } return best; };
-      const o = near(cur.objs, cp);
-      if (!o) { this.follow = null; return; }
-      const p = new T.Vector3(o.Wm[3], o.Wm[7], o.Wm[11]);
-      { const M = ease(o); p.set(M[3], M[7], M[11]); }   // (eased exactly as the car is drawn: no wobble between them)
-      const yaw0 = Math.atan2(cp.x - p.x, cp.z - p.z), dist = Math.hypot(cp.x - p.x, cp.z - p.z);
+      // the followed car (player, or the opponent with F), eased exactly as it is drawn, and the place in it the game's camera
+      // looks at (its own, before sinkCars)
+      const A = this.chaseAt(cur);
+      if (!A) { this.follow = null; return; }
+      A.o.at = A.o.raw; ease(A.o); const M = A.o.at, p = new T.Vector3(M[3], M[7], M[11]);
+      // where the game puts the camera from there, between its last frame and this one (its camera turning far in one frame, as
+      // over the top of a loop, is a cut)
+      const wrap = x => Math.atan2(Math.sin(x), Math.cos(x)), B = this.prev && this.prev.cam && this.prev.who === cur.who && (this.prev.mode == null || this.prev.mode === cur.mode) && this.easeA < 1 ? this.chaseAt(this.prev) : null;
+      let { yaw: yaw0, dist, h } = A;
+      if (B && Math.abs(wrap(A.yaw - B.yaw)) < 0.6) { const e = this.easeA - 1; yaw0 += wrap(A.yaw - B.yaw) * e; dist += (dist - B.dist) * e; h += (h - B.h) * e; }
       let F = this.follow;
-      // a new start, a reset after a crash, a replay jump: no swing
+      // a new start, a reset after a crash, a replay jump, the other car: no swing
       let cut = false;
-      if (!F || F.p.distanceToSquared(p) > 500 * 500) { F = this.follow = { yaw: yaw0, p: p.clone() }; cut = true; }
+      if (!F || F.who !== cur.who || F.p.distanceToSquared(p) > 500 * 500) { F = this.follow = { yaw: yaw0, p: p.clone(), who: cur.who }; cut = true; }
       else {
-        const d = Math.atan2(Math.sin(yaw0 - F.yaw), Math.cos(yaw0 - F.yaw));
+        const d = wrap(yaw0 - F.yaw);
         if (Math.abs(d) > 2.4) { F.yaw = yaw0; cut = true; }   // the game turned its camera round (looking back, a cut)
         else {
           F.yaw += d * (1 - Math.exp(-dt / FOLLOW_LAG));
-          const e = Math.atan2(Math.sin(F.yaw - yaw0), Math.cos(F.yaw - yaw0));   // never further off the game's angle than MAX_SWING
+          const e = wrap(F.yaw - yaw0);   // never further off the game's angle than MAX_SWING
           if (Math.abs(e) > MAX_SWING) F.yaw = yaw0 + Math.sign(e) * MAX_SWING;
         }
       }
       F.p.copy(p);
-      // the game's camera moves in whole steps (integer angles and distances): its distance, height and
-      // pitch are damped a little (CAM_DAMP seconds) so they glide
+      // (its distance and height glide where the game lifts it over a hill or moves it off a slope: CAM_DAMP seconds)
       const k = cut ? 1 : 1 - Math.exp(-dt / CAM_DAMP);
-      F.dist = cut || F.dist == null ? dist : F.dist + (dist - F.dist) * k;
-      F.h = cut || F.h == null ? cp.y - p.y : F.h + (cp.y - p.y - F.h) * k;
-      const dy = Math.atan2(Math.sin(F.yaw - yaw0), Math.cos(F.yaw - yaw0));
-      // rotate the camera rigidly about the vertical axis through the car
+      F.dist = cut ? dist : F.dist + (dist - F.dist) * k;
+      F.h = cut ? h : F.h + (h - F.h) * k;
       cp.set(p.x + Math.sin(F.yaw) * F.dist, p.y + F.h, p.z + Math.cos(F.yaw) * F.dist);
-      const turn = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), dy);
-      const w = turn.multiply(q.clone().invert());   // the camera's orientation in the world
-      F.q = cut || !F.q ? w.clone() : F.q.slerp(w, k).normalize();
-      q.copy(F.q).invert();
+      // and it looks at the car from wherever that is, as the game's does (at the point CHASE_UP over it, never tipped to the
+      // side): the angle worked out from the two places drawn, not eased on its own. Eased apart from the camera's place (it was,
+      // from the game's whole steps of 1/1024 of a turn, 14 pixels of a 4758 wide picture each) it was late or early by turns,
+      // and the car slid from side to side on the screen at every touch of the wheel
+      q.setFromEuler(new T.Euler(Math.atan2(CHASE_UP - F.h, F.dist), F.yaw, 0, 'YXZ')).invert();
+    }
+
+    // The chase camera (camera mode 2) as in a modern racer: the game's camera swings around the followed car's vertical axis,
+    // trailing the angle the game puts it at, so the car is seen to turn and slide. Distance, height, pitch and the car's
+    // place on screen stay the game's. (followCam changes q and cp in place.)
+    // Where the game puts it from the car in frame f: { o: the car, yaw, dist, h }. The game reckons it from the car's heading and
+    // the camera's own distance and angles, in whole units and steps, then lifts it clear of the ground. Within that
+    // rounding it is reckoned here again without it (a unit is 11 pixels at the car, 4758 wide); further off, the game moved it: its place then.
+    chaseAt(f) {
+      if (f.chase !== undefined) return f.chase;
+      const ptrs = [4, 6].map(k => this.rw(this.S.trkObjectList + f.who * 14 + k)), c = [f.cam[0], f.cam[1], -f.cam[2]];
+      let o = null, bd = Infinity;
+      for (const x of f.objs) if (ptrs.includes(x.ptr) && x.raw) { const d = (x.raw[3] - c[0]) ** 2 + (x.raw[7] - c[1]) ** 2 + (x.raw[11] - c[2]) ** 2; if (d < bd) { bd = d; o = x; } }
+      if (!o) return f.chase = null;
+      const K = Math.PI / 512, W = o.raw, [D, az, el] = f.custom, a = Math.atan2(W[2], W[10]) + (az - 512) * K, r = D * Math.cos(el * K);
+      const v = [Math.sin(a) * r, D * Math.sin(el * K), Math.cos(a) * r], g = [c[0] - Math.floor(W[3]), c[1] - Math.floor(W[7]), c[2] + Math.floor(-W[11])];
+      const off = Math.hypot(g[0] - v[0], g[1] - v[1], g[2] - v[2]), t = Math.max(0, Math.min(1, (off - 2.5) / 2.5)), w = t * t * (3 - 2 * t);
+      for (let i = 0; i < 3; i++) v[i] += (g[i] - v[i]) * w;
+      return f.chase = { o, yaw: Math.atan2(v[0], v[2]), dist: Math.hypot(v[0], v[2]), h: v[1] };
     }
 
     // A plain depth buffer (?zslice=0: the logarithmic one, as before; ?zslice=K: K ranges), no depth written by the fragment shaders (the GPU tests depth before
@@ -1095,6 +1193,7 @@ void main() {
         const gf = this.rw(this.S.state + GAME_FRAME), Pn = 1000 / ((this.S.framespersec != null && this.rw(this.S.framespersec)) || 20);
         const steps = last && last.gf != null ? (gf - last.gf) & 0xFFFF : -1;
         f.gf = gf;
+        if (f.cam) { const cc = k => this.s16(this.rw(this.S['custom_camera_' + k])); f.custom = [cc('distance'), cc('azimuth_angle'), cc('elevation_angle')]; }
         if (f.cam) f.st = [this.carFromState(2), this.carFromState(3)], f.me = f.st[0];   // (read with the frame's clock: the cars' places when not drawn, for the ghost and the tyre marks)
         if (f.cam && !f.sky && steps === 0 && this.skyKeep) f.sky = this.skyKeep;   // (a picture drawn again in a paused race, in the other look: the game does not draw its sky again, the last one stands)
         if (f.cam && last && last.cam && now - last.arr < 400 && steps >= 0 && steps <= 8) {
@@ -1147,11 +1246,13 @@ void main() {
       const ease = o => {
         if (o.fixed) return o.Wm;
         const list = byPtr.get(o.ptr);
-        if (!list) return o.Wm;
+        if (!list && !o.raw) return o.Wm;
         let r = eased.get(o); if (r) return r;
         let best = null, bd = 250 * 250;
-        for (const po of list) { const d = (po.Wm[3] - o.Wm[3]) ** 2 + (po.Wm[7] - o.Wm[7]) ** 2 + (po.Wm[11] - o.Wm[11]) ** 2; if (d < bd) { bd = d; best = po; } }
-        r = best ? o.Wm.map((v, i) => best.Wm[i] + (v - best.Wm[i]) * a) : o.Wm; eased.set(o, r); return r;
+        for (const po of list || []) { const d = (po.Wm[3] - o.Wm[3]) ** 2 + (po.Wm[7] - o.Wm[7]) ** 2 + (po.Wm[11] - o.Wm[11]) ** 2; if (d < bd) { bd = d; best = po; } }
+        const mix = (p, q) => q.map((v, i) => p[i] + (v - p[i]) * a), raw = !best ? o.raw : o.raw && best.raw ? mix(best.raw, o.raw) : null;
+        // (a car: the game's places eased, then set on the road where it is now: between two of them the road bends, the line doesn't)
+        r = raw ? this.onRoad(o, raw, best ? mix(best.ws.out, o.ws.out) : o.ws.out, best ? mix(best.ws.on, o.ws.on) : o.ws.on, this.ogHide ? null : now) : !best ? o.Wm : mix(best.Wm, o.Wm); eased.set(o, r); if (raw) o.at = raw; return r;
       };
       const [p5, p8, p9, p10] = cur.p;
       const k = this.ogHide ? 1 : this.wide || 1;   // widescreen: the 4:3 frame is the middle 1/k of the canvas (OG mode: the 4:3 frame alone)
@@ -1741,7 +1842,7 @@ void main() {
         const fx = c[2], fz = c[10], dir = Math.hypot(fx, fz) || 1;   // (the car's own axis along its length)
         // (the wheels' places in the game now, set back by as much as the car is drawn behind it: the view plays a little late)
         const rl = o => { const a = at(o); return (this.mem[a] | (this.mem[a + 1] << 8) | (this.mem[a + 2] << 16) | (this.mem[a + 3] << 24)) / 64; }, q = this.prev && this.prev.st && this.prev.st[ci - 2], e = q ? this.easeA : 1;
-        const back = [[3, 0, 1], [7, 4, 1], [11, 8, -1]].map(([i, o, s]) => (q ? q[i] + (c[i] - q[i]) * e : c[i]) - s * rl(o));
+        const back = [[3, 0, 1], [7, 4, 1], [11, 8, -1]].map(([i, o, s]) => (q ? q.raw[i] + (c.raw[i] - q.raw[i]) * e : c.raw[i]) - s * rl(o)); back[1] -= ROAD_Y;
         const w = [0, 1, 2, 3].map(k => { const a = st + this.O.cs(0x74) + k * 6; return [s16(this.rw(a)) + back[0], s16(this.rw(a + 2)) + back[1], -s16(this.rw(a + 4)) + back[2]]; });
         const along = w.map(p => (p[0] - back[0] - rl(0)) * fx + (p[2] - back[2] + rl(8)) * fz), v0 = this.dustV || (this.dustV = {}), was = v0[ci]; v0[ci] = [c[3], c[7], c[11]];
         const go = was ? Math.sign((c[3] - was[0]) * fx + (c[11] - was[2]) * fz) || v0['s' + ci] || 1 : 1; v0['s' + ci] = go;
@@ -1840,23 +1941,20 @@ void main() {
           F.footT.value.set(M[3], M[7], M[11]);
           F.footH.value.set(Math.max(-bb[0], bb[3]) + 4, Math.max(-bb[2], bb[5]) + 4);
         }
-        // (which of the game's four wheels each drawn one is: the nearest of the game's own wheel places, car_whlWorldCrds1
-        // at +0x74, whose order car_surfaceWhl at +0xC2 follows; guessed from the shape's sides, one wheel on the grass
-        // marked the one on the road)
-        const gw = [0, 1, 2, 3].map(k => { const a = st + this.O.cs(0x74) + k * 6, s16 = v => (v << 16) >> 16; return [s16(this.rw(a)), s16(this.rw(a + 4))]; });
-        const known = gw.some(v => v[0] || v[1]);
+        // (which of the game's four wheels each drawn one is: its own number in the shape, the order car_surfaceWhl at +0xC2 has
+        // too. It was the nearest of the game's own wheel places, but those are of its newest frame, at speed more than the
+        // car's length further on: a front wheel took the back one's, and the two drew one mark between them)
         for (const p of sh.prims) {
-          if (!p.wheelCtr) continue;
+          if (!p.wheelCtr || p.wheelAt == null) continue;   // (nor a spare)
           const c = p.wheelCtr;
-          const x = c[0], y = c[1] - p.wheelR, z = -c[2];
+          const x = c[0], y = c[1] - p.wheelR + (o && o.wy ? o.wy[p.wheelAt] : 0), z = -c[2];
           const w = new T.Vector3(M[0] * x + M[1] * y + M[2] * z + M[3], M[4] * x + M[5] * y + M[6] * z + M[7], M[8] * x + M[9] * y + M[10] * z + M[11]);
-          let idx = (p.front ? 0 : 2) + (c[0] < 0 ? 0 : 1);
-          if (known) { let bd = 1e18; gw.forEach((v, k) => { const d = (v[0] - w.x) ** 2 + (-v[1] - w.z) ** 2; if (d < bd) { bd = d; idx = k; } }); }
-          const surf = this.mem[D + ((st + this.O.cs(0xC2) + idx) & 0xFFFF)], key = ci + ':' + idx;
+          const idx = p.wheelAt;
+          const surf = this.mem[D + ((st + this.O.cs(0xC2) + idx) & 0xFFFF)], key = ci + ':' + idx, fw = this.easeA < 0.5 && this.prev && this.prev.ws ? this.prev.ws : this.cur.ws, on = fw && fw[ci - 2] ? fw[ci - 2].surf[idx] : surf;   // (on: what it stands on in the picture; read from the game now, a mark began a frame or two before the grass)
           const side = new T.Vector3(M[0], M[4], M[8]).normalize().multiplyScalar(Math.min(p.wheelHalf || 4, 8));
           if (ci === 2 && root.stuntsWheel && root.stuntsWheel.active) { kerb[idx] = this.matUnder(w); kerbFront[idx] = p.front ? 1 : 0; kerbSurf[idx] = surf; }   // (every wheel, whatever the game says it is on: a corner's kerb lies past the road's edge, and the physics there sees grass)
           const prev = X.last.get(key);
-          if (surf < 2 || surf > 4) { X.last.delete(key); continue; }
+          if (on < 2 || on > 4) { X.last.delete(key); continue; }
           if (prev && prev.p.distanceTo(w) < 6) continue;
           // (a long step between two frames, a fast car on a slow frame: laid in pieces, each dropped onto the ground, so the
           // streak still reaches the wheel and follows the ground's curve; only a jump, the car put elsewhere, starts afresh.
@@ -1934,7 +2032,7 @@ void main() {
       if (!list.length) return;
       // (cast along the sun's direction, as the shadow outside falls, onto the plane under the car's wheels)
       const d = SUN_DIR.value, flat = o => {
-        const M = ease(o), bb = this.shape(o.ptr, o.paint).bb, y0 = bb ? bb[1] : 0;
+        const M = ease(o), bb = this.shape(o.ptr, o.paint).bb, y0 = o.rest ? o.rest.lo : bb ? bb[1] : 0;
         const l = Math.hypot(M[1], M[5], M[9]) || 1, n = [M[1] / l, M[5] / l, M[9] / l];
         const q = [M[3] + M[1] * y0, M[7] + M[5] * y0, M[11] + M[9] * y0], dv = [d.x, d.y, d.z];
         const nd = Math.max(0.35, n[0] * dv[0] + n[1] * dv[1] + n[2] * dv[2]), nq = n[0] * q[0] + n[1] * q[1] + n[2] * q[2];
@@ -2290,7 +2388,7 @@ void main() {
     // A car's place as the drawn car's would be (an object's Wm: rows of a 3x4, in the page's world), from the game's own
     // state (state.playerstate, the opponent's after it: car_posWorld1 in 1/64 units, car_rotate in 1/1024 turns: yaw, pitch,
     // roll), for when the car isn't drawn: yours from the in-car camera, the opponent's far off. (Matched against the drawn
-    // car: within a hundredth on the rotation; the shape's origin 6.44 units under the car's place.) ci: 2 yours, 3 theirs.
+    // car: within a hundredth on the rotation; set on the road as it is, .raw: the game's own place.) ci: 2 yours, 3 theirs.
     carFromState(ci) {
       const D = this.D << 4, st = this.S.state + 0x152 + (ci - 2) * this.O.car, m = this.mem, b = o => m[D + ((st + o) & 0xFFFF)];
       const l32 = o => b(o) | b(o + 1) << 8 | b(o + 2) << 16 | b(o + 3) << 24, s16 = o => ((b(o) | b(o + 1) << 8) << 16) >> 16, K = Math.PI / 512;
@@ -2299,7 +2397,8 @@ void main() {
       let v = read();
       for (let k = 0; k < 4; k++) { const w = read(); if (w.every((x, i) => x === v[i])) break; v = w; }
       const R = new T.Matrix4().makeRotationY(v[3] * K).multiply(new T.Matrix4().makeRotationX(v[4] * K)).multiply(new T.Matrix4().makeRotationZ(-v[5] * K)).elements;
-      return [R[0], R[4], R[8], v[0] / 64, R[1], R[5], R[9], v[1] / 64 - 6.44, R[2], R[6], R[10], -v[2] / 64];
+      const raw = [R[0], R[4], R[8], v[0] / 64, R[1], R[5], R[9], v[1] / 64, R[2], R[6], R[10], -v[2] / 64], hi = this.rw(this.S.trkObjectList + ci * 14 + 4), ws = this.wheelState(ci);
+      return Object.assign(this.onRoad({ rest: hi ? this.wheelRest(hi, 0) : { lo: 0 } }, raw, ws.out, ws.on), { raw });
     }
 
     // OG mode: the ghost alone, drawn at the original's 320x200 from its own camera, hidden behind the scenery (the
@@ -2664,17 +2763,33 @@ void main() {
       if (this.shapeMemo && r_) this.shapeMemo.set(mk, r_);
       return r_;
     }
+    // A car's 24 wheel points (its shape's points 8 to 31, six a wheel) as they stand at rest, straight ahead. In a race the game
+    // moves them in the shape itself, for the springs and the steering (sub_204AE), in whole units and for its newest frame, not
+    // the one shown; the view turns and lifts the wheels itself (steerOf, onRoad). The game keeps them (carshapevecs: the front
+    // ones' x and z from their wheel's middle, carshapevec). null: not the ones this shape has, or the game has them otherwise
+    restVerts(ci, va) {
+      const S = this.S, a = ci === 2 ? S.carshapevecs : S.oppcarshapevecs, c = ci === 2 ? S.carshapevec : S.oppcarshapevec, m = this.mem, w = o => this.s16(this.rw(o)), out = [];
+      if (a == null || c == null) return null;
+      for (let i = 0; i < 24; i++) {
+        const v = [0, 2, 4].map(k => this.s16(m[va + 48 + i * 6 + k] | m[va + 49 + i * 6 + k] << 8)), r = [0, 2, 4].map(k => w(a + i * 6 + k)), y = r[1] - v[1];
+        if (i < 12) { const o = c + (i < 6 ? 0 : 6); r[0] = w(o) - r[0]; r[2] = w(o + 4) - r[2]; }
+        if (y < 0 || y > 6 || Math.abs(r[0] - v[0]) > 16 || Math.abs(r[2] - v[2]) > 16) return null;
+        out.push(...r);
+      }
+      return out;
+    }
     shapeOnce(ptr, paint) {
       const nv = this.rw(ptr), np = this.rw(ptr + 6) & 0xFF, npaint = this.rw(ptr + 8) & 0xFF;
       const va = this.far(ptr + 2), pa = this.far(ptr + 10), m = this.mem;
       if (paint >= npaint) paint = 0;
+      const ci = [2, 3].find(i => ptr === this.rw(this.S.trkObjectList + i * 14 + 4)), rest = ci && nv >= 32 ? this.restVerts(ci, va) : null;
       // vertices can be animated in place (the start banner), so their contents are part of the key
-      let h = 0; for (let i = va, e = va + nv * 6; i < e; i++) h = (h * 31 + m[i]) | 0;
+      let h = rest ? 1 : 0; for (let i = va, e = va + nv * 6; i < e; i++) h = (h * 31 + (rest && i >= va + 48 && i < va + 192 ? rest[i - va - 48 >> 1] : m[i])) | 0;
       const key = va + ':' + pa + ':' + nv + ':' + np + ':' + paint + ':' + h;
       let sh = this.cache.get(key);
       if (sh) return sh;
       const V = [];
-      for (let i = 0; i < nv; i++) { const o = va + i * 6; V.push([0, 2, 4].map(k => this.s16(m[o + k] | (m[o + k + 1] << 8)))); }
+      for (let i = 0; i < nv; i++) { const o = va + i * 6; V.push([0, 1, 2].map(k => rest && i >= 8 && i < 32 ? rest[(i - 8) * 3 + k] : this.s16(m[o + k * 2] | (m[o + k * 2 + 1] << 8)))); }
       // track pieces (shapes without wheels): points a few units either side of a tile's edge (505..519; 1017..1031 for the
       // two-tile turns) are on the edge, so
       // neighbouring pieces meet with no crack along hill crests and road joins
@@ -2749,7 +2864,7 @@ void main() {
         if (poly && P.length >= 3 && !P.some(p => !p)) plane = planeOf(P);
         // (a wheel in the original's three colours: its material for the tread, the next one for the tyre's
         // side, the one after for the hub; see preRender_wheel's caller)
-        prims.push({ mat, f3: poly && P.length >= 3 && !P.some(p => !p) ? facePlane(P) : null, cull1: rd(c1a + i * 4), cull2: rd(c2a + i * 4), one: poly && !(pflags & 1) ? 1 : 0, lofs: lofs.length ? new Float32Array(lofs.flat()) : null, wheel: wheel && new Float32Array(wheel), wheelR, wheelPart: wheelPart && new Uint8Array(wheelPart), front: !!(wheelPart && wheelPart.front && wheelPart.centre), wheelCtr: wheelPart && wheelPart.centre, wheelHalf: wheelPart && wheelPart.halfW, phiGame: wheelPart && wheelPart.phi, wheelC: wheel && [c, this.color(mat + 1), this.color(mat + 2)], idx: prims.length, level: !!plane && Math.abs(plane.n[1]) > 0.95, tri: new Float32Array(tri.flat()), c, poly, rank, plane, box: plane && plane.box, pat: c.pat, decal: !!(pflags & 2) });
+        prims.push({ mat, f3: poly && P.length >= 3 && !P.some(p => !p) ? facePlane(P) : null, cull1: rd(c1a + i * 4), cull2: rd(c2a + i * 4), one: poly && !(pflags & 1) ? 1 : 0, lofs: lofs.length ? new Float32Array(lofs.flat()) : null, wheel: wheel && new Float32Array(wheel), wheelR, wheelAt: wheel && idx.every(j => j >= 8 && j < 32) ? Math.floor((Math.min(...idx) - 8) / 6) : null, wheelPart: wheelPart && new Uint8Array(wheelPart), front: !!(wheelPart && wheelPart.front && wheelPart.centre), wheelCtr: wheelPart && wheelPart.centre, wheelHalf: wheelPart && wheelPart.halfW, phiGame: wheelPart && wheelPart.phi, wheelC: wheel && [c, this.color(mat + 1), this.color(mat + 2)], idx: prims.length, level: !!plane && Math.abs(plane.n[1]) > 0.95, tri: new Float32Array(tri.flat()), c, poly, rank, plane, box: plane && plane.box, pat: c.pat, decal: !!(pflags & 2) });
       }
       // a building's one-sided face whose back shows from outside is drawn from both sides: seen from behind it is not
       // drawn, and the sky showed through (the barn's upper roof from below, past the gable it overhangs; through that
@@ -2858,7 +2973,7 @@ void main() {
           }
         }
       }
-      sh = { prims, key, flat: y1 - y0 < 4, bb };   // flat shapes (roads, flat land) lie on the ground: no shadow
+      sh = { prims, key, flat: y1 - y0 < 4, bb, atRest: rest };   // flat shapes (roads, flat land) lie on the ground: no shadow
       if (this.cache.size > 3000) this.cache.clear();
       this.cache.set(key, sh);
       return sh;
@@ -2878,7 +2993,8 @@ void main() {
       }
       f.cam = I[base + 13] ? [I[base + 10], I[base + 11], I[base + 12]] : null;
       f.preview = !!I[base + 14];   // the track menu's overview (no objects: the page orbits the whole track)
-      f.mode = I[base + 15] !== 255 ? I[base + 15] : null;   // the camera it was drawn with (the view plays a little behind the game: after C, the game is already on the next one)
+      f.who = I[base + 15] & 256 ? 3 : 2;   // (the car it follows: the player's, or with F the opponent's)
+      f.mode = I[base + 15] !== 255 ? I[base + 15] & 255 : null;   // the camera it was drawn with (the view plays a little behind the game: after C, the game is already on the next one)
       const ob = base + H.HDR + H.MAX * H.ENT, cnt = I[ob];
       f.order = I.slice(ob + 1, ob + 1 + cnt);
       f.pts = I.slice(ob + 1 + H.ORD, ob + 1 + H.ORD + cnt * H.PTS);
@@ -3047,7 +3163,7 @@ vec4 giTap( vec3 p ) {
   // picture; ?norefl: off (issue 37)
   const REFL_ON = !/[?&]norefl\b/.test(root.location.search);
   const NB = +((root.location && /[?&]nb=([\d.]+)/.exec(root.location.search)) || [0, 1.2])[1];   // shadow maps' offset along the normal (?nb=)
-  const CAR_SH_R = 400, CAR_SH_N = 2048;   // each car's own shadow map (carSunsAt): its reach either side of the car, its texels
+  const CAR_SH_R = 110, CAR_SH_N = 2048;   // each car's own shadow map (carSunsAt): its reach either side of the car (seen along the sun's rays its shadow is no larger than the car, however far off it falls), its texels
   const NEAR_SH_R = 1200, NEAR_SH_N = 4096, NEAR_AHEAD = 800;   // (4096 again: the track in blocks, it draws only the few round the camera; issue 37)   // the near map round the camera (a race: the scenery's shadows close by crisp), centred this far ahead
   const SH_FADE = { value: new T.Vector2(1e9, 2e9) };   // (a race: the shadows fade out between these distances from the camera, well inside the shadow map's reach)
   // (the shadow maps as depth pictures the graphics chip compares and filters itself: see shadowHw. A car's map, and in the
@@ -3072,7 +3188,8 @@ vec4 giTap( vec3 p ) {
   const CLIP = new T.Plane(new T.Vector3(0, 1, 0), 1e9);   // the reflection's clipping plane, always on (see reflect)
   const FOLLOW_LAG = 0.12;   // s: how far the chase camera trails the car's turns
   const MAX_SWING = 0.12;   // rad: the most it trails (keeps it out of walls and hills in tight turns)
-  const CAM_DAMP = 0.09;    // s: damping of the game camera's distance, height and pitch steps
+  const CAM_DAMP = 0.09;    // s: damping of the game camera's distance and height, where it is lifted over the ground
+  const CHASE_UP = 50;      // the chase camera looks this far over the car's place (update_frame's 0x32)
   const SCENERY = ['desert', 'tropical', 'alpine', 'city', 'country'], NATIVE_H = [24, 29, 30, 20, 16];   // load_skybox's files, their pictures' heights
   // measured against the game's own horizon: the panorama column facing heading a (three.js, atan2(x, z)) is
   // 160 - a * 1024 / 360 (it scrolls 1024 columns per turn, the other way round)
@@ -3080,7 +3197,10 @@ vec4 giTap( vec3 p ) {
   const HD_SCALE = 1.05;   // a reimagined panorama stands about this much higher than the original picture (rows / 155 rad)
   const ROW_ASPECT = 230 / 155;
   const SMOOTH_ANGLE = 38;  // degrees: car body faces bending less than this are shaded as one curved surface
-  const CAR_Y = 7.35;       // height of a car's origin over the road while it drives on it
+  const WHEEL_Y = 6;        // a wheel's lowest point under its car's origin, its spring at rest (the game's own: 180h in 1/64 units, update_player_state)
+  const BODY_LAG = 0.05;    // s: how fast a car's body follows its wheels (onRoad)
+  const ROAD_Y = 2;         // and the game's road under the wheel, over the drawn one: as a race starts, on the flat (see onRoad)
+  const CAR_Y = 7.35;       // height of a car's origin over the road, for a shape without wheels
   // the rank attribute: a face's decal rank (over the face it lies on, by its depth slope) times RANKS, plus its place in
   // its shape (coplanar faces of one shape: the later one, painted later by the original, wins by a fixed hair; by
   // the slope it pulled faces seen edge-on, a car's underside, through the bumper in front of it)

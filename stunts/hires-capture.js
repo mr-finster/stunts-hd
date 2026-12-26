@@ -240,7 +240,7 @@
         camSeen = true;
         const base = 16 + buf * BUF;
         if (!loose) { for (let i = 0; i < 3; i++) I[base + 10 + i] = s16(pc.rw(r.ss, (r.bp + F_CAM + i * 2) & 0xFFFF)); I[base + 13] = 1; }
-        I[base + 15] = pc.rb(D, S.cameramode);   // (the camera this frame is drawn with: the page plays a little behind, and a key may have changed it since)
+        I[base + 15] = pc.rb(D, S.cameramode) | (pc.rb(D, S.followOpponentFlag) ? 256 : 0);   // (the camera, and whose car (F), this frame is drawn with: the page plays a little behind, and a key may have changed it since)
         for (let i = 0; i < 9; i++) Iw[buf * 9 + i] = s16(pc.rw(D, S.mat_temp + i * 2));
       }
       const tsp = pc.rw(r.ss, (sp + 4) & 0xFFFF);
