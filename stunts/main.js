@@ -105,7 +105,7 @@ worker.onmessage = e => {
   if (m.type === 'error') { const el = document.getElementById('err'); el.hidden = false; el.textContent = m.message; }
   if (m.type === 'fatal') { try { sessionStorage.setItem('stunts-stopped', m.text); } catch (_) {} }   // (said on the welcome page after the reload)
   if (m.type === 'exit') { if (window.stuntsHost && stuntsHost.quit) stuntsHost.quit(); else location.reload(); }   // (the game's exit to DOS: in the app, the app closes; on the site, the game starts again)
-  if (m.type === 'editor') document.getElementById('terrain').hidden = !m.on;
+  if (m.type === 'editor') window.stuntsEditor = m.on;   // (the track editor up: its button for the terrain pieces, qol.js)
   if (m.type === 'pause') window.stuntsPaused = m.screen;   // (the race paused with P: the screen without the PAUSE box, else null; for the Effects menu, fx.js)
   if (m.type === 'options') window.stuntsOptions = m.on;   // (the game's Options screen up: the Wheel button, lgffb.js)
   if (m.type === 'card') stuntsCard.fail(m.error);   // (the score can't be had: the AdLib)
@@ -312,13 +312,6 @@ function key(e, down) {
   Atomics.store(k, 0, (wr + 1) & 1023);
 }
 addEventListener('keydown', e => key(e, true));
-// the track editor's terrain pieces, without the secret key: the button sends the game Shift+F1
-document.getElementById('terrain').addEventListener('click', async e => {
-  e.stopPropagation();
-  const k_ = (code, down) => key({ code, key: code === 'F1' ? 'F1' : 'Shift', repeat: false, preventDefault() {} }, down);
-  k_('ShiftLeft', true); await new Promise(r => setTimeout(r, 60)); k_('F1', true); await new Promise(r => setTimeout(r, 90));
-  k_('F1', false); await new Promise(r => setTimeout(r, 60)); k_('ShiftLeft', false);
-});
 addEventListener('keyup', e => key(e, false));
 
 // 320x200 shown at 4:3; the 3D view (modern) as wide as the window, the original screen centred over it

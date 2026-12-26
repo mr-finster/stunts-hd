@@ -3,7 +3,8 @@
 //   Q (hold)       rewind the race, a second at a time (the Replay Menu's wind back and "Continue Driving")
 //   Alt+Enter, F   fullscreen (F: not while typing a name)
 //   F9 / F7 / F8   mute, volume down / up (remembered)
-//   F6             your files (saved replays and tracks): download them; drop .TRK / .RPL files on the page
+//   F6             your files (saved replays and tracks): download them (on a phone: Files, on the Options screen); drop .TRK / .RPL
+//                  files on the page
 //   gamepad        stick or d-pad steers (partly, by how far), RT/A accelerate, LT/B brake, RB/LB gear
 //                  up/down, X camera, Y dashboard, Start menu, Back restart, the right stick pressed in: the Effects menu (fx.js);
 //                  in menus: d-pad, A, B; Y on the track menu: Import / Export
@@ -36,23 +37,68 @@
   const tap = async (code, ms = 80) => { send(code, true); await sleep(ms); send(code, false); };
   const racing = () => view && view.raceView && performance.now() - (view.lastFrame || 0) < 400 && r8(S.game_replay_mode) === 0;
 
-  // ---- messages on screen for a moment
-  const osd = document.createElement('div');
-  osd.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);padding:0.45em 0.9em;background:rgba(0,0,0,.78);color:#fff;font:600 clamp(14px, 2.2vh, 30px) ui-monospace,Menlo,monospace;border-radius:4px;pointer-events:none;opacity:0;transition:opacity .25s;z-index:10';
-  document.body.appendChild(osd);
+  // ---- messages on screen for a moment, at the top in the middle: a small framed display (ui.js), as the race's own are
+  const UI = StuntsUI, coarse = matchMedia('(pointer: coarse)');
+  const fingers = () => coarse.matches || !!(window.qolTouch && qolTouch.used());
+  // (where something w by h px goes there: beside a phone's buttons along the top where it fits between them, else below them and the track's name)
+  function atTop(el, w, h, y = 12) {
+    const T = window.qolTouch, x = Math.round((innerWidth - w) / 2); let safe = 'env(safe-area-inset-top)';
+    if (T && T.top && y < T.top) { const [a, b] = [...T.root.querySelectorAll('.top div')].map(e => e.getBoundingClientRect()); if (x < a.right + 4 || x + w > b.left - 4 || b.top > a.top) { const u = StuntsRace.px(); y = T.top + 6 + (x + w > innerWidth - 95 * u - 12 ? 22 * u : 0); safe = '0px'; } }
+    el.style.left = Math.max(0, x) + 'px'; el.style.top = `max(${Math.round(y)}px, ${safe})`;
+  }
+  const osdS = UI.sign(), osd = osdS.el;
+  Object.assign(osd.style, { position: 'fixed', opacity: 0, transition: 'opacity .25s', zIndex: 10 }); document.body.appendChild(osd);
   let osdT = 0;
-  const say = window.qolSay = t => { osd.style.top = perfOn ? perf.getBoundingClientRect().bottom + 8 + 'px' : '12px'; osd.textContent = t; osd.style.opacity = 1; clearTimeout(osdT); osdT = setTimeout(() => { osd.style.opacity = 0; }, 1600); };
+  const say = window.qolSay = (t, ms) => {
+    clearTimeout(osdT); t = UI.plain(t); if (!UI.ready()) { osdT = setTimeout(() => say(t, ms), 250); return; }   // (before the game has sent its letters)
+    // (what it is set to now, at the end: yellow, as on the race's keys)
+    const u = StuntsRace.px(), sl = UI.slim(), ls = UI.lines(t, Math.min(300, Math.floor((innerWidth - 24) / u) - 14), sl), m = ls.length === 1 && /^(.*\S) (on|off|\d+%)$/i.exec(t);
+    osdS.show(m ? [[[m[1], UI.COL.teal], [m[2], UI.COL.yellow]]] : ls, u); osd.setAttribute('aria-label', t);
+    atTop(osd, osdS.w * u, osdS.h * u, perfOn ? perf.getBoundingClientRect().bottom + 8 : 12);
+    osd.style.opacity = 1; osdT = setTimeout(() => { osd.style.opacity = 0; }, ms || Math.max(1600, t.length * 45));   // (a long one: long enough to read)
+  };
+
+  // ---- a question over the game, in a box of the same kind; answered by a finger, the mouse or the keys: Y for yes; N, Esc or Enter for no
+  const ask = (() => {
+    const box = document.createElement('div'); box.id = 'rsask'; const css = document.createElement('style');
+    css.textContent = `
+      #rsask { position: fixed; inset: 0; z-index: 12; display: none; place-items: center; background: rgba(0, 0, 0, .35); touch-action: none; cursor: default; }
+      #rsask.on { display: grid; }
+      #rsask > div { position: relative; }`;
+    document.head.appendChild(css);
+    const art = UI.sheet(), no = UI.button('Cancel'), p = document.createElement('div'); let yes = null, then = null, words = null;
+    p.append(art.cv, no.el); box.appendChild(p); document.body.appendChild(box); box.setAttribute('role', 'alertdialog');
+    const api = { get up() { return !!then; }, put(title, text, word) { return new Promise(res => { if (then) api.answer(false); if (!UI.ready()) return res(null); then = res; words = [title, text, word]; paint(); box.classList.add('on'); }); },   // (null: no letters to ask with)
+      answer(v) { const f = then; then = null; box.classList.remove('on'); if (f) f(v); } };
+    function paint() {
+      const [title, text, word] = words, sl = UI.slim(), W = 176, u = Math.min(StuntsRace.px(), (innerWidth - 12) / W), h = Math.max(18, coarse.matches ? Math.ceil(40 / u) : 0), ls = UI.lines(text, W - 25, sl), lh = ls.length * 10 + 5, y = 27 + lh, w = (W - 20) >> 1;
+      if (yes) yes.el.remove(); yes = UI.button(word, { green: true }); p.appendChild(yes.el); box.setAttribute('aria-label', title + ' ' + text);
+      art.size(W, y + h + 7, u); art.panel(0, 0, W, y + h + 7); art.title({ x: 7, y: 6, w: W - 14, h: 13 }, title); art.display({ x: 7, y: 23, w: W - 14, h: lh }); ls.forEach((l, i) => art.text(l, 12, 26 + i * 10, UI.COL.yellow, sl));
+      no.at(w, h, u, 7, y); yes.at(w, h, u, W - 7 - w, y); yes.el.addEventListener('click', () => api.answer(true));
+    }
+    no.el.addEventListener('click', () => api.answer(false));
+    addEventListener('resize', () => { if (then) paint(); });
+    for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'click']) box.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
+    return api;
+  })();
 
   // ---- how it runs (the key left of 1: ^ or `): frames a second on the display, the slowest frame, the game's own frames
   // a second (20 in a race, as in 1990) and the 3D view's size; kept on or off from visit to visit. At the top in the middle:
   // clear of a phone's rounded corners and notch, and of the touch buttons and the track's name on the right
-  const perf = document.createElement('div');
-  perf.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:max(8px, env(safe-area-inset-top));padding:.35em .6em;background:rgba(0,0,0,.65);color:#9f9;font:600 12px/1.45 ui-monospace,Menlo,monospace;border-radius:4px;pointer-events:none;white-space:pre-wrap;width:max-content;max-width:calc(100vw - 16px);box-sizing:border-box;z-index:10;display:none';
-  const perfT = document.createElement('div'); perf.appendChild(perfT); if (window.stuntsPerfLog) perf.appendChild(stuntsPerfLog.buttons(t => say(t)));   // (its text; and two buttons, for a phone, or the mouse: the log saved, the speed test: perflog.js)
+  // (drawn with the page's kit, twice a second and only the lines that changed: it measures speed, and must take none)
+  const perf = document.createElement('div'), perfS = UI.sign(), perfB = window.stuntsPerfLog && stuntsPerfLog.buttons(t => say(t));   // (and two buttons, for a phone, or the mouse: the log saved, the speed test: perflog.js)
+  perf.style.cssText = 'position:fixed;pointer-events:none;z-index:10;display:none'; perf.append(perfS.el); if (perfB) perf.append(perfB);
   document.body.appendChild(perf);
+  let perfAt = '';
+  function perfDraw(rows) {   // (rows: [name, value, more]; a long value on lines of its own, below one another)
+    if (!UI.ready()) return; const u = StuntsRace.px(), W = Math.min(fingers() ? 190 : 210, Math.floor((innerWidth - 12) / u)), { tealDim: DIM, teal, yellow } = UI.COL, sl = UI.slim(), out = [];
+    for (const [a, v, more] of rows) { const m = more ? UI.lines(more, W - 58, sl) : [], one = v && m.length === 1 && UI.long(v + ' ' + more, sl) < W - 60; out.push([[a, DIM], ...(v ? [[v, yellow, 44]] : []), ...(one || !v && m.length ? [[m[0], teal, ...(v ? [] : [44])]] : [])]); for (const l of m.slice(one || !v ? 1 : 0)) out.push([[l, teal, 44]]); }
+    if (!fingers()) out.push([['With Shift this key saves, with Alt it tests', DIM]]);
+    perfS.show(out, u, W); const T = window.qolTouch, k = [u, W, innerWidth, innerHeight, T && T.top].join(); if (k !== perfAt) { perfAt = k; if (perfB) perfB.fit(); atTop(perf, W * u, 0, 8); }
+  }
   let perfOn = false;
   const perfShow = on => {
-    perfOn = on; perf.style.display = on ? 'block' : 'none'; store('stunts-perf', on ? '1' : '0');
+    perfOn = on; perf.style.display = on ? 'block' : 'none'; if (on) perfDraw([['Pictures', '...']]); store('stunts-perf', on ? '1' : '0');
     if (typeof view !== 'undefined' && view && view.profInit && view.modern) view.profInit().on = on;
     if (window.stuntsPerfLog && typeof view !== 'undefined' && view) stuntsPerfLog.on(on);   // (every picture kept, to send: perflog.js)
     if (!on) return;
@@ -65,11 +111,13 @@
         const g = I ? Atomics.load(I, 1) : 0, dt = (now - t0) / 1000;
         // (and where a frame's time goes, hires-view.js profInit: the graphics chip's time on each part, the processor's on the 3D view)
         const ps = typeof view !== 'undefined' && view && view.prof && view.prof.stats;
-        const gpuTxt = !ps ? '' : ps.gpu ? `\nGPU ${ps.gpuAll.toFixed(1)} ms: ` + ps.gpu.filter(x => x[1] >= 0.05).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ') : '\nGPU timing: not in this browser';
         // (the pictures drawn, not the screen's refreshes, which read 120 however it looked; and how many of them moved on unevenly)
         const rc = window.stuntsPerfLog && stuntsPerfLog.recent();
-        perfT.textContent = (rc ? `${Math.round(rc.pics)} pictures/s on a ${Math.round(n / dt)} Hz screen` + (rc.uneven >= 0.01 ? `, ${Math.round(rc.uneven * 100)}% uneven` : '') : `${Math.round(n / dt)} fps`) + `  ${worst.toFixed(1)} ms max\n` + (I ? `game frames ${Math.round((g - g0) / dt)}/s` : '')
-          + (gl && !gl.hidden && gl.width ? `  ${gl.width}\u00d7${gl.height}` : '') + gpuTxt + (ps ? `\nCPU 3D view ${ps.cpu.toFixed(1)} ms` : '') + '\nShift and this key: save a log of the last minute\nAlt and this key: speed test, a minute';
+        perfDraw([
+          ['Pictures', `${Math.round(rc ? rc.pics : n / dt)} a second`, rc ? `screen ${Math.round(n / dt)} Hz` : ''],
+          ['Slowest', worst.toFixed(1) + ' ms', rc && rc.uneven >= 0.01 ? `${Math.round(rc.uneven * 100)}% uneven` : ''],
+          ['Size', gl && !gl.hidden && gl.width ? `${gl.width} x ${gl.height}` : '', I ? `game ${Math.round((g - g0) / dt)}/s` : ''],
+          ...(ps ? [ps.gpu ? ['Chip', ps.gpuAll.toFixed(1) + ' ms', ps.gpu.filter(x => x[1] >= 0.05).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ')] : ['Chip', '', 'no clock in this browser'], ['Page', ps.cpu.toFixed(1) + ' ms', 'for the 3D view']] : [])]);
         n = 0; worst = 0; t0 = now; g0 = g;
       }
       requestAnimationFrame(tick);
@@ -86,8 +134,7 @@
     ch.onmessage = e => {
       if (e.data === 'hello') ch.postMessage('here');
       if ((e.data === 'hello' || e.data === 'here') && !warned) {
-        warned = true; say('Stunts HD is open in another tab too: close one, or saves in one may overwrite the other');
-        clearTimeout(osdT); osdT = setTimeout(() => { osd.style.opacity = 0; }, 7000);
+        warned = true; say('Stunts HD is open in another tab too: close one, or saves in one may overwrite the other', 7000);
       }
     };
     ch.postMessage('hello');
@@ -175,7 +222,7 @@
   function forget(name) { try { localStorage.removeItem('stunts:' + name); } catch (_) {} delete saved[name]; queue.push({ name, data: null }); }
   // adds files to the game (and this browser): { added, bad, full, taken }. A name already in use is replaced only when
   // replace() agrees; a new track's name loses the high scores kept under it (another track's times)
-  async function addFiles(list, replace = async names => { held.forEach(c => send(c, false)); held.clear(); return confirm('Replace ' + names.join(', ') + '?'); }, quiet = false) {
+  async function addFiles(list, replace = async names => { held.forEach(c => send(c, false)); held.clear(); const q = 'You already have ' + names.join(', ') + '. The new one takes its place.', a = await ask.put('Replace?', q, 'Replace'); return a == null ? confirm(q) : a; }, quiet = false) {
     const items = [], bad = [];
     for (const f of list) {
       if (!/\.(trk|rpl)$/i.test(f.name) || f.size > 200000) { bad.push(f.name); continue; }
@@ -203,7 +250,7 @@
     }
     pump();
     if (!quiet) say(full.length ? 'Browser storage full: ' + full.join(', ') + ' not added' : added.length ? 'Added ' + added.join(', ') + ': see the track and replay menus' : bad.length ? 'Only valid .TRK and .RPL files can be added' : 'Nothing added');
-    if (panel.style.display !== 'none') listFiles();
+    files.list();
     return { added, bad, full, taken: go ? [] : taken };
   }
   addEventListener('dragover', e => { e.preventDefault(); });
@@ -214,32 +261,57 @@
       if (now) say(now.control && now.pcm ? 'MT-32 ROMs kept: turn on MT-32 music in Effects (E) after a reload' : 'MT-32: now the ' + (now.control ? 'PCM' : 'control') + ' ROM'); }
     if (rest.length && !(window.trkDrop && trkDrop(rest))) addFiles(rest); });   // (on the track menu: into its Import box, below)
 
-  const panel = document.createElement('div');
-  panel.style.cssText = 'position:fixed;right:12px;top:12px;max-height:80vh;overflow:auto;min-width:240px;padding:10px 12px;background:rgba(10,10,14,.92);color:#eee;font:13px ui-monospace,Menlo,monospace;border:1px solid #444;border-radius:6px;z-index:11;display:none';
-  document.body.appendChild(panel);
-
-  function listFiles() {
-    const names = [];
-    for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (key.startsWith('stunts:')) names.push(key.slice(7)); }
-    names.sort();
-    panel.innerHTML = '<div style="font-weight:700;margin-bottom:6px">Your files <span style="float:right;opacity:.6">F6</span></div>' +
-      (names.length ? '' : '<div style="opacity:.7">None yet: save a replay in the game, or drop .TRK / .RPL files on the page.</div>');
-    for (const n of names) {
-      const row = document.createElement('div'); row.style.cssText = 'display:flex;justify-content:space-between;gap:12px;padding:2px 0';
-      const a = document.createElement('a'); a.textContent = 'download'; a.href = '#'; a.style.color = '#8cf';
-      a.onclick = ev => {
-        ev.preventDefault();
-        const b = Uint8Array.from(atob(load('stunts:' + n) || ''), c => c.charCodeAt(0));
-        const url = URL.createObjectURL(new Blob([b])), l = document.createElement('a');
-        l.href = url; l.download = n; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
-      };
-      const links = document.createElement('span'); links.style.cssText = 'display:flex;gap:10px';
-      links.append(a);
-      row.append(Object.assign(document.createElement('span'), { textContent: n }), links);
-      panel.appendChild(row);
+  // the list of them: F6, or on a phone its button on the Options screen. A line each, saved with a click or a tap. The
+  // game goes on behind it, with its keys
+  const files = (() => {
+    const box = document.createElement('div'), art = UI.sheet(), roll = document.createElement('div'), list = UI.sheet(), bar = UI.sheet(), hits = document.createElement('div'), shut = UI.button('Close', { green: true }), W = 204, IN = W - 14, KIND = { TRK: 'Track', RPL: 'Replay', HIG: 'Best times' };
+    const css = document.createElement('style');
+    css.textContent = `
+      #files { position: fixed; z-index: 11; display: none; cursor: auto; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+      #files .roll { position: absolute; overflow: hidden auto; scrollbar-width: none; touch-action: pan-y; overscroll-behavior: contain; }
+      #files .roll button { position: absolute; left: 0; width: 100%; padding: 0; border: 0; background: none; outline: 0; cursor: pointer; touch-action: pan-y; }`;
+    document.head.appendChild(css); box.id = 'files'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Your files'); roll.className = 'roll'; roll.append(list.cv, hits); bar.cv.style.position = 'absolute'; box.append(art.cv, roll, bar.cv, shut.el); document.body.appendChild(box);
+    let names = [], L = null, on = false, hot = -1, down = -1, told = null;
+    const rowsAt = (v, n) => { const tap = coarse.matches ? Math.ceil(40 / v) : 0, low = !!tap && innerWidth > innerHeight, rh = Math.max(16, tap), bh = low ? 35 : Math.max(16, tap), fixed = 6 + 17 + 4 + 35 + (low ? 0 : 4 + bh) + 7; return { rh, bh, low, n: Math.min(Math.max(n, 3), 12, Math.floor(((innerHeight - 8) / v - fixed) / rh)), h: fixed }; };
+    function fitList() {
+      const ww = innerWidth, most = ww < innerHeight * .8 ? ww - 12 : Math.max(ww * .415, Math.min(ww - 16, 416));
+      const [u, l] = UI.dots(v => { const l = rowsAt(v, names.length); return W * v <= most && l.n >= Math.min(names.length, 3) && l; }) || [1.25, rowsAt(1.25, names.length)];
+      L = { ...l, u, n: Math.max(1, l.n) }; L.h += L.n * L.rh; const px = v => v * u + 'px', H = names.length * L.rh; L.long = names.length > L.n; L.lw = IN - (L.long ? 10 : 0);
+      box.style.top = Math.round((innerHeight - L.h * u) / 2) + 'px'; box.style.right = ww < innerHeight * .8 ? Math.round((ww - W * u) / 2) + 'px' : `max(${6 * u}px, env(safe-area-inset-right))`;
+      Object.assign(roll.style, { left: px(7), top: px(23), width: px(L.lw), height: px(L.n * L.rh) }); art.size(W, L.h, u); list.size(L.lw, Math.max(1, H), u); shut.at(L.low ? 48 : 60, L.bh, u, W - 7 - (L.low ? 48 : 60), L.h - 7 - L.bh);   // (low: a phone on its side, Close beside the display)
+      bar.cv.style.display = L.long ? 'block' : 'none'; if (L.long) { const t = Math.max(12, Math.round((L.n * L.rh) ** 2 / H)); L.free = L.n * L.rh - t; bar.size(8, t, u); bar.button(0, 0, 8, t, false, false, 1); bar.cv.style.left = px(W - 16); }
+      hits.textContent = ''; names.forEach((n, i) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.i = i; b.setAttribute('aria-label', 'Save ' + n); b.style.top = px(i * L.rh); b.style.height = px(L.rh); hits.appendChild(b); });
+      scrolled(); draw(); names.forEach((_, i) => line(i));
     }
-    panel.appendChild(Object.assign(document.createElement('div'), { textContent: 'Drop .TRK / .RPL files anywhere to add them.', style: 'margin-top:8px;opacity:.6' }));
-  }
+    const scrolled = () => { if (L.long) bar.cv.style.top = (23 + Math.round(L.free * roll.scrollTop / Math.max(1, roll.scrollHeight - roll.clientHeight))) * L.u + 'px'; };
+    function draw() {
+      const sl = UI.slim(), q = { x: 7, y: 27 + L.n * L.rh, w: IN - (L.low ? 51 : 0), h: 35 }; art.panel(0, 0, W, L.h); art.title({ x: 7, y: 6, w: IN, h: 13 }, 'Your files');
+      art.sunk({ x: 6, y: 22, w: IN + 2, h: L.n * L.rh + 2 }, UI.COL.plate); if (!names.length) art.text('None yet', W / 2, 23 + ((L.n * L.rh - 8) >> 1), UI.COL.light, sl, '#000', 'center');
+      art.display(q); if (told) art.icon('tick', q.x + 5, q.y + 5, UI.COL.greenLight);
+      const t = told || (names.length ? (coarse.matches ? 'Tap a file to save a copy with your downloads.' : 'Click a file to save a copy with your downloads.') : 'Save a replay or a track in the game, and it is here.') + (coarse.matches ? '' : ' To add one, drop a .TRK or .RPL file on the page.');
+      UI.lines(t, q.w - (told ? 24 : 11), sl).slice(0, 3).forEach((l, i) => art.text(l, q.x + (told ? 18 : 5), q.y + 4 + i * 10, told ? UI.COL.greenLight : UI.COL.teal, sl));
+    }
+    function line(i) {
+      const n = names[i]; if (!n) return; const sl = UI.slim(), y = i * L.rh, t = y + ((L.rh - 8) >> 1), b = { x: L.lw - 34, y: y + ((L.rh - 14) >> 1) - (L.rh > 20 ? 3 : 0), w: 32, h: L.rh > 20 ? 20 : 14 }, [a, k] = n.split('.');
+      list.c.clearRect(0, y, L.lw, L.rh); if (i) list.rule(1, y - 1, L.lw - 2); if (hot === i) list.box(0, y, L.lw, L.rh - 1, UI.COL.focus);
+      list.text(a, 4, t, UI.COL.yellow, UI.wide(), '#000'); list.text(KIND[k] || '.' + k, 84, t, UI.COL.white, sl, '#000'); list.press(b, 'Save', { down: down === i });
+    }
+    const set = (h, d) => { const w = [hot, down]; hot = h; down = d; for (const i of new Set([...w, h, d])) line(i); }, at = e => { const b = e.target.closest('button'); return b ? +b.dataset.i : -1; };
+    hits.addEventListener('pointermove', e => { if (e.pointerType !== 'touch' && at(e) !== hot) set(at(e), down); }); hits.addEventListener('pointerleave', () => set(-1, -1));
+    hits.addEventListener('pointerdown', e => set(hot, at(e))); for (const ev of ['pointerup', 'pointercancel']) hits.addEventListener(ev, () => set(hot, -1));
+    hits.addEventListener('click', e => {
+      const n = names[at(e)]; if (!n) return; document.activeElement.blur();   // (the keys stay the game's)
+      const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(load('stunts:' + n) || ''), c => c.charCodeAt(0))])), l = document.createElement('a');
+      l.href = url; l.download = n; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); told = 'Saved ' + n + ', with your other downloads.'; draw();
+    });
+    roll.addEventListener('scroll', scrolled, { passive: true });
+    for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click', 'wheel']) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });   // (not the game's mouse)
+    const api = { show(yes = !on) { if (yes && !UI.ready()) return; on = yes; told = null; box.style.display = on ? 'block' : 'none'; if (on) { roll.scrollTop = 0; api.list(); } },
+      list() { if (!on) return; names = []; for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (key.startsWith('stunts:')) names.push(key.slice(7)); } names.sort(); hot = down = -1; fitList(); } };
+    shut.el.addEventListener('click', () => { shut.el.blur(); api.show(false); });
+    addEventListener('resize', () => { if (on) fitList(); });
+    return api;
+  })();
 
   // ---- page keys (before the game sees them)
   // (fullscreen on or off: in the desktop app its window, which the app may have made fullscreen already at the start, so
@@ -250,6 +322,7 @@
   };
   const swallowed = new Set();
   window.qolKey = (e, down) => {
+    if (ask.up && down) { if (!e.repeat) { if (e.code === 'KeyY') ask.answer(true); else if (/^(KeyN|Escape|Enter|NumpadEnter)$/.test(e.code)) ask.answer(false); } return true; }   // (a question up: nothing reaches the game; keys let go do, the Enter that picked Re-Start Driving)
     if (!down && swallowed.has(e.code)) { swallowed.delete(e.code); if (e.code === 'KeyQ') rewindStop(); return true; }   // (Q let go: the rewind stops)
     let mine = false;
     if (e.code === 'KeyR' && !(typeof typing === 'function' && typing()) && racing()) { if (down && !e.repeat) restart(); mine = true; }
@@ -271,7 +344,7 @@
       else if (down && !e.repeat) { rewindStop(); rewindOnce(); rwHeld = setInterval(rewindOnce, 300); } else if (!down) rewindStop();
       mine = true;
     }
-    else if (e.code === 'F6') { if (down) { const open = panel.style.display === 'none'; panel.style.display = open ? 'block' : 'none'; if (open) listFiles(); } mine = true; }
+    else if (e.code === 'F6') { if (down) files.show(); mine = true; }
     if (mine) { e.preventDefault(); if (down) swallowed.add(e.code); return true; }
     if (down) held.add(e.code); else held.delete(e.code);
     return false;
@@ -313,7 +386,7 @@
   function pollPad(now) {
     const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null;
     if (!gp || (window.stuntsWheel && stuntsWheel.active)) { if (pad.down.size) pad.release(); k[1032] = 0; hatAxis = -1; return; }   // (a wheel on WebHID drives instead: lgffb.js)
-    if (document.querySelector('#fxmenu[open], #trkio[open]')) { if (pad.down.size) pad.release(); return; }   // (the Effects menu or the track box up: the pad works it, fx.js and below; none of its presses reach the game)
+    if (document.querySelector('#fxmenu[open], #trkio[open], #whlmenu[open], #rsask.on')) { if (pad.down.size) pad.release(); return; }   // (the Effects menu, the track box, the Wheel menu or a question up: the pad works it, fx.js, below and lgffb.js; none of its presses reach the game)
     const dp = dpad(gp);
     // (also the game's own joystick, on its game port: for its Joystick option and calibration, k[1032..1035]; a pad
     // without a stick, its d-pad)
@@ -471,13 +544,9 @@
     const PAD = '        ';
     const css = document.createElement('style');
     css.textContent = `
-      #typebtn { position: fixed; z-index: 10; left: 50%; top: max(10px, env(safe-area-inset-top)); transform: translateX(-50%); display: none;
-        padding: .45em 1.1em; font: 700 16px ui-monospace, Menlo, monospace; color: #000; background: #a2a2a2; cursor: pointer;
-        border: 3px solid; border-color: #dcdcdc #555 #555 #dcdcdc; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-      #typebtn:active { border-color: #555 #dcdcdc #dcdcdc #555; }
       #typebox { position: fixed; left: 50%; top: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; pointer-events: none; }`;
     document.head.appendChild(css);
-    const btn = document.createElement('button'); btn.type = 'button'; btn.id = 'typebtn'; btn.textContent = '⌨ Keyboard';
+    const key1 = UI.button('Keyboard', { id: 'typebtn', icon: 'keys' }), btn = key1.el; Object.assign(btn.style, { position: 'fixed', zIndex: 10, display: 'none' });
     const box = document.createElement('input'); box.id = 'typebox'; box.type = 'text';
     for (const [a, v] of [['autocomplete', 'off'], ['autocorrect', 'off'], ['autocapitalize', 'characters'], ['spellcheck', 'false'], ['enterkeyhint', 'done'], ['aria-label', 'Type a name']]) box.setAttribute(a, v);
     document.body.append(btn, box);
@@ -503,75 +572,46 @@
       last = v;
       if (v.length < PAD.length) reset();   // (Backspace into the spaces: more of them for the next one)
     });
-    btn.addEventListener('pointerdown', e => e.stopPropagation());   // (not the game's mouse)
     // (and the game's field emptied: a high-score name is filled in with the last one, the cursor at its start, so Backspace
     // took nothing away and letters went in front of it; tapped to type, a name is typed afresh. Delete as a keyboard's)
     btn.addEventListener('click', e => { e.stopPropagation(); reset(); box.focus({ preventScroll: true }); for (let i = 0; i < 24; i++) tap('Delete', 'Delete'); });
     let shown = false;
     setInterval(() => {
       const on = touch.used() && typeof typing === 'function' && typing() && !document.getElementById('setup');
+      if (on) { const u = StuntsRace.px(), h = Math.max(18, Math.ceil(42 / u)); key1.at(key1.need, h, u); atTop(btn, key1.need * u, h * u, 10); }
       if (on === shown) return;
       shown = on; btn.style.display = on ? 'block' : 'none';
       if (!on) { box.blur(); reset(); }
     }, 150);
   })();
 
-  // ---- the Replay Menu's Re-Start Driving picked by touch (its rows are small, next to Continue Driving): asked first, in the game's
-  // own style (grey, light and dark edges, its font); the game waits meanwhile (worker.js, show_dialog). Tap or click a
-  // button, or with the keys: Y restarts; N, Esc or Enter cancel (Enter is what picked it by mistake)
+  // ---- the Replay Menu's Re-Start Driving picked by touch (its rows are small, next to Continue Driving): asked first; the game
+  // waits meanwhile (worker.js, show_dialog). (Enter cancels too: it is what picked it by mistake)
   (() => {
     if (typeof ogI === 'undefined' || ogI.length < 8) return;
-    const css = document.createElement('style');
-    css.textContent = `
-      #rsask { position: fixed; inset: 0; z-index: 12; display: none; place-items: center; background: rgba(0,0,0,.35); touch-action: none; cursor: default; }
-      #rsask.on { display: grid; }
-      #rsask .p { background: #aaa; padding: var(--g) calc(var(--g) * 1.5); display: grid; gap: var(--g); justify-items: center;
-        box-shadow: inset var(--e) var(--e) 0 #fff, inset calc(-1 * var(--e)) calc(-1 * var(--e)) 0 #555; }
-      #rsask .row { display: flex; gap: var(--g); }
-      #rsask button { border: 0; border-radius: 0; background: #aaa; padding: calc(var(--g) * .6) var(--g); -webkit-tap-highlight-color: transparent;
-        box-shadow: inset var(--e) var(--e) 0 #fff, inset calc(-1 * var(--e)) calc(-1 * var(--e)) 0 #555; }
-      #rsask button:active { box-shadow: inset var(--e) var(--e) 0 #555, inset calc(-1 * var(--e)) calc(-1 * var(--e)) 0 #fff; }
-      #rsask canvas { display: block; position: static; transform: none; image-rendering: pixelated; pointer-events: none; }`;   /* (not placed as the game's canvases are) */
-    document.head.appendChild(css);
-    const box = document.createElement('div'); box.id = 'rsask';
-    box.innerHTML = '<div class="p"><canvas data-t="Restart the race?"></canvas><div class="row"><button data-v="1"><canvas data-t="Restart"></canvas></button><button data-v="0"><canvas data-t="Cancel"></canvas></button></div></div>';
-    document.body.appendChild(box);
     let asked = 0, touched = false;   // (picked by touch: with a keyboard or mouse, and in the desktop app, as the original)
     addEventListener('pointerdown', e => { touched = e.pointerType === 'touch'; }, true);
     addEventListener('keydown', () => { touched = false; }, true);
-    const key = window.qolKey;
-    window.qolKey = (e, down) => {
-      if (!box.classList.contains('on') || !down) return key(e, down);   // (keys let go reach the game: the Enter that picked Re-Start Driving)
-      if (!e.repeat) {
-        if (e.code === 'KeyY') answer(1);
-        else if (e.code === 'KeyN' || e.code === 'Escape' || e.code === 'Enter' || e.code === 'NumpadEnter') answer(0);
-      }
-      return true;   // (nothing reaches the game meanwhile)
-    };
-    const answer = v => { box.classList.remove('on'); Atomics.store(ogI, 7, v); Atomics.store(ogI, 6, asked); Atomics.notify(ogI, 6); };
-    for (const b of box.querySelectorAll('button')) b.addEventListener('pointerup', e => { e.stopPropagation(); answer(+b.dataset.v); });
-    for (const ev of ['pointerdown', 'pointermove', 'pointerup']) box.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
-    const paint = () => {
-      const font = typeof hudFont === 'function' && hudFont(); if (!font) return false;
-      const dpr = devicePixelRatio || 1, gu = Math.max(1.5, Math.min(3, document.getElementById('screen').getBoundingClientRect().height / 200));
-      box.style.setProperty('--g', Math.round(gu * 6) + 'px'); box.style.setProperty('--e', Math.max(2, Math.round(gu)) + 'px');
-      for (const cv of box.querySelectorAll('canvas')) {
-        const u = gu * dpr * (cv.parentNode.tagName === 'BUTTON' ? 1 : 1.2), m = document.createElement('canvas').getContext('2d');
-        const w = hudText(m, font, cv.dataset.t, 0, 8 * u, u, 'left', 0, 0, '0,0,0', false);
-        cv.width = Math.max(1, Math.ceil(w)); cv.height = Math.ceil(9 * u);
-        hudText(cv.getContext('2d'), font, cv.dataset.t, 0, 8 * u, u, 'left', 1, 0, cv.dataset.t === 'Restart' ? '170,0,0' : '0,0,0', false);   // (Restart in red: it throws the race away)
-        cv.style.width = cv.width / dpr + 'px'; cv.style.height = cv.height / dpr + 'px';
-      }
-      return true;
-    };
-    setInterval(() => {
+    setInterval(async () => {
       const a = Atomics.load(ogI, 5);
       if (a === asked || a === Atomics.load(ogI, 6)) return;
       asked = a;
-      if (!touched || !paint()) return answer(1);   // (not by touch, or no font yet: as the original)
-      box.classList.add('on');
+      const v = !touched || await ask.put('Restart?', 'The race you are in ends, and starts again from the line.', 'Restart') !== false;   // (not by touch, or no letters yet: as the original)
+      Atomics.store(ogI, 7, v ? 1 : 0); Atomics.store(ogI, 6, a); Atomics.notify(ogI, 6);
     }, 50);
   })();
+
+  // ---- the page's other buttons: your files, on the Options screen of a phone (it has no F6); and in the track editor its
+  // terrain pieces, without the secret key (it sends the game Shift+F1)
+  {
+    const a = UI.opener('filesbtn', 'Files', 'files', 'Your saved replays and tracks (F6)'), b = UI.opener('terrain', 'Terrain', 'swap', 'The terrain pieces (water, hills, slopes): the game\'s Shift+F1. The bar under them goes back to the track\'s');
+    a.el.addEventListener('click', () => { a.el.blur(); files.show(); });
+    b.el.addEventListener('click', async () => {
+      b.el.blur(); const k_ = (code, down) => key({ code, key: code === 'F1' ? 'F1' : 'Shift', repeat: false, preventDefault() {} }, down);
+      k_('ShiftLeft', true); await sleep(60); k_('F1', true); await sleep(90); k_('F1', false); await sleep(60); k_('ShiftLeft', false);
+    });
+    const loop = () => { requestAnimationFrame(loop); const no = !!document.getElementById('setup'); a.place(!!window.stuntsOptions && !no && fingers(), 24, 'hid' in navigator ? 2 : 0, 74); b.place(!!window.stuntsEditor && !no, 0); }; requestAnimationFrame(loop);
+  }
 
   // ---- speed and gear while racing without the dashboard
   const hud = document.createElement('div');
@@ -885,7 +925,7 @@
         // (its high scores go with it; a stock track of the same name, hidden by yours, comes back)
         forget(f); const h = n + '.HIG'; if (load('stunts:' + h) != null || saved[h]) forget(h);
         pump();
-        if (panel.style.display !== 'none') listFiles();
+        files.list();
         $('trkx').focus(); tell(true, stock ? 'Deleted. The game\'s own ' + n + ' is back.' : 'Deleted ' + n + '.'); follow(null);
       },
       async trkpaste() {

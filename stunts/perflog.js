@@ -211,17 +211,23 @@
 
   const pressP = () => { const e = { code: 'KeyP', key: 'p', repeat: false, preventDefault() {} }; key(e, true); setTimeout(() => key(e, false), 80); };
   let panel = null; const shut = () => { if (panel) panel.remove(); panel = null; };
+  // (drawn with the page's kit, ui.js: a display, its lines again only where they changed. Costs to the left of a name: a row of a table)
   function show(text, ...buttons) {   // (over everything while the test runs: no tap or click reaches the game, which would drive on)
     shut(); const p = panel = document.createElement('div'); p.id = 'speedtest'; const busy = !!T;
     p.style.cssText = 'position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;touch-action:manipulation;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));box-sizing:border-box;cursor:auto;pointer-events:' + (busy ? 'auto' : 'none');
-    const b = document.createElement('div'); b.style.cssText = 'pointer-events:auto;max-width:100%;max-height:100%;overflow:auto;box-sizing:border-box;padding:.7em .9em;background:rgba(0,0,0,.85);color:#9f9;font:600 13px/1.45 ui-monospace,Menlo,monospace;border-radius:4px';
-    const t = document.createElement('div'); t.style.whiteSpace = 'pre-wrap'; t.textContent = text; b.append(t, row(...buttons)); p.append(b); document.body.append(p); quiet(p); return t;
+    const b = document.createElement('div'), sign = StuntsUI.sign(); b.style.cssText = 'pointer-events:auto;max-width:100%;max-height:100%;overflow:auto;scrollbar-width:none';
+    const put = s => {
+      const u = StuntsRace.px(), W = Math.min(250, Math.floor((innerWidth - 16) / u)), { yellow: YEL, teal: TEAL } = StuntsUI.COL;
+      sign.show(StuntsUI.plain(s).split('\n').flatMap((l, i) => { const m = /^\s+([+-][\d.]+)\s+(.*)$/.exec(l); return m ? StuntsUI.lines(m[2], W - 50, StuntsUI.slim()).map((q, j) => j ? [[q, TEAL, 36]] : [[m[1], YEL], [q, TEAL, 36]]) : StuntsUI.lines(l, W - 14, StuntsUI.slim()).map(q => [[q, i ? TEAL : YEL]]); }), u, W);
+    };
+    put(text); b.append(sign.el, row(...buttons)); p.append(b); document.body.append(p); quiet(p); return { set textContent(s) { put(s); } };
   }
   const quiet = el => { for (const e of ['pointerdown', 'pointerup', 'pointermove', 'click', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'wheel']) el.addEventListener(e, x => x.stopPropagation(), { passive: true }); };
-  // (big enough for a finger; [what it says, what it does])
+  // (big enough for a finger; [what it says, what it does]. fit: again in dots of the size they are now)
   function row(...bs) {
-    const d = document.createElement('div'); d.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;pointer-events:auto;width:max-content;max-width:100%';
-    for (const [name, f] of bs) { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.style.cssText = 'min-height:40px;min-width:40px;padding:0 12px;border:1px solid #9f9;border-radius:4px;background:#123;color:#9f9;font:inherit;cursor:pointer;touch-action:manipulation'; b.addEventListener('click', () => { b.blur(); f(); }); d.append(b); }
+    const d = document.createElement('div'), all = bs.map(([name, f]) => { const b = StuntsUI.button(name); b.el.style.position = 'relative'; b.el.addEventListener('click', () => { b.el.blur(); f(); }); d.append(b.el); return b; });
+    d.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;pointer-events:auto;width:max-content;max-width:100%;cursor:auto';
+    d.fit = () => { const u = StuntsRace.px(), h = Math.max(18, matchMedia('(pointer: coarse)').matches ? Math.ceil(40 / u) : 0); for (const b of all) b.at(Math.max(b.need, h), h, u); }; d.fit();
     quiet(d); return d;
   }
   // (keys: none reach the game while it runs, Esc stops it; one held since before is let go of as it should be)
