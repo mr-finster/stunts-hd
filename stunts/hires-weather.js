@@ -16,7 +16,7 @@
   // the most of it (never all: the road ahead stays in sight); cloud: how light their sunny sides, shaded sides and feet are, and
   // how much of the sky's colour lies over them (low: how much of the horizon's is in their feet); deck: more clouds, how large, high and flat; far: the sky's colour over the mountains
   // (sheen: how much a dry road mirrors all the same, as weRef and weDim below; a wet one's numbers: WETS)
-  const WETS = [0.13, 0.8, 0.62, 3, 0.4], DRY = [0.015, 0.23, 0.165, 3, 0.075];
+  const WETS = [0.13, 0.8, 0.62, 3, 0.4], DRY = [0.012, 0.17, 0.125, 3, 0.055];
   const WX = {
     clear: {},
     cloudy: { late: [3.25, 8.2], grey: 0.6, deck: [1, 8200, 6000, 0.34], cloud: [1.15, 1.25, 1.3, 0.12], far: 0.18,
