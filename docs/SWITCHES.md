@@ -51,7 +51,7 @@ Some notes on reading the tables:
 
 | Switch | Values | What it does | Where |
 | --- | --- | --- | --- |
-| `perf` | none | Shows the performance readout from the start: frames a second, the slowest frame, the game's own frame rate and the 3D view's size. Meant for phones, which have no key for it. It stays on for later visits until turned off with its key. | qol.js |
+| `perf` | none | Shows the performance readout from the start: frames a second, the slowest frame, the game's own frame rate and the 3D view's size. Meant for phones, which have no key for it. See below for its log and speed test. It stays on for later visits until turned off with its key. | qol.js |
 | `fps120` | none | On screens faster than 100 Hz the page draws every refresh while the computer keeps up, else every other one. This always draws them all. | main.js |
 | `noshadow` | none | Turns shadows off and locks them off in the Effects menu. | hires-view.js, fx.js |
 | `norefl` | none | Turns water reflections off and locks them off in the Effects menu. | hires-view.js, fx.js |
@@ -62,6 +62,27 @@ Some notes on reading the tables:
 | `shpack` | none | **Old path.** Shadow maps in the old format (colour pictures of packed depths, four lookups a map) instead of depth textures the graphics chip compares itself. | hires-view.js |
 | `shevery` | none | **Old path.** Every shadow map is redrawn every frame, instead of skipping redraws. | hires-view.js |
 | `holdcalc` | milliseconds, default `0` (off) | Keeps the "Calculating Opponent Time" box on screen that long, so it can be looked at. A fast computer finishes before it is seen. | main.js (passed to worker.js) |
+
+### The performance box, its log and the speed test
+
+The box shows with `?perf` or the key left of 1. It has two buttons, for a phone or a mouse; the keys do the same:
+
+- **Shift and that key, or "Save log"**: saves the last 75 seconds as a file (`stunts-perf-….json`, format version 2). In it, for
+  every picture: the page's time, the graphics chip's time (where the browser has a clock for it: Chrome on most computers) for each
+  part by name (each shadow map, the headlights' depth picture, the mirror picture of the water or of a wet road, sky, scene; one
+  picture in 33 with the scene and the sky taken apart: clouds, rain or snow, smoke, cars, stars), and how evenly the motion went on. Also every
+  setting of the Effects menu as chosen and as it really ran, each change with its time, what was not as chosen and why (the
+  address, or switched off by itself), and of the track its scenery, number of pieces and squares of water. Nothing about the
+  player: no names, no track's name, no text typed; of the address only the switches.
+- **Alt and that key, or "Speed test"**: says what each setting costs. In a race, stopped at a view worth testing, it switches
+  every setting in turn to the other state and back, and every hour and weather, in several short rounds, for about a minute (a
+  slow computer takes a little longer). Hands off meanwhile; Esc or Stop ends it. Everything is put back as it was and nothing of it is
+  kept in the browser. Then the log is saved by itself, with a table: each setting's milliseconds a picture on the chip and on the page, its
+  share, and how sure that is. Without a graphics clock (Safari, Firefox) it measures the time to finish a picture instead. What
+  only shows while driving (dust, explosions, fireworks) it cannot try: compare drives for those.
+
+`node stunts/tools/perflog.mjs <file>` prints a log in plain words, older ones too: settings, changes, the speed test's table by
+cost, the parts by cost, the drive split by what ran (rain against clear, say), and the worst moments.
 
 ## Diagnosing picture problems
 

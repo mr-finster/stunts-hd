@@ -2384,7 +2384,7 @@ ${LIT ? `  if ( liOn > 0.5 ) {   // (lit as slopes facing here would be, the sky
           if (chg || now - u.shAt < HOLD || now - camAt < HOLD) { go.push(L); u.shNext = was; u.shSig = s; N.drawn++; }
           else { sh.needsUpdate = false; N.kept++; }
         }
-        if (go.length) draw(go, scene, cam); else sm.needsUpdate = false;
+        const P = this.prof; if (!go.length) sm.needsUpdate = false; else if (P && P.on) P.lights(go, draw, scene, cam); else draw(go, scene, cam);
         for (const L of go) L.userData.shMap = L.shadow.map;
       };
     }
@@ -3119,31 +3119,58 @@ ${LIT ? `  if ( liOn > 0.5 ) {   // (lit as slopes facing here would be, the sky
     profInit() {
       if (this.prof) return this.prof;
       const r = this.r, gl = r.getContext(), ext = r.capabilities.isWebGL2 ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
-      const P = this.prof = { on: false, gpu: !!ext, fid: 0, last: 0, sum: {}, cpu: 0, n: 0, stats: null, cur: null, q: null, pend: [], pool: [] };
-      const end = () => { if (!P.q) return; gl.endQuery(ext.TIME_ELAPSED_EXT); P.pend.push([P.q, P.cur, P.fid, performance.now()]); P.q = null; };
-      const begin = cat => { if (!ext) return; end(); P.cur = cat; if (!cat) return; P.q = P.pool.pop() || gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, P.q); };
+      const P = this.prof = { on: false, gpu: !!ext, fid: 0, last: 0, sum: {}, cpu: 0, n: 0, stats: null, cur: null, q: null, pend: [], pool: [], page: {}, mark: 0, split: false };
+      const end = () => { if (!P.q) return; gl.endQuery(ext.TIME_ELAPSED_EXT); P.pend.push([P.q, P.qOf, P.fid, performance.now()]); P.q = null; };
+      // (the page's own time goes by the same names, for the log (perflog.js): what is done between the parts is "getting ready")
+      const page = () => { const t = performance.now(), k = P.cur || 'getting ready'; P.page[k] = (P.page[k] || 0) + t - P.mark; P.mark = t; };
+      const begin = cat => { if (root.perfLog) page(); P.cur = cat; if (!ext) return; end(); if (!cat) return; P.qOf = cat; P.q = P.pool.pop() || gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, P.q); };
+      // A part's name: what it belongs to, a comma, which one of those (the box adds up all before the comma, the log keeps each). A part
+      // made elsewhere names itself: userData.part on its scene, or on a mesh within the race's (told apart in a split picture, below),
+      // or part on the picture it draws into
       const catOf = (sc, cam) => {
-        const t = r.getRenderTarget();
-        if (t && t === this.reflRT) return 'water';
+        const t = r.getRenderTarget(), own = t && t.part || sc.userData.part;
+        if (own) return own;
+        if (t && t === this.reflRT) return 'mirror, water';
+        if (t && t === this.roadRT) return 'mirror, wet road';
+        if (t && LIT && t === LIT.headRT) return 'shadows, headlights';
         if (t && t.isWebGLCubeRenderTarget) return 'reflections';
         if (t && (t === this.giRT || t === this.giDM)) return 'light';
         if (t && t === this.ogRT) return 'ghost';
-        if (cam === this.carShCam) return 'shadows';
+        if (cam === this.carShCam) return null;   // (nothing but the cars' shadow maps, each under its own name)
         if (sc === this.scene) return 'scene';
-        return 'sky';
+        return t ? 'other' : 'sky';
+      };
+      // The race's scene and the sky are one long drawing each. In one picture of 33, while the log is kept, they are timed piece by piece as well
+      // (that picture itself costs a little more, so not in each; 33: no multiple of the turns the shadow maps take)
+      const names = () => {
+        const nm = (n, ...os) => { for (const o of os.flat()) if (o && !o.userData.part) o.userData.part = n; }, W = root.StuntsWeather, m = d => d && d.mesh;
+        nm('scene, clouds', this.clouds3 && this.clouds3.meshes, m(this.cloudDyn)); if (W) { nm('scene, cloud deck', W.deck && W.deck.meshes); nm('scene, rain or snow', W.fall); nm('scene, lightning', W.bolt); }
+        nm('scene, fire, smoke and dust', m(this.boomFx)); nm('scene, cars', m(this.dynCar), m(this.footBuf)); nm('scene, ghost', m(this.ghostBuf), this.ghostDepth); nm('scene, grass', (this.grass || []).map(m));
+        if (LIT) nm('sky, stars and moon', LIT.starM, LIT.moonM); nm('sky, mountains', this.domeScene.children.filter(o => o !== this.dome && !(LIT && (o === LIT.starM || o === LIT.moonM))));
       };
       const rr = r.render.bind(r);
-      r.render = (sc, cam) => { if (!P.on) return rr(sc, cam); const was = P.cur; begin(catOf(sc, cam)); rr(sc, cam); begin(was); };
-      const sm = r.shadowMap.render.bind(r.shadowMap);
-      r.shadowMap.render = (...a) => { if (!P.on) return sm(...a); const was = P.cur; begin('shadows'); sm(...a); begin(was); };
+      r.render = (sc, cam) => {
+        if (!P.on) return rr(sc, cam);
+        const was = P.cur, cat = catOf(sc, cam);
+        if (!P.split || cat !== 'scene' && cat !== 'sky') { begin(cat); rr(sc, cam); begin(was); return; }
+        const d = r.renderBufferDirect, rest = cat === 'scene' ? 'scene, land and track' : 'sky, itself'; names(); begin(null);
+        r.renderBufferDirect = (c, s, g, m, o, gr) => { if (!P.maps) { const k = o.userData.part || rest; if (k !== P.cur) begin(k); } d.call(r, c, s, g, m, o, gr); };
+        try { rr(sc, cam); } finally { r.renderBufferDirect = d; begin(was); }
+      };
+      // (each shadow map by itself, from shadowSkip, which knows the ones really drawn)
+      const lightOf = L => L === this.sun ? this.farAt ? 'shadows, whole track' : 'shadows, far' : L === this.nearSun ? 'shadows, near' : 'shadows, car ' + ((this.carSuns || []).indexOf(L) + 1);
+      P.lights = (go, draw, sc, cam) => { const was = P.cur, sm = r.shadowMap, nu = sm.needsUpdate; P.maps = true; for (const L of go) { begin(lightOf(L)); sm.needsUpdate = nu; draw([L], sc, cam); } P.maps = false; begin(was); };
+      if (/[?&]shevery\b/.test(Q)) { const sm = r.shadowMap.render.bind(r.shadowMap); r.shadowMap.render = (...a) => { if (!P.on) return sm(...a); const was = P.cur; begin('shadows'); P.maps = true; sm(...a); P.maps = false; begin(was); }; }
       P.frame = (t0, t1) => {
         if (!P.on) return;
         P.cpu += t1 - t0; P.n++; P.last = t1 - t0;
+        if (root.perfLog) { page(); root.perfLog.page(P.page); P.page = {}; }
         if (ext) {
           const lost = gl.getParameter(ext.GPU_DISJOINT_EXT);
           while (P.pend.length && gl.getQueryParameter(P.pend[0][0], gl.QUERY_RESULT_AVAILABLE)) {
             const [q, cat, fid, at] = P.pend.shift();
-            if (!lost) { const ms = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; P.sum[cat] = (P.sum[cat] || 0) + ms; if (root.perfLog) root.perfLog.gpuTime(fid, cat, ms, t1 - at); }
+            const ms = lost ? null : gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6, k = cat.split(',')[0]; if (!lost) P.sum[k] = (P.sum[k] || 0) + ms;
+            if (root.perfLog) root.perfLog.gpuTime(fid, cat, ms, t1 - at);   // (null: the chip was called away, that picture's times are no good)
             P.pool.push(q);
           }
           if (P.pend.length > 400) { P.pool.push(...P.pend.map(p => p[0])); P.pend.length = 0; }   // (results that never come: dropped)
@@ -3161,7 +3188,7 @@ ${LIT ? `  if ( liOn > 0.5 ) {   // (lit as slopes facing here would be, the sky
       // (one picture in twenty timed, box or no box, where the graphics chip has a clock: how much room it has left, for a sharper picture
       // where the screen has more pixels than the view (main.js sharpen))
       const P = this.prof, some = this.timeSome && !(P && P.on) && (this.profN = (this.profN | 0) + 1) % 20 === 0; if (some) { this.profInit().on = true; try { return this.render(now, keep); } finally { this.prof.on = false; } }
-      if (this.prof && this.prof.on) { this.prof.fid++; const t0 = performance.now(), ok = this.modern ? this.renderModern(now, keep) : this.renderClassic(now, keep); this.prof.frame(t0, performance.now()); return ok; }
+      if (this.prof && this.prof.on) { P.fid++; const t0 = P.mark = performance.now(); P.cur = null; P.split = !!root.perfLog && !root.perfLog.still && P.fid % 33 === 0; const ok = this.modern ? this.renderModern(now, keep) : this.renderClassic(now, keep); this.prof.frame(t0, performance.now()); return ok; }
       return this.modern ? this.renderModern(now, keep) : this.renderClassic(now, keep);
     }
 

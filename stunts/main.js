@@ -553,7 +553,7 @@ function sharpen(t) {
 function resTick(t, drew, racing) {
   const raw = t - res.rawAt; res.rawAt = t;
   if (raw > 2 && raw < 40) res.disp = raw < res.disp ? res.disp * 0.8 + raw * 0.2 : res.disp + (raw - res.disp) * 0.002;   // (the screen's interval)
-  if (!racing) { res.n = res.late = 0; res.since = t; res.drawAt = 0; return; }
+  if (!racing || res.still) { res.n = res.late = 0; res.since = t; res.drawAt = 0; return; }   // (still: the speed test, perflog.js, holds everything as it is)
   if (!drew) return;   // (a refresh passed over: nothing to count. It began the second anew, so on a fast screen, every other one passed over, none ever ended, and nothing here was ever lowered)
   const quick = res.disp < 10 && !FPS120, want = quick && !res.fast ? 2 * res.disp : res.disp, gap = t - (res.drawAt || t); res.drawAt = t;
   if (gap > 0 && gap < 2000) { res.n++; if (gap > want * 1.4) res.late++; }

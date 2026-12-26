@@ -48,6 +48,7 @@
   // clear of a phone's rounded corners and notch, and of the touch buttons and the track's name on the right
   const perf = document.createElement('div');
   perf.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:max(8px, env(safe-area-inset-top));padding:.35em .6em;background:rgba(0,0,0,.65);color:#9f9;font:600 12px/1.45 ui-monospace,Menlo,monospace;border-radius:4px;pointer-events:none;white-space:pre;z-index:10;display:none';
+  const perfT = document.createElement('div'); perf.appendChild(perfT); if (window.stuntsPerfLog) perf.appendChild(stuntsPerfLog.buttons(t => say(t)));   // (its text; and two buttons, for a phone, or the mouse: the log saved, the speed test: perflog.js)
   document.body.appendChild(perf);
   let perfOn = false;
   const perfShow = on => {
@@ -67,8 +68,8 @@
         const gpuTxt = !ps ? '' : ps.gpu ? `\nGPU ${ps.gpuAll.toFixed(1)} ms: ` + ps.gpu.filter(x => x[1] >= 0.05).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ') : '\nGPU timing: not in this browser';
         // (the pictures drawn, not the screen's refreshes, which read 120 however it looked; and how many of them moved on unevenly)
         const rc = window.stuntsPerfLog && stuntsPerfLog.recent();
-        perf.textContent = (rc ? `${Math.round(rc.pics)} pictures/s on a ${Math.round(n / dt)} Hz screen` + (rc.uneven >= 0.01 ? `, ${Math.round(rc.uneven * 100)}% uneven` : '') : `${Math.round(n / dt)} fps`) + `  ${worst.toFixed(1)} ms max\n` + (I ? `game frames ${Math.round((g - g0) / dt)}/s` : '')
-          + (gl && !gl.hidden && gl.width ? `  ${gl.width}\u00d7${gl.height}` : '') + gpuTxt + (ps ? `\nCPU 3D view ${ps.cpu.toFixed(1)} ms` : '') + '\nShift and this key: save a log of the last minute';
+        perfT.textContent = (rc ? `${Math.round(rc.pics)} pictures/s on a ${Math.round(n / dt)} Hz screen` + (rc.uneven >= 0.01 ? `, ${Math.round(rc.uneven * 100)}% uneven` : '') : `${Math.round(n / dt)} fps`) + `  ${worst.toFixed(1)} ms max\n` + (I ? `game frames ${Math.round((g - g0) / dt)}/s` : '')
+          + (gl && !gl.hidden && gl.width ? `  ${gl.width}\u00d7${gl.height}` : '') + gpuTxt + (ps ? `\nCPU 3D view ${ps.cpu.toFixed(1)} ms` : '') + '\nShift and this key: save a log of the last minute\nAlt and this key: speed test, a minute';
         n = 0; worst = 0; t0 = now; g0 = g;
       }
       requestAnimationFrame(tick);
@@ -262,8 +263,8 @@
       mine = true;
     }
     else if (e.code === 'F10') { if (down && !e.repeat && typeof frame === 'function') frame.shot = true; mine = true; }   // (F10: a screenshot, main.js; F1-F4 are the game's own)
-    else if (e.code === 'Backquote' && !(typeof typing === 'function' && typing())) {   // (with Shift: the log of the last minute saved, the box turned on first when it wasn't)
-      if (down && !e.repeat) { if (!e.shiftKey) perfShow(!perfOn); else if (!perfOn) { perfShow(true); say('Performance log on: Shift and this key again to save it'); } else { const s = window.stuntsPerfLog && stuntsPerfLog.save(); say(s === false ? 'Nothing logged yet' : 'Performance log saved: the last ' + s + ' seconds'); } }
+    else if (e.code === 'Backquote' && !(typeof typing === 'function' && typing())) {   // (with Shift: the log of the last minute saved, the box turned on first when it wasn't; with Alt: the speed test)
+      if (down && !e.repeat) { if (e.altKey) { if (!perfOn) perfShow(true); if (window.stuntsPerfLog) stuntsPerfLog.speed(say); } else if (!e.shiftKey) perfShow(!perfOn); else if (!perfOn) { perfShow(true); say('Performance log on: Shift and this key again to save it'); } else { const s = window.stuntsPerfLog && stuntsPerfLog.save(); say(s === false ? 'Nothing logged yet' : 'Performance log saved: the last ' + s + ' seconds'); } }
       mine = true; }   // (the key left of 1: how it runs)
     else if (e.code === 'KeyQ' && !(typeof typing === 'function' && typing()) && (racing() || rwHeld)) {   // (Q: rewind, see above)
       if (down && !e.repeat && noRewind()) say('Rewind is off with 1:1 steering');
