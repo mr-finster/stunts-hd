@@ -305,7 +305,7 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
     madeWith() { return (FX.detail ? 'detail' : '') + (LIT ? 'lit' : ''); }
     // static track meshes, one instanced mesh per (shape, paint job)
     buildWorld() {
-      const W = this.W, H_ = H, n = W[1]; this.madeFor = this.madeWith();
+      const W = this.W, H_ = H, n = W[1]; this.madeFor = this.madeWith(); this.shapesGood = new Map();
       for (const m of this.statics.children) m.dispose && m.dispose();
       this.statics.clear();
       if (!this.loStatics) { this.loStatics = new T.Group(); this.scene.add(this.loStatics); }
@@ -989,6 +989,32 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       o.wy = wy; return W;
     }
 
+    // (a track piece's faces in the world, corner after corner; worked out once a piece)
+    facesOf(e) {
+      if (e.road) return e.road;
+      const g = e.im.geometry, a = g.attributes.position, v = new T.Vector3(), P = new Float32Array(a.count * 3), pat = g.attributes.pat; let n = 0;
+      for (let i = 0; i + 2 < a.count; i += 3) { if (pat && pat.getX(i) < 0.5) continue; for (let k = 0; k < 3; k++, n += 3) v.fromBufferAttribute(a, i + k).applyMatrix4(e.m).toArray(P, n); }
+      return e.road = P.subarray(0, n);
+    }
+
+    // A crashed car on its nose or its back says little of which way it heads, and the chase camera, put behind it, could stand in the
+    // very ramp it had hit: nothing but the inside of it to see. Then the camera goes round the car, the least way to where most of
+    // the car shows (0: it does from where it is). p: the car, yaw, dist, h: the camera from it
+    wayRound(p, yaw, dist, h, was) {
+      const near = []; for (const list of this.wkey.values()) for (const e of list) if (!e.lo && Math.abs(e.x - p.x) < 1400 && Math.abs(-e.z - p.z) < 1400) near.push(this.facesOf(e));
+      const E = dist + 60, tris = []; for (const P of near) for (let i = 0; i < P.length; i += 9) { let on = true; for (let k = 0; k < 3 && on; k++) { const c = k ? k > 1 ? p.z : p.y : p.x; on = Math.min(P[i + k], P[i + 3 + k], P[i + 6 + k]) < c + E && Math.max(P[i + k], P[i + 3 + k], P[i + 6 + k]) > c - E; } if (on) tris.push(P, i); }
+      const hit = (ax, ay, az, dx, dy, dz) => { for (let t = 0; t < tris.length; t += 2) { const P = tris[t], i = tris[t + 1], bx = P[i + 3] - P[i], by = P[i + 4] - P[i + 1], bz = P[i + 5] - P[i + 2], cx = P[i + 6] - P[i], cy = P[i + 7] - P[i + 1], cz = P[i + 8] - P[i + 2];
+        const qx = dy * cz - dz * cy, qy = dz * cx - dx * cz, qz = dx * cy - dy * cx, det = bx * qx + by * qy + bz * qz; if (Math.abs(det) < 1e-6) continue;
+        const sx = ax - P[i], sy = ay - P[i + 1], sz = az - P[i + 2], u = (sx * qx + sy * qy + sz * qz) / det; if (u < 0 || u > 1) continue;
+        const rx = sy * bz - sz * by, ry = sz * bx - sx * bz, rz = sx * by - sy * bx, v = (dx * rx + dy * ry + dz * rz) / det; if (v < 0 || u + v > 1) continue;
+        const s = (cx * rx + cy * ry + cz * rz) / det; if (s > 0 && s < 1) return true; } return false; };
+      const seen = a => { const X = Math.sin(yaw + a), Z = Math.cos(yaw + a), cx = p.x + X * dist, cy = p.y + h, cz = p.z + Z * dist; let n = 0;
+        for (const [s, y] of [[0, 30], [0, 55], [-24, 20], [24, 20], [0, 8]]) { const tx = p.x + Z * s + X * 22, ty = p.y + y, tz = p.z - X * s + Z * 22; if (!hit(cx, cy, cz, tx - cx, ty - cy, tz - cz)) n++; } return n; };   // (to a little before the car: what it leans on is not in the way)
+      if (seen(was) > 1) return was;
+      let to = 0, top = 0; for (const a of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3.1]) { const n = seen(a); if (n > top) { top = n; to = a; } }
+      return to;
+    }
+
     // How far under point p, against the car's up, the drawn road lies (less than 0: over it): the topmost face turned that way
     // from 12 over it to 14 under it, of the track's pieces and the land (their own places, wherever they're drawn from this
     // frame), or the plain. null: nothing there. The faces near a car are kept till it has moved on 40 units
@@ -1001,12 +1027,7 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
           if (this.isScenery(ptr)) continue;
           for (const e of list) {
             if (e.lo || Math.abs(e.x - x) > 1200 || Math.abs(-e.z - z) > 1200) continue;   // (its z the game's, the other way)
-            if (!e.road) {   // (its faces in the world, each with its box; once a piece)
-              const g = e.im.geometry, a = g.attributes.position, v = new T.Vector3(), P = new Float32Array(a.count * 3), pat = g.attributes.pat; let n = 0;
-              for (let i = 0; i + 2 < a.count; i += 3) { if (pat && pat.getX(i) < 0.5) continue; for (let k = 0; k < 3; k++, n += 3) v.fromBufferAttribute(a, i + k).applyMatrix4(e.m).toArray(P, n); }
-              e.road = P.subarray(0, n);
-            }
-            const P = e.road, far = (i, c) => Math.min(P[i], P[i + 3], P[i + 6]) > c + E || Math.max(P[i], P[i + 3], P[i + 6]) < c - E;
+            const P = this.facesOf(e), far = (i, c) => Math.min(P[i], P[i + 3], P[i + 6]) > c + E || Math.max(P[i], P[i + 3], P[i + 6]) < c - E;
             for (let i = 0; i < P.length; i += 9) if (!far(i, x) && !far(i + 1, y) && !far(i + 2, z)) {
               const A = [P[i], P[i + 1], P[i + 2]], b = [P[i + 3] - A[0], P[i + 4] - A[1], P[i + 5] - A[2]], c = [P[i + 6] - A[0], P[i + 7] - A[1], P[i + 8] - A[2]], n = [b[1] * c[2] - b[2] * c[1], b[2] * c[0] - b[0] * c[2], b[0] * c[1] - b[1] * c[0]], l = Math.hypot(...n);
               if (l > 1e-3) t.push({ A, b, c, n: n.map(v => v / l), l });
@@ -1137,12 +1158,18 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       const k = cut ? 1 : 1 - Math.exp(-dt / CAM_DAMP);
       F.dist = cut ? dist : F.dist + (dist - F.dist) * k;
       F.h = cut ? h : F.h + (h - F.h) * k;
-      cp.set(p.x + Math.sin(F.yaw) * F.dist, p.y + F.h, p.z + Math.cos(F.yaw) * F.dist);
+      // (a car crashed, or standing on its nose: the camera round to where it sees it, if it must; asked again as either has moved)
+      const cs = o => (this.D << 4) + ((this.S.state + 0x152 + (cur.who - 2) * this.O.car + this.O.cs(o)) & 0xFFFF), down = this.mem[cs(0xC9)] === 1 || M[5] < 0.6 && this.mem[cs(0x2C) + 1] < 5;
+      if (!down) F.out = F.outAt = null;
+      else if (!F.outAt || Math.abs(F.outAt[0] - p.x) + Math.abs(F.outAt[1] - p.y) + Math.abs(F.outAt[2] - p.z) + 60 * Math.abs(F.outAt[3] - F.yaw) + Math.abs(F.outAt[4] - F.dist - F.h) > 6) { F.outAt = [p.x, p.y, p.z, F.yaw, F.dist + F.h]; F.out = this.wayRound(p, F.yaw, F.dist, F.h, F.out || 0); }
+      F.side = cut ? F.out || 0 : (F.side || 0) + ((F.out || 0) - (F.side || 0)) * (1 - Math.exp(-dt / 0.2));
+      const yaw = Math.abs(F.side) < 1e-3 ? F.yaw : F.yaw + F.side;
+      cp.set(p.x + Math.sin(yaw) * F.dist, p.y + F.h, p.z + Math.cos(yaw) * F.dist);
       // and it looks at the car from wherever that is, as the game's does (at the point CHASE_UP over it, never tipped to the
       // side): the angle worked out from the two places drawn, not eased on its own. Eased apart from the camera's place (it was,
       // from the game's whole steps of 1/1024 of a turn, 14 pixels of a 4758 wide picture each) it was late or early by turns,
       // and the car slid from side to side on the screen at every touch of the wheel
-      q.setFromEuler(new T.Euler(Math.atan2(CHASE_UP - F.h, F.dist), F.yaw, 0, 'YXZ')).invert();
+      q.setFromEuler(new T.Euler(Math.atan2(CHASE_UP - F.h, F.dist), yaw, 0, 'YXZ')).invert();
     }
 
     // The chase camera (camera mode 2) as in a modern racer: the game's camera swings around the followed car's vertical axis,
@@ -2872,9 +2899,18 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       // frame, the first answer stands)
       const mk = ptr * 256 + paint, memo = this.shapeMemo && this.shapeMemo.get(mk);
       if (memo) return memo;
-      const r_ = this.shapeOnce(ptr, paint);
+      // (the game leaves a race and throws its models away while the last moments of it are still drawn, a picture or two: a track shape whose
+      // list of faces is no longer what it was is drawn as it was last read)
+      const sum = this.raceView && this.shapeName(ptr) ? this.facesSum(ptr) : null, good = sum != null && this.shapesGood.get(mk), r_ = good && good.sum !== sum ? good.sh : this.shapeOnce(ptr, paint);
+      if (sum != null && !good && r_) this.shapesGood.set(mk, { sum, sh: r_ });
       if (this.shapeMemo && r_) this.shapeMemo.set(mk, r_);
       return r_;
+    }
+    // (the faces' own bytes: the game moves points about, as the start banner's, never these)
+    facesSum(ptr) {
+      const m = this.mem, np = this.rw(ptr + 6) & 0xFF, k = 2 + (this.rw(ptr + 8) & 0xFF); let h = np * 256 + k, q = this.far(ptr + 10);
+      for (let i = 0; i < np; i++) for (let e = q + k + (VCOUNT[m[q]] || 0); q < e; q++) h = h * 31 + m[q] | 0;
+      return h;
     }
     // A car's 24 wheel points (its shape's points 8 to 31, six a wheel) as they stand at rest, straight ahead. In a race the game
     // moves them in the shape itself, for the springs and the steering (sub_204AE), in whole units and for its newest frame, not

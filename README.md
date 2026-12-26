@@ -113,7 +113,7 @@ Stunts has a lively community, and other projects take different routes. All but
 | <kbd>G</kbd> | Ghost car on or off |
 | <kbd>V</kbd> | 3D for glasses in a race: red and cyan, side by side, off |
 | <kbd>D</kbd> | Dashboard on or off |
-| <kbd>E</kbd> | Effects menu: time of day, looks, speed, sound |
+| <kbd>E</kbd> | Effects menu: time of day, weather, looks, speed, sound |
 | <kbd>R</kbd> | Restart the race |
 | <kbd>Q</kbd> (hold) | Rewind the race, a second at a time (a rewound race says so) |
 | <kbd>Esc</kbd> | Race menu: replays, restart, quit |
@@ -160,6 +160,7 @@ with WebGL at display resolution, interpolated between the game's own frames.
 | `stunts/qol.js`, `setup.js` | ghosts, track sharing, settings, the welcome screen |
 | `stunts/ui.js`, `fx.js` | the look of the page's own menus and panels (the drawing kit), the Effects menu |
 | `stunts/racehud.js` | the race display: the clock, the speed, revs and gear, the keys |
+| `stunts/perflog.js` | the performance log and the speed test (`tools/perflog.mjs` reads their files) |
 | `desktop/` | the same game as a desktop app (Electron) |
 | `stunts/tools/` | headless test runner (`qa.mjs`), replay check against DOS (`repcheck.js`), geometry gap checker (`gaps.*`), site build (`site.py`) |
 

@@ -5,13 +5,15 @@
 (function (root) {
   const T = root.THREE, LI = root.StuntsLight, W = root.StuntsWeather; if (!T || !LI || !W) return;
   const FX = () => root.stuntsFx, HOURS = Object.keys(LI.HOURS), KINDS = Object.keys(W.WX), KEY = 'stunts-each', rnd = Math.random, ASKED = (/[?&]each=(same|surprise|pass)\b/.exec(root.location ? root.location.search : '') || [])[1], EACH = () => ASKED || FX().each;   // (the address's, whatever is chosen)
-  const SU = root.StuntsSurprise = { now: null, next: null, longest: 0 };
+  const SU = root.StuntsSurprise = { now: null, next: null, longest: 0, each: EACH };
+  // (test: the speed test's (perflog.js), in a race that stands still: the hours and weathers are the menu's then, not Each race's)
+  SU.test = null;
 
   // ---- each race its own hour and weather ----
   // now: what this race has, in place of the menu's plain choice (which stays as it was chosen); next: what the coming one gets,
   // chosen as a race is over. The same race started again (R, or Re-Start Driving: the race routine is not left) and its replay keep theirs
   let racing = false, turn = 0, hold = {}, view = null, last = null; try { last = JSON.parse(root.localStorage.getItem(KEY)); } catch (_) {}
-  const plain = () => ({ hour: FX().hour, weather: FX().weather }), on = () => EACH() === 'surprise' || EACH() === 'pass', other = (a, was) => { const l = a.filter(x => x !== was); return l[Math.floor(rnd() * l.length)]; };
+  const plain = () => ({ hour: FX().hour, weather: FX().weather }), on = () => !SU.test && (EACH() === 'surprise' || EACH() === 'pass'), other = (a, was) => { const l = a.filter(x => x !== was); return l[Math.floor(rnd() * l.length)]; };
   function pick() {
     const was = SU.now || last, i = HOURS.indexOf(was ? was.hour : '');
     if (EACH() === 'surprise') { const p = was || plain(); return { hour: LI.asked || other(HOURS, p.hour), weather: W.asked || other(KINDS, p.weather) }; }

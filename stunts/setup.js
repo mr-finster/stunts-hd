@@ -369,6 +369,7 @@
             <li><b>Locked chase cam,</b> now the default.</li>
             <li><b>Cars in HD 3D,</b> crumpling when they crash, and 3D explosions.</li>
             <li><b>Unlimited draw distance,</b> car shadows, tyre marks, water reflections and ripples.</li>
+            <li><b>Time of day and weather</b> of your choice: sunset, night, rain, snow and more, in the Effects menu (<kbd>E</kbd>).</li>
             <li><b>Ghost car:</b> race your best lap, kept for every track.</li>
             <li><b>Share tracks:</b> Import/Export in the track menu, as a short code or a <code>.TRK</code> file.</li>
             <li><b>3D track preview:</b> drag to turn it, scroll to zoom.</li>
@@ -457,7 +458,7 @@
             <li>New in the Effects menu, off until you choose them: dust and tyre smoke, moving water.</li>
             <li>Fast screens (120 Hz and up): every refresh is drawn where the computer keeps up, for smoother motion; it was every other one. Full refresh rate in the Effects menu switches it off, to save power.</li>
             <li>Slower graphics chips: the 3D view's resolution settles where it can be held, instead of stepping up and down every few seconds, a hitch each time; and it is lowered on fast screens too, where that never worked.</li>
-            <li>The performance box (the key left of 1) counts pictures, not the screen's refreshes; Shift and that key save a log of the last minute, to send with a report.</li>
+            <li>The performance box (the key left of 1) counts pictures, not the screen's refreshes; Shift and that key save a log of the last minute, to send with a report; Alt and that key, in a race, measure what each setting costs.</li>
             <li>Track pieces: a wall or a road's end that was missing from some angles is back.</li>
             <li>Slow computers: when pictures still come late at the lowest resolution, effects switch off by themselves (water reflections first, then shadows). The Effects menu shows it, takes it back, and has a switch for it ("Lower when slow").</li>
           </ul>

@@ -213,7 +213,7 @@ startGame(stuntsBoot.files);
 let actx = null;
 // which of the two plays (window.stuntsCard, for the Effects menu and for checking): made when first wanted, then kept; the
 // other one off the output. Taking over, it reads what stands (the chip's registers, or the channels' levels and engines)
-const stuntsCard = window.stuntsCard = { on: false, error: card ? '' : 'not used', nodes: {},
+const stuntsCard = window.stuntsCard = { on: false, error: card ? '' : 'not used', nodes: {}, loads: {},
   want() { let fx = null; try { fx = JSON.parse(localStorage.getItem('stunts-fx')); } catch (_) {} return !/[?&]adlib\b/.test(location.search) && (window.stuntsFx || fx || {}).card !== false; },
   fail(why) { if (this.error) return; this.error = String(why); console.error('sound card: ' + this.error + ' (the AdLib plays)'); if (actx) this.play(); },
   async node(k) {
@@ -231,6 +231,15 @@ const stuntsCard = window.stuntsCard = { on: false, error: card ? '' : 'not used
     if (window.qolAudio) qolAudio(n);
     const vol = /[?&]vol=([\d.]+)/.exec(location.search); if (vol) n.port.postMessage({ vol: +vol[1] });
     if (this.sync) this.sync();
+  },
+  // how much of its thread's time the one that plays takes, 0 to 1, for the performance log: the last three seconds rendered over again,
+  // unheard, against the clock (a synthesiser has no clock of its own fine enough to time a turn by)
+  async measure() {
+    if (!actx || !window.stuntsAudioNode || this.timing) return; const k = this.on ? 1 : 0, s = 3; this.timing = true;
+    try { const c = new OfflineAudioContext(2, actx.sampleRate * s, actx.sampleRate); await c.audioWorklet.addModule((k ? 'card-worklet.js' : 'opl-worklet.js') + '?v=__BUILD__');
+      const from = performance.timeOrigin + performance.now() - s * 1000, n = new AudioWorkletNode(c, k ? 'stunts-card' : 'stunts-opl', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { sab: k ? card : audio, back: from, offset: from } }); n.connect(c.destination);
+      const a = performance.now(), b = await c.startRendering(); this.loads[k ? 'card' : 'adlib'] = (performance.now() - a) / 1000 / s; this.heard = b; } catch (e) { console.warn('sound, its cost: ' + (e && e.message)); }
+    this.timing = false;
   } };
 async function startAudio() {
   if (!audio || actx) { if (actx && actx.state !== 'running') actx.resume(); return; }

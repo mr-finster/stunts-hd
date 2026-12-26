@@ -138,7 +138,7 @@ const [MCHP, MECL, MECG, MLG, MREQ, MLOW, MVG] = Array.from({ length: 7 }, (_, i
 const C = new Float64Array(20), co = (fc, q, o) => { const G = Math.tan(Math.PI * fc / SR), a1 = 1 / (1 + G * (G + q)); C[o] = a1; C[o + 1] = G * a1; C[o + 2] = G * G * a1; };
 
 class Card extends AudioWorkletProcessor {
-  constructor() {
+  constructor(o) {
     super();
     this.m = new Float64Array(7); this.offset = null; this.lat = 0.07; this.vol = 0.22; this.rd = 0; this.I = null;
     this.V = Array.from({ length: 48 }, () => new Voice()); this.stolen = 0;
@@ -152,6 +152,8 @@ class Card extends AudioWorkletProcessor {
     this.RL = [631, 743, 857, 983, 1123, 1279, 1453, 1637].map(n => Math.round(n * SR / 48000)); this.RB = this.RL.map(() => new Float32Array(RBM + 1)); this.ri = 0; this.rs = new Float64Array(8); this.rh = new Float64Array(2); this.RG = Float64Array.from(this.RL, n => Math.pow(10, -3 * n / SR / 0.62));
     this.dfb = [0, 1, 2, 3].map(() => new Float32Array(DFM + 1)); this.dfn = [179, 193, 467, 443].map(n => Math.round(n * SR / 48000));
     this.port.onmessage = e => { const m = e.data; if (m.sab) this.attach(m.sab); if (m.offset != null) this.offset = m.offset; if (m.vol != null) this.vol = m.vol; };
+    // (its cost measured, main.js: the last seconds played over, from the ring, for nobody to hear)
+    const q = o.processorOptions; this.again = !!(q && q.back); if (this.again) { this.port.onmessage({ data: q }); const w = this.rd; while (this.rd > 0 && w - this.rd < RING - 256 && this.F[((this.rd - 1) % RING) * 4] > q.back) this.rd--; }
   }
   // from here on: what lasts taken as it stands (once the game has said anything), new events as they come
   attach(sab) {
@@ -311,7 +313,7 @@ class Card extends AudioWorkletProcessor {
     // (each when it is due. What piled up while the sound was held up is not played after all, only what lasts is taken from
     // it: a note more than 0.3 s older than the newest event known. By the events' own times, not by the clock: with slow
     // headphones every one comes late. And a time far ahead, the computer's clock put right meanwhile, is not waited for)
-    const due = t0 + B / 2 / SR, old = this.rd < wr ? F[((wr - 1) % RING) * 4] - 300 : 0;
+    const due = t0 + B / 2 / SR, old = this.rd < wr && !this.again ? F[((wr - 1) % RING) * 4] - 300 : 0;
     while (this.rd < wr) { const j = (this.rd % RING) * 4; if (this.offset != null) { const at = (F[j] - this.offset) / 1000 + this.lat; if (at > due && at < due + 3) break; } this.event(j, F[j] < old); this.rd++; }
     const { dl, dr, sl, sr, cs, es, cg, cg1, live, chv, c7, bn, bend } = this; dl.fill(0); dr.fill(0); sl.fill(0); sr.fill(0); cs.fill(0); es.fill(0);
     for (let c = 0; c < 24; c++) { const g = LOUD[clamp(chv[c], 0, 127) | 0] * (c < 16 ? 0.6 + 0.4 * clamp(c7[c], 0, 127) / 127 : 1); cg[c] = live[c] ? cg1[c] : g; cg1[c] = cg[c] + (g - cg[c]) * 0.3; if (g === 0 && cg1[c] < 1e-5) cg1[c] = 0; live[c] = 0; bn[c] += (bend[c] - bn[c]) * 0.35; }

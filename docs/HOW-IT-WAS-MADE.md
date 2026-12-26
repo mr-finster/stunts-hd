@@ -46,7 +46,8 @@ Stunts HD was made with the help of AI coding tools (Claude Code). In practice:
   ships and what is shelved, and approving every public release.
 
 Some experiments were tried and dropped this way. Ray-traced sun shadows and a baked time-of-day lighting mode both
-worked, but cost too much frame rate in the browser and were left out.
+worked, but cost too much frame rate in the browser and were left out. The time of day there is now is worked out by
+formula instead (`hires-light.js`).
 
 ## Problems worth knowing about
 
@@ -109,5 +110,6 @@ for the other versions yet, so "plays its own replay to the finish" is the stron
 | `stunts/qol.js`, `setup.js` | ghost car, track sharing, settings, the welcome screen |
 | `stunts/ui.js`, `fx.js` | the look of the page's own menus and panels (the drawing kit), the Effects menu |
 | `stunts/racehud.js` | the race display: the clock, the speed, revs and gear, the keys |
+| `stunts/perflog.js`, `tools/perflog.mjs` | the performance log and the speed test; prints a log in plain words |
 | `stunts/tools/qa.mjs`, `gaps.py` | headless play-testing; geometry gap checking |
 | `desktop/` | the desktop app (Electron) |

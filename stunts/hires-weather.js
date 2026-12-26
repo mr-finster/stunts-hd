@@ -194,7 +194,7 @@ void main() { vec3 c = vec3( 0.0 ); float A = 0.0, B = 1e-6;
     vec4 s = textureLod( t, vU + axis.xy * y + axis.zw * x, 0.0 ); bool on = s.a > 0.01; if ( ! on && j >= 0 ) continue; float r = on ? s.a : 1.0;
     float sv = 2.6 + 18.0 * r, sh = 1.7 + 4.3 * r, e = 1.0 - y * y / 2600.0, w = p * exp( -0.5 * ( y * y / ( sv * sv ) + x * x / ( sh * sh ) ) ) / ( sv * sh ) * max( e, 0.0 ) * ( 1.0 - x * x / 121.0 ); B += w; if ( on ) { A += w; c += w * s.rgb; } }
   gl_FragColor = vec4( c, A ) * ( 1.0 - 0.8 * smoothstep( 0.05, 0.4, h ) ) / B; }` }));
-    S.mesh.frustumCulled = S.quad.frustumCulled = false; S.sc.add(S.mesh); S.sm.add(S.quad); S.cam.matrixAutoUpdate = false; return S;
+    S.mesh.frustumCulled = S.quad.frustumCulled = false; S.sc.add(S.mesh); S.sm.add(S.quad); S.cam.matrixAutoUpdate = false; S.a.part = 'mirror, far things on a wet road'; S.b.part = 'mirror, the same smeared'; return S;   // (part: its name in the performance log)
   }
   W.STR = SOFT;
   W.soft = (view, mir) => {
