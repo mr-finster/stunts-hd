@@ -12,7 +12,8 @@
 // b.mat(n), the game's material n. Faces are told by their place in the game's list, or by a test: f => f.n[1] > 0.9.
 //   b.faces               the game's faces: { i, pts, n (outwards), c, lo, hi, mat, kind }, kind 'face', 'line', 'ball' or 'point'
 //   b.poly(pts, c, o)     a flat convex face. o.out: which way it faces, [x, y, z] (then seen from there only); without it,
-//                         from both sides
+//                         from both sides. o.win: a window, o.glow: a lamp, both lit at night (hires-light.js; what has the
+//                         game's own glass's colour is a window anyway)
 //   b.quad(p, q, r, s, c, o)
 //   b.box(x0, y0, z0, x1, y1, z1, c, o)   o.skip: sides left out, as 'y- z+' (the bottom at the ground always is);
 //                         o.cols: sides in other colours, { 'y+': 25 }; without x- and x+ etc. of their own, c
@@ -43,9 +44,9 @@
     });
     const get = i => { const f = faces[i]; if (!f || !f.n) throw new Error('no face ' + i); return f; };
     const col = c => {
-      if (Array.isArray(c)) return c.pat == null ? Object.assign(c.slice(), { pat: 0xFFFF, mat: 0 }) : c;
+      if (Array.isArray(c)) return c.pat == null ? Object.assign(c.slice(), { pat: 0xFFFF, mat: null }) : c;
       if (!(c >= 0 && c < 256)) throw new Error('no colour ' + c);
-      return Object.assign([0, 1, 2].map(k => sh.pal[c * 3 + k] / 63), { pat: 0xFFFF, mat: 0 });
+      return Object.assign([0, 1, 2].map(k => sh.pal[c * 3 + k] / 63), { pat: 0xFFFF, mat: null });   // (null: no material of the game's; 0 is one, black, its windows by night: hires-light.js)
     };
     // (one more than the highest rank of the faces it lies on, those it shares some area with, and flat on them)
     function lay(P, plane) {
@@ -71,7 +72,7 @@
         if (u && f3[1][0] * u[0] + f3[1][1] * u[1] - f3[1][2] * u[2] > 0) { P.reverse(); f3 = facePlane(P); }
         const tri = []; for (let k = 1; k < P.length - 1; k++) tri.push(...P[0], ...P[k], ...P[k + 1]);
         prims.push({ added: 1, mat: c.mat, f3, cull1: 0, cull2: 0, one: u ? 1 : 0, lofs: null, wheel: null, idx: np + prims.added++, level: Math.abs(plane.n[1]) > 0.95, tri: new Float32Array(tri), c, poly: true,
-          rank: o.rank != null ? o.rank : on ? on.rank + 1 : 0, plane, box: plane.box, pat: c.pat, decal: false });
+          rank: o.rank != null ? o.rank : on ? on.rank + 1 : 0, plane, box: plane.box, pat: c.pat, decal: false, win: o.win, glow: o.glow });
         return b;
       },
       quad: (p, q, r, s, c, o) => b.poly([p, q, r, s], c, o),

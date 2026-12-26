@@ -11,7 +11,7 @@
 
   // the tunnel: two lamps a tile under the roof, between its seams; its mouths as the game has them
   D.add('tunn', b => {
-    for (const z of [-251, 251]) b.quad([-28, 144, z - 45], [28, 144, z - 45], [28, 144, z + 45], [-28, 144, z + 45], 66, { out: [0, -1, 0] });
+    for (const z of [-251, 251]) b.quad([-28, 144, z - 45], [28, 144, z - 45], [28, 144, z + 45], [-28, 144, z + 45], 66, { out: [0, -1, 0], glow: 1 });
   }, { n: 26 });
 
   // the drawbridge: a mast each side holding the cables up, on the outside of the deck's walls (none on the ground: a car

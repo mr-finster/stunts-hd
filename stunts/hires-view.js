@@ -12,7 +12,7 @@
   // still win: ?noshadow, ?norefl off whatever is kept, ?grass, ?full on (issue 41)
   const Q = root.location ? root.location.search : '';
   // (stuntsFxDef: each as the game comes, the one place for it)
-  const FX = root.stuntsFx = Object.assign({}, root.stuntsFxDef = { shadows: true, refl: true, boom: true, crumple: true, grass: false, aa: true, full: false, auto: true, fast: true, dust: false, waves: false, sky3d: true, detail: true, low: 0 },
+  const FX = root.stuntsFx = Object.assign({}, root.stuntsFxDef = { shadows: true, refl: true, boom: true, crumple: true, grass: false, aa: true, full: false, auto: true, fast: true, dust: false, waves: false, sky3d: true, detail: true, hour: 'original', low: 0 },
     (() => { try { return JSON.parse(root.localStorage.getItem('stunts-fx')) || {}; } catch (_) { return {}; } })());
   // (effects lowered by themselves on a computer that can't keep up, FX.low: 1 no water reflections or grass, 2 no shadows
   // either; counted up by the page while pictures still come late at the lowest resolution (main.js, resTick), kept with
@@ -234,10 +234,12 @@ void main() {
       // pale horizon to a deeper zenith with a glow around the sun (tinted from the track's sky colour)
       this.domeMat = new T.ShaderMaterial({
         depthTest: false, depthWrite: false, side: T.DoubleSide,   // (both: the water's mirror image turns it inside out)
-        uniforms: { zenith: { value: new T.Color() }, horizon: { value: new T.Color() }, mid: { value: new T.Color() }, useMid: { value: 0 }, sunDir: { value: new T.Vector3(0, 1, 0) }, glow: { value: OG ? 0 : 1 } },
+        uniforms: { zenith: { value: new T.Color() }, horizon: { value: new T.Color() }, mid: { value: new T.Color() }, useMid: { value: 0 }, sunDir: { value: new T.Vector3(0, 1, 0) }, glow: { value: OG ? 0 : 1 }, ...root.StuntsLight.U },
         vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: `uniform vec3 zenith; uniform vec3 horizon; uniform vec3 mid; uniform float useMid; uniform vec3 sunDir; uniform float glow; varying vec3 vDir;
-void main() {
+      });
+      root.StuntsLight.use(LIT => { this.domeMat.needsUpdate = true;   // (by the hour, or as the original's light has it: hires-light.js)
+        this.domeMat.fragmentShader = `uniform vec3 zenith; uniform vec3 horizon; uniform vec3 mid; uniform float useMid; uniform vec3 sunDir; uniform float glow; varying vec3 vDir;${LIT ? LIT.SKY : ''}
+void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4( liTone( skyAt( normalize( vDir ) ) ), 1.0 ) ); return; }' : ''}
   vec3 d = normalize(vDir); float h = max(d.y, 0.0);
   vec3 c = useMid > 0.5 ? (h < 0.18 ? mix(horizon, mid, smoothstep(0.0, 0.18, h)) : mix(mid, zenith, smoothstep(0.18, 0.9, h))) : mix(horizon, zenith, 1.0 - exp(-h * 4.5));   // (the original look: pale at the horizon, the game's sky colour, deep overhead)
   float s = max(dot(d, sunDir), 0.0);
@@ -245,8 +247,7 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
   if (${GAPVIZ ? 1 : 0} > 0) gl_FragColor = vec4(1.0, 0.0, 1.0, 1.0);
   #include <encodings_fragment>
-}`,
-      });
+}`; });
       this.dome = new T.Mesh(new T.SphereGeometry(200000, 48, 24), this.domeMat); this.dome.frustumCulled = false;
       this.domeScene = new T.Scene(); this.domeScene.add(this.dome);
       this.hd = new Map();   // scenery -> high-resolution horizon (horizons/<name>_hd.png), if there is one
@@ -267,12 +268,21 @@ void main() {
       if (!this.modern) return;
       const r = this.r, sh = FX.shadows && fxLow() < 2 && !/[?&]noshadow\b/.test(Q);
       if (r.shadowMap.enabled !== sh) { r.shadowMap.enabled = sh; this.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) { m.needsUpdate = true; if (m.userData.refl) m.userData.refl.needsUpdate = true; } }); }
+      this.setHour();
       const grass = root.StuntsGrass && /[?&]grass/.test(Q);   // (an experiment kept behind its switch: taken out of the Effects menu, it did not look right)
       if (grass && !this.grass) this.grass = this.grassKept || [
         new root.StuntsGrass(r, this.scene, { R: 1200, CELL: 32, PER: 56, FADE: 0.5 }),                                       // dense, near
         new root.StuntsGrass(r, this.scene, { R: 5200, CELL: 150, PER: 72, SIZE: 2.4, R0: 800, FADE: 0.35, MAPN: 1024, every: 24, GROW: true }),   // to the horizon
       ];
       if (!grass && this.grass) { for (const g of this.grass) g.mesh.visible = false; this.grassKept = this.grass; this.grass = null; }
+    }
+
+    // The time of day (hires-light.js), live: 'original' and the hours change every shader's text, two hours nothing but values. Only with
+    // the original look's own shader (LEAN): the others have no such light
+    setHour() {
+      const L = root.StuntsLight, h = LEAN ? L.want(FX) : 'original'; if (L.name === h) return;
+      const was = !!L.P; L.set(h); if (L.P && !L.starM) L.stars(this);
+      if (was !== !!L.P && this.seq != null) this.prewarm();   // (at once, under the menu: not in the middle of a race)
     }
 
     // Every shader compiled up front, while the game loads, and again once a track's shapes are in: compiled at
@@ -285,9 +295,11 @@ void main() {
       this.prewarmMs = (this.prewarmMs || 0) + Math.round(performance.now() - t0);
     }
 
+    // (what the track's pieces are made with, but for the track itself: the detail, and the windows' numbers for the light by the hour)
+    madeWith() { return (FX.detail ? 'detail' : '') + (LIT ? 'lit' : ''); }
     // static track meshes, one instanced mesh per (shape, paint job)
     buildWorld() {
-      const W = this.W, H_ = H, n = W[1]; this.detailOn = !!FX.detail;
+      const W = this.W, H_ = H, n = W[1]; this.madeFor = this.madeWith();
       for (const m of this.statics.children) m.dispose && m.dispose();
       this.statics.clear();
       if (!this.loStatics) { this.loStatics = new T.Group(); this.scene.add(this.loStatics); }
@@ -428,7 +440,7 @@ void main() {
         im.instanceMatrix.needsUpdate = true;
         this.statics.add(im);
       }
-      this.hidden = []; this.giDirty = true; this.warmWorld = true; this.secN = -1;   // (viewSectors: all worked out again)
+      this.hidden = []; this.giDirty = this.farDirty = true; this.warmWorld = true; this.secN = -1;   // (viewSectors: all worked out again)
     }
 
     // Baked light (L), at the first frame it is wanted after a track is built: the track lit by the whole sky, seen from
@@ -658,7 +670,7 @@ void main() {
           pos[v * 3] = t[i]; pos[v * 3 + 1] = t[i + 1]; pos[v * 3 + 2] = -t[i + 2];
           col[v * 3] = c[0]; col[v * 3 + 1] = c[1]; col[v * 3 + 2] = c[2]; rank[v] = (p.rank + layer) * RANKS + p.idx; pat[v] = p.pat; smat[v] = p.mat;
           if (p.lofs) { lo[v * 3] = p.lofs[i]; lo[v * 3 + 1] = p.lofs[i + 1]; lo[v * 3 + 2] = -p.lofs[i + 2]; }
-          one[v] = p.one; spin[v] = p.slope ? -1 : p.glass ? 0.25 : 0; c2[v * 2] = p.cull2 & 0xFFFF; c2[v * 2 + 1] = p.cull2 >>> 16; nocast[v] = p.canopy ? 1 : p.ribbon || seeThrough(p.pat) && p.plane && p.plane.n[1] > 0.85 ? 2 : 0;   // (2: see-through, casts all the same: decided here, from the face's own plane, as the moving pieces' shadows decide it (DynBuf.fill); the normals three.js makes point the other way)
+          one[v] = p.one; spin[v] = p.slope ? -1 : p.lamp || (p.glass ? 0.25 : 0); c2[v * 2] = p.cull2 & 0xFFFF; c2[v * 2 + 1] = p.cull2 >>> 16; nocast[v] = p.canopy ? 1 : p.ribbon || seeThrough(p.pat) && p.plane && p.plane.n[1] > 0.85 ? 2 : 0;   // (2: see-through, casts all the same: decided here, from the face's own plane, as the moving pieces' shadows decide it (DynBuf.fill); the normals three.js makes point the other way)
           if (p.f3 && p.one) { f0.set(p.f3[0], v * 3); fn.set(p.f3[1], v * 3); }
         }
       }
@@ -713,18 +725,22 @@ void main() {
       const R = 150000, h = R * Math.tan(ang);
       const mat = new T.ShaderMaterial({
         transparent: true, depthTest: false, depthWrite: false, side: T.DoubleSide,
-        uniforms: { map: { value: tex }, haze: { value: new T.Color() }, key: { value: new T.Vector3(...key) }, mode: { value: mode }, hazeAmt: { value: hazeAmt }, foot: { value: foot }, uvT: { value: new T.Vector2(tex.repeat.x, tex.offset.x) } },
+        uniforms: { map: { value: tex }, haze: { value: new T.Color() }, key: { value: new T.Vector3(...key) }, mode: { value: mode }, hazeAmt: { value: hazeAmt }, foot: { value: foot }, uvT: { value: new T.Vector2(tex.repeat.x, tex.offset.x) }, ...root.StuntsLight.U },
+      });
+      root.StuntsLight.use(LIT => { mat.needsUpdate = true;
         // (the texture's repeat and offset round the circle: a ShaderMaterial does not apply them itself)
-        vertexShader: 'uniform vec2 uvT; varying vec2 vUv; void main() { vUv = vec2(uv.x * uvT.x + uvT.y, uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: `uniform sampler2D map; uniform vec3 haze; uniform vec3 key; uniform float mode; uniform float hazeAmt; uniform float foot; varying vec2 vUv;
+        mat.vertexShader = 'uniform vec2 uvT; varying vec2 vUv; ' + (LIT ? 'varying vec3 vDir; ' : '') + 'void main() { ' + (LIT ? 'vDir = mat3( modelMatrix ) * position; ' : '') + 'vUv = vec2(uv.x * uvT.x + uvT.y, uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+        mat.fragmentShader = `uniform sampler2D map; uniform vec3 haze; uniform vec3 key; uniform float mode; uniform float hazeAmt; uniform float foot; varying vec2 vUv;${LIT ? ' varying vec3 vDir;' + LIT.SKY : ''}
 void main() {
   if (${GAPVIZ ? 1 : 0} > 0) discard;
   vec4 t = texture2D(map, vUv);
   float w = fwidth(t.a) * 0.7 + 0.02;
   float a = mode < 0.5 ? t.a : mode < 1.5 ? smoothstep(0.08, 0.2, distance(t.rgb, key)) : mode < 2.5 ? 1.0 - smoothstep(0.45, 0.92, vUv.y) : smoothstep(0.5 - w, 0.5 + w, t.a);
-  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - hazeAmt) * (1.0 - smoothstep(0.0, 0.2, vUv.y))), a);   // hazier at its foot (as the land there)
-}`,
-      });
+${LIT ? `  if ( liOn > 0.5 ) {   // (lit as slopes facing here would be, the sky's own colour over them, more of it at their foot; the picture's leftover specks of its own blue sky greyed)
+    vec3 d = normalize( vDir ), n = normalize( vec3( -d.x, 0.8, -d.z ) ), c = sRGBToLinear( vec4( mix( t.rgb, vec3( dot( t.rgb, vec3( 0.3, 0.59, 0.11 ) ) * 0.8 ), smoothstep( 0.1, 0.35, t.b - t.r ) ), 1.0 ) ).rgb * ( liSun * max( dot( n, liDir ), 0.0 ) + skyLight( n ) ); if ( liLamps > 0.0 ) c = liDark( c );
+    gl_FragColor = LinearTosRGB( vec4( liTone( mix( c, skyAt( d ), ( liRod.w > 0.0 ? 0.35 : 0.1 ) + 0.14 * ( 1.0 - smoothstep( 0.0, 0.5, vUv.y ) ) ) ), 1.0 ) ); gl_FragColor.a = a; return; }
+` : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - hazeAmt) * (1.0 - smoothstep(0.0, 0.2, vUv.y))), a);   // hazier at its foot (as the land there)
+}`; }, mat);
       const geo = new T.CylinderGeometry(R, R, h, 256, 1, true).translate(0, h / 2, 0);
       const m = new T.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = 1;
       this.domeScene.add(m);
@@ -1254,7 +1270,7 @@ void main() {
       if (j === 0 && hist.length > 1) j = 1;
       const cur = this.cur = hist[j], prev = this.prev = j > 0 ? hist[j - 1] : null, race = this.raceView = !!cur.cam;
       this.previewView = cur.preview;
-      if (race && this.detailOn !== !!FX.detail && this.wkey) this.buildWorld();   // (detailed models switched in the Effects menu: the track's pieces made again, in a race only: elsewhere its shapes aren't in memory, and the next race builds them anyway)
+      if (race && this.madeFor !== this.madeWith() && this.wkey) this.buildWorld();   // (detailed models, or the light by the hour, switched in the Effects menu: the track's pieces made again, in a race only: elsewhere its shapes aren't in memory, and the next race builds them anyway)
       if (cur.preview) return this.renderPreview(now);
       this.pvT0 = null; this.stage.visible = true; if (this.pvFrame) this.pvFrame.visible = false;
       // (OG mode: nothing eased, the original's own frame, for the ghost laid on its picture: ogGhostDraw)
@@ -1588,12 +1604,13 @@ void main() {
       // (car select: mostly overhead the turntable, a little from the left and the front)
       // (the baked light's mode: the sun lower, about 30 degrees up (?sunel=), its shadows near three times as long)
       const low = race && this.giOn && this.giAvail !== false, el = +((/[?&]sunel=([\d.]+)/.exec(root.location.search) || [])[1] || 30);
-      const sunDir = low ? new T.Vector3(-0.36, 0.538 * Math.tan(el * Math.PI / 180), 0.4).normalize() : race || !this.stageUp ? new T.Vector3(-0.36, 0.84, 0.4).normalize()
+      const hr = race && LIT && LEAN && !low ? LIT : null; if (LIT) LIT.frame(this, !!hr); if (!hr && this.farAt) this.farFree();   // (the light by the hour, hires-light.js)
+      const sunDir = hr ? hr.dir.clone() : low ? new T.Vector3(-0.36, 0.538 * Math.tan(el * Math.PI / 180), 0.4).normalize() : race || !this.stageUp ? new T.Vector3(-0.36, 0.84, 0.4).normalize()
         : this.stageUp.clone().multiplyScalar(0.9).add(new T.Vector3(-0.38, 0, 0.22)).normalize();
       const ext = race ? 7000 : Math.ceil((this.stageR || 900) * 1.1), sc = this.sun.shadow.camera;
       // (a race: faded out by 7000 from the camera, inside the map's own edge fade everywhere in view, even along the picture's
       // sides; far enough off that a shadow coming into reach doesn't catch the eye)
-      if (race) SH_FADE.value.set(5000, 7000); else SH_FADE.value.set(1e9, 2e9);
+      if (hr) SH_FADE.value.set(20000, 34000); else if (race) SH_FADE.value.set(5000, 7000); else SH_FADE.value.set(1e9, 2e9);
       this.sun.shadow.bias = -0.00012 * 4000 / ext;   // (the same offset on the ground whatever the map's reach)
       // (along the surface's normal, 0.7 of the map's texel: a smaller map's texels are larger, and with the offset made for
       // an 8192 map a wall shadowed itself in streaks; issue 37)
@@ -1614,21 +1631,27 @@ void main() {
       // (drawn at every refresh of a fast screen, each second picture draws neither: as many maps a second as at half the rate)
       const turn = this.shTurn = jump ? 2 : this.everyRefresh ? { 0: 3, 3: 1, 1: 4, 4: 0, 2: 4 }[this.shTurn] : this.shTurn === 0 ? 1 : 0;   // (0 the sun's, 1 the near one, 2 both, 3 and 4 none)
       this.shHeld = race ? { p: this.camPos.clone(), f: fwd.clone(), world: this.worldVer } : null;
-      if (turn === 0 || turn === 2) { this.sun.target.position.copy(focus); this.sun.position.copy(focus).addScaledVector(sunDir, 3 * ext); }
-      if (sc.right !== ext) { sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.near = ext * 1.2; sc.far = ext * 4.8; sc.updateProjectionMatrix(); }
+      if (hr) { this.farSun(hr); const w = this.rw(this.S.skybox_wat_color) & 255, p = this.pal; REFL.waterC.value.setRGB(...lin([p[w * 3] / 63, p[w * 3 + 1] / 63, p[w * 3 + 2] / 63])); }   // (water known by its colour, with or without a mirror picture)
+      else if (turn === 0 || turn === 2) { this.sun.target.position.copy(focus); this.sun.position.copy(focus).addScaledVector(sunDir, 3 * ext); }
+      if (!hr && sc.right !== ext) { sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.near = ext * 1.2; sc.far = ext * 4.8; sc.updateProjectionMatrix(); }
       SH_RANGE.value = sc.far - sc.near;
       if (SH_HW && this.sun.shadow.map && !this.sun.shadow.map.shCol !== !low) this.shFree(this.sun);   // (its depths read plainly only in the baked light's mode: made anew with or without its colour picture, see shadowHw)
       GI_U.giSoft.value = low ? 1 : 0; GI_U.giTexW.value = 2 * ext / this.sun.shadow.mapSize.x;
       this.sun.target.updateMatrixWorld(); this.sun.updateMatrixWorld();
       // (drawn every picture, as the near map and the cars' are: drawn only now and then, most pictures were light and the odd one
       // heavy, and the motion lurched; at 2048 the steady cost is the smoother one, issue 37)
-      const sh = this.sun.shadow; sh.autoUpdate = turn === 2; if (turn !== 2) sh.needsUpdate = turn === 0;
+      const sh = this.sun.shadow; sh.autoUpdate = !hr && turn === 2; if (!hr && turn !== 2) sh.needsUpdate = turn === 0;
       this.slot = true;   // (one timed redraw a frame: the car's reflections, see takeSlot)
       if (this.carSuns && !this.ogHide) { this.carSunsAt(race, cars, ease, sunDir); if (turn === 1 || turn === 2) this.nearSunAt(race, fwd, sunDir); }
       { LOOK.water.value = race && FX.waves ? 1 : 0; LOOK.t.value = now / 1000 % 3600; }
       this.explosions(now, race, camWorld);
       this.tyreMarks(race, cars, ease);
       this.contactShadows(race, cars, ease);
+      if (LIT) {
+        const o = race && cars.find(c => this.carIdx && this.carIdx.get(c.ptr) === 2), was = this.mirWas; this.mirWas = false;
+        // (the headlights' picture: in turns with the water's mirror picture where there is one, else in the pictures that draw no shadow map, so no picture is much heavier than the next)
+        LIT.lights(this, o ? ease(o) : null, race && !o && inCar && !this.debugCam, fwd, turn === 2 || was || !REFL.on.value && (this.everyRefresh ? turn > 2 : turn === 0)); LIT.sky(this);
+      }
       this.ghostLap(race, cars, cur, prev, a);
       if (this.grass) for (const g of this.grass) g.update(this, this.camPos, this.groundMat.color, this.sun, this.hemi, this.scene.fog, now, race);
       const solidBg = race && LEAN && !this.ogHide;   // (a race's picture is solid from the start, and nothing in it writes otherwise: see opaque)
@@ -1794,7 +1817,8 @@ void main() {
 
     reflect() {
       const r = this.r, sz = r.getDrawingBufferSize(new T.Vector2()), q = 1, w = Math.max(1, sz.x >> q), h = Math.max(1, sz.y >> q);   // (half the picture's width and height: with the picture at about a million pixels, a quarter million)
-      if (!this.reflRT) this.reflRT = new T.WebGLRenderTarget(w, h, { depthBuffer: true });
+      if (this.reflRT && (this.reflRT.texture.encoding === T.sRGBEncoding) !== !!LIT) { this.reflRT.dispose(); this.reflRT = null; }
+      if (!this.reflRT) { this.reflRT = new T.WebGLRenderTarget(w, h, { depthBuffer: true }); if (LIT) this.reflRT.texture.encoding = T.sRGBEncoding; }   // (by the hour: kept in the screen's own steps, no bands in the dark)
       if (this.reflRT.width !== w || this.reflRT.height !== h) this.reflRT.setSize(w, h);
       const wc = this.rw(this.S.skybox_wat_color) & 255, p = this.pal, lv = 0.5;
       REFL.waterC.value.setRGB(...lin([p[wc * 3] / 63, p[wc * 3 + 1] / 63, p[wc * 3 + 2] / 63]));
@@ -1808,7 +1832,10 @@ void main() {
       hide.forEach(o => { o.visible = false; });
       const prevT = r.getRenderTarget(), sm = r.shadowMap.autoUpdate;
       r.setRenderTarget(this.reflRT); r.clear();
-      if (this.dome.visible) r.render(this.domeScene, cam);
+      // (by the hour the water works the sky out itself: see-through here, so its place is known)
+      const lit = LIT && LIT.on, dv = this.dome.visible; if (lit) { this.dome.visible = false; LIT.sky(this); }
+      if (dv) r.render(this.domeScene, cam);
+      this.dome.visible = dv; if (lit) LIT.sky(this);
       // (the one clipping plane kept on for good, clipping nothing but here: switched on and off, every material took another
       // shader program twice each time, issue 37)
       CLIP.constant = -lv;
@@ -1827,7 +1854,7 @@ void main() {
       for (let i = 0; i < sw.length; i += 2) if (sw[i + 1]) sw[i].material = sw[i + 1]; else sw[i].visible = true;
       CLIP.constant = 1e9; r.shadowMap.autoUpdate = sm; r.setRenderTarget(prevT);
       hide.forEach((o, i) => { o.visible = vis[i]; });
-      REFL.tex.value = this.reflRT.texture; REFL.res.value.copy(sz); REFL.level.value = lv; REFL.on.value = /[?&]reflall/.test(root.location.search) ? 2 : 1;
+      this.mirWas = true; REFL.tex.value = this.reflRT.texture; REFL.res.value.copy(sz); REFL.level.value = lv; REFL.on.value = /[?&]reflall/.test(root.location.search) ? 2 : 1;
     }
 
     // the original look's depth shading: towards colour c (sRGB) from distance near to far, at most amt
@@ -2106,8 +2133,10 @@ void main() {
       for (const o of cars) {
         if (q >= 2) break;
         const ci = this.carIdx && this.carIdx.get(o.ptr); if (ci == null) continue;
-        const M = ease(o); CAR_P.value[q++].set(M[3], M[7], M[11], 1);
+        const M = ease(o); if (LIT && LIT.on) { const bb = this.shape(o.ptr, o.paint).bb, H = LIT.U.liCarH.value[q]; LIT.U.liCar.value[q].set(M[0], M[1], M[2], M[3], M[4], M[5], M[6], M[7], M[8], M[9], M[10], M[11], 0, 0, 0, 1).invert().premultiply(new T.Matrix4().makeTranslation(-(bb[0] + bb[3]) / 2, -bb[1], (bb[2] + bb[5]) / 2)); H.set((bb[3] - bb[0]) / 2 - 3, (bb[5] - bb[2]) / 2 - 3, (bb[4] - bb[1]) * 0.8, 1); }
+        CAR_P.value[q++].set(M[3], M[7], M[11], 1);
       }
+      if (LIT) for (let i = q; i < 2; i++) LIT.U.liCarH.value[i].w = 0;
       if (q >= 0) return;
       const targets = this.statics.children.concat(this.ground, this.dynFlat.mesh, this.dyn.mesh), nM = new T.Matrix3(), im = new T.Matrix4();
       let k = 0;
@@ -2139,16 +2168,19 @@ void main() {
     // edges); its depths over the same range as the sun's, so its shadow fades from what casts it alike (getShadow).
     // A car's light adds no light: only its shadow counts (getShadow keeps each map's apart; where shadows overlap, darker).
     carSunsAt(race, cars, ease, sunDir) {
-      const ax = new T.Vector3().crossVectors(this.sun.up, sunDir).normalize(), ay = new T.Vector3().crossVectors(sunDir, ax), tx = 2 * CAR_SH_R / CAR_SH_N, c = new T.Vector3();
+      const ax = new T.Vector3().crossVectors(this.sun.up, sunDir).normalize(), ay = new T.Vector3().crossVectors(sunDir, ax), c = new T.Vector3(); let tx = 2 * CAR_SH_R / CAR_SH_N;
       let q = 0;
       if (race) for (const o of cars) {
         if (q >= 2) break;
         const M = ease(o); c.set(M[3], M[7], M[11]);
-        const fx = Math.round(c.dot(ax) / tx) * tx, fy = Math.round(c.dot(ay) / tx) * tx, fz = c.dot(sunDir);
         const l = this.carSuns[q++], sc = l.shadow.camera;
+        // (by the hour: a map just the car's size, its edges some three times as fine: a shadow leaves the car as wide as the sun sees it)
+        const hr = this.farAt && LIT; let R = CAR_SH_R; if (hr) { const bb = this.shape(o.ptr, o.paint).bb; R = Math.min(R, Math.ceil(Math.hypot(...[0, 1, 2].map(i => Math.max(Math.abs(bb[i]), Math.abs(bb[i + 3])))) / 0.78 / 16) * 16); tx = 2 * R / CAR_SH_N; }
+        if (sc.right !== R) { sc.left = sc.bottom = -R; sc.right = sc.top = R; sc.updateProjectionMatrix(); }
+        const fx = Math.round(c.dot(ax) / tx) * tx, fy = Math.round(c.dot(ay) / tx) * tx, fz = c.dot(sunDir);
         l.target.position.copy(ax).multiplyScalar(fx).addScaledVector(ay, fy).addScaledVector(sunDir, fz); l.position.copy(l.target.position).addScaledVector(sunDir, 2 * CAR_SH_R);
         if (sc.far - sc.near !== SH_RANGE.value) { sc.near = CAR_SH_R; sc.far = sc.near + SH_RANGE.value; sc.updateProjectionMatrix(); }
-        l.shadow.bias = this.sun.shadow.bias; l.shadow.normalBias = NB;
+        l.shadow.bias = hr ? -0.7 / SH_RANGE.value : this.sun.shadow.bias; l.shadow.normalBias = hr ? 0.1 : NB;
         l.target.updateMatrixWorld(); l.updateMatrixWorld(); l.shadow.needsUpdate = true; l.userData.parked = false;
       }
       // (a map not in use: out of the way, far below everything, drawn once more there, empty: the shaders keep a map's last
@@ -2159,6 +2191,28 @@ void main() {
       // shadows, autoUpdate off; the casting shape draws nothing to the screen)
       if (this.carSuns.some(l => l.shadow.needsUpdate)) this.r.render(this.scene, this.carShCam);
     }
+
+    // The light by the hour (hires-light.js): one map of the whole track's shadows, the track box as the sun sees it filling it (a
+    // low sun sees it flat: fine along the ground too), drawn once a track and an hour. Nothing in it moves with the camera, so no
+    // shadow's edge does. What moves (a piece the game itself draws) casts into the near map only; the cars into their own
+    farSun(hr) {
+      const L = this.sun, sh = L.shadow, sc = sh.camera, key = this.worldVer + ':' + hr.ver, want = Math.min(this.r.capabilities.maxTextureSize, this.farMax || (this.phone ? 4096 : 8192));
+      if (!this.farDirty && this.farAt === key && sh.map) { this.farBias(sh, sc); return; }
+      const mb = this.mapBox, d = hr.dir, ax = new T.Vector3().crossVectors(L.up, d).normalize(), ay = new T.Vector3().crossVectors(d, ax), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], v = new T.Vector3();
+      if (!mb || mb.x0 > mb.x1) return;
+      let top = 200; { const M = new T.Matrix4(); for (const im of this.statics.children) { const g = im.geometry; if (!g.boundingBox) g.computeBoundingBox(); for (let j = 0; j < im.count; j++) { im.getMatrixAt(j, M); if (M.elements[5]) top = Math.max(top, M.elements[13] + g.boundingBox.max.y * M.elements[5]); } } }
+      for (let i = 0; i < 8; i++) { v.set(i & 1 ? mb.x0 - 40 : mb.x1 + 40, i & 2 ? -10 : top + 10, i & 4 ? mb.z0 - 40 : mb.z1 + 40); [ax, ay, d].forEach((a, k) => { const q = v.dot(a); lo[k] = Math.min(lo[k], q); hi[k] = Math.max(hi[k], q); }); }
+      // (as deep again behind as the longest shadow reaches past the track's edge)
+      const ex = (hi[0] - lo[0]) / 2, ey = (hi[1] - lo[1]) / 2, back = Math.min(40000, top / Math.max(0.03, d.y)), dep = hi[2] - lo[2] + back + 200;
+      if (sh.mapSize.x !== want) { if (this.shFree) this.shFree(L); sh.mapSize.setScalar(want); }
+      L.target.position.copy(ax).multiplyScalar((lo[0] + hi[0]) / 2).addScaledVector(ay, (lo[1] + hi[1]) / 2).addScaledVector(d, hi[2]); L.position.copy(L.target.position).addScaledVector(d, 200);
+      sc.left = -ex; sc.right = ex; sc.bottom = -ey; sc.top = ey; sc.near = 100; sc.far = 100 + dep; sc.updateProjectionMatrix();
+      this.farAt = key; this.farDirty = false; this.farN = (this.farN || 0) + 1; sh.needsUpdate = true; this.farBias(sh, sc);
+      hr.U.liF0.value.set(6 * ex, 6 * ey, 1.2 / want, 1.2 / want);
+    }
+    farBias(sh, sc) { sh.bias = -2.5 / (sc.far - sc.near); sh.normalBias = 0; }
+    // (back to the map the menus' pictures use, with the offsets a race leaves it)
+    farFree() { const sh = this.sun.shadow; this.farAt = null; if (this.shFree) this.shFree(this.sun); sh.mapSize.setScalar(2048); sh.camera.right = NaN; sh.bias = -0.00012 * 4000 / 7000; sh.normalBias = Math.max(NB, 0.7 * 2 * 7000 / 2048); }
 
     // The near map: round the camera, a little ahead, its texels fixed along the sun's axes as it moves; its depths over
     // the same range as the sun's (the same offsets and fades); drawn with everything that casts, in the main render
@@ -2172,10 +2226,14 @@ void main() {
       }
       const ax = new T.Vector3().crossVectors(this.sun.up, sunDir).normalize(), ay = new T.Vector3().crossVectors(sunDir, ax), tx = 2 * NEAR_SH_R / NEAR_SH_N * 16;   // (in steps of 16 texels: drawn again only when it moves, see below)
       const c = this.camPos.clone().addScaledVector(fwd.clone().setY(0).normalize(), NEAR_AHEAD), ss = this.sun.shadow.camera, back = this.sun.position.distanceTo(this.sun.target.position);
-      const fx = Math.round(c.dot(ax) / tx) * tx, fy = Math.round(c.dot(ay) / tx) * tx, fz = c.dot(sunDir);
-      l.target.position.copy(ax).multiplyScalar(fx).addScaledVector(ay, fy).addScaledVector(sunDir, fz); l.position.copy(l.target.position).addScaledVector(sunDir, back);
+      // (by the hour: pressed flat for a low sun, as fine up and down as that lets it be, about the land's heights near here; and held in
+      // steps along the sun's way as well, so nothing in it shifts at all while the camera moves)
+      const hr = this.farAt && LIT, ry = hr ? Math.min(NEAR_SH_R, NEAR_SH_R * sunDir.y + 420 * Math.sqrt(1 - sunDir.y * sunDir.y)) : NEAR_SH_R, ty = hr ? tx * ry / NEAR_SH_R : tx; if (hr) c.y = Math.min(300, Math.max(0, c.y - 100));
+      const fx = Math.round(c.dot(ax) / tx) * tx, fy = Math.round(c.dot(ay) / ty) * ty, fz = hr ? Math.round(c.dot(sunDir) / 64) * 64 : c.dot(sunDir);
+      l.target.position.copy(ax).multiplyScalar(fx).addScaledVector(ay, fy).addScaledVector(sunDir, fz); l.position.copy(l.target.position).addScaledVector(sunDir, hr ? 26000 : back);
+      if (sc.top !== ry) { sc.top = ry; sc.bottom = -ry; sc.updateProjectionMatrix(); } if (hr) hr.U.liF3.value.set(6 * NEAR_SH_R, 6 * ry, 1.2 / NEAR_SH_N, 1.2 / NEAR_SH_N);
       if (sc.near !== ss.near || sc.far !== ss.far) { sc.near = ss.near; sc.far = ss.far; sc.updateProjectionMatrix(); }
-      l.shadow.bias = this.sun.shadow.bias; l.shadow.normalBias = NB;
+      l.shadow.bias = this.sun.shadow.bias; l.shadow.normalBias = hr ? 0 : NB;
       l.target.updateMatrixWorld(); l.updateMatrixWorld(); l.userData.parked = false;
       l.shadow.needsUpdate = true;   // (every picture: a steady cost, as the sun's map, issue 37)
     }
@@ -2195,7 +2253,7 @@ void main() {
       const col = L => L === this.sun ? GI_U.giSoft.value > 0.5 : L !== this.nearSun;
       const make = L => {
         const max = r.capabilities.maxTextureSize, w = Math.min(L.shadow.mapSize.x, max), h = Math.min(L.shadow.mapSize.y, max), prev = r.getRenderTarget(), face = r.getActiveCubeFace(), lev = r.getActiveMipmapLevel();
-        const dt = new T.DepthTexture(w, h, T.FloatType, undefined, undefined, undefined, T.LinearFilter, T.LinearFilter);   // (32-bit floats: compared as they are, no rounding of what is compared to them)
+        const dt = new T.DepthTexture(w, h, this.farAt && L === this.sun ? T.UnsignedShortType : T.FloatType, undefined, undefined, undefined, T.LinearFilter, T.LinearFilter);   // (32-bit floats: compared as they are, no rounding of what is compared to them)
         const rt = new T.WebGLRenderTarget(w, h, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, format: T.RGBAFormat });
         dt.name = rt.texture.name = L.name + '.shadowMap';
         if (col(L)) { rt.depthTexture = dt; r.setRenderTarget(rt); rt.shCol = rt.texture; const u = raw(L); if (u) u.value = rt.shCol; }
@@ -2227,6 +2285,15 @@ void main() {
           const sh = L.shadow; if (!sh || !sh.autoUpdate && !sh.needsUpdate) continue;
           if (sh.map && (!sh.map.shHw || !sh.map.shCol !== !col(L))) this.shFree(L);
           if (sh.map === null) sh.map = make(L);
+        }
+        // (the whole track's map, once: the track as it stands, without what moves)
+        if (this.farAt && this.sun.shadow.needsUpdate && lights.includes(this.sun)) {
+          const m = this.dynShadow.mesh, M = new T.Matrix4(), was = []; m.castShadow = false;
+          for (const h of this.hidden) { h.im.getMatrixAt(h.j, M); if (!M.elements[5]) { was.push(h); h.im.setMatrixAt(h.j, h.m); h.im.instanceMatrix.needsUpdate = true; } }
+          draw([this.sun], scene, cam); m.castShadow = true;
+          if (was.length) { M.makeScale(0, 0, 0); for (const h of was) { h.im.setMatrixAt(h.j, M); h.im.instanceMatrix.needsUpdate = true; } }
+          if (this.sun.shadow.mapSize.x > 4096 && gl.getError() === gl.OUT_OF_MEMORY) { this.farMax = 4096; this.farDirty = true; }   // (no room for it: a quarter of the size, from the next picture on)
+          lights = lights.filter(L => L !== this.sun); if (!lights.length) return;
         }
         return draw(lights, scene, cam);
       };
@@ -2546,10 +2613,11 @@ void main() {
         if (q.age < 0) continue;
         const f = q.age / q.life, s = q.size * (q.smoke ? 0.6 + f * 0.6 : q.puff ? (0.5 + f) * Math.min(1, (1 - f) * 3) : 1 - f * 0.75);
         const col = q.smoke ? SMOKE : q.flame ? FIRE[Math.min(3, (f * 4) | 0)] : q.keep || f <= 0.7 ? q.c : FIRE[3];   // (splash drops keep their colour)
+        const dm = LIT && LIT.on && LIT.P.dim && (q.smoke || q.keep) ? LIT.P.dim : null, cr = dm ? col[0] * dm[0] : col[0], cg = dm ? col[1] * dm[1] : col[1], cb = dm ? col[2] * dm[2] : col[2];   // (after sunset dust, spray and smoke in the dark; fire gives its own light)
         for (let k = 0; k < 3; k++) {
           const a = q.rot + k * 2.0944, cx = Math.cos(a) * s, sy = Math.sin(a) * s, o = n * 9 + k * 3;
           P[o] = q.p.x + R.x * cx + U.x * sy; P[o + 1] = q.p.y + R.y * cx + U.y * sy; P[o + 2] = q.p.z + R.z * cx + U.z * sy;
-          C[o] = col[0]; C[o + 1] = col[1]; C[o + 2] = col[2];
+          C[o] = cr; C[o + 1] = cg; C[o + 2] = cb;
         }
         n++;
       }
@@ -2667,6 +2735,7 @@ void main() {
       }
       // sun shadows over the whole track
       const sunDir = new T.Vector3(-0.36, 0.84, 0.4).normalize(), ext = Math.ceil(r * 1.05), sc = this.sun.shadow.camera;
+      if (LIT) LIT.frame(this, false); if (this.farAt) this.farFree();
       const focus = new T.Vector3(cx, 0, cz);
       SUN_DIR.value.copy(sunDir);
       this.sun.target.position.copy(focus); this.sun.position.copy(focus).addScaledVector(sunDir, 3 * ext);
@@ -2816,7 +2885,7 @@ void main() {
       // vertices can be animated in place (the start banner), so their contents are part of the key
       let h = rest ? 1 : 0; for (let i = va, e = va + nv * 6; i < e; i++) h = (h * 31 + (rest && i >= va + 48 && i < va + 192 ? rest[i - va - 48 >> 1] : m[i])) | 0;
       const det = FX.detail && !plain && root.StuntsDetail ? root.StuntsDetail.of(this.shapeName(ptr)) : null;   // (parts of ours added to the game's model: hires-detail.js)
-      const key = va + ':' + pa + ':' + nv + ':' + np + ':' + paint + ':' + h + (det ? ':detail' : '');
+      const key = va + ':' + pa + ':' + nv + ':' + np + ':' + paint + ':' + h + (det ? ':detail' : '') + (LIT ? ':lit' : '');
       let sh = this.cache.get(key);
       if (sh) return sh;
       const V = [];
@@ -3005,6 +3074,7 @@ void main() {
         }
       }
       if (det) root.StuntsDetail.run(det, { prims, bb, paint, color: m => this.color(m), pal: this.pal });   // (last: the game's own faces stay as worked out without it)
+      if (LIT) for (const p of prims) if (!p.wheel && !p.slope && p.tri.length) p.lamp = wheels ? LIT.carLamp(p.mat) : LIT.win(p);   // (a car's lamps, a building's windows, the detail's too, lit after sunset)
       sh = { prims, key, flat: y1 - y0 < 4, bb, atRest: rest };   // flat shapes (roads, flat land) lie on the ground: no shadow
       if (this.cache.size > 3000) this.cache.clear();
       this.cache.set(key, sh);
@@ -3202,6 +3272,7 @@ vec4 giTap( vec3 p ) {
   // baked light's mode the sun's, are also read as plain depths: from their colour pictures, drawn as before)
   let SH_HW = false;
   let LEAN = false;
+  let LIT = null; root.StuntsLight.use(l => { LIT = l; });   // (the light by the hour, while one is chosen: hires-light.js)
   const LOOK = { water: { value: 0 }, t: { value: 0 } };   // (the water moving, 0 or 1, and the time: hires-material.js)
   const SH_RAW = { sun: { value: null }, c0: { value: null }, c1: { value: null } };
   const shHw = s => !SH_HW ? s : 'precision highp sampler2DShadow;\n' + s.replace('uniform sampler2D directionalShadowMap[', 'uniform sampler2DShadow directionalShadowMap[').split('sampler2D shadowMap').join('sampler2DShadow shadowMap').split('sampler2D depths').join('sampler2DShadow depths')

@@ -32,6 +32,8 @@ Some notes on reading the tables:
 | `ao` | none | Adds soft shading in corners and creases (ambient occlusion). Only with `realistic`. Off by default: it costs a pass over the whole picture each frame. | hires-view.js |
 | `aor` | a number, default `16` | The reach of the corner shading used by the baked light. | hires-view.js |
 | `light` | none | Brings back the shelved baked light: the L key then switches lighting between Classic and Realistic. | main.js |
+| `hour` | `original`, `day`, `sunset`, `dusk`, `night` | The light by the hour in a race. Same as Time of day in the Effects menu, which it locks. `original`: the game's own light. The others light every face by the sun and by the sky's own colour on its side, all by formula, with one still map of the whole track's shadows, and mirror the sky itself in water at every pixel. At dusk and at night also stars, lit windows with a little light before them, and the car's headlights, which stop at walls; at night the moon with its own shadows. Only with the default look (not with `realistic`, `light`, `fullshader`, `carsh`, `shpack` or `zslice=0`). | hires-light.js |
+| `moon` | `1`, `2`, `3` | At night (the switch above, or the Effects menu): how strong the moonlight is. Without it, `2`. | hires-light.js |
 | `sunel` | degrees, default `30` | How high the sun stands while the baked light is on in a race. Lower gives longer shadows. | hires-view.js |
 | `carsh` | `crisp`, `map` | How the cars' shadows are made in a race. `crisp`: each car has its own sharp shadow map (default). `map`: the sun's map, like the scenery (default with `realistic`). | hires-view.js |
 | `noslope` | none | Hills are no longer lightened or darkened by their angle to the sun, as in the original. | hires-view.js |

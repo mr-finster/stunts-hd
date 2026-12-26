@@ -19,7 +19,7 @@
   // the windmill: a door in a pale frame at its foot, front and back, and a window on each of four sides, each higher than the last
   D.add('wind', b => {
     for (const i of [0, 15]) { b.panel(i, 0.08, 0, 0.92, 0.92, b.like(16)); b.panel(i, 0.24, 0, 0.76, 0.78, 63); }
-    for (const [i, v] of [[16, 0.16], [23, 0.3], [31, 0.44], [24, 0.58]]) b.panel(i, 0.33, v, 0.67, v + 0.14, 27);
+    for (const [i, v] of [[16, 0.16], [23, 0.3], [31, 0.44], [24, 0.58]]) b.panel(i, 0.33, v, 0.67, v + 0.14, 27, { win: 1 });
   }, { n: 97 });
 
   // the fishing boat: a red band round the hull at the waterline, cut from the hull's own triangles (its sides are not

@@ -12,7 +12,7 @@
     if (lean) { o = Object.assign({}, o); delete o.envMap; delete o.envMapIntensity; }   // (nothing of it is drawn)
     const m = new (car && !lean ? T.MeshPhysicalMaterial : T.MeshStandardMaterial)(Object.assign({ vertexColors: true, flatShading: true, side: T.DoubleSide, roughness: 0.92, metalness: 0 }, lean && car ? { flatShading: false, side: o.side == null ? T.DoubleSide : o.side } : o));
     if (OG) { grain = 0; patch = 0; }
-    m.customProgramCacheKey = () => 'm' + grain + ':' + patch + ':' + car + ':' + !!(o.alphaToCoverage || o.transparent) + ':' + OG + ':' + (o.fog === false) + ':' + ENV.SH_HW + (lean ? ':lean' + refl + (o.colorWrite === false) : '');
+    m.customProgramCacheKey = () => 'm' + grain + ':' + patch + ':' + car + ':' + !!(o.alphaToCoverage || o.transparent) + ':' + OG + ':' + (o.fog === false) + ':' + ENV.SH_HW + (lean ? ':lean' + (LIT ? 'lit' : '') + refl + (o.colorWrite === false) : '');
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, GI_U);
       sh.uniforms.shRawSun = SH_RAW.sun; sh.uniforms.shRawC0 = SH_RAW.c0; sh.uniforms.shRawC1 = SH_RAW.c1;
@@ -294,8 +294,9 @@ float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
 #include <tonemapping_fragment>`)
         .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.a *= cov < 1.0 ? min(1.0, cov * 1.1) : 1.0;')   // (as see-through as the share of dots, a little more, at every distance: it was solid up close); solid close by: the deck you drive on is not a window)
         .replace('#include <logdepthbuf_fragment>', `#include <logdepthbuf_fragment>\n#if defined( USE_LOGDEPTHBUF ) && defined( USE_LOGDEPTHBUF_EXT )\n{ float d0 = gl_FragDepthEXT, rk = floor((vRank + 0.5) / ${RANKS}.0), ti = vRank - rk * ${RANKS}.0; gl_FragDepthEXT = vSpin > 0.5 ? d0 : d0 - rk * (0.6 * min(fwidth(d0), 1e-4) + 1e-5) - ti * ${TIE_D}; }\n#endif`);   // (decals over their base by the surface's own depth slope: nothing farther off shows through what is in front)
-      if (lean) { sh.uniforms.lookWater = LOOK.water; sh.uniforms.lookT = LOOK.t; leanShader(sh, car, refl, o); }
+      if (lean) { sh.uniforms.lookWater = LOOK.water; sh.uniforms.lookT = LOOK.t; Object.assign(sh.uniforms, root.StuntsLight.U); leanShader(sh, car, refl, o); }
     };
+    if (lean) root.StuntsLight.use(() => { m.needsUpdate = true; }, m);   // (its values are there either way: three.js keeps the shader of before, but one set of values for both)
     if (lean && !refl) m.userData.refl = modernMaterial(Object.assign({}, o, { refl: true }), grain, patch, car);   // (the same, cut at the water's level: only for its mirror image, see reflect)
     return m;
   }
@@ -308,10 +309,13 @@ float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
   // and those only where there are any. And nothing in it leaves a pixel out (discard): with that, the graphics chip can't
   // skip what is hidden behind what it has drawn. The pictures are the same but for a rounding here and there.
   // (the lights' shadow maps in the order they are made, initModern: 0 the sun's, 1 and 2 the cars', 3 the near one)
+  // (LIT: the light by the hour, hires-light.js, there only while an hour is chosen. Its parts stand beside the old ones, liOn telling
+  // which counts (none of it in the menus' pictures); without it every text here is as it was)
+  let LIT = null; root.StuntsLight.use(l => { LIT = l; });
   function leanShader(sh, car, refl, o) {
     const solid = !(o.alphaToCoverage || o.transparent), haze = o.fog !== false;
     let v = sh.vertexShader;
-    v = v.replace('#include <common>', '#include <common>\nflat varying vec3 vFace; flat varying float vCov;')
+    v = v.replace('#include <common>', '#include <common>\nflat varying vec3 vFace; flat varying float vCov;' + (LIT ? LIT.VERT : ''))
       .replace('#include <clipping_planes_pars_vertex>', '').replace('#include <clipping_planes_vertex>', '')
       .replace('#include <fog_vertex>', `#include <fog_vertex>
   {
@@ -319,7 +323,7 @@ float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
     vec3 fW = inverseTransformDirection( fN, viewMatrix ), sW = normalize( sunDirW );
     vFace = vec3( dot( fN, ( viewMatrix * vec4( sW, 0.0 ) ).xyz ), 1.0, abs( fW.y ) );
     if ( spin < -0.5 ) { if ( fW.y < 0.0 ) fW = -fW; vFace.y = clamp( 1.0 + ${SLOPE_K.toFixed(2)} * ( dot( fW, sW ) - sW.y ), 0.5, 1.35 ); }   // (a hill's slopes: lighter turned towards the sun, darker turned away)
-    float pm = floor( pat + 0.5 ); vCov = 1.0;
+    ${LIT ? LIT.VMAIN(car) + '\n    ' : ''}float pm = floor( pat + 0.5 ); vCov = 1.0;
     ${solid ? 'if ( pm < 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );' : `if ( pm < 65535.0 ) { float n = 0.0; for ( int i = 0; i < 16; i ++ ) n += mod( floor( pm / exp2( float( i ) ) ), 2.0 ); n /= 16.0; if ( n <= 0.0 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); vCov = n < 1.0 ? min( 1.0, n * 1.1 ) : 1.0; }   // (the stipple mask: as see-through as the share of its dots)`}
   }${car ? '' : `
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 2
@@ -337,7 +341,7 @@ float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
       { vec3 c = vDirectionalShadowCoord[ ${i} ].xyz; float e = max( abs( c.x - 0.5 ), abs( c.y - 0.5 ) ) * 2.0;
         if ( e < 1.0 ) {
           float s = ${car ? hard(i, 'c') : hard(i, 'c', '')}; s = mix( mix( s, 1.0, smoothstep( 0.8, 0.98, e ) ), 1.0, far ); lit = min( lit, s );
-          if ( s < 0.999 ) {
+          if ( s < 0.999${LIT ? ' && liOn < 0.5' : ''} ) {
             vec2 tx = 1.5 / directionalLightShadows[ ${i} ].shadowMapSize; float lim = c.z - 0.0004, d0 = unpackRGBAToDepth( textureLod( ${raw}, c.xy, 0.0 ) ), sum = 0.0, n = 0.0, d;
             if ( d0 < lim ) { sum += d0; n += 1.0; }
             d = unpackRGBAToDepth( textureLod( ${raw}, c.xy + vec2( tx.x, 0.0 ), 0.0 ) ); if ( d < lim ) { sum += d; n += 1.0; }
@@ -365,7 +369,7 @@ uniform float shRange; uniform vec2 shFade; uniform sampler2D shRawC0; uniform s
 uniform sampler2D tRefl; uniform float reflOn; uniform vec3 waterC; uniform vec2 reflRes; uniform float waterY; uniform vec4 ripple[ 2 ];
 uniform vec3 depthC; uniform float depthNear; uniform float depthFar; uniform float depthAmt;
 uniform vec4 roofU; uniform vec4 roofA[ ${NROOF} ]; uniform float roofLo[ ${NROOF} ]; uniform vec4 headP; uniform vec3 headD; uniform vec3 sunDirW;
-uniform float lookWater; uniform float lookT;
+uniform float lookWater; uniform float lookT;${LIT ? LIT.FRAG : ''}
 ${car ? 'varying vec3 vNormal; varying vec3 vViewPosition;' : ''}
 void main() {
   ${refl ? 'if ( vWPos.y < waterY ) discard;   // (the water\'s mirror image: nothing from under it)' : ''}
@@ -373,10 +377,10 @@ void main() {
 #ifdef USE_COLOR
   base *= vColor;
 #endif
-  float dist = distance( vWPos, cameraPosition );
-  ${car ? '' : `if ( reflOn > 0.5 && abs( vWPos.y - waterY ) < 6.0 && vFace.z > 0.97 && ( distance( base, waterC ) < 0.02 || ( base.b > base.r + 0.25 && base.b > base.g + 0.05 ) ) ) {   // (the water colour, or another clear blue lying flat at its level)
+  float dist = distance( vWPos, cameraPosition );${LIT ? '\n  bool wat = false; vec4 rf = vec4( 0.0 ); vec3 watC = base; vec2 watUv = vec2( 0.0 ), watN = vec2( 0.0 );' : ''}
+  ${car ? '' : `${LIT ? 'bool mir = reflOn > 0.5 && abs( vWPos.y - waterY ) < 6.0; if ( ( mir || liOn > 0.5 && distance( base, waterC ) < 0.02 )' : 'if ( reflOn > 0.5 && abs( vWPos.y - waterY ) < 6.0'} && vFace.z > 0.97 && ( distance( base, waterC ) < 0.02 || ( base.b > base.r + 0.25 && base.b > base.g + 0.05 ) ) ) {   // (the water colour, or another clear blue lying flat at its level)
     float up = ( cameraPosition.y - vWPos.y ) / dist, fres = reflOn > 1.5 ? 1.0 : 0.05 + 0.13 * pow( 1.0 - clamp( up, 0.0, 1.0 ), 3.0 ), rip = 0.0;
-    vec2 ruv = gl_FragCoord.xy / reflRes;
+    vec2 ruv = gl_FragCoord.xy / reflRes${LIT ? ', ruv0 = ruv' : ''};
     // (ripples: rings running out from where a car went in, a few waves behind the front, bending the reflection)
     for ( int ri = 0; ri < 2; ri ++ ) if ( ripple[ ri ].w > 0.5 ) {
       float d = distance( vWPos.xz, ripple[ ri ].xy ), age = ripple[ ri ].z, front = 60.0 + age * 300.0, u = ( d - front ) / 260.0;
@@ -388,20 +392,20 @@ void main() {
       vec2 q = vWPos.xz; float near = lookWater / ( 1.0 + dist * 0.0006 ), a = sin( q.x * 0.021 + lookT * 1.1 ) + sin( q.y * 0.027 - lookT * 0.9 + q.x * 0.008 ), b = sin( ( q.x + q.y ) * 0.013 + lookT * 0.7 );
       ruv += vec2( a, a + b ) * 0.0035 * near; base *= 1.0 + 0.05 * near * ( a + b );
     }
-    base = mix( base, textureLod( tRefl, ruv, 0.0 ).rgb * 0.82, fres );   // (the water's own colour stays first)
+    ${LIT ? `if ( liOn > 0.5 ) { wat = true; watC = base; watUv = mir ? ruv : vec2( -9.0 ); watN = ( ruv - ruv0 ) * 3.0; } else base = mix( base, sRGBToLinear( textureLod( tRefl, ruv, 0.0 ) ).rgb * 0.82, fres );` : `base = mix( base, textureLod( tRefl, ruv, 0.0 ).rgb * 0.82, fres );`}   // (the water's own colour stays first)
   }`}
   // (under a tunnel's roof: the same shade all over. First the box round all the near ones, then each)
   bool roof = false;
   if ( vWPos.x > roofU.x && vWPos.x < roofU.z && vWPos.z > roofU.y && vWPos.z < roofU.w )
-    for ( int i = 0; i < ${NROOF}; i ++ ) { vec4 a = roofA[ i ]; if ( vWPos.x > a.x && vWPos.x < a.z && vWPos.z > a.y && vWPos.z < a.w && vWPos.y < roofLo[ i ] ) { roof = true; break; } }
+    for ( int i = 0; i < ${NROOF}; i ++ ) { vec4 a = roofA[ i ]; if ( vWPos.x > a.x && vWPos.x < a.z && vWPos.z > a.y && vWPos.z < a.w && vWPos.y < roofLo[ i ] ) { roof = true; ${LIT ? 'rf = a; ' : ''}break; } }
   vec3 col;
-  if ( roof ) col = base * 0.55;
+  if ( roof ) col = base * ${LIT ? '( liOn > 0.5 ? 0.42 * skyLight( vec3( 0.0, 1.0, 0.0 ) ) + 0.1 * liSun : vec3( 0.55 ) )' : '0.55'};
   else {
     float shade = 1.0, lit = 1.0;
     ${car ? 'vec3 cN = normalize( vNormal ) * ( gl_FrontFacing ? 1.0 : -1.0 ), sunW = normalize( sunDirW ); float turn = dot( cN, ( viewMatrix * vec4( sunW, 0.0 ) ).xyz );' : 'float turn = vFace.x;'}
 #ifdef USE_SHADOWMAP
     float far = smoothstep( shFade.x, shFade.y, dist );   // (the shadows fade out far off, before their maps end)
-    if ( receiveShadow && turn > 0.02 && far < 1.0 ) {
+    if ( receiveShadow && turn > ${LIT ? '( liOn > 0.5 ? 0.0 : 0.02 )' : '0.02'} && far < 1.0 ) {
       // (every shadow the same shade, a car's as the scenery's, darker again where they overlap; the scenery's from the near map
       // close by, the sun's further off, mixed across the near map's edge: each read only where it counts)
       const float K = ${OG_SHADOW.toFixed(3)};
@@ -412,15 +416,18 @@ void main() {
       lit = mix( sN, sS, w ); shade = 1.0 - K * ( 1.0 - lit );${carS(1, 'shRawC0')}${carS(2, 'shRawC1')}
     }
 #endif
-    col = base * shade * vFace.y;
-    ${car ? CAR_GLSL : ''}
+    ${LIT ? `if ( liOn > 0.5 ) {
+      ${car ? LIT.CAR : `if ( wat ) ${LIT.WATER} else col = liMatte( base, vNw, ( cameraPosition - vWPos ) / dist, vSky * liUnder( vWPos ), vFace.x, lit );`}
+    } else {
+    ` : ''}col = base * shade * vFace.y;
+    ${car ? CAR_GLSL : ''}${LIT ? '}' : ''}
     if ( headP.w > 0.5 ) {   // (night: two beams ahead of the car, flat-lit)
       vec3 L = vWPos - headP.xyz; float hd = length( L ); vec3 Ln = L / max( hd, 1.0 );
       col += base * vec3( 1.0, 0.95, 0.8 ) * smoothstep( 0.86, 0.95, dot( Ln, headD ) ) * ( 1.0 - smoothstep( 500.0, 4200.0, hd ) ) * step( 60.0, hd ) * 2.6;
     }
-    ${haze ? 'if ( dist > depthNear ) col = mix( col, depthC, depthAmt * smoothstep( depthNear, depthFar, dist ) );' : ''}
+    ${LIT && haze ? 'if ( liOn > 0.5 ) { ' + LIT.HAZE + ' } else ' : ''}${haze ? 'if ( dist > depthNear ) col = mix( col, depthC, depthAmt * smoothstep( depthNear, depthFar, dist ) );' : ''}
   }
-  gl_FragColor = linearToOutputTexel( vec4( col, opacity * vCov ) );
+  ${LIT ? 'if ( liOn > 0.5 ) { if ( liLamps > 0.0 ) col = liNight( col, base, vWPos, rf ); col = liTone( col ); }\n  ' : ''}gl_FragColor = linearToOutputTexel( vec4( col, opacity * vCov ) );
 }`;
   }
   // cars: lit by the sun, the sky and a cool rim light, but only ever by scaling the palette colour as a whole (its hue stays
