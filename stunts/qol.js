@@ -360,7 +360,10 @@
     held.clear(); pad.release(); k[1033] = k[1034] = k[1035] = 0; rewindStop();
     if (window.stuntsWheel && stuntsWheel.letGo) stuntsWheel.letGo();
   };
-  const away = () => { letGo(); if (racing()) tap('KeyP'); };
+  // (once: the focus lost and then out of sight, a moment apart, are one leaving, and a second P set the race going again. That it
+  // is paused is known here only a little later)
+  let awayAt = -1e4;
+  const away = () => { letGo(); if (racing() && !window.stuntsPaused && performance.now() - awayAt > 1000) { awayAt = performance.now(); tap('KeyP'); } };
   addEventListener('blur', away);
   document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
 
