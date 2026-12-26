@@ -43,7 +43,7 @@
         ['snow', 'Snow', 'Falling snow and a white land.'],
         ['storm', 'Storm', 'Black clouds, hard rain and lightning.']] },
       // (one line, its choice between two arrows)
-      { label: 'Each race', k: 'each', line: true, of: [
+      { label: 'Each race', k: 'each', line: true, url: /[?&]each=(\w+)/, note: () => !view.hourCan() ? NOHOUR : SU.note(L.small), of: [
         ['same', 'The same', 'Every race at the hour and in the weather chosen above.'],
         ['surprise', 'Surprise', 'Another hour and other weather each time you race.'],
         ['pass', 'Day passes', 'Midday, then sunset, dusk and night: an hour on with every race.']] },
@@ -80,22 +80,22 @@
       ...(HAS_ROMS ? [{ label: 'MT-32 music', k: 'mt32', cost: 0, text: 'Roland MT-32 music and sounds, from your own ROMs.', url: /[?&]adlib\b/.test(Q) ? /[?&]adlib\b/ : /[?&]mt32\b/, forced: !/[?&]adlib\b/.test(Q), now: () => MT0 }] : []),   // (?adlib wins over ?mt32: main.js)
     ] },
   ];
-  const ROWS = PAGES.flatMap(p => p.rows);
+  const ROWS = PAGES.flatMap(p => p.rows), SU = StuntsSurprise;
   for (const r of ROWS) r.def = window.stuntsFxDef[r.k];
   const fixed = r => { const m = r.url && r.url.exec(Q) || r.lite && r.lite() && LITE_M; return !m ? null : r.of ? (r.of.some(o => o[0] === m[1]) ? m : null) : m; };
-  const val = r => { const m = fixed(r); return !m ? FX[r.k] : r.of ? m[1] : r.forced; };
+  const val = r => { const m = fixed(r); return !m ? (r.k === 'hour' ? StuntsLight : r.k === 'weather' ? StuntsWeather : { want: () => FX[r.k] }).want(FX) : r.of ? m[1] : r.forced; };
   const waits = r => !!r.now && !fixed(r) && !!FX[r.k] !== r.now();   // (chosen, and seen after a reload)
   const held = r => !r.of && val(r) && !!r.held && r.held();
   let undo = null;   // (after Everything back: what it was, until another change)
   function set(r, v, all) {
-    if (fixed(r) || FX[r.k] === v && !(v && held(r))) return false;   // (switched on again what is off by itself: the choice stays, it is tried anew)
+    if (fixed(r) || (all ? FX[r.k] : val(r)) === v && !(v && held(r))) return false;   // (switched on again what is off by itself: the choice stays, it is tried anew)
     FX[r.k] = v; if (all) return true;
-    undo = null; FX.low = 0; save(); view.applyFx(); if (r.then) r.then(); return true;
+    undo = null; FX.low = 0; save(); SU.chose(r.k, v); view.applyFx(); if (r.then) r.then(); return true;
   }
   function back() {   // everything as the game comes; pressed again: as it was
     const to = undo || Object.fromEntries(ROWS.map(r => [r.k, r.def])), was = Object.fromEntries(ROWS.map(r => [r.k, FX[r.k]]));
     const ch = ROWS.filter(r => set(r, to[r.k], true)); undo = undo ? null : was;
-    FX.low = 0; save(); view.applyFx(); for (const r of ch) if (r.then) r.then();
+    FX.low = 0; save(); for (const r of ch) SU.chose(r.k, FX[r.k]); view.applyFx(); for (const r of ch) if (r.then) r.then();
   }
   const asCame = () => ROWS.every(r => fixed(r) || FX[r.k] === r.def);
 

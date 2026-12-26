@@ -294,7 +294,8 @@ onmessage = async e => {
     rewind(r, m, P, back);
     m.ret(r, 4, 0);   // (this frame's update not made: the race carries on from the frame rewound to)
   }; }
-  { const rg = StuntsCode.P.run_game; if (rg) StuntsCode.P.run_game = function (r, m, P, e) { const was = runBp; runBp = (r.sp - 2) & 0xFFFF; inRun++; try { return rg(r, m, P, e); } finally { inRun--; runBp = was; } }; }   // (inside the race routine: the only place a picture may be drawn again)
+  { const rg = StuntsCode.P.run_game; if (rg) StuntsCode.P.run_game = function (r, m, P, e) { const was = runBp; runBp = (r.sp - 2) & 0xFFFF; inRun++; postMessage({ type: 'race', live: !pc.rb(D, SY.idle_expired) && !pc.rw(D, SY.gameconfig + StuntsCode.STRUCTS.GAMEINFO.fields.game_recordedframes) }); try { return rg(r, m, P, e); } finally { inRun--; runBp = was; postMessage({ type: 'menu' }); } }; }   // (inside the race routine: the only place a picture may be drawn again)
+  { const rm = StuntsCode.P.run_menu; if (rm) StuntsCode.P.run_menu = function (r, m, P, e) { postMessage({ type: 'menu' }); return rm(r, m, P, e); }; }   // (out of a race: the next one is a new one; a restart never leaves the race routine: hires-surprise.js)
   // The game waits by asking, over and over, what the timer says (or whether the screen is in its retrace): a real PC had
   // nothing else to do, here it held a whole core at work, menus and pauses too, and a laptop slowed down all over (issue 37).
   // Asked over 200 times within a millisecond, which no real work does, the worker sleeps until the timer's next tick (4 ms at
