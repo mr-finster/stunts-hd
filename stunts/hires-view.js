@@ -2264,7 +2264,7 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       L.target.position.copy(ax).multiplyScalar((lo[0] + hi[0]) / 2).addScaledVector(ay, (lo[1] + hi[1]) / 2).addScaledVector(d, hi[2]); L.position.copy(L.target.position).addScaledVector(d, 200);
       sc.left = -ex; sc.right = ex; sc.bottom = -ey; sc.top = ey; sc.near = 100; sc.far = 100 + dep; sc.updateProjectionMatrix();
       this.farAt = key; this.farDirty = false; this.farN = (this.farN || 0) + 1; sh.needsUpdate = true; this.farBias(sh, sc);
-      hr.U.liF0.value.set(6 * ex, 6 * ey, 1.2 / want, 1.2 / want); hr.U.liShT.value.set(2 * ex / want, 2 * NEAR_SH_R / NEAR_SH_N, 12, 26); hr.U.liThin.value = 0;
+      hr.U.liF0.value.set(6 * ex, 6 * ey, 1.2 / want, 1.2 / want); hr.U.liShT.value.set(2 * ex / want, 2 * NEAR_SH_R / NEAR_SH_N, 12, 26);   // (liThin stays: its copy belongs to the map there is, kept or drawn anew, and is made with it)
     }
     farBias(sh, sc) { sh.bias = -2.5 / (sc.far - sc.near); sh.normalBias = 0; }
     // (back to the map the menus' pictures use, with the offsets a race leaves it)
