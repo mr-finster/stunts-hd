@@ -2880,7 +2880,7 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       this.r.setClearColor(cc, ca);
     }
 
-    resize(w, h, dpr, wide = 1) { this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); this.wide = wide; }   // wide: the canvas's width over the 4:3 frame's
+    resize(w, h, dpr, wide = 1) { this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); this.wide = wide; REFL.on.value = 0; }   // wide: the canvas's width over the 4:3 frame's (and the water's mirror made anew in the next picture: the old one is of another size)
 
     rw(off) { const a = (this.D << 4) + (off & 0xFFFF); return this.mem[a] | (this.mem[a + 1] << 8); }
     s16(v) { return (v << 16) >> 16; }
