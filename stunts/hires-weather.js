@@ -17,21 +17,21 @@
   // how much of the sky's colour lies over them (low: how much of the horizon's is in their feet); deck: more clouds, how large, high and flat; far: the sky's colour over the mountains
   const WX = {
     clear: {},
-    cloudy: { grey: 0.6, deck: [1, 8200, 6000, 0.34], cloud: [1.15, 1.25, 1.3, 0.12], far: 0.18,
+    cloudy: { late: [3.25, 8.2], grey: 0.6, deck: [1, 8200, 6000, 0.34], cloud: [1.15, 1.25, 1.3, 0.12], far: 0.18,
       day: { hor: [0.4, 0.46, 0.55], zen: [0.19, 0.235, 0.33], glow: [0.12, 0.12, 0.11], sun: 0.6, sky: 1.3, haze: 0.2 },
-      sunset: { hor: [0.56, 0.33, 0.32], zen: [0.17, 0.14, 0.26], glow: [0.4, 0.16, 0.08], sun: 1.2, sky: 1.3, haze: 0.18 } },
-    rain: { grey: 0.7, wet: 1, fall: 1, wind: 0.12, deck: [1, 8200, 5400, 0.34], cloud: [1, 1, 1.05, 0.25], far: 0.4, fog: [0.00003, 900, 1500, 0.75],
-      day: { hor: [0.3, 0.355, 0.42], zen: [0.125, 0.16, 0.225], glow: [0.05, 0.05, 0.05], sun: 0.2, sky: 1.4, haze: 0.2 },
-      sunset: { hor: [0.44, 0.26, 0.29], zen: [0.12, 0.105, 0.21], glow: [0.25, 0.1, 0.06], sun: 0.5, sky: 1.45, haze: 0.2 } },
-    fog: { grey: 0.6, deck: null, cloud: [1, 1, 1, 0.75], far: 0.55, fog: [0.00026, 420, 150, 0.92], k: 3,
+      sunset: { hor: [0.56, 0.33, 0.32], zen: [0.17, 0.14, 0.26], glow: [0.4, 0.16, 0.08], sun: 1.3, sky: 1.8, mir: 1.3, haze: 0.18 } },
+    rain: { veil: 1, late: [2.6, 14], grey: 0.7, wet: 1, fall: 1, wind: 0.12, deck: [1, 8200, 5400, 0.34], cloud: [1, 1, 1.05, 0.25], far: 0.4, fog: [0.00003, 900, 1500, 0.75],
+      day: { hor: [0.3, 0.355, 0.42], zen: [0.125, 0.16, 0.225], glow: [0.05, 0.05, 0.05], sun: 0.2, sky: 1.55, mir: 1.4, haze: 0.2 },
+      sunset: { hor: [0.44, 0.26, 0.29], zen: [0.12, 0.105, 0.21], glow: [0.25, 0.1, 0.06], sun: 0.55, sky: 1.95, mir: 1.45, haze: 0.2 } },
+    fog: { veil: 1, late: [3.45, 9.9], grey: 0.6, deck: null, cloud: [1, 1, 1, 0.75], far: 0.55, fog: [0.00026, 420, 150, 0.92], k: 3,
       day: { hor: [0.46, 0.51, 0.57], zen: [0.2, 0.29, 0.46], glow: [0.3, 0.28, 0.24], sun: 1.1, sky: 0.95, haze: 0.2 },
-      sunset: { hor: [0.68, 0.4, 0.3], zen: [0.18, 0.17, 0.36], glow: [0.6, 0.3, 0.12], sun: 2, sky: 1.25, haze: 0.2 } },
-    snow: { grey: 0.5, snow: 1, fall: 2, wind: 0.25, deck: [0.6, 7000, 6400, 0.36], cloud: [1, 1.15, 1.2, 0.2], far: 0.25, fog: [0.00002, 900, 1500, 0.6],
+      sunset: { hor: [0.68, 0.4, 0.3], zen: [0.18, 0.17, 0.36], glow: [0.6, 0.3, 0.12], sun: 2.1, sky: 1.58, mir: 1.25, haze: 0.2 } },
+    snow: { late: [2.5, 2.75], grey: 0.5, snow: 1, fall: 2, wind: 0.25, deck: [0.6, 7000, 6400, 0.36], cloud: [1, 1.15, 1.2, 0.2], far: 0.25, fog: [0.00002, 900, 1500, 0.6],
       day: { hor: [0.37, 0.45, 0.56], zen: [0.17, 0.235, 0.37], glow: [0.2, 0.2, 0.18], sun: 1.35, sky: 0.8, haze: 0.15 },
-      sunset: { hor: [0.7, 0.4, 0.37], zen: [0.18, 0.18, 0.38], glow: [0.6, 0.25, 0.12], sun: 2.6, sky: 0.85, haze: 0.12 } },
-    storm: { grey: 0.75, wet: 1, fall: 1, wind: 0.3, bolts: 1, deck: [1, 9500, 5000, 0.34], cloud: [0.8, 0.9, 1, 0.1], low: 0.22, far: 0.35, fog: [0.00003, 900, 1500, 0.7], k: 7,
-      day: { hor: [0.24, 0.3, 0.35], zen: [0.04, 0.056, 0.095], glow: [0, 0, 0], sun: 0.1, sky: 2.1, haze: 0.2 },
-      sunset: { hor: [0.75, 0.3, 0.13], zen: [0.055, 0.045, 0.11], glow: [0.4, 0.14, 0.05], sun: 0.8, sky: 2, haze: 0.2 } },
+      sunset: { hor: [0.7, 0.4, 0.37], zen: [0.18, 0.18, 0.38], glow: [0.6, 0.25, 0.12], sun: 2.8, sky: 1.23, mir: 0.85, haze: 0.12 } },
+    storm: { veil: 1, late: [2.35, 13], grey: 0.75, wet: 1, fall: 1, wind: 0.3, bolts: 1, deck: [1, 9500, 5000, 0.34], cloud: [0.8, 0.9, 1, 0.1], low: 0.22, far: 0.35, fog: [0.00003, 900, 1500, 0.7], k: 7,
+      day: { hor: [0.24, 0.3, 0.35], zen: [0.04, 0.056, 0.095], glow: [0, 0, 0], sun: 0.11, sky: 3.4, mir: 2.1, haze: 0.2 },
+      sunset: { hor: [0.75, 0.3, 0.13], zen: [0.055, 0.045, 0.11], glow: [0.4, 0.14, 0.05], sun: 0.84, sky: 2.55, mir: 0.68, haze: 0.2 } },
   };
   const F = v => ({ value: v }), U = Object.assign(LI.U, { weSky: F(new T.Vector3(-4, 2, 10)), weWet: F(0), weSnow: F(0), weRain: F(0), weFog: F(new T.Vector4()), weT: F(0), weG: F(new T.Vector3()), weCl: F(new T.Vector4(1, 1, 1, 0)), weFar: F(new T.Vector2(0, 0.55)),
     tRoad: F(null), weRoad: F(0), weRoadM: F(new T.Matrix4()), weMir: F(0),   // (the wet road's mirror picture, whether there is one, the matrix it was drawn with; 1 while it is drawn)
@@ -46,14 +46,18 @@
   // (swap: every one of these words must be there, once: a light whose text has changed would lose a part of the weather without a word)
   const swap = (part, ...ab) => { let t = LI[part]; for (let i = 0; i < ab.length; i += 2) { const n = t.split(ab[i]).length - 1; W.swaps++; if (n !== 1) { W.missed.push(part + ': ' + ab[i].slice(0, 80)); console.error('Weather: ' + (n ? 'more than one' : 'no') + ' "' + ab[i].slice(0, 80) + '" in the light\'s ' + part); } t = t.split(ab[i]).join(ab[i + 1]); } return LI[part] = t; };
   const into = () => {
-  const was = LI.SKY, SKY = swap('SKY', 'exp( -4.0 * h )', 'exp( weSky.x * h )', 's * 2.0', 's * weSky.y', 'vec3 skyAt(', 'uniform vec3 weSky; uniform vec4 weFog; uniform float weSnow;\nvec3 skyAt(');
+  const was = LI.SKY, SKY = swap('SKY', 'exp( -4.0 * h )', 'exp( weSky.x * h )', 's * 2.0', 's * weSky.y', 'vec3 skyAt(', `uniform vec3 weSky; uniform vec4 weFog; uniform float weSnow;
+// (how much of what is at p the fog hides: thickest on the ground, thinning upwards, summed along the line of sight; clear round you)
+float weFogAt( vec3 p ) { float d = distance( p, cameraPosition ); if ( weFog.x <= 0.0 || d < weFog.z ) return 0.0; float u = ( p.y - cameraPosition.y ) / weFog.y, e = exp( -max( cameraPosition.y, 0.0 ) / weFog.y ) * ( abs( u ) < 0.01 ? 1.0 : ( 1.0 - exp( -u ) ) / u ); return weFog.w * ( 1.0 - exp( -weFog.x * ( d - weFog.z ) * e ) ); }
+vec3 skyAt(`);
   swap('VERT', was, SKY);
   // Land and walls, before and after the light's own sums (liMatte, kept as liDry). Snow: on the land and trees by how far a face
   // looks up, and on roofs (not on the yellow lines of a raised road); grey level faces are road, ploughed. Wet: paving darker (not what is white: lines, and the blocks you must not hit), and over it the sky by formula, with what stands
   // near by on it from a mirror picture of its own (hires-view.js reflect: the cars, and the feet of what stands close), and what stands further off from a smeared one (soft, below). Every road
   // mirrors as if it lay level, a slope or a bank only less of it and the sky higher up, by how steep it is (s: coming on from its foot
   // up, no edge where it begins): each flat face of a bank mirroring by its own turn showed as a wedge, light or dark. The picture thins out as the road leaves the level it was drawn for: no edge to either)
-  swap('FRAG', was, SKY, 'vec3 liMatte(', 'vec3 liDry('); LI.FRAG += `
+  swap('FRAG', was, SKY, 'vec3 liMatte(', 'vec3 liDry(', 'col += base * c * liLamps;', 'float fo = 1.0 - weFogAt( p ); col += base * c * ( liLamps * fo ); vec3 dim = col;', 'return col; }', 'return mix( dim, col, fo ); }');   // (after sunset: lamps and lit windows fade in the fog as the land does)
+  LI.FRAG += `
 uniform float weWet; uniform float weRain; uniform float weT; uniform vec3 weG; uniform sampler2D tRoad; uniform float weRoad; uniform mat4 weRoadM; uniform sampler2D tSoft; uniform float weSoft; flat varying float weBase;
 ${COV}
 float weHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
@@ -85,9 +89,7 @@ vec3 liMatte( vec3 base, vec3 N, vec3 V, vec3 E, float nl, float lit ) {
   return mix( c, mi, f ) + weRing( vWPos.xz, distance( vWPos, cameraPosition ), 1.0 - smoothstep( 24.0, 60.0, cv.x - vWPos.y ) ) * 0.35 * w * mi; }`;
   swap('WATER', 'skyAt( R + vec3( 0.0, 4.0 * fl, 0.0 ) ) * liMir', 'skyAt( R + vec3( 0.0, 4.0 * fl, 0.0 ) ) * min( liMir, weSky.z )', '+ f * mi;', '+ f * mi + weRing( vWPos.xz, dist, 1.0 - smoothstep( 24.0, 60.0, weCov( vWPos.xz ).x - vWPos.y ) ) * 0.3 * skyAt( vec3( 0.0, 1.0, 0.0 ) );');
   swap('CAR', '* liMir, smoothstep', '* min( liMir, weSky.z ), smoothstep');
-  // (fog: thickest on the ground, thinning upwards, summed along the line of sight; clear round you)
-  LI.HAZE += ` if ( weFog.x > 0.0 && dist > weFog.z ) { vec3 d = ( vWPos - cameraPosition ) / dist; float u = ( vWPos.y - cameraPosition.y ) / weFog.y, e = exp( -max( cameraPosition.y, 0.0 ) / weFog.y ) * ( abs( u ) < 0.01 ? 1.0 : ( 1.0 - exp( -u ) ) / u );
-    col = mix( col, skyAt( normalize( vec3( d.x, max( d.y, 0.0 ), d.z ) ) ), weFog.w * ( 1.0 - exp( -weFog.x * ( dist - weFog.z ) * e ) ) ); }`;
+  LI.HAZE += ` if ( weFog.x > 0.0 && dist > weFog.z ) { vec3 d = ( vWPos - cameraPosition ) / dist; col = mix( col, skyAt( normalize( vec3( d.x, max( d.y, 0.0 ), d.z ) ) ), weFogAt( vWPos ) ); }`;
   // (a flattened cloud's faces look further down, or up, than the shape's: which are its feet asked again, or light wedges lay across its underside)
   LI.CLOUD = ' float cw = length( instanceMatrix[ 1 ].xyz ) / max( length( instanceMatrix[ 0 ].xyz ), 1e-6 ); bool foot = tone > 1.5 || cw < 0.6 && fnn.y < -0.25 * length( vec3( fnn.x * cw, fnn.y, fnn.z * cw ) );' + swap('CLOUD', 'tone > 1.5', 'foot', 'mix( liZen, liHor, 0.55 )', 'mix( liZen, liHor, weFar.y )') + ' vC = mix( vC * ( foot ? weCl.z : cs > 0.08 ? weCl.x : weCl.y ), skyAt( normalize( vW - cameraPosition ) ), min( 1.0, weCl.w + ( cameraPosition.y < 0.5 ? 0.45 : 0.0 ) ) );';   // (fainter in the mirror picture: on a wet road their outlines looked like stains)
   LI.CLOUDU = 'uniform vec4 weCl; uniform vec2 weFar;';
@@ -120,8 +122,10 @@ vec3 liMatte( vec3 base, vec3 N, vec3 V, vec3 E, float nl, float lit ) {
 
   // ---- the choice ----
   const W = { WX, U, name: 'clear', on: false, wet: false, P: null, swaps: 0, missed: [] }, lum = c => 0.3 * c[0] + 0.55 * c[1] + 0.15 * c[2];
-  // (an hour of no colours listed: its own sky, greyed, with a weaker sun and more of the light from the sky)
-  const other = (h, w) => { const g = (c, t) => { const l = lum(c); return c.map((x, i) => x + (l * t[i] - x) * w.grey); }; return { hor: g(h.hor, [0.92, 1, 1.12]).map(x => x * 0.8), zen: g(h.zen, [0.9, 1, 1.2]), glow: h.glow.map(x => x * 0.3), sun: h.sun * 0.35, sky: h.sky * 1.5 }; };
+  // (dusk and night, which list no colours: the hour's own sky, greyed (less at dusk: it keeps its purple), darker at dusk than the clear one, with a weaker sun or moon; under a
+  // closed sky no stars and no moon. How much of its light reaches the land: late, for each weather, so that the road is always a
+  // little darker at dusk than at sunset, and darker again by night, but never black)
+  const other = (h, w, i) => { const gr = w.grey * (i ? 1 : 0.55), g = (c, t) => { const l = lum(c); return c.map((x, i) => x + (l * t[i] - x) * gr); }, m = i ? 0.9 : 0.68, v = w.veil; return { hor: g(h.hor, [0.92, 1, 1.12]).map(x => x * m), zen: g(h.zen, [0.9, 1, 1.2]), glow: h.glow.map(x => x * 0.3), sun: h.sun * (i ? 0.65 : 0.35), sky: w.late[i], haze: 0.15, stars: h.stars * (v ? 0 : 0.5), veil: v }; };
   const hook = () => {
   const set0 = LI.set, land0 = LI.land, frame0 = LI.frame;
   // (out of a race: no weather)
@@ -130,8 +134,9 @@ vec3 liMatte( vec3 base, vec3 N, vec3 V, vec3 E, float nl, float lit ) {
   LI.land = c => { land0(U.weSnow.value ? new T.Color(0.7, 0.73, 0.77) : c); LI.ground = c.clone(); U.weG.value.set(c.r, c.g, c.b); if (U.weSnow.value) U.liGround.value.set(0.8, 0.83, 0.87); else if (U.weWet.value) U.liGround.value.multiplyScalar(0.88); };   // (liGround: the land far off, as liMatte below has it)
   LI.set = (name, o) => {
     const w = WX[W.name], h = LI.HOURS[name]; if (!h) { for (const m of [W.fall, W.bolt]) if (m) m.visible = false; if (W.deck) W.deck.show(false); W.wet = false; W.at = null; return set0(name); }
-    U.weSnow.value = w.snow || 0; U.weWet.value = w.wet || 0; U.weRain.value = w.fall === 1 ? 1 : 0; U.weFar.value.set(w.far || 0, w.low || 0.55); U.weFog.value.set(...(w.fog || [0, 1, 0, 0])); U.weCl.value.set(...(w.cloud || [1, 1, 1, 0])); U.weSky.value.set(-(w.k || 4), W.name === 'clear' ? 2 : 0.5, W.name === 'clear' ? 10 : 0.85);
-    set0(name, Object.assign({}, W.name === 'clear' ? null : w[name] || other(h, w), o)); W.wet = !!w.wet; W.P = LI.P;
+    U.weSnow.value = w.snow || 0; U.weWet.value = w.wet || 0; U.weRain.value = w.fall === 1 ? 1 : 0; U.weFar.value.set(w.far || 0, w.low || 0.55); U.weFog.value.set(...(w.fog || [0, 1, 0, 0])); U.weCl.value.set(...(w.cloud || [1, 1, 1, 0])); if (name === 'night' && w.late) U.weCl.value.x *= w.veil ? 0.35 : 0.7;   // (no moon on the clouds' tops from under a closed sky)
+    U.weSky.value.set(-(w.k || 4), W.name === 'clear' ? 2 : 0.5, W.name === 'clear' ? 10 : 0.85);
+    set0(name, Object.assign({}, W.name === 'clear' ? null : w[name] || other(h, w, name === 'night' ? 1 : 0), o)); W.wet = !!w.wet; W.P = LI.P;
   };
   };
   // the weather wanted: the address's, whatever is chosen; else the menu's

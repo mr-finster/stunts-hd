@@ -290,7 +290,8 @@ void main() { float v;
     pts.renderOrder = 0.4; mo.renderOrder = 0.5; for (const m of [pts, mo]) { m.frustumCulled = m.visible = false; view.domeScene.add(m); }
   };
   LI.sky = view => { const P = LI.P, on = LI.on && view.dome.visible; if (!LI.starM) LI.stars(view);
-    LI.starM.visible = !!(on && P.stars); LI.moonM.visible = !!(on && P.disc); if (LI.starM.visible) { const u = LI.starM.material.uniforms; u.k.value = P.stars; u.px.value = view.r.getDrawingBufferSize(new T.Vector2()).y / 900; LI.starM.position.copy(view.dome.position); }
+    LI.starM.visible = !!(on && P.stars); LI.moonM.visible = !!(on && P.disc && !P.veil);   // (veil: behind the clouds, hires-weather.js)
+    if (LI.starM.visible) { const u = LI.starM.material.uniforms; u.k.value = P.stars; u.px.value = view.r.getDrawingBufferSize(new T.Vector2()).y / 900; LI.starM.position.copy(view.dome.position); }
     if (LI.moonM.visible) { const p = view.dome.position; LI.moonM.position.copy(U.liDir.value).multiplyScalar(1e5).add(p); } };
   root.StuntsLight = LI;
 })(typeof window !== 'undefined' ? window : globalThis);
