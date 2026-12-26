@@ -17,7 +17,7 @@
   const D = StuntsCode.DSEG << 4, S = StuntsCode.SYM, Q = location.search;
   const racing = () => view.raceView && performance.now() - (view.lastFrame || 0) < 400 && mem[D + S.game_replay_mode] === 0;
   const save = () => { try { localStorage.setItem('stunts-fx', JSON.stringify(FX)); } catch (_) {} };
-  const HAS_ROMS = (() => { try { return localStorage.getItem('stunts-mt32-roms') === '1'; } catch (_) { return false; } })(), MT0 = !!(window.stuntsMt32 && stuntsMt32.on), MTNO = SOUND === 'ad' && !/[?&]adlib\b/.test(Q) && (!!FX.mt32 || /[?&]mt32\b/.test(Q));   // (MTNO: asked for as the page began, and it does not play)
+  const HAS_ROMS = (() => { try { return localStorage.getItem('stunts-mt32-roms') === '1'; } catch (_) { return false; } })(), MT0 = !!(window.stuntsMt32 && stuntsMt32.on), MTNO = SOUND === 'ad' && !/[?&]adlib\b/.test(Q) && (!!FX.mt32 || /[?&]mt32\b/.test(Q)), failed = () => MT0 && /^failed/.test(stuntsMt32.state);   // (MTNO: asked for as the page began, and it does not play; failed: begun with, and then its emulator would not)
   const AA0 = FX.aa, low = () => window.stuntsFxLow ? window.stuntsFxLow() : 0;
   const SLOW = 'Off for now: the computer fell behind. Press to try again.', LITE_M = /[?&]lite\b/.exec(Q), NOHOUR = 'Not with this address\'s look.';
 
@@ -76,8 +76,8 @@
     { name: 'Sound', icon: 'sound', text: 'The music and the sounds.', rows: [
       // (which sound card plays: our own, or the AdLib as it was; at once, no reload: main.js, stuntsCard)
       { label: 'New sound card', k: 'card', cost: 1, text: 'Fuller music and sounds, made from the game\'s own notes. Off: the AdLib sound of 1990.', brief: 'Off: the AdLib of 1990.', url: /[?&]adlib\b/, forced: false,
-        then: () => { if (SOUND === 'ad' && actx) stuntsCard.play(); }, held: () => SOUND === 'ad' && !!stuntsCard.error, why: 'It could not play here: the AdLib does.', note: () => MT0 ? 'Not used: the MT-32 plays.' : SOUND === 'pc' ? 'Not used: the PC speaker plays.' : !SOUND ? 'Not used: no sound at all.' : '' },
-      ...(HAS_ROMS ? [{ label: 'MT-32 music', k: 'mt32', cost: 0, text: 'Roland MT-32 music and sounds, from your own ROMs.', url: /[?&]adlib\b/.test(Q) ? /[?&]adlib\b/ : /[?&]mt32\b/, forced: !/[?&]adlib\b/.test(Q), now: () => MT0 || MTNO && !!FX.mt32, held: () => MTNO, why: 'It can\'t play: files missing.' }] : []),   // (?adlib wins over ?mt32: main.js)
+        then: () => { if (SOUND === 'ad' && actx) stuntsCard.play(); }, held: () => SOUND === 'ad' && !!stuntsCard.error, why: 'It could not play here: the AdLib does.', note: () => failed() ? L.small ? 'The MT-32 could not play.' : 'The MT-32 could not play: switch it off and reload.' : MT0 ? 'Not used: the MT-32 plays.' : SOUND === 'pc' ? 'Not used: the PC speaker plays.' : !SOUND ? 'Not used: no sound at all.' : '' },
+      ...(HAS_ROMS ? [{ label: 'MT-32 music', k: 'mt32', cost: 0, text: 'Roland MT-32 music and sounds, from your own ROMs.', url: /[?&]adlib\b/.test(Q) ? /[?&]adlib\b/ : /[?&]mt32\b/, forced: !/[?&]adlib\b/.test(Q), now: () => MT0 || MTNO && !!FX.mt32, held: () => MTNO || failed(), why: 'It can\'t play here: files missing or refused.' }] : []),   // (?adlib wins over ?mt32: main.js)
     ] },
   ];
   const ROWS = PAGES.flatMap(p => p.rows), SU = StuntsSurprise;
