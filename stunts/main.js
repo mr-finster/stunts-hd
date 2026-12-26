@@ -107,6 +107,7 @@ worker.onmessage = e => {
   if (m.type === 'exit') { if (window.stuntsHost && stuntsHost.quit) stuntsHost.quit(); else location.reload(); }   // (the game's exit to DOS: in the app, the app closes; on the site, the game starts again)
   if (m.type === 'editor') document.getElementById('terrain').hidden = !m.on;
   if (m.type === 'options') window.stuntsOptions = m.on;   // (the game's Options screen up: the Wheel button, lgffb.js)
+  if (m.type === 'card') stuntsCard.fail(m.error);   // (the score can't be had: the AdLib)
   if (m.type === 'files') window.stockNames = new Set(m.names);
   if (m.type === 'font') { hud.def = m.def; hud.led = m.led; }
   if (m.type === 'hud') { hud.d = m; hud.at = performance.now(); }
@@ -190,26 +191,59 @@ Atomics.store(ogI, 0, OG_MODE ? 1 : 0);   // (no race clock and speed: recording
 Atomics.store(ogI, 3, window.stuntsFx && !stuntsFx.boom ? 1 : 0);
 const DEBUG = /[?&]debug/.test(location.search);   // original renderer kept, shown half-transparent over the high-res one
 if (DEBUG) canvas.style.opacity = 0.5;
-// Sound: the original AdLib driver (Sound Blaster FM) unless ?pcspeaker or ?nosound
+// Sound: our own card playing the game's score (card-worklet.js), or the original AdLib driver (Sound Blaster FM) as it was:
+// Sound card in the Effects menu (stuntsFx.card false), or ?adlib; the game runs its AdLib driver either way, so one can take over from the
+// other at any time, and the AdLib does if the card can't play. ?pcspeaker or ?nosound for those
 // (?mt32: the game's Roland MT-32 driver, played by an MT-32 emulator with your own ROMs (drop the two ROM files on the
 // page once: qol.js); only with the ROMs kept in this browser and the MT-32's files in your copy of the game, else the
 // AdLib as ever. Issue 13)
 const MT_FILES = ['MT15.DRV', 'MT32.PLB', 'MTENG1.VCE', 'MTSKIDMS.VCE'];
 const MT32 = stuntsBoot.mt32 && (!stuntsBoot.files || MT_FILES.every(n => stuntsBoot.files[n])) ? stuntsBoot.mt32 : null;
-const SOUND = /[?&]nosound/.test(location.search) ? null : /[?&]pcspeaker/.test(location.search) ? 'pc' : MT32 ? 'mt' : 'ad';
+const SOUND = /[?&]nosound/.test(location.search) ? null : /[?&]pcspeaker/.test(location.search) ? 'pc' : MT32 && !/[?&]adlib\b/.test(location.search) ? 'mt' : 'ad';
 const audio = SOUND === 'ad' || SOUND === 'mt' ? new SharedArrayBuffer(512 + 8192 * 16) : null;
+const card = SOUND === 'ad' ? new SharedArrayBuffer(2048 + 4096 * 32) : null;   // (the score's ring: scorefeed.js, CARD_BYTES)
 const args = SOUND === 'ad' ? ['/sad'] : SOUND === 'mt' ? ['/smt'] : SOUND ? [] : ['/ns'];
 window.stuntsMt32 = { asked: /[?&]mt32\b/.test(location.search) || !!stuntsBoot.mt32, on: SOUND === 'mt', state: SOUND === 'mt' ? 'waiting' : 'off' };   // (for the page's note, qol.js, and for checking)
 // the game's files (your copy, else the developer copy next to the page) and its code, from index.html
-const startGame = gameFiles => (window.stockNames = new Set(Object.keys(gameFiles || {}).map(n => n.toUpperCase())), worker.postMessage(Object.assign(HIRES ? { memory, palette, keys, saved, scene, bg, world: MODERN ? world : null, keepOriginal: DEBUG } : { memory, palette, keys, saved }, { audio, args, prefs, inbox, mouse, gameFiles, code: stuntsBoot.code.url, og: ogFlag, holdCalc: +((/[?&]holdcalc=(\d+)/.exec(location.search) || [])[1] || 0) })));
+const startGame = gameFiles => (window.stockNames = new Set(Object.keys(gameFiles || {}).map(n => n.toUpperCase())), worker.postMessage(Object.assign(HIRES ? { memory, palette, keys, saved, scene, bg, world: MODERN ? world : null, keepOriginal: DEBUG } : { memory, palette, keys, saved }, { audio, card, args, prefs, inbox, mouse, gameFiles, code: stuntsBoot.code.url, og: ogFlag, holdCalc: +((/[?&]holdcalc=(\d+)/.exec(location.search) || [])[1] || 0) })));
 startGame(stuntsBoot.files);
 // browsers start audio only after a key press or click
 let actx = null;
+// which of the two plays (window.stuntsCard, for the Effects menu and for checking): made when first wanted, then kept; the
+// other one off the output. Taking over, it reads what stands (the chip's registers, or the channels' levels and engines)
+const stuntsCard = window.stuntsCard = { on: false, error: card ? '' : 'not used', nodes: {},
+  want() { let fx = null; try { fx = JSON.parse(localStorage.getItem('stunts-fx')); } catch (_) {} return !/[?&]adlib\b/.test(location.search) && (window.stuntsFx || fx || {}).card !== false; },
+  fail(why) { if (this.error) return; this.error = String(why); console.error('sound card: ' + this.error + ' (the AdLib plays)'); if (actx) this.play(); },
+  async node(k) {
+    if (!this.nodes[k]) this.nodes[k] = (async () => { await actx.audioWorklet.addModule((k ? 'card-worklet.js' : 'opl-worklet.js') + '?v=__BUILD__'); return new AudioWorkletNode(actx, k ? 'stunts-card' : 'stunts-opl', { numberOfInputs: 0, outputChannelCount: [2] }); })();
+    return this.nodes[k];
+  },
+  async play() {
+    const k = !this.error && this.want() ? 1 : 0; let n;
+    try { n = await this.node(k); } catch (e) { if (k) return this.fail(e && e.message || e); throw e; }
+    if (k !== (!this.error && this.want() ? 1 : 0)) return;   // (changed again while it was loading: the later call sees to it)
+    if (k) n.onprocessorerror = () => this.fail('it stopped');
+    const old = window.stuntsAudioNode; if (old === n) return;
+    if (old) old.disconnect();
+    n.port.postMessage({ sab: k ? card : audio }); n.connect(actx.destination); this.on = !!k; window.stuntsAudioNode = n;
+    if (window.qolAudio) qolAudio(n);
+    const vol = /[?&]vol=([\d.]+)/.exec(location.search); if (vol) n.port.postMessage({ vol: +vol[1] });
+    if (this.sync) this.sync();
+  } };
 async function startAudio() {
   if (!audio || actx) { if (actx && actx.state !== 'running') actx.resume(); return; }
   actx = new AudioContext({ latencyHint: 'interactive' });
-  await actx.audioWorklet.addModule((SOUND === 'mt' ? 'mt32-worklet.js' : 'opl-worklet.js') + '?v=__BUILD__');
-  const node = new AudioWorkletNode(actx, SOUND === 'mt' ? 'stunts-mt32' : 'stunts-opl', { numberOfInputs: 0, outputChannelCount: [2] });
+  if (SOUND === 'ad') {
+    // (sync: how the events' times map to the synthesiser's clock, as below. And the game's AdLib told 2000 things, a few
+    // seconds of music, with never a word for the card: something is wrong with it, whatever it is)
+    const a0 = Atomics.load(new Int32Array(audio), 0);
+    stuntsCard.sync = () => { const ts = actx.getOutputTimestamp(), n = window.stuntsAudioNode; if (n && ts.performanceTime) n.port.postMessage({ offset: performance.timeOrigin + ts.performanceTime - ts.contextTime * 1000 });
+      if (stuntsCard.on && !Atomics.load(new Int32Array(card), 0) && Atomics.load(new Int32Array(audio), 0) - a0 > 2000) stuntsCard.fail('no score'); };
+    if (card && Atomics.load(new Int32Array(card), 1)) stuntsCard.error = stuntsCard.error || 'no score';
+    await stuntsCard.play(); setInterval(stuntsCard.sync, 1000); return;
+  }
+  await actx.audioWorklet.addModule('mt32-worklet.js?v=__BUILD__');
+  const node = new AudioWorkletNode(actx, 'stunts-mt32', { numberOfInputs: 0, outputChannelCount: [2] });
   node.connect(actx.destination);
   node.port.postMessage({ sab: audio });
   if (SOUND === 'mt') {   // (the emulator and your two ROMs: handed to the synthesiser, which says whether it took them)

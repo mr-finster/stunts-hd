@@ -373,7 +373,7 @@
             <li><b>Share tracks:</b> Import/Export in the track menu, as a short code or a <code>.TRK</code> file.</li>
             <li><b>3D track preview:</b> drag to turn it, scroll to zoom.</li>
             <li><b>Instant restart</b> with <kbd>R</kbd>, and your camera kept from race to race.</li>
-            <li><b>A cleaner HUD</b> with the track's record, and the original AdLib music and sound.</li>
+            <li><b>A cleaner HUD</b> with the track's record, and the original's music and sounds on a richer sound card, or as the AdLib played them in 1990.</li>
             <li><b>Your own tracks:</b> drop <code>.TRK</code> files on the game at any time.</li>
             <li><b>Your own cars:</b> add-on cars in your zip show up in the car select.</li>
             <li><b>Keyboard or gamepad.</b></li>
@@ -441,6 +441,7 @@
             <li>The chase camera holds steady: the car no longer slides from side to side at each touch of the wheel, and in a loop the camera swings smoothly round with it.</li>
             <li>Cars stand on the road: they hung a little over it, more after each landing, and their shadows began short of the tyres.</li>
             <li>Time of day in races: midday, sunset, dusk or night, chosen in the Effects menu and seen at once. Long shadows and a pink sky at sunset; moonlight, stars, lit windows and headlights at night. Original, the game's own light, is what you start with.</li>
+            <li>A new sound card: the game's own notes, engines and crashes, played by fuller instruments made in code, nothing to download. The AdLib's sound of 1990 is one choice away in the Effects menu, at once.</li>
             <li>Detailed models: more to see on the track's buildings and pieces (offices, barns, gas stations, bridges, loops and more), in the game's own flat colours. Detailed models in the Effects menu switches them off, for the game's plain ones.</li>
             <li>Clouds with depth in races: solid ones at places of their own, near ones sliding past far ones as you drive (Effects menu: Clouds with depth, off for the game's flat ones).</li>
             <li>Large and Retina screens: a sharper picture where the graphics chip has room for it.</li>

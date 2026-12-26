@@ -4,7 +4,7 @@
 importScripts('cpu.js?v=__BUILD__', 'drv86.js?v=__BUILD__', 'dos.js?v=__BUILD__', 'hires-capture.js?v=__BUILD__');   // (the site's version in each address: see index.html)
 
 onmessage = async e => {
-  const { memory, palette, keys, saved, scene, bg, world, keepOriginal, audio, args, prefs, inbox, mouse, gameFiles, code, og, holdCalc: HOLDCALC } = e.data;
+  const { memory, palette, keys, saved, scene, bg, world, keepOriginal, audio, card, args, prefs, inbox, mouse, gameFiles, code, og, holdCalc: HOLDCALC } = e.data;
   importScripts(code);   // the game's code, made by the page from your copy (boot.js)
   // your copy of the game (from the welcome screen), else the copy next to the page
   const files = gameFiles ? Object.assign({}, gameFiles) : {};
@@ -62,6 +62,16 @@ onmessage = async e => {
     pc.onOpl = (a, v, t) => { R[a] = v; const w = I[0], j = (w % RING) * 2; F[j] = T0 + t; F[j + 1] = (a << 8) | v; Atomics.store(I, 0, w + 1); };
     // (the MT-32 driver's MIDI bytes, with /smt: the same ring, told apart by 10000h; mt32-worklet.js, issue 13)
     pc.onMidi = (b, t) => { const w = I[0], j = (w % RING) * 2; F[j] = T0 + t; F[j + 1] = 0x10000 | b; Atomics.store(I, 0, w + 1); };
+  }
+  // our own card: the game's score, note by note, into a ring of its own beside the AdLib's, which goes on untouched
+  // (scorefeed.js; card-worklet.js plays it). Whatever is wrong with it, the page is told and the AdLib plays
+  if (card) {
+    const bad = why => { Atomics.store(new Int32Array(card), 1, 1); postMessage({ type: 'card', error: String(why) }); };
+    try {
+      importScripts('scorefeed.js?v=__BUILD__');
+      const put = CardRing(card, performance.timeOrigin), err = ScoreFeed(pc, StuntsCode, (t, kind, a, b, c, d, e) => kind === 'bad' ? bad(a) : put(t, kind, a, b, c, d, e));
+      if (err) bad(err);
+    } catch (e) { bad(e && e.message || e); }
   }
   // the chase camera (C) starts straight behind the car, a little lower than the original's default
   pc.ww(StuntsCode.DSEG, StuntsCode.SYM.custom_camera_azimuth_angle, 512);

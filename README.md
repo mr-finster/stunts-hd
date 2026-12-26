@@ -144,7 +144,8 @@ with WebGL at display resolution, interpolated between the game's own frames.
 | `stunts/tools/mapxfer.js`, `vermaps.js` | carry `map.json` over to another version of the game (your own copy, unzipped in `vendor/versions/<name>/`): `map-<name>.json` and `maps.json`, the list the page picks from. 4D Sports Driving of February 1991 and of December 1990 and Stunts 1.0 of October 1990 come out whole |
 | `stunts/tools/asm2js.py` | the same translation, offline, for development |
 | `stunts/cpu.js`, `dos.js`, `drv86.js`, `worker.js` | the emulated PC; the game runs in a worker |
-| `stunts/opl-worklet.js` | OPL2 FM synthesis in an AudioWorklet |
+| `stunts/card-worklet.js`, `scorefeed.js` | the sound card: the game's own score, taken from its sequencer, played by instruments made in code |
+| `stunts/opl-worklet.js` | OPL2 FM synthesis in an AudioWorklet: the AdLib's sound (`?adlib`, or Sound card in the Effects menu) |
 | `stunts/hires-capture.js` | records, each game frame, what the original renderer would draw |
 | `stunts/hires-view.js` | redraws it in HD (three.js): shadows, interpolation, widescreen |
 | `stunts/hires-light.js` | the light by the hour (midday, sunset, dusk, night): sky, sun or moon, lit windows, headlights |

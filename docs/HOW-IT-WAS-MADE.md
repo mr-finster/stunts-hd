@@ -98,6 +98,7 @@ for the other versions yet, so "plays its own replay to the finish" is the stron
 | `stunts/tools/mkmap.py`, `asm2js.py` | build `map.json` from the Restunts disassembly; the same translation offline |
 | `stunts/cpu.js`, `dos.js`, `drv86.js`, `worker.js` | the emulated PC; the game runs in a worker |
 | `stunts/opl-worklet.js` | OPL2 FM synthesis |
+| `stunts/scorefeed.js`, `card-worklet.js` | the sound card played by default: the notes, engine and effects as the game's own sequencer gives them, one step before its AdLib driver, and the instruments that play them, made in code |
 | `stunts/hires-capture.js` | records, each game frame, what the original renderer would draw |
 | `stunts/hires-view.js` | the HD redraw: models, shadows, interpolation, widescreen, clouds, tyre marks |
 | `stunts/hires-light.js` | the light by the hour, worked out by formula, no texture read for it; written into the view's shaders only while an hour is chosen |

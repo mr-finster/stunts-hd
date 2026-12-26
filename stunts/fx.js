@@ -29,7 +29,9 @@
     { label: 'Full refresh rate', k: 'fast', then: () => { res.fast = FX.fast; res.fastAt = 0; res.fastHold = 60000; }, note: () => !FX.fast ? '' : res.disp >= 10 ? ' (for 120 Hz)' : res.fast ? '' : ' (auto off)' },
     // (effects switched off by themselves while the computer can't keep up, hires-view.js fxLow; any change here starts afresh)
     { label: 'Lower when slow', k: 'auto' },
-    // (the Roland MT-32's music in place of the AdLib's, once your two ROM files are kept in this browser (dropped on the
+    // (which sound card plays: our own, or the AdLib as it was; at once, no reload: main.js stuntsCard. of: what off and on are called)
+    { label: 'Sound card', k: 'card', of: ['AdLib (original)', 'Stunts HD'], url: /[?&]adlib\b/, forced: false, then: () => { if (SOUND === 'ad' && actx) stuntsCard.play(); }, note: () => MT0 ? ' (MT-32 is on)' : SOUND !== 'ad' ? ' (not in use)' : FX.card !== false && stuntsCard.error ? ' (failed: AdLib)' : '' },
+    // (the Roland MT-32's music in place of theirs, once your two ROM files are kept in this browser (dropped on the
     // page, qol.js): the game picks its sound driver as it starts, so after a reload. Issue 13)
     ...(HAS_ROMS ? [{ label: 'MT-32 music', k: 'mt32', url: /[?&]mt32\b/, forced: true, note: () => !!FX.mt32 !== MT0 ? ' (reload)' : '' }] : []),
     { label: 'Antialiasing', k: 'aa', note: () => FX.aa !== AA0 ? ' (reload)' : '' },   // (the WebGL context's own: only a new one changes it)
@@ -78,7 +80,7 @@
     if (t) hudText(cv.getContext('2d'), font, t, 0, 8 * u, u, 'left', 1, 0, '0,0,0', false);
   }
   function render() {
-    ITEMS.forEach((it, i) => { paint(rows[i].querySelector('.l'), it.label); paint(rows[i].querySelector('.v'), !it.k ? '' : (on(it) ? 'On' : 'Off') + (it.url && it.url.test(Q) ? ' (address)' : it.note ? it.note() : '')); });
+    ITEMS.forEach((it, i) => { paint(rows[i].querySelector('.l'), it.label); paint(rows[i].querySelector('.v'), !it.k ? '' : (it.of || ['Off', 'On'])[on(it) ? 1 : 0] + (it.url && it.url.test(Q) ? ' (address)' : it.note ? it.note() : '')); });
   }
   const move = d => { idx = (idx + d + rows.length) % rows.length; rows[idx].focus(); };
   const act = () => { const it = ITEMS[idx]; if (it.k) { flip(it); render(); } else close(); };
