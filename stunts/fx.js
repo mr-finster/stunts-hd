@@ -384,13 +384,14 @@
   const loop = t => {
     requestAnimationFrame(loop);
     opener.place(!!window.stuntsOptions && !document.getElementById('setup') && !OG_MODE, 24, 1, 74);
-    const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null;
+    const gp = navigator.getGamepads && !(window.stuntsWheel && stuntsWheel.active) ? [...navigator.getGamepads()].find(g => g && g.connected) : null, std = !!gp && gp.mapping === 'standard';
     if (dlg.open) {
-      const b = i => !!(gp && gp.buttons[i] && gp.buttons[i].pressed), x = gp && gp.axes[0] || 0, y = gp && gp.axes[1] || 0;
+      // (a stick and keys that repeat only of a standard pad: a wheel's pedal can lie on the same axis, down for good at rest)
+      const b = i => !!(gp && gp.buttons[i] && gp.buttons[i].pressed), x = std && gp.axes[0] || 0, y = std && gp.axes[1] || 0;
       const now = { u: b(12) || y < -0.6, d: b(13) || y > 0.6, l: b(14) || x < -0.6, r: b(15) || x > 0.6, a: b(0), x: b(1) || b(9) || b(11), p: b(4), n: b(5) }, was = pad; pad = now;
       // (up and down: again and again after a moment while held, as a key repeats)
       const go = now.u !== now.d, first = go && !(now.u ? was.u : was.d); if (first) rep = t + 400;
-      if (first || go && rep && t >= rep) { if (!first) rep = t + 110; move(now.u ? -1 : 1); } if (!go) rep = 0; if (now.l && !was.l) step(-1); if (now.r && !was.r) step(1);
+      if (first || go && std && rep && t >= rep) { if (!first) rep = t + 110; move(now.u ? -1 : 1); } if (!go) rep = 0; if (now.l && !was.l) step(-1); if (now.r && !was.r) step(1);
       if (now.p && !was.p) turnTo(page - 1, true); if (now.n && !was.n) turnTo(page + 1, true);
       // (closed as the button is let go, not as it goes down: held on, it was an Esc or Enter for the game, qol.js)
       if (now.a && !was.a) { if (stops()[idx].t === 'close') going = true; else act(); } if (now.x && !was.x) going = true;
@@ -402,7 +403,7 @@
       stick = true;
     } else {
       pad = { u: true, d: true, l: true, r: true, a: true, x: true, p: true, n: true }; rep = 0;   // (the press that opened something isn't taken for one in here)
-      const was = stick; stick = !!(gp && gp.buttons[11] && gp.buttons[11].pressed); if (stick && !was && gp.mapping === 'standard' && !(window.stuntsWheel && stuntsWheel.active) && may()) open();
+      const was = stick; stick = !!(gp && gp.buttons[11] && gp.buttons[11].pressed); if (stick && !was && std && may()) open();
     }
   };
   requestAnimationFrame(loop);
