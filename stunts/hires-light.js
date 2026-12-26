@@ -63,7 +63,7 @@ vec3 liDark( vec3 c ) { float y = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); retu
   // shadow maps moved one step of the map off the face, across and along, whatever the map's shape (no face shades itself)
   const VERT = SKY + '\nflat varying vec3 vNw; flat varying vec3 vSky; flat varying float vWin; uniform vec4 liF0; uniform vec4 liF3;';
   // (car: for its own faces, its map's too: its panels lie a little over one another)
-  const VMAIN = car => `vNw = inverseTransformDirection( fN, viewMatrix ); vSky = skyLight( vNw ); vWin = liLamps > 0.0 ? ${car ? 'spin > 0.04 && spin < 0.06 ? 2.0 : spin > 0.07 && spin < 0.09 ? 3.0 : 0.0' : 'spin > 0.05 && spin < 0.45 ? ( spin - 0.1 ) / 0.3 : spin > 0.46 && spin < 0.49 ? 3.0 : 0.0'} : 0.0;
+  const VMAIN = car => `vNw = inverseTransformDirection( fN, viewMatrix ); vSky = skyLight( vNw ); vWin = ${car ? '' : 'spin > 0.46 && spin < 0.49 ? 4.0 : '}liLamps > 0.0 ? ${car ? 'spin > 0.04 && spin < 0.06 ? 2.0 : spin > 0.07 && spin < 0.09 ? 3.0 : 0.0' : 'spin > 0.05 && spin < 0.45 ? ( spin - 0.1 ) / 0.3 : 0.0'} : 0.0;   // (4: a lamp of the track's own, a tunnel's: it shines by day too)
 #ifdef USE_INSTANCING
     if ( vWin > 0.0 && vWin < 1.0 ) vWin = fract( vWin + dot( instanceMatrix[ 3 ].xz, vec2( 0.000613, 0.000371 ) ) ) * 0.99 + 0.005;   // (a window: which are lit, another set at each building)
 #endif
@@ -106,7 +106,8 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, vec4 rf ) {
   for ( int i = 0; i < 4; i ++ ) if ( liLamp[ i ].w > 0.0 ) { vec3 l = liLamp[ i ].xyz - p; float d2 = dot( l, l ); if ( d2 < 640000.0 ) { float d = sqrt( d2 );
     c += vec3( 1.0, 0.68, 0.34 ) * ( liLamp[ i ].w * smoothstep( -4.0, 60.0, dot( p, liLampD[ i ].xyz ) - liLampD[ i ].w ) * ( 0.3 + 0.7 * max( dot( N, l ) / d, 0.0 ) ) / ( 1.0 + d2 / 26000.0 ) * ( 1.0 - smoothstep( 300.0, 800.0, d ) ) ); } }
   col += base * c * liLamps;
-  if ( vWin > 1.5 ) col += liLamps * ( vWin > 2.5 ? vec3( 1.0, 0.9, 0.66 ) : vec3( 0.75, 0.012, 0.004 ) ) * 0.5;
+  if ( vWin > 3.5 ) col += vec3( 0.5, 0.45, 0.33 );
+  else if ( vWin > 1.5 ) col += liLamps * ( vWin > 2.5 ? vec3( 1.0, 0.9, 0.66 ) : vec3( 0.75, 0.012, 0.004 ) ) * 0.5;
   else if ( vWin > 0.0 ) { float o = fract( vWin * 7.0 ); col = vWin < 0.62 ? vec3( 1.0, 0.6 + 0.12 * o, 0.2 + 0.2 * o ) * ( 0.26 + 0.12 * o ) * liLamps : col * 0.3; }
   return col; }`;
   // a car: its paint matte below, the sky, the land and the sun in its lacquer; its windows darker and more of a mirror; tyres dull

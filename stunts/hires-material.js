@@ -427,7 +427,7 @@ void main() {
     }
     ${LIT && haze ? 'if ( liOn > 0.5 ) { ' + LIT.HAZE + ' } else ' : ''}${haze ? 'if ( dist > depthNear ) col = mix( col, depthC, depthAmt * smoothstep( depthNear, depthFar, dist ) );' : ''}
   }
-  ${LIT ? 'if ( liOn > 0.5 ) { if ( liLamps > 0.0 ) col = liNight( col, base, vWPos, rf ); col = liTone( col ); }\n  ' : ''}gl_FragColor = linearToOutputTexel( vec4( col, opacity * vCov ) );
+  ${LIT ? 'if ( liOn > 0.5 ) { if ( liLamps > 0.0 || vWin > 3.5 ) col = liNight( col, base, vWPos, rf ); col = liTone( col ); }\n  ' : ''}gl_FragColor = linearToOutputTexel( vec4( col, opacity * vCov ) );
 }`;
   }
   // cars: lit by the sun, the sky and a cool rim light, but only ever by scaling the palette colour as a whole (its hue stays

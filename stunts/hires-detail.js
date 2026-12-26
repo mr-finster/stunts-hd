@@ -12,7 +12,7 @@
 // b.mat(n), the game's material n. Faces are told by their place in the game's list, or by a test: f => f.n[1] > 0.9.
 //   b.faces               the game's faces: { i, pts, n (outwards), c, lo, hi, mat, kind }, kind 'face', 'line', 'ball' or 'point'
 //   b.poly(pts, c, o)     a flat convex face. o.out: which way it faces, [x, y, z] (then seen from there only); without it,
-//                         from both sides. o.win: a window, o.glow: a lamp, both lit at night (hires-light.js; what has the
+//                         from both sides. o.win: a window, lit at night, o.glow: a lamp, always lit (hires-light.js; what has the
 //                         game's own glass's colour is a window anyway)
 //   b.quad(p, q, r, s, c, o)
 //   b.box(x0, y0, z0, x1, y1, z1, c, o)   o.skip: sides left out, as 'y- z+' (the bottom at the ground always is);
