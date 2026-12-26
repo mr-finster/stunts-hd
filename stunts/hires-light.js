@@ -261,7 +261,7 @@ void main() { float v;
   else if ( st.z < 1.5 ) { v = 1.0; for ( int i = -2; i <= 2; i ++ ) v = min( v, texture2D( a, q + st.xy * float( i ) ).r ); }
   else if ( st.z < 2.5 ) { v = 0.0; for ( int i = -3; i <= 3; i ++ ) v = max( v, texture2D( a, q + st.xy * float( i ) ).r ); }
   else { vec2 o = st.xy * 0.5; v = min( min( e( q + o ), e( q - o ) ), min( e( q + vec2( o.x, -o.y ) ), e( q + vec2( -o.x, o.y ) ) ) ); v = pl.x + pl.y * q.x + pl.z * q.y - min( v, texture2D( b, q ).r ) + ( abs( pl.y ) + abs( pl.z ) ) * st.x * 2.0; }
-  gl_FragDepthEXT = clamp( v, 0.0, 1.0 ); gl_FragColor = vec4( 1.0 ); }` })); m.frustumCulled = false; tq.sc = new T.Scene(); tq.sc.add(m); tq.cam = new T.Camera();
+  gl_FragDepthEXT = clamp( v, 0.0, 1.0 ); gl_FragColor = vec4( 1.0 ); }` })); m.frustumCulled = false; tq.sc = new T.Scene(); tq.sc.userData.part = 'shadows, thin things taken out'; tq.sc.add(m); tq.cam = new T.Camera();
   }
   LI.thinFree = () => { if (thin && thin.w > 1) { thin.free(); thin = null; U.tThin.value = null; } U.liThin.value = 0; };
   LI.thin = view => {

@@ -7,13 +7,16 @@
 (function (root) {
   const T = root.THREE, LI = root.StuntsLight, W = root.StuntsWeather; if (!T || !LI || !W) return;
   const FX = () => root.stuntsFx, HOURS = Object.keys(LI.HOURS), KINDS = Object.keys(W.WX), KEY = 'stunts-each', rnd = Math.random, ASKED = (/[?&]each=(same|surprise|pass)\b/.exec(root.location ? root.location.search : '') || [])[1], EACH = () => ASKED || FX().each;   // (the address's, whatever is chosen)
-  const SU = root.StuntsSurprise = { now: null, next: null, longest: 0 };
+  const SU = root.StuntsSurprise = { now: null, next: null, longest: 0, each: EACH };
+  // (test: the speed test's (perflog.js), in a race that stands still: the hours and weathers are the menu's then, not Each race's; fire, star:
+  // that one shown, standing still where there is most of it)
+  SU.test = null;
 
   // ---- each race its own hour and weather ----
   // now: what this race has, in place of the menu's plain choice (which stays as it was chosen); next: what the coming one gets,
   // chosen as a race is over. The same race started again (R, or Re-Start Driving: the race routine is not left) and its replay keep theirs
   let racing = false, turn = 0, hold = {}, view = null, last = null; try { last = JSON.parse(root.localStorage.getItem(KEY)); } catch (_) {}
-  const plain = () => ({ hour: FX().hour, weather: FX().weather }), on = () => EACH() === 'surprise' || EACH() === 'pass', other = (a, was) => { const l = a.filter(x => x !== was); return l[Math.floor(rnd() * l.length)]; };
+  const plain = () => ({ hour: FX().hour, weather: FX().weather }), on = () => !SU.test && (EACH() === 'surprise' || EACH() === 'pass'), other = (a, was) => { const l = a.filter(x => x !== was); return l[Math.floor(rnd() * l.length)]; };
   function pick() {
     const was = SU.now || last, i = HOURS.indexOf(was ? was.hour : '');
     if (EACH() === 'surprise') { const p = was || plain(); return { hour: LI.asked || other(HOURS, p.hour), weather: W.asked || other(KINDS, p.weather) }; }
@@ -85,7 +88,7 @@
 void main() { q = position.xy; mat4 M = projectionMatrix * modelViewMatrix; vec4 p = M * vec4( a * 1e5, 1.0 ), e = M * vec4( b * 1e5, 1.0 ); if ( p.w < 1.0 || e.w < 1.0 ) { gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); return; }
   vec2 d = ( p.xy / p.w - e.xy / e.w ) / w; d = d / max( length( d ), 1e-4 ); vec4 c = mix( e, p, position.x ); c.xy += ( vec2( -d.y, d.x ) * position.y + d * ( position.x * 2.0 - 1.0 ) ) * w * c.w; gl_Position = c; }`,
       fragmentShader: 'uniform float k; varying vec2 q; void main() { float s = 1.0 - q.y * q.y, x = q.x; gl_FragColor = vec4( mix( vec3( 0.45, 0.62, 1.0 ), vec3( 1.0, 0.98, 0.92 ), x * x ) * ( k * s * s * ( x * x * 0.55 + 0.75 * pow( x, 14.0 ) ) ), 0.0 ); }' }));
-    m.frustumCulled = m.visible = false; m.renderOrder = 0.45; v.domeScene.add(m);
+    m.frustumCulled = m.visible = false; m.renderOrder = 0.45; m.userData.part = 'sky, shooting star'; v.domeScene.add(m);
   }
   const ndc = (v, x, y) => new T.Vector3(x, y, 0.5).applyMatrix4(v.cam.projectionMatrixInverse).normalize().transformDirection(v.cam.matrixWorld);
   // (where the picture's upright middle line meets the horizon, 1 its top)
@@ -100,9 +103,11 @@ void main() { q = position.xy; mat4 M = projectionMatrix * modelViewMatrix; vec4
     const f = (now - star.at) / star.time; if (!star.next) star.next = now + 6000 + 16000 * rnd();
     if (now > star.next) star.next = now + (SU.fly(v, now) ? 24000 + 46000 * rnd() : 3000);
     if (!star.mesh) { makeStar(v); return true; }   // (drawn once, black: its shader made now, not as the first one falls)
-    const u = star.mesh.material.uniforms; u.k.value = 0; if (!(f >= 0 && f < 1)) return false;
-    const at = x => star.a.clone().multiplyScalar(Math.cos(x)).addScaledVector(star.way, Math.sin(x)), h = star.len * f, tail = Math.min(h, star.len * 0.6 * (1 - 0.6 * Math.max(0, f - 0.6) / 0.4)), z = v.r.getDrawingBufferSize(new T.Vector2()), px = Math.max(1.3, 1.5 * z.y / 900);
-    u.a.value.copy(at(h)); u.b.value.copy(at(h - tail - 0.001)); u.w.value.set(2 * px / z.x, 2 * px / z.y); u.k.value = 1.1 * Math.min(1, f / 0.18) * Math.min(1, (1 - f) / 0.35) * (W.name === 'cloudy' ? 0.7 : 1); star.mesh.position.copy(v.dome.position); return true;
+    star.mesh.material.uniforms.k.value = 0; if (!(f >= 0 && f < 1)) return false; streak(v, f); return true;
+  }
+  function streak(v, f) {
+    const u = star.mesh.material.uniforms, at = x => star.a.clone().multiplyScalar(Math.cos(x)).addScaledVector(star.way, Math.sin(x)), h = star.len * f, tail = Math.min(h, star.len * 0.6 * (1 - 0.6 * Math.max(0, f - 0.6) / 0.4)), z = v.r.getDrawingBufferSize(new T.Vector2()), px = Math.max(1.3, 1.5 * z.y / 900);
+    u.a.value.copy(at(h)); u.b.value.copy(at(h - tail - 0.001)); u.w.value.set(2 * px / z.x, 2 * px / z.y); u.k.value = 1.1 * Math.min(1, f / 0.18) * Math.min(1, (1 - f) / 0.35) * (W.name === 'cloudy' ? 0.7 : 1); star.mesh.position.copy(v.dome.position);
   }
   { const s0 = LI.sky; LI.sky = v => { s0(v); if (star.mesh) star.mesh.visible = !!star.on && v.dome.visible; }; }   // (not in the water's mirror picture)
 
@@ -144,7 +149,7 @@ void main() {
 #include <logdepthbuf_vertex>
 }`,
       fragmentShader: '#include <common>\n#include <logdepthbuf_pars_fragment>\nflat varying vec3 vC;\nvoid main() {\n#include <logdepthbuf_fragment>\n  gl_FragColor = vec4( vC, 1.0 ); }' }));
-    m.frustumCulled = m.visible = false; m.matrixAutoUpdate = false; v.scene.add(m);
+    m.frustumCulled = m.visible = false; m.matrixAutoUpdate = false; m.userData.part = 'scene, fireworks'; v.scene.add(m);
     if (v.seq != null) try { v.r.compile(v.scene, v.cam); } catch (_) {}   // (switched on in the menu: its shader now, not at the finish)
   };
   // (set out before the camera as it looks now, far enough off that they stay there as the car runs on; no higher than the picture)
@@ -187,13 +192,19 @@ void main() {
     if (show.at == null) { if (m) m.visible = false; return; }
     if (!root.stuntsPaused) show.t += Math.min(100, Math.max(0, now - (show.was || now))) / 1000; show.was = now;
     if (show.t > LAST) { show.at = null; m.visible = false; return; }
-    m.visible = true; m.material.uniforms.t.value = show.t; m.material.uniforms.px.value = 2 / (v.cam.projectionMatrix.elements[5] * Math.max(200, v.r.getContext().drawingBufferHeight));
+    burst(v, show.t);
+  }
+  const burst = (v, t) => { const m = show.mesh, u = m.material.uniforms; m.visible = true; u.t.value = t; u.px.value = 2 / (v.cam.projectionMatrix.elements[5] * Math.max(200, v.r.getContext().drawingBufferHeight)); };
+  // (as the speed test wants it: see test, above)
+  function posed(v, now) {
+    const q = SU.test; if (show.mesh) show.mesh.visible = false; if (q.fire) { if (!q.fired) { q.fired = true; const w = [show.at, show.t, show.was]; SU.fire(v); [show.at, show.t, show.was] = w; } burst(v, 3); }
+    star.on = !!q.star && !!LI.P && v.dome.visible; if (star.on && !star.mesh) makeStar(v); if (star.on) { const w = star.at; if (q.flown || (q.flown = SU.fly(v, now))) streak(v, 0.5); else star.on = false; star.at = w; }
   }
   SU.show = show; SU.star = star; SU.won = won;
 
   // each picture (hires-view.js)
   SU.frame = (v, now, race) => {
-    view = v; if (!race && show.mesh) show.mesh.visible = false; if (race) fires(v, now);
-    star.on = !!race && !!LI.P && stars(v, now); if (star.mesh) star.mesh.visible = star.on;
+    view = v; if (!race && show.mesh) show.mesh.visible = false; if (race && SU.test) posed(v, now); else { if (race) fires(v, now); star.on = !!race && !!LI.P && stars(v, now); }
+    if (star.mesh) star.mesh.visible = star.on;
   };
 })(typeof window !== 'undefined' ? window : globalThis);

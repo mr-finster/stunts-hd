@@ -42,19 +42,21 @@
   // (as it really is this moment, asked of the parts themselves, each there or not)
   let smooth = null;
   function running() {
-    const v = view, L = root.StuntsLight, W = root.StuntsWeather, lit = !!(L && L.on && !L.off), FX = root.stuntsFx || {}, race = !!v.raceView, still = clock() - (v.lastFrame || 0) > 450, r = {};
-    r.state = !race || glCanvas.hidden ? 'menu' : g8('game_replay_mode') ? 'replay' : still ? 'paused' : 'driving';
+    const v = view, L = root.StuntsLight, W = root.StuntsWeather, SU = root.StuntsSurprise, lit = !!(L && L.on && !L.off), FX = root.stuntsFx || {}, race = !!v.raceView, r = {};
+    r.state = !race || glCanvas.hidden ? 'menu' : g8('game_replay_mode') ? 'replay' : root.stuntsPaused ? 'paused' : 'driving';
     r.look = OG_MODE ? 'original' : 'HD'; r.size = glCanvas.width + 'x' + glCanvas.height; r.sharpness = +res.k.toFixed(3); r.everyRefresh = !!v.everyRefresh; r.glasses = ['off', 'red and cyan', 'side by side'][root.stuntsStereo | 0]; r.stepsDown = low();
     r.sound = typeof SOUND === 'undefined' || !SOUND ? 'off' : typeof actx === 'undefined' || !actx || actx.state !== 'running' ? 'not playing' : SOUND === 'pc' ? 'PC speaker' : SOUND === 'mt' ? 'MT-32 (' + noUrl(root.stuntsMt32 ? stuntsMt32.state : '') + ')' : root.stuntsCard && stuntsCard.on ? 'own card' : 'AdLib';
     r.smoothEdges = smooth == null ? smooth = v.r.getContext().getContextAttributes().antialias : smooth;
     if (r.state === 'menu') return r;
-    r.camera = ['in the car', 'high', 'chase', 'TV'][v.cur && v.cur.mode] || 'other'; r.dashboard = !!g8('dashb_toggle'); r.display = !!hc && !hc.hidden;
+    r.camera = ['in the car', 'high', 'chase', 'TV'][v.cur && v.cur.mode] || 'other'; r.dashboard = !!g8('dashb_toggle'); r.display = !!hc && !hc.hidden && !has(/[?&]nohud/);
     r.hour = lit && !(L.own === false && L.name === 'day') ? L.name : v.giOn && v.giAvail !== false ? 'baked light' : 'original';   // (a weather with the original light chosen: drawn by day's sums, L.own false)
     r.moon = lit && L.P && L.P.disc ? L.moon : 0; r.lamps = !!(lit && L.P && L.P.lamps);
     r.weather = lit && W ? W.name : 'clear'; r.models = v.detailOn || /detail/.test(v.madeFor) ? 'detailed' : 'original';   // (what the track's pieces were really made with)
-    r.shadows = !!v.r.shadowMap.enabled;
+    r.eachRace = SU ? SU.each() || 'same' : 'same'; r.shadows = !!v.r.shadowMap.enabled;
     r.reflections = !!FX.refl && low() < 1 && !has(/[?&]norefl\b/); r.waves = !!FX.waves && r.reflections; r.crumpling = !!FX.crumple; r.dust = !!FX.dust; r.explosions = FX.boom ? 'HD' : 'original'; r.grass = !!v.grass;
     r.clouds = v.clouds3 && v.clouds3.meshes[0].visible ? 'solid' : 'flat'; if (W && W.deck && W.deck.meshes[0].visible) r.clouds += ' and a deck';
+    // (a wet road's own mirror picture, and the two small passes that smear what stands far off into it; the fireworks and the shooting star: whether one is up now)
+    r.wetRoad = !!(W && W.U && W.U.weRoad.value > 0); r.farOnRoad = !!(W && W.U && W.U.weSoft.value > 0); r.fireworks = !FX.win || !SU ? 'off' : SU.show.at != null ? 'up now' : 'ready'; r.shootingStar = !!(SU && SU.star.on);
     Object.assign(r, track(v)); r.notAsChosen = why(FX, r);
     return r;
   }
@@ -70,9 +72,9 @@
   // what is not as it was chosen, and why
   function why(FX, r) {
     const out = [], by = (k, re, off, self) => { if (off) out.push(k + ': ' + (has(re) ? 'the address' : self)); };
-    const slow = 'by itself, pictures still came late at the lowest sharpness', each = FX.each && FX.each !== 'same' ? 'Each race: ' + FX.each : 'not running';
+    const slow = 'by itself, pictures still came late at the lowest sharpness', each = r.eachRace !== 'same' ? 'Each race: ' + r.eachRace : 'not running';
     by('shadows', /[?&]noshadow\b/, FX.shadows && !r.shadows, slow); by('reflections', /[?&](norefl|lite)\b/, FX.refl && !r.reflections, slow);
-    by('hour', /[?&]hour=/, (FX.hour || 'original') !== r.hour, each); by('weather', /[?&]weather=/, (FX.weather || 'clear') !== r.weather, each);
+    by('hour', /[?&]hour=/, (FX.hour || 'original') !== r.hour, r.eachRace === 'same' && (FX.hour || 'original') === 'original' && r.weather !== 'clear' ? 'a weather needs the light by the hour, so midday\'s' : each); by('each race', /[?&]each=/, (FX.each || 'same') !== r.eachRace, 'not running'); by('weather', /[?&]weather=/, (FX.weather || 'clear') !== r.weather, each);
     by('models', /[?&]nodetail\b/, FX.detail !== undefined && !!FX.detail !== (r.models === 'detailed'), 'not running'); by('clouds', /[?&]noclouds3d\b/, FX.sky3d && /^flat/.test(r.clouds), 'none on this track, or not running');
     by('full refresh rate', /[?&]lite\b/, FX.fast && !r.everyRefresh && res.disp < 10, 'by itself, pictures came late'); by('full resolution', /[?&]full\b/, !FX.full && has(/[?&]full\b/), ''); by('sharpness', /[?&]lite\b/, r.sharpness < 0.999 && !FX.full, 'by itself, pictures came late');
     if (FX.waves && !r.waves) out.push('waves: need the reflections');
@@ -139,15 +141,17 @@
   addEventListener('resize', () => { if (T) T.halt('the window changed'); if (rows) ev('window', innerWidth + 'x' + innerHeight); });
   document.addEventListener('fullscreenchange', () => { if (rows) ev('fullscreen', !!document.fullscreenElement); });
   // the address's switches, and nothing else that may stand in it: a value only when it is numbers or one of the switches' own words
-  const SAID = /^([\d.,-]{1,24}|original|day|sunset|dusk|night|clear|cloudy|rain|fog|snow|storm|curve|flat|crisp|map)$/;
+  const SAID = /^([\d.,-]{1,24}|original|day|sunset|dusk|night|clear|cloudy|rain|fog|snow|storm|same|surprise|pass|curve|flat|crisp|map)$/;
   const address = () => [...new URLSearchParams(Q)].filter(([k]) => /^[a-z0-9]{1,16}$/i.test(k)).map(([k, v]) => SAID.test(v) ? k + '=' + v : k).map((s, i) => (i ? '&' : '?') + s).join('');
   // the sound: how far behind the picture it runs, and where the browser counts them the gaps in it. The synthesiser runs on a thread of its own
   function sound() {
     if (typeof actx === 'undefined' || !actx) return null;
     const o = { state: actx.state, rate: actx.sampleRate, delayMs: +(((actx.baseLatency || 0) + (actx.outputLatency || 0)) * 1000).toFixed(1) }, p = actx.playbackStats || actx.playoutStats;
     if (p) try { const j = p.toJSON ? p.toJSON() : p; for (const k in j) if (typeof j[k] === 'number') o[k] = +j[k].toFixed(3); } catch (_) {}
-    if (root.stuntsCard && typeof stuntsCard.load === 'number') o.load = +stuntsCard.load.toFixed(3); return o;
+    // (cardLoad, adlibLoad: how much of its thread's time each took when last measured, 0.05 a twentieth: stuntsCard.measure, asked for below)
+    if (root.stuntsCard) { for (const k in stuntsCard.loads || {}) o[k + 'Load'] = +stuntsCard.loads[k].toFixed(3); } return o;
   }
+  setInterval(() => { if (root.perfLog && !T && typeof stuntsCard !== 'undefined' && running().state === 'driving') stuntsCard.measure(); }, 20000);
   function data() {
     const gl = view.r.getContext(), di = gl.getExtension('WEBGL_debug_renderer_info'), m = Math.min(n, N), out = [];
     for (let i = n - m; i < n; i++) { const o = (i % N) * C, a = []; for (let j = 0; j < C; j++) { const x = rows[o + j]; a.push(x !== x ? null : +x.toFixed(j === iOf.yaw || j === iOf.pitch || j === iOf.ease ? 5 : 2)); } out.push(a); }
@@ -187,11 +191,11 @@
   // out (shaders are made then), and the shadow maps are drawn as often as when driving, though nothing moves. All as it was afterwards, whatever ends it
   const HOURS = ['original', 'day', 'sunset', 'dusk', 'night'], WEATHERS = ['clear', 'cloudy', 'rain', 'fog', 'snow', 'storm'];
   // (settings a still picture says nothing about; any other that is on or off is tried, those added later too)
-  const NOT = { auto: 'not a part of the picture', fast: 'how many pictures, not what one costs', each: 'chooses the hour and the weather, tried themselves', aa: 'needs a reload: compare two logs', mt32: 'sound: not a part of the picture', card: 'sound: not a part of the picture',
-    boom: 'only shows in a crash', crumple: 'only shows in a crash', dust: 'only shows while driving', win: 'only shows at the finish', grass: 'an experiment, not in the menu' };
+  const NOT = { auto: 'not a part of the picture', fast: 'how many pictures, not what one costs', each: 'chooses the hour and the weather, tried themselves', aa: 'needs a reload: compare two logs', mt32: 'sound, on a thread of its own: its load is in the log', card: 'sound, on a thread of its own: its load is in the log',
+    boom: 'only shows in a crash', crumple: 'only shows in a crash', dust: 'only shows while driving', grass: 'an experiment, not in the menu' };
   // (where the running state shows whether a switch took hold)
   const SHOWS = { hour: 'hour', weather: 'weather', shadows: 'shadows', refl: 'reflections', detail: 'models', sky3d: 'clouds', waves: 'waves', full: 'size', half: 'size' };
-  const WORDS = { shadows: 'shadows', refl: 'water reflections', waves: 'moving water', sky3d: 'clouds with depth', detail: 'detailed models', full: 'full resolution', boom: 'HD explosions', crumple: 'car crumpling', dust: 'dust and tyre smoke', win: 'win fireworks', fast: 'full refresh rate', auto: 'lower when slow', aa: 'smooth edges', card: 'new sound card', mt32: 'MT-32 music' }, called = x => x.kind === 'switch' ? WORDS[x.set] || x.set : x.set === 'hour' && x.to === 'original' ? 'the original light' : x.to;
+  const WORDS = { shadows: 'shadows', refl: 'water reflections', waves: 'moving water', sky3d: 'clouds with depth', detail: 'detailed models', full: 'full resolution', boom: 'HD explosions', crumple: 'car crumpling', dust: 'dust and tyre smoke', win: 'win fireworks', fire: 'win fireworks as they burst', star: 'a shooting star as it falls', far: 'far things on the wet road', fast: 'full refresh rate', auto: 'lower when slow', aa: 'smooth edges', card: 'new sound card', mt32: 'MT-32 music' }, called = x => x.name ? x.name : x.kind === 'switch' ? WORDS[x.set] || x.set : x.set === 'hour' && x.to === 'original' ? 'the original light' : x.to;
   const mid = a => { a = a.slice().sort((x, y) => x - y); const h = a.length >> 1; return a.length % 2 ? a[h] : (a[h - 1] + a[h]) / 2; }, mean = a => a.reduce((s, x) => s + x, 0) / a.length;
   // The sums, by themselves: legs, in the order run: { i: which try (-1: as it is now), chip: [ms of each picture], page: [...] }; tries of them.
   // Pictures by fours (the shadow maps and the mirror take turns over two or four), the middle one of the fours' means: one hitch counts for nothing
@@ -241,7 +245,7 @@
     if (T) { T.halt('stopped'); return; }
     shut(); const v = view, FX = root.stuntsFx; if (!rows || !v || !v.modern || !FX) return say('The speed test needs the HD view and this box');
     if (!v.raceView || glCanvas.hidden || OG_MODE || document.querySelector('dialog[open]')) return say('Speed test: first drive to a view worth testing, in the HD look');
-    const sleep = ms => new Promise(r => setTimeout(r, ms)), ticks = () => v.rw(StuntsCode.SYM.state + 320), bag = Object.assign({}, FX), L = root.StuntsLight, W = root.StuntsWeather, was = running(), wasL = L && L.name, wasW = W && W.name;
+    const sleep = ms => new Promise(r => setTimeout(r, ms)), ticks = () => v.rw(StuntsCode.SYM.state + 320), bag = Object.assign({}, FX), L = root.StuntsLight, W = root.StuntsWeather, was = running(), wasL = L && L.name, wasW = W && W.name, SU = root.StuntsSurprise, soft = W && W.STR;
     const gl = v.r.getContext(), chip = !!(v.prof && v.prof.gpu), at0 = clock(), pics = new Map(), by = {}; let waiting = null, leg = null, frozen = 0, stood = 0, held = '', text = null;
     const seen = () => [!!v.raceView, glCanvas.hidden, OG_MODE, root.stuntsStereo | 0, g8('game_replay_mode'), g8('cameramode'), g8('dashb_toggle')].join();   // (a gamepad's buttons still reach the game: another camera, or the race left)
     const own = Object.prototype.hasOwnProperty.call(v, 'render'), draw = v.render, setItem = Storage.prototype.setItem, dot = new Uint8Array(4);
@@ -273,14 +277,18 @@
       const hasH = 'hour' in FX, hasW = 'weather' in FX, base = Object.assign({}, FX, { low: 0, shadows: was.shadows, refl: was.reflections }); if ('each' in FX) base.each = 'same'; if (hasH) base.hour = was.hour; if (hasW) base.weather = was.weather;
       const tries = [], not = [], add = (set, from, to, fx, more) => tries.push(Object.assign({ set, from, to, fx }, more));
       const choice = (k, list, now, there) => { if (k in FX || there) for (const x of list) if (x !== now) add(k, now, x, k in FX ? { [k]: x } : {}, { kind: 'choice' }); };
-      for (const k in FX) if (typeof FX[k] === 'boolean') { if (NOT[k]) not.push([WORDS[k] || k, NOT[k]]); else add(k, base[k], !base[k], { [k]: !base[k] }, { kind: 'switch' }); }
+      for (const k in FX) if (typeof FX[k] === 'boolean' && k !== 'win') { if (NOT[k]) not.push([WORDS[k] || k, NOT[k]]); else add(k, base[k], !base[k], { [k]: !base[k] }, { kind: 'switch' }); }
+      // (what comes and goes by itself: shown standing still, hires-surprise.js; and the smeared picture of what stands far off, on a wet road)
+      if (SU && v.hourCan()) { add('fire', false, true, {}, { kind: 'switch', pose: { fire: true } }); if (was.hour === 'night' && /^(clear|cloudy)$/.test(was.weather)) add('star', false, true, {}, { kind: 'switch', pose: { star: true } }); else not.push(['a shooting star', 'only on a clear night']); if (was.farOnRoad) add('far', true, false, {}, { kind: 'switch', soft: 0 }); }
+      not.push(['race display', 'drawn only when it changes: its time in the drive is in the log']);
       add('half', 'as it is', 'half the dots', {}, { kind: 'choice' });
-      { const off = {}; for (const x of tries) if (x.kind === 'switch' && x.from) off[x.set] = false; if (hasH) off.hour = 'original'; if (hasW) off.weather = 'clear'; if (Object.keys(off).length > 1) add('all', 'as it is', 'all of these off', off, { kind: 'choice' }); }
+      { const off = {}; for (const x of tries) if (x.kind === 'switch' && x.from && x.set in FX) off[x.set] = false; if (hasH) off.hour = 'original'; if (hasW) off.weather = 'clear'; if (Object.keys(off).length > 1) add('all', 'as it is', 'all of these off', off, { kind: 'choice' }); }
       // (the hours and the weathers last: they can take whole seconds to switch, their shaders made again, and on a slow computer the first round may not get to its end)
       choice('hour', hasH || !L ? HOURS : Object.keys(L.HOURS), was.hour, L); choice('weather', hasW || !W ? WEATHERS : Object.keys(W.WX), was.weather, W);
+      if (hasW && W && was.reflections && !was.wetRoad) add('weather', was.weather, 'rain', { weather: 'rain' }, { kind: 'choice', name: 'rain, its road without the far things', soft: 0 });
       let sized = false;
       const apply = x => {
-        Object.assign(FX, base, x && x.fx); v.applyFx();
+        if (SU) SU.test = Object.assign({}, x && x.pose); if (W) W.STR = x && x.soft === 0 ? 0 : soft; Object.assign(FX, base, x && x.fx); v.applyFx();
         if (!hasH && L) { const h = x && x.set === 'hour' ? x.to : wasL; if (L.name !== h) L.set(h); } if (!hasW && W) { const w = x && x.set === 'weather' ? x.to : wasW; if (W.name !== w) W.set(w); }
         const s = !!x && (x.set === 'full' || x.set === 'half' || x.set === 'all' && 'full' in x.fx); if (s || sized) fit(); sized = s;
         if (x && x.set === 'half') v.resize(glCanvas.clientWidth, glCanvas.clientHeight, v.r.getPixelRatio() * Math.SQRT1_2, v.wide);
@@ -322,8 +330,9 @@
     } catch (e) { if (e !== t) { t.why = 'a fault: ' + noUrl(e && e.message); console.error(e); } }
     finally {   // (all as it was, whatever ended it)
       T = null; if (own) v.render = draw; else delete v.render; Storage.prototype.setItem = setItem; res.still = false; if (root.perfLog) root.perfLog.still = false;
-      for (const k in FX) if (!(k in bag)) delete FX[k]; Object.assign(FX, bag); shut();
-      try { if (L && L.name !== wasL) L.set(wasL); if (W && W.name !== wasW) W.set(wasW); v.applyFx(); if (frozen) fit(); hud.drawn = null; } catch (e) { console.error(e); }
+      for (const k in FX) if (!(k in bag)) delete FX[k]; Object.assign(FX, bag); if (SU) SU.test = null; if (W) W.STR = soft; shut();
+      try { if (!('hour' in FX) && L && L.name !== wasL) L.set(wasL); if (!('weather' in FX) && W && W.name !== wasW) W.set(wasW); v.applyFx();   // (in the settings, as they are: by applyFx, both at once: the hour set by itself took the last weather tried with it)
+        if (frozen) fit(); hud.drawn = null; } catch (e) { console.error(e); }
     }
     if (!got) return say('Speed test ended: ' + (t.why || 'a fault') + '. All as it was');
     last = got; ev('speed test', got.seconds + ' s'); save();

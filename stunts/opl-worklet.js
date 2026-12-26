@@ -48,7 +48,7 @@ class Op {
 class Chan { constructor() { this.fnum = 0; this.block = 0; this.on = false; this.fb = 0; this.con = 0; } }
 
 class OPL extends AudioWorkletProcessor {
-  constructor() {
+  constructor(o) {
     super();
     this.ops = Array.from({ length: 18 }, () => new Op());
     this.ch = Array.from({ length: 9 }, () => new Chan());
@@ -70,6 +70,7 @@ class OPL extends AudioWorkletProcessor {
       if (m.offset != null) this.offset = m.offset;   // epoch ms - context ms
       if (m.vol != null) this.vol = m.vol;
     };
+    const q = o.processorOptions; if (q && q.back) { this.port.onmessage({ data: q }); const w = this.rd; while (this.rd > 0 && w - this.rd < RING - 256 && this.F[((this.rd - 1) % RING) * 2] > q.back) this.rd--; }   // (its cost measured: as in card-worklet.js)
   }
   keyOn(op) { if (op.stage === 4 || op.stage === 3) { op.stage = 0; op.acc = 0; op.egAcc = 0; if (this.rate(op, op.ar) >= 60) op.env = 0; } }
   keyOff(op) { if (op.stage < 3) op.stage = 3; }

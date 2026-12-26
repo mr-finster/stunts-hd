@@ -58,7 +58,7 @@ Some notes on reading the tables:
 | `noshadow` | none | Turns shadows off and locks them off in the Effects menu. | hires-view.js, fx.js |
 | `norefl` | none | Turns water reflections off and locks them off in the Effects menu. | hires-view.js, fx.js |
 | `flat` | none | Draws everything in plain colours with no lighting or shadow work, to measure what the rest of the picture costs. | hires-view.js |
-| `noclouds3d` | none | The game's own flat clouds in races, in place of the solid ones with depth (`stunts/hires-clouds.js`). The Effects menu's "Clouds with depth" does the same without a reload; the switch locks it off there. |
+| `noclouds3d` | none | The game's own flat clouds in races, in place of the solid ones with depth (`stunts/hires-clouds.js`). The Effects menu's "Clouds with depth" does the same without a reload; the switch locks it off there. | hires-view.js, fx.js |
 | `zslice` | a whole number; `?zslice` alone means `4` | How the HD view sorts near from far. Default (no switch): one plain depth range. `zslice=K`: the view drawn in K depth ranges, farthest first. **`zslice=0` is the old path**: the logarithmic depth written for every pixel, as before the default changed. | hires-view.js |
 | `fullshader` | none | **Old path.** Draws the HD view with the renderer's standard, film-grade material, patched, as up to 1.5.24, instead of the original look's own short shader. The picture should be the same: for comparing, or if something looks wrong. | hires-view.js, hires-material.js |
 | `shpack` | none | **Old path.** Shadow maps in the old format (colour pictures of packed depths, four lookups a map) instead of depth textures the graphics chip compares itself. | hires-view.js |
@@ -71,17 +71,19 @@ The box shows with `?perf` or the key left of 1. It has two buttons, for a phone
 
 - **Shift and that key, or "Save log"**: saves the last 75 seconds as a file (`stunts-perf-….json`, format version 2). In it, for
   every picture: the page's time, the graphics chip's time (where the browser has a clock for it: Chrome on most computers) for each
-  part by name (each shadow map, the headlights' depth picture, the mirror picture of the water or of a wet road, sky, scene; one
-  picture in 33 with the scene and the sky taken apart: clouds, rain or snow, smoke, cars, stars), and how evenly the motion went on. Also every
+  part by name (each shadow map, the headlights' depth picture, the mirror picture of the water or of a wet road, the two small passes for far things on a
+  wet road, sky, scene; one picture in 33 with the scene and the sky taken apart: clouds, rain or snow, smoke, cars, stars, a shooting star, fireworks),
+  the page's time for the race display, how much of its thread's time the sound card takes, and how evenly the motion went on. Also every
   setting of the Effects menu as chosen and as it really ran, each change with its time, what was not as chosen and why (the
   address, or switched off by itself); saved from a menu, also as it was in the race before it; and of the track its scenery, number of pieces and squares of water. Nothing about the
   player: no names, no track's name, no text typed; of the address only the switches.
 - **Alt and that key, or "Speed test"**: says what each setting costs. In a race, stopped at a view worth testing, it switches
-  every setting in turn to the other state and back, and every hour and weather, in several short rounds, for about a minute (a
-  slow computer takes a little longer). Hands off meanwhile; Esc or Stop ends it. So does the race going on or another view (a gamepad). Everything is put back as it was and nothing of it is
+  every setting in turn to the other state and back, every hour and weather, the win's fireworks and, on a clear night, a shooting star (both
+  held still), and what a wet road mirrors of far things, in several short rounds, for about a minute (a slow computer takes a little longer). Hands off meanwhile; Esc or Stop ends it. So does the race going on or another view (a gamepad). Everything is put back as it was and nothing of it is
   kept in the browser. Then the log is saved by itself, with a table: each setting's milliseconds a picture on the chip and on the page, its
   share, and how sure that is. Without a graphics clock (Safari, Firefox) it measures the time to finish a picture instead. What
-  only shows while driving (dust, explosions, fireworks) it cannot try: compare drives for those.
+  only shows while driving or in a crash (dust, explosions) it cannot try, nor what needs a reload or draws only now and then (the race display):
+  compare drives for those. The log names each with its reason.
 
 `node stunts/tools/perflog.mjs <file>` prints a log in plain words, older ones too: settings, changes, the speed test's table by
 cost, the parts by cost, the drive split by what ran (rain against clear, say), and the worst moments.
@@ -105,7 +107,7 @@ cost, the parts by cost, the drive split by what ran (rain against clear, say), 
 | --- | --- | --- | --- |
 | `nosound` | none | Starts the game with no sound at all. | main.js |
 | `adlib` | none | The original AdLib (Sound Blaster FM) sound in place of the new sound card. Same as New sound card switched off in the Effects menu, which it locks. Wins over `mt32`. | main.js |
-| `mt32` | none | Roland MT-32 music and sounds in place of the sound card's: the game's own MT-32 driver, played by an MT-32 emulator. Same as MT-32 music in the Effects menu, which shows once the ROMs are kept. Needs your own two MT-32 ROM files, dropped on the game's page once (they are kept in the browser), and the MT-32 files in your copy of the game. Without them: the sound card as usual. | index.html, main.js |
+| `mt32` | none | Roland MT-32 music and sounds in place of the sound card's: the game's own MT-32 driver, played by an MT-32 emulator. Same as MT-32 music in the Effects menu, which shows once the ROMs are kept. Needs your own two MT-32 ROM files, dropped on the game's page once (they are kept in the browser), and the MT-32 files in your copy of the game. Without them: the sound card as usual, and the Effects menu's row says why. | index.html, main.js |
 | `pcspeaker` | none | Uses the game's PC speaker sound instead of the sound card's music and effects. `nosound` wins if both are given. | main.js |
 | `vol` | `0.1` to `1` | Sets the sound volume at the start, in place of the volume remembered from last time. | main.js, qol.js |
 | `nomouse` | none | Tells the game no mouse is connected. | main.js |
@@ -119,7 +121,7 @@ cost, the parts by cost, the drive split by what ran (rain against clear, say), 
 
 ## Old-path fallbacks
 
-Three switches bring back how things worked before recent changes to the defaults. Use them to
+These bring back how things worked before recent changes to the defaults. Use them to
 check whether a new picture or speed problem comes from one of those changes:
 
 - `zslice=0`: the old logarithmic depth.
