@@ -90,11 +90,16 @@
   perf.style.cssText = 'position:fixed;pointer-events:none;z-index:10;display:none'; perf.append(perfS.el); if (perfB) perf.append(perfB);
   document.body.appendChild(perf);
   let perfAt = '';
+  // (on the track screen its name is there: at the left then, under the plate with HD mode and Effects, or level with the name's foot where there is none)
+  function besideTrack(u) {
+    const g = document.getElementById('gl').getBoundingClientRect(), k = [...document.querySelectorAll('#hudkeys [data-code]')].map(e => e.getBoundingClientRect()), p = window.qolTouch && qolTouch.used() ? 0 : u;   // (the lines' places: a mouse's plate goes 4 and 5 dots past them)
+    const x = k.length ? Math.min(...k.map(r => r.left)) - 4 * p : g.height * .032; return [Math.round(x), Math.round(k.length ? Math.max(...k.map(r => r.bottom)) + 5 * p + g.height * .032 : g.top + g.height * .1)];
+  }
   function perfDraw(rows) {   // (rows: [name, value, more]; a long value on lines of its own, below one another)
     if (!UI.ready()) return; const u = StuntsRace.px(), W = Math.min(fingers() ? 190 : 210, Math.floor((innerWidth - 12) / u)), { tealDim: DIM, teal, yellow } = UI.COL, sl = UI.slim(), out = [];
     for (const [a, v, more] of rows) { const m = more ? UI.lines(more, W - 58, sl) : [], one = v && m.length === 1 && UI.long(v + ' ' + more, sl) < W - 60; out.push([[a, DIM], ...(v ? [[v, yellow, 44]] : []), ...(one || !v && m.length ? [[m[0], teal, ...(v ? [] : [44])]] : [])]); for (const l of m.slice(one || !v ? 1 : 0)) out.push([[l, teal, 44]]); }
     if (!fingers()) out.push([['With Shift this key saves, with Alt it tests', DIM]]);
-    perfS.show(out, u, W); const T = window.qolTouch, k = [u, W, innerWidth, innerHeight, T && T.top].join(); if (k !== perfAt) { perfAt = k; if (perfB) perfB.fit(); atTop(perf, W * u, 0, 8); }
+    perfS.show(out, u, W); const T = window.qolTouch, at = typeof view !== 'undefined' && view && view.previewView ? besideTrack(u) : null, k = [u, W, innerWidth, innerHeight, T && T.top, at].join(); if (k !== perfAt) { perfAt = k; if (perfB) perfB.fit(); if (at) { perf.style.left = `max(${at[0]}px, env(safe-area-inset-left))`; perf.style.top = at[1] + 'px'; } else atTop(perf, W * u, 0, 8); }
   }
   let perfOn = false;
   const perfShow = on => {
