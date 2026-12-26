@@ -446,6 +446,7 @@
             <li>Time of day in races: midday, sunset, dusk or night, chosen in the Effects menu and seen at once. Long shadows and a pink sky at sunset; moonlight, stars, lit windows and headlights at night. Original, the game's own light, is what you start with.</li>
             <li>The race display made anew: small instruments in the corners for the clock, the speed, the revs and the gear, easy to read over anything. Its keys can be clicked, and on a phone each is a button.</li>
             <li>Import / Export made anew: a map shows the track before you add it, and it works with a finger, the keys or a gamepad (I or Y in the track menu).</li>
+            <li>The wheel's settings, your files (F6, or Files on a phone's Options screen), the messages and the performance box made anew in the same style, and large enough for a finger. A wheel's setup can be stopped with a tap.</li>
             <li>A new sound card: the game's own notes, engines and crashes, played by fuller instruments made in code, nothing to download. The AdLib's sound of 1990 is one choice away in the Effects menu, at once.</li>
             <li>Detailed models: more to see on the track's buildings and pieces (offices, barns, gas stations, bridges, loops and more), in the game's own flat colours. Detailed models in the Effects menu switches them off, for the game's plain ones.</li>
             <li>Clouds with depth in races: solid ones at places of their own, near ones sliding past far ones as you drive (Effects menu: Clouds with depth, off for the game's flat ones).</li>
