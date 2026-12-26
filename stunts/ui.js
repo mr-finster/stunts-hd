@@ -19,6 +19,12 @@
 //   StuntsUI.opener(id, word, icon, tip)  a button that opens one of the page's menus, at the top right of the picture: { el, place(on,
 //                                y, n, least) }: on: whether it is there now; y: how far down, in the game's own pixels; n: how
 //                                many of its like come before it; least: its width at least, in dots, for a few of one size. Call place each frame; it draws only when something changed
+//   StuntsUI.button(word, o)     a button of the page's own, painting itself: raised, pressed in, yellow under the mouse, red with the keys on it;
+//                                o: { id, icon, green, tip }: { el, need: its least width in dots, at(w, h, u, x, y): so many dots large, u px a
+//                                dot, at x, y in dots of what it stands in (left out: placed by its own style); say(word): another word }
+//   StuntsUI.sign()              a small framed black display with lines of text, for a message: { el, show(lines, u, w), w, h }: a line is a string (teal), or a
+//                                list of [string, colour, x] one after the other or from x on; its size in dots after; only a line that changed is drawn again
+//   StuntsUI.plain(s)            s in the letters the alphabets have
 //   StuntsUI.face()              the slim alphabet as a font for the page's real text boxes: its name for font-family, to be shown at
 //                                8 dots (font-size) on lines of 10; '' before the letters are there
 //   StuntsUI.painter(c)          a painter: the kit's shapes, drawn into the canvas context c:
@@ -79,6 +85,8 @@ const StuntsUI = (() => {
     cam3: ['#.......#', '.#.....#.', '..#...#..', '#########', '#.......#', '#.......#', '#.......#', '#########', '.#.....#.'],
     ghost: ['...#####...', '..#######..', '.##..#..##.', '.##..#..##.', '.#########.', '.#########.', '.#########.', '.#########.', '.##.###.##.', '.#...#...#.'],
     glasses: ['#############', '##...###...##', '#.....#.....#', '#.....#.....#', '##...###...##', '.#####.#####.'],
+    keys: ['###############', '#.............#', '#.#.#.#.#.#.#.#', '#.............#', '#.#.#.#.#.#.#.#', '#.............#', '#.#.#######.#.#', '#.............#', '###############'],
+    files: ['###########.', '#..#####.##.', '#..#####.###', '#..#####..##', '#.........##', '#.........##', '#.#######.##', '#.#.....#.##', '#.#######.##', '#.#.....#.##', '############'],
     up: ['....#....', '...###...', '..#####..', '.###.###.', '###...###', '##.....##'], down: ['##.....##', '###...###', '.###.###.', '..#####..', '...###...', '....#....'],
   };
 
@@ -183,29 +191,56 @@ const StuntsUI = (() => {
     return p;
   }
 
+  // ---- a button of the page's own, by itself (in a menu drawn in one piece: press): stone, a word, a picture before it
+  const coarse = matchMedia('(pointer: coarse)');
+  // (the game's letters end at ~; a dash or a times sign from the page would be read out of the middle of another letter)
+  const plain = s => String(s).replace(/\u00d7/g, 'x').replace(/\u00b0/g, ' degrees').replace(/[\u2018\u2019]/g, "'").replace(/[^\n -~]/g, '');
+  function button(word, { id, icon: ic, green, tip } = {}) {
+    const el = document.createElement('button'), a = sheet(), pic = ic && ICON[ic]; if (id) el.id = id; el.type = 'button'; if (tip) el.title = tip; el.setAttribute('aria-label', word); el.appendChild(a.cv);
+    el.style.cssText = 'position: absolute; padding: 0; border: 0; background: none; outline: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent';
+    let over = false, down = false, drawn = '', w = 0, h = 0, u = 0;
+    for (const [ev, f] of [['pointerenter', e => { over = e.pointerType !== 'touch'; }], ['pointerleave', () => { over = down = false; }], ['pointerdown', () => { down = true; }], ['pointerup', () => { down = false; }], ['pointercancel', () => { down = false; }], ['focus', () => {}], ['blur', () => {}]]) el.addEventListener(ev, e => { f(e); draw(); });
+    for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) el.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
+    function draw() {
+      if (!w || !ready()) return; const foc = el.matches(':focus-visible'), k = [word, w, h, u, over, down, foc].join(); if (k === drawn) return; drawn = k;
+      a.size(w, h, u); const f = down ? 1 : 0, sh = green ? GD : K, n = pic ? 20 : 0;
+      if (pic) { a.button(0, 0, w, h, green, down); a.icon(ic, 7 + ((13 - pic[0].length) >> 1), ((h - pic.length) >> 1) + f, WH, sh); a.text(word, 6 + n, ((h - 8) >> 1) + f, WH, slim(), sh); } else a.press({ x: 0, y: 0, w, h }, word, { green, down });
+      if (foc) { a.mark({ x: 0, y: 0, w, h }); a.mark({ x: 1, y: 1, w: w - 2, h: h - 2 }); } else if (over) a.mark({ x: 1, y: 1, w: w - 2, h: h - 2 }, COL.yellow);
+    }
+    return { el, get need() { return long(word, slim()) + (pic ? 33 : 14); }, off() { over = down = false; }, say(s) { word = s; el.setAttribute('aria-label', s); draw(); },
+      at(w2, h2, u2, x, y) { w = w2; h = h2; u = u2; if (x != null) { el.style.left = x * u + 'px'; el.style.top = y * u + 'px'; } draw(); } };
+  }
+
+  // ---- a message: a small stone frame round a black display. Its lines each at their place: the same frame and size, only
+  // those that changed are drawn (the performance box, twice a second beside a race whose speed it measures)
+  function sign() {
+    const a = sheet(); let was = [], size = ''; a.cv.setAttribute('role', 'status');
+    const api = { el: a.cv, w: 0, h: 0, show(ls, u, w = 0) {
+      if (!ready()) return false; const f = slim(), of = l => typeof l === 'string' ? [[l, COL.teal]] : l, len = l => of(l).reduce((n, q) => (q[2] || n) + long(q[0], f) + 6, 0) - 6;
+      w = Math.max(w, ...ls.map(l => len(l) + 15)); const h = ls.length * 10 + 11, k = [w, h, u, f === hud.slim].join();
+      if (k !== size) { size = k; was = []; a.size(w, h, u); a.button(0, 0, w, h); a.display({ x: 3, y: 3, w: w - 6, h: h - 6 }); api.w = w; api.h = h; }
+      ls.forEach((l, i) => { const s = JSON.stringify(l); if (was[i] === s) return; if (was[i]) a.box(4, 6 + i * 10, w - 8, 10, K); was[i] = s; let x = 7; for (const [t, col, at] of of(l)) { if (at) x = 7 + at; a.text(t, x, 6 + i * 10, col, f); x += long(t, f) + 6; } });
+      return true;
+    } };
+    return api;
+  }
+
   // ---- the buttons that open the page's menus: stone, a picture and a word, one under the other at the top right of the
   // picture (its margin, 4% of the height, as the "(H) HD MODE" has at the top left); for a finger, 40 px high at least
-  const coarse = matchMedia('(pointer: coarse)');
   function opener(id, word, ic, tip) {
-    const el = document.createElement('button'), a = sheet(); el.id = id; el.type = 'button'; el.title = tip; el.setAttribute('aria-label', word); el.appendChild(a.cv);
-    el.style.cssText = 'position: fixed; z-index: 5; display: none; padding: 0; border: 0; background: none; outline: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent';
-    let over = false, down = false, drawn = '';
-    for (const [ev, f] of [['pointerenter', e => { over = e.pointerType !== 'touch'; }], ['pointerleave', () => { over = down = false; }], ['pointerdown', () => { down = true; }], ['pointerup', () => { down = false; }], ['pointercancel', () => { down = false; }]]) el.addEventListener(ev, f);
-    for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) el.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
-    document.body.appendChild(el);
+    const b = button(word, { id, icon: ic, tip }), el = b.el; el.style.position = 'fixed'; el.style.zIndex = 5; el.style.display = 'none'; document.body.appendChild(el);
+    let put = '';
     function place(on, y, n = 0, least = 0) {
-      const d = on ? 'block' : 'none'; if (el.style.display !== d) { el.style.display = d; over = down = false; }
+      const d = on ? 'block' : 'none'; if (el.style.display !== d) { el.style.display = d; b.off(); }
       if (!on || !ready()) return;
       const r = document.getElementById('screen').getBoundingClientRect(), hr = document.getElementById('gl').getBoundingClientRect(), g = hr.width ? hr : r, mg = g.height * 0.04;
-      const u = whole(Math.max(1.6, r.height / 285)), h = Math.max(18, coarse.matches ? Math.ceil(40 / u) : 0), pic = ICON[ic], w = Math.max(least, 33 + long(word, slim()));
-      let top = Math.round(g.top + mg * 0.6 + y * r.height / 200 + n * (h + 4) * u), right = Math.round(innerWidth - g.right + mg); const side = innerWidth - g.right, foc = el.matches(':focus-visible');
+      const u = whole(Math.max(1.6, r.height / 285)), h = Math.max(18, coarse.matches ? Math.ceil(40 / u) : 0), w = Math.max(least, b.need);
+      let top = Math.round(g.top + mg * 0.6 + y * r.height / 200 + n * (h + 4) * u), right = Math.round(innerWidth - g.right + mg); const side = innerWidth - g.right;
       // (black beside the picture or over it, a phone's: there, clear of what the game shows; over it side by side)
-      if (side >= w * u + 1) right = Math.round((side - w * u) / 2); else if (g.top >= h * u + 8) { top = Math.round(g.top - h * u - 6); right += Math.round(n * (w + 4) * u); }
-      const k = [u, w, h, top, right, over, down, foc].join(); if (k === drawn) return; drawn = k;
+      if (side >= w * u + 1) right = Math.round((side - w * u) / 2); else if (g.top >= h * u + 8) { top = Math.round(g.top - h * u - 6); const per = Math.max(1, Math.floor((g.width - mg) / ((w + 4) * u))); top -= Math.floor(n / per) * Math.round((h + 4) * u); right += Math.round(n % per * (w + 4) * u); }
+      b.at(w, h, u);   // (drawn only when something changed)
+      const k = top + ',' + right; if (k === put) return; put = k;
       el.style.top = `max(${top}px, env(safe-area-inset-top))`; el.style.right = `max(${right}px, env(safe-area-inset-right))`;
-      a.size(w, h, u); a.button(0, 0, w, h, false, down); const f = down ? 1 : 0;
-      a.icon(ic, 7 + ((13 - pic[0].length) >> 1), ((h - pic.length) >> 1) + f, COL.white, K); a.text(word, 26, ((h - 8) >> 1) + f, COL.white, slim(), K);
-      if (foc) { a.mark({ x: 0, y: 0, w, h }); a.mark({ x: 1, y: 1, w: w - 2, h: h - 2 }); } else if (over) a.mark({ x: 1, y: 1, w: w - 2, h: h - 2 }, COL.yellow);
     }
     return { el, place };
   }
@@ -248,5 +283,5 @@ const StuntsUI = (() => {
     } catch (_) {}
     return 'stunts-slim';
   }
-  return { COL, ICON, ready, wide, slim, long, lines, dots, whole, painter, sheet, opener, face };
+  return { COL, ICON, ready, wide, slim, long, lines, dots, whole, painter, sheet, button, sign, plain, opener, face };
 })();

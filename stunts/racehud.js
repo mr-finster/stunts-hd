@@ -14,6 +14,7 @@
 //   StuntsRace.menu(hc, d)   outside one: { keys, ver }
 //   StuntsRace.hide(hc)      nothing
 //   StuntsRace.dot(hc)       the dot's size, in the screen's pixels
+//   StuntsRace.px()          the same in the page's px, for what the page itself puts over the picture (qol.js, perflog.js)
 //   StuntsRace.press(code, down)   a key pressed by the mouse or a finger (qol.js, for its buttons)
 //   StuntsRace.letGo()      whatever of them is held, let go of
 //   StuntsRace.low           how high the plates at the bottom reach, in the page's px from the window's lower edge (qol.js: its driving buttons stand above)
@@ -187,6 +188,6 @@ const StuntsRace = (() => {
     const w = UI.long(d.ver, sl) + 2; if (d.ver) plate(c, 'ver', d.ver, w, 10, m, H - m - 10 * q, p => p.text(d.ver, 0, 0, COL.light, sl, COL.black));
   };
   R.hide = hc => { if (!hc.hidden) hc.hidden = true; hud.drawn = null; pointer(false); hits([]); };
-  R.dot = dot;
+  R.dot = dot; R.px = () => { const p = devicePixelRatio || 1; return dot({ height: document.getElementById('screen').getBoundingClientRect().height * p }) / p; };
   return R;
 })();
