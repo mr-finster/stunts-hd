@@ -348,9 +348,8 @@ function fit() {
   if (res.px !== px) { res.px = px; res.bad = 0; res.hold = 30000; res.room = []; }   // (another window: nothing known of it yet)
   if (view) view.resize(Math.round(gw), Math.round(240 * s), full ? cap : Math.max(floor, cap * res.k), gw / (320 * s));
 }
-// The race display: time, speed and camera in the font and style of the game's race messages ("Fasten your
-// Seatbelt!": FONTDEF.FNT, a solid black shadow a pixel down and right), crisp in the corners of the screen,
-// the way modern racing games put them. The worker leaves the game's clock out and sends the numbers
+// The race display: small instruments in the corners of the picture (racehud.js draws them; drawHud, below, reads the numbers).
+// Its letters, and the page's menus', are the game's own (FONTDEF.FNT and others). The worker leaves the game's clock out
 // (hires-capture.js, opts.hud). A font: character offsets (words from 0x16); glyphs of 8 rows of bits, each
 // with its width in a byte first, or all of the width in the header (word 8) and no such byte.
 const hud = { def: null, led: null, d: null, at: 0, drawn: null };
@@ -389,32 +388,28 @@ function drawHud(t, race, shown) {
   const live = !!(race && hud.def && view && t - (view.lastFrame || 0) < 300);
   if (live) hud.menuAt = 0;
   const on = live && !mem[D + Sy.dashb_toggle] && !mem[D + Sy.game_replay_mode];
+  const lit = LIGHT && !OG_MODE && view && view.giAvail !== false, LI = lit && ['KeyL', 'L', 'Lighting', view.giOn ? 'Realistic' : 'Classic', 'Lighting', 'scene'];
+  const HD = ['KeyH', 'H', 'HD mode', OG_MODE ? 'Off' : 'On', OG_MODE ? 'Off' : 'On', 'hd'], FX = !OG_MODE && document.getElementById('fxbtn') && ['KeyE', 'E', 'Effects', '', 'Effects', 'looks'];   // (the Effects menu, fx.js)
   if (!live) {
     // outside a race: the look's key only while the HD picture is on screen (car select, the track menu's overview, a
     // paused race), where pressing it changes what is seen; the version on every menu, in OG mode too (issue 35)
-    if (!hud.def || !view || document.getElementById('setup') || !shown && view.raceView && t - (view.lastFrame || 0) < 300) { hc.hidden = true; hud.drawn = null; hud.menuAt = 0; return; }   // (nor over an OG race)
+    if (!hud.def || !view || document.getElementById('setup') || !shown && view.raceView && t - (view.lastFrame || 0) < 300) { StuntsRace.hide(hc); hud.menuAt = 0; return; }   // (nor over an OG race)
     // (only once that screen has stood a moment: leaving a race for the main menu, the last 3D picture stays on screen a
     // few frames, and the settings line flashed up over it)
     if (!hud.menuAt) hud.menuAt = t;
-    if (t - hud.menuAt < 60) { hc.hidden = true; hud.drawn = null; return; }   // (about a game frame: long enough for the last race picture to go)
-    const mk = 'menu|' + OG_MODE + '|' + view.giOn + '|' + !!shown + '|' + hc.width + '|' + hc.height;
-    hc.hidden = false; if (hud.drawn === mk) return; hud.drawn = mk;
-    const c = hc.getContext('2d'), H = hc.height, small = Math.max(1, Math.max(1, H / 340) * 0.75), m = Math.round(H * 0.04);
-    c.clearRect(0, 0, hc.width, H);
-    if (shown) { const w = hudText(c, hud.def, '(H) HD MODE', m, m + 8 * small, small, 'left', 0.75);
-      hudText(c, hud.def, OG_MODE ? 'OFF' : 'ON', m + w + 12 * small, m + 8 * small, small, 'left', 1, 0, '255,247,33'); }
+    if (t - hud.menuAt < 60) { StuntsRace.hide(hc); return; }   // (about a game frame: long enough for the last race picture to go)
+    hc.hidden = false;
     // (the version, bottom left: the newest in the changelog, and the site's build)
-    if (window.StuntsSetup && StuntsSetup.version) hudText(c, hud.def, 'V' + StuntsSetup.version + (/^[0-9a-f]+$/.test(self.stuntsBuild) ? ' ' + self.stuntsBuild.slice(0, 6).toUpperCase() : ''), m, H - m, small, 'left', 0.5);
-    const lit = shown && LIGHT && !OG_MODE && view.giAvail !== false;
-    if (lit) { const w2 = hudText(c, hud.def, '(L) LIGHTING', m, m + 19 * small, small, 'left', 0.75); hudText(c, hud.def, view.giOn ? 'REALISTIC' : 'CLASSIC', m + w2 + 12 * small, m + 19 * small, small, 'left', 1, 0, '255,247,33'); }
-    if (shown && !OG_MODE) hudText(c, hud.def, '(E) EFFECTS', m, m + (lit ? 30 : 19) * small, small, 'left', 0.75);   // (the Effects menu, fx.js)
+    const ver = window.StuntsSetup && StuntsSetup.version ? 'V' + StuntsSetup.version + (/^[0-9a-f]+$/.test(self.stuntsBuild) ? ' ' + self.stuntsBuild.slice(0, 6).toUpperCase() : '') : '';
+    const back = OG_MODE && view.raceView && mem[D + Sy.game_replay_mode] && window.qolTouch && qolTouch.used();   // (the original's look over a stopped replay: a finger has no H to come back with)
+    StuntsRace.menu(hc, { ver, keys: shown ? [HD, LI, FX].filter(Boolean) : back ? [HD] : [] });
     return;
   }
   const rw = a => mem[a] | mem[a + 1] << 8;
   const VO = StuntsOff(StuntsCode);   // (issue 10: where another version has these fields; hires-capture.js)
   const d = { frame: rw(D + Sy.state + 320), fps: (Sy.framespersec != null && rw(D + Sy.framespersec)) || 20, mph: Math.round(rw(D + Sy.state + 0x152 + VO.cs(0x2C)) / 256), cam: mem[D + Sy.cameramode] };
   const secs = d.frame / d.fps, mm = Math.floor(secs / 60), ss = secs - mm * 60;
-  hc.hidden = !on; if (!on) { hud.drawn = null; return; }
+  if (!on) { StuntsRace.hide(hc); return; }
   const str = (a, n) => { let s = ''; for (let i = 0; i < n && mem[D + a + i]; i++) s += String.fromCharCode(mem[D + a + i]); return s; };
   const track = str(Sy.gameconfig + 13, 9).toUpperCase(), gear = mem[D + Sy.state + 0x152 + VO.cs(0xBE)];
   // the track's record from its high score file (7 records of 52 bytes, the time at +0x32 in frames; 0xFFFF: none), shown
@@ -427,56 +422,15 @@ function drawHud(t, race, shown) {
   const bs = bestF === 0xFFFF ? null : bestF / 20, best = bs == null ? '-:--.--' : Math.floor(bs / 60) + ':' + (bs % 60 < 10 ? '0' : '') + (bs % 60).toFixed(2);
   // the game's own "Wrong Way" (state+0x45D = 3, set whenever you drive against the track) is drawn by the game only in the
   // in-car view; in the others the page shows it, flashing
-  const wrong = mem[D + Sy.state + VO.gs(0x45D)] === 3 && d.cam !== 0 && (t % 800) < 500;
-  const rewound = window.qolRewind ? qolRewind.secs : 0;   // (seconds rewound with Q in this race, qol.js: the race marked)
-  const time = mm + ':' + (ss < 10 ? '0' : '') + ss.toFixed(2), key = time + '|' + wrong + '|' + OG_MODE + '|' + view.giOn + '|' + d.mph + '|' + d.cam + '|' + hc.width + '|' + track + '|' + gear + '|' + best + '|' + (view.ghostAvail ? view.ghostOn : 'x') + '|' + rewound;
-  if (hud.drawn === key) return; const was = hud.drawn; hud.drawn = key;
-  // (u: one pixel of the font for the labels; the numbers larger. All in proportion to the picture's height, in
-  // between whole pixels too: the text shrinks with a smaller window, down to the font's own size)
-  const c = hc.getContext('2d'), H = hc.height, u = Math.max(1, H / 340), small = Math.max(1, u * 0.75);
-  const tu = u * 1.5, su = u * 2.3, m = Math.round(H * 0.04), base = H - m, base2 = H - Math.round(m * 0.6);   // (base2: the ghost, gear and speed sit a little lower)
-  // (laid out first, each text's dots' extent found without drawing them (put); then only the texts that changed are cleared and
-  // drawn again: the clock moves nearly every frame, and the whole display, dot by dot, was thousands of fills each time. The
-  // rest stay as they are; all of it drawn afresh when two would overlap, so the pixels are the same either way)
-  // (each text's extent and width kept: the same ones come every frame)
-  const items = [], memo = hud.memo && hud.memo.f === hud.def && hud.memo.size < 500 ? hud.memo : (hud.memo = Object.assign(new Map(), { f: hud.def }));
-  const put = (...a) => { const k = a.join('|'); let e = memo.get(k);
-    if (!e) { const b = [1e9, 1e9, -1e9, -1e9], rec = { fillRect(x, y, w, h) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x + w); b[3] = Math.max(b[3], y + h); } };
-      e = { w: hudText(rec, hud.def, ...a), b }; memo.set(k, e); }
-    items.push({ k, a, b: e.b }); return e.w; };
-  // top left: the camera, and the key that changes it (C: the next one)
-  // (each: the key in brackets and the setting's name dim, its value white: (C) CAM CHASE, (H) HD MODE ON, (G) GHOST OFF)
-  const CAMS = ['IN CAR', 'HIGH', 'CHASE', 'TV'];
-  let ly = m + 8 * small;
-  const setting = (label, value) => { const w = put(label, m, ly, small, 'left', 0.75); put(value, m + w + 12 * small, ly, small, 'left', 1, 0, '255,247,33'); ly += 11 * small; };
-  if (CAMS[d.cam]) setting('(C) CAM', CAMS[d.cam]);
-  setting('(H) HD MODE', OG_MODE ? 'OFF' : 'ON');
-  if (LIGHT && !OG_MODE && view.giAvail !== false) setting('(L) LIGHTING', view.giOn ? 'REALISTIC' : 'CLASSIC');
-  if (!OG_MODE) setting('(E) EFFECTS', '');   // (the Effects menu, fx.js)
-  if (!OG_MODE && window.stuntsStereo) setting('(V) 3D', window.stuntsStereo === 2 ? 'SIDE BY SIDE' : 'RED CYAN');
-  if (rewound) setting('(Q) REWOUND', rewound + ' S');
-  // bottom left: the time, its label above, the track's best under it
-  // (the ghost's key goes under the best time, when there is a ghost: a lap you finished on this very track)
-  const showGhost = view.ghostAvail, gl = showGhost ? 11 * small : 0;
-  const tb = base - gl - 8 * small - 4 * u;
-  put(time, m, tb, tu, 'left', 1);
-  put('RECORD ' + best, m, base - gl, small, 'left', 0.75);   // (the track's record: its high score table, whoever set it)
-  if (showGhost) { const w = put('(G) GHOST', m, base2, small, 'left', 0.75); put(view.ghostOn ? 'ON' : 'OFF', m + w + 12 * small, base2, small, 'left', 1, 0, '255,247,33'); }
-  if (wrong) put('WRONG WAY', hc.width / 2, H * 0.3, u * 2.4, 'center', 1);
-  // top right: the track, as large as the settings on the left and level with their first line
-  if (track) put(track, hc.width - m, m + 8 * small, small, 'right', 1);
-  // bottom right: the speed, large, its unit beside it, the gear under
-  const hasGear = gear >= 1 && gear <= 6;
-  if (hasGear) put('GEAR ' + gear, hc.width - m, base2, small, 'right', 0.75);
-  const sb = hasGear ? base2 - 8 * small - 4 * u : base2;
-  const uw = put('MPH', hc.width - m, sb - su + u, u, 'right', 0.75);
-  put(String(d.mph), hc.width - m - uw - 6 * u, sb, su, 'right', 1);
-  const old = hud.items && hud.items.on === was ? hud.items : null, keys = new Set(items.map(e => e.k)), had = new Set(old ? old.map(e => e.k) : []);
-  const hit = (p, q) => p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3];
-  const kept = old ? old.filter(e => keys.has(e.k)) : [], gone = old ? old.filter(e => !keys.has(e.k)) : [], fresh = items.filter(e => !had.has(e.k));
-  if (!old || gone.concat(fresh).some(e => kept.some(q => hit(e.b, q.b)))) { c.clearRect(0, 0, hc.width, H); for (const e of items) hudText(c, hud.def, ...e.a); }
-  else { for (const e of gone) if (e.b[2] > e.b[0]) c.clearRect(e.b[0], e.b[1], e.b[2] - e.b[0], e.b[3] - e.b[1]); for (const e of fresh) hudText(c, hud.def, ...e.a); }
-  items.on = key; hud.items = items;
+  const wrong = mem[D + Sy.state + VO.gs(0x45D)] === 3 && d.cam !== 0;
+  // the revs, between standing still and the engine's most, as the dashboard's needle has them (the car's own figures, its
+  // resource's first words: gears, .., idle at 6, the automatic's change up at 10, the most at 12)
+  const eng = Sy.simd_player == null ? 0 : D + Sy.simd_player, most = eng && rw(eng + 12), revs = most ? rw(D + Sy.state + 0x152 + VO.cs(0x22)) / most : null;
+  const st3 = window.stuntsStereo | 0, CAMS = ['In car', 'High', 'Chase', 'TV'];
+  hc.hidden = false;
+  StuntsRace.race(hc, { t, secs, time: mm + ':' + (ss < 10 ? '0' : '') + ss.toFixed(2), rec: best, mph: d.mph, gear, gears: eng && mem[eng] >= 1 && mem[eng] <= 6 ? mem[eng] : 5, revs, top: most ? rw(eng + 10) / most : 1, track, wrong,
+    back: window.qolRewind ? qolRewind.secs : 0,   // (seconds rewound with Q in this race, qol.js: the race marked)
+    keys: [CAMS[d.cam] && ['KeyC', 'C', 'Camera', CAMS[d.cam]], HD, LI, FX, view.ghostAvail && ['KeyG', 'G', 'Ghost', view.ghostOn ? 'On' : 'Off'], !OG_MODE && st3 && ['KeyV', 'V', '3D', st3 === 2 ? 'Side by side' : 'Red cyan']].filter(Boolean) });
 }
 addEventListener('resize', fit); fit();
 

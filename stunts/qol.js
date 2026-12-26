@@ -346,106 +346,76 @@
   }
   addEventListener('gamepadconnected', e => say('Gamepad: ' + e.gamepad.id.replace(/\s*\(.*$/, '')));
 
-  // ---- touch: on a phone or tablet, buttons over the race (steer, accelerate, brake, gears, camera, rewind, restart,
-  // menu), each a key held while it's touched, as the keyboard's (through the page's key handler: Q rewinds, R restarts);
-  // menus and the replay panel are worked by tapping, as with the mouse. Only once the screen has been touched: a
-  // computer with a mouse never sees them
+  // ---- touch: on a phone or tablet, buttons over the race (steer, accelerate, brake, gears; along the top the camera, the look,
+  // the effects, the ghost, 3D, and the rewind, restart, menu), each a key held while it's touched, as the keyboard's (through
+  // the page's key handler: Q rewinds, R restarts); menus and the replay panel are worked by tapping, as with the mouse. Only
+  // once the screen has been touched: a computer with a mouse never sees them. Drawn with the page's kit (ui.js), as the race
+  // display (racehud.js), in dots of the same size
   const touch = (() => {
     const root = document.createElement('div'); root.id = 'touch';
     const css = document.createElement('style');
     css.textContent = `
       #touch { position: fixed; inset: 0; z-index: 9; pointer-events: none; display: none; touch-action: none; user-select: none; -webkit-user-select: none; }
       #touch.on { display: block; }
-      /* the game's own buttons (as the track menu's Import / Export): grey, light edges top and left, dark bottom and right,
-         the label in the game's font; pressed, the edges swap */
-      #touch button { position: absolute; pointer-events: auto; touch-action: none; border: 0; border-radius: 0; padding: 0; background: #aaa;
-        box-shadow: inset var(--tb) var(--tb) 0 #fff, inset calc(-1 * var(--tb)) calc(-1 * var(--tb)) 0 #555;
-        -webkit-tap-highlight-color: transparent; display: grid; place-items: center; opacity: .85; }
-      #touch button.down { box-shadow: inset var(--tb) var(--tb) 0 #555, inset calc(-1 * var(--tb)) calc(-1 * var(--tb)) 0 #fff; background: #999; opacity: 1; }
+      #touch button { pointer-events: auto; touch-action: none; border: 0; padding: 0; background: none; -webkit-tap-highlight-color: transparent; opacity: .88; }
+      #touch > button { position: absolute; }
+      #touch button.down { opacity: 1; }
       #touch button canvas { display: block; position: static; transform: none; image-rendering: pixelated; pointer-events: none; }
-      #touch button.down canvas { translate: var(--tb) var(--tb); }
-      #touch .big { width: clamp(64px, 17vmin, 104px); height: clamp(64px, 17vmin, 104px); }
-      #touch .small { width: clamp(40px, 10vmin, 60px); height: clamp(40px, 10vmin, 60px); }
-      #touch.auto .gear, #touch.noopp .opp { display: none; }`;
+      #touch .top { position: absolute; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top));
+        display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; }
+      #touch .top div { display: flex; gap: 6px; } #touch .top div:last-child { margin-left: auto; }
+      #touch.auto .gear, #touch .none { display: none; }`;
     document.head.appendChild(css);
-    // (where each sits: from the screen's edges, past a phone's notch and home bar)
-    const E = 'max(12px, env(safe-area-inset-left))', R = 'max(12px, env(safe-area-inset-right))', B = 'max(14px, env(safe-area-inset-bottom))', T = 'max(10px, env(safe-area-inset-top))';
-    const BIG = 'clamp(64px, 17vmin, 104px)', GAP = 'clamp(10px, 3vmin, 22px)', SM = 'clamp(46px, 12vmin, 70px)';
-    // (the driving buttons above the time and the speed, which the game shows in the bottom corners; the small ones
-    // under the track's name, top right, clear of the messages top left)
-    const BB = `calc(${B} + clamp(34px, 10vmin, 52px))`, TT = `calc(${T} + clamp(18px, 5vmin, 26px))`;
-    const BUTTONS = [
-      // [label, key, class, css place]
-      ['<', 'ArrowLeft', 'big', `left:${E};bottom:${BB}`],
-      ['>', 'ArrowRight', 'big', `left:calc(${E} + ${BIG} + ${GAP});bottom:${BB}`],
-      ['^', 'ArrowUp', 'big', `right:${R};bottom:calc(${BB} + ${BIG} + ${GAP})`],
-      ['v', 'ArrowDown', 'big', `right:calc(${R} + ${BIG} + ${GAP});bottom:${BB}`],
-      ['A', 'KeyA', 'small gear', `right:calc(${R} + (${BIG} - clamp(40px, 10vmin, 60px)) / 2);bottom:${BB}`],
-      ['Z', 'KeyZ', 'small gear', `right:calc(${R} + ${BIG} + ${GAP} + (${BIG} - clamp(40px, 10vmin, 60px)) / 2);bottom:calc(${BB} + ${BIG} + ${GAP})`],
-      ['@cam', 'KeyC', 'small', `right:${R};top:${TT}`],
-      ['@rewind', 'KeyQ', 'small', `right:calc(${R} + ${SM});top:${TT}`],
-      ['@restart', 'KeyR', 'small', `right:calc(${R} + 2 * ${SM});top:${TT}`],
-      ['@menu', 'Escape', 'small', `right:calc(${R} + 3 * ${SM});top:${TT}`],
-      ['@look', 'KeyH', 'small', `right:calc(${R} + 4 * ${SM});top:${TT}`],   // (the HD look or the original's, as H)
-      ['@opp', 'KeyT', 'small opp', `right:calc(${R} + 5 * ${SM});top:${TT}`],   // (the opponent's view, as T; only with an opponent)
+    // (where each driving button sits: from the screen's edges, past a phone's notch and home bar, above the race display's
+    // plates in the bottom corners (--low). --big: their size, set in paint, whole dots)
+    const E = 'max(12px, env(safe-area-inset-left))', R = 'max(12px, env(safe-area-inset-right))', B = 'max(14px, env(safe-area-inset-bottom))';
+    const BIG = 'var(--big)', GAP = 'clamp(10px, 3vmin, 22px)', BB = `max(${B}, var(--low))`;
+    const cam = () => r8(S.cameramode) & 3, og = () => typeof OG_MODE !== 'undefined' && OG_MODE;
+    // [key, picture, word, class, css place, green, shown]: the last ones, functions where they change
+    const DRIVE = [
+      ['ArrowLeft', '<', '', 'big', `left:${E};bottom:${BB}`],
+      ['ArrowRight', '>', '', 'big', `left:calc(${E} + ${BIG} + ${GAP});bottom:${BB}`],
+      ['ArrowUp', '^', '', 'big', `right:${R};bottom:calc(${BB} + ${BIG} + ${GAP})`, () => true],
+      ['ArrowDown', 'v', '', 'big', `right:calc(${R} + ${BIG} + ${GAP});bottom:${BB}`],
+      ['KeyA', 'up', 'Gear', 'gear', `right:${R};bottom:${BB}`],
+      ['KeyZ', 'down', 'Gear', 'gear', `right:calc(${R} + ${BIG} + ${GAP});bottom:calc(${BB} + ${BIG} + ${GAP})`],
+    ], LEFT = [
+      ['KeyC', () => 'cam' + cam(), () => ['In car', 'High', 'Chase', 'TV'][cam()]],
+      ['KeyH', 'hd', () => og() ? 'Off' : 'On', '', '', () => !og()],   // (the HD look or the original's, as H)
+      ['KeyE', 'looks', 'Effects', '', '', null, () => !og() && !!document.getElementById('fxbtn')],
+      ['KeyG', 'ghost', 'Ghost', '', '', () => view.ghostOn, () => view && view.ghostAvail],
+      ['KeyV', 'glasses', '3D', '', '', () => true, () => !og() && !!window.stuntsStereo],
+      ['KeyL', 'scene', 'Lighting', '', '', () => view.giOn, () => typeof LIGHT !== 'undefined' && LIGHT && !og() && view.giAvail !== false],
+    ], RIGHT = [
+      ['KeyT', () => 'opp' + (r8(S.followOpponentFlag) ? 1 : 0), () => r8(S.followOpponentFlag) ? 'Rival' : 'You', '', '', null, () => !!r8(S.gameconfig + 6)],   // (the opponent's view, as T; only with an opponent)
+      ['KeyQ', 'rewind', 'Rewind'], ['KeyR', 'restart', 'Restart'], ['Escape', 'menu', 'Menu'],
     ];
-    const press = (code, down) => { if (typeof key === 'function') key({ code, key: code === 'Escape' ? 'Escape' : code.replace(/^Key/, '').toLowerCase(), repeat: false, preventDefault() {} }, down); };
-    // (each label black, in the game's font at the size of the game's pixels; the four arrows drawn as the game's own
-    // triangles, the font has none)
-    const ARROW = { '<': [[1, 0], [0, .5], [1, 1]], '>': [[0, 0], [1, .5], [0, 1]], '^': [[0, 1], [.5, 0], [1, 1]], 'v': [[0, 0], [.5, 1], [1, 0]] };
-    // the top row's icons, pixel art kept as grids of pixels (drawn as squares: sharp at any size), those with a state
-    // showing it: the camera the view now in use (in car, high, chase, TV), the look HD or OG
-    const ICON = {
-      menu: ["###########", "###########", "...........", "...........", "###########", "###########", "...........", "...........", "###########", "###########"],
-      rewind: ["....#....#.", "...##...##.", "..###..###.", ".####.####.", "##########.", ".####.####.", "..###..###.", "...##...##.", "....#....#."],
-      restart: ["...####.#..", "..#....##..", ".#....###..", "#..........", "#..........", "#.........#", ".#.......#.", "..#.....#..", "...#####..."],
-      hd: ["#..#.###.", "#..#.#..#", "####.#..#", "#..#.#..#", "#..#.###."],
-      og: [".##...###", "#..#.#...", "#..#.#.##", "#..#.#..#", ".##...###"],
-      cam0: ["...#####...", "..#.....#..", ".#.......#.", "#.........#", "####.#.####", "#...###...#", "#....#....#", ".#...#...#.", "..#..#..#..", "...#####..."],
-      cam1: ["#############", "......#......", "...#####.....", "..#.#...#####", "..#.#...#...#", "...#####.....", "....#..#.....", "..########..."],   // (high: the helicopter)
-      cam2: ["..#######..", ".#.......#.", "#.........#", "###########", "#.##...##.#", "###########", "##.......##"],
-      // the opponent's view: two cars, the one the camera follows filled in (you on the left, the opponent on the right)
-      opp0: ["..##.....##..", ".####...#..#.", "######.#....#", "######.######", ".#..#...#..#."],
-      opp1: ["..##.....##..", ".#..#...####.", "#....#.######", "######.######", ".#..#...#..#."],
-      cam3: ["#.......#", ".#.....#.", "..#...#..", "#########", "#.......#", "#.......#", "#.......#", "#########", ".#.....#."],
-    };
-    const iconOf = t => t === '@cam' ? 'cam' + (r8(S.cameramode) & 3) : t === '@opp' ? 'opp' + (r8(S.followOpponentFlag) ? 1 : 0) : t === '@look' ? (typeof OG_MODE !== 'undefined' && OG_MODE ? 'og' : 'hd') : t.slice(1);
-    const ups = [], letGo = () => { for (const f of ups) f(); };   // (each button let go of, as if the finger was lifted)
-    let painted = 0;
-    function paint() {
-      const font = typeof hudFont === 'function' && hudFont(); if (!font) return;
-      const h = document.getElementById('screen').getBoundingClientRect().height, dpr = devicePixelRatio || 1, gu = Math.max(1.5, Math.min(3, h / 200));
-      root.style.setProperty('--tb', Math.max(2, Math.round(gu * 1.5)) + 'px');   // (the edges a little stronger than the dialogs': these sit over the 3D view)
-      const key = font.length + '|' + gu + '|' + dpr + '|' + iconOf('@cam') + '|' + iconOf('@look') + '|' + iconOf('@opp'); if (painted === key) return; painted = key;
-      for (const cv of root.querySelectorAll('button canvas')) {
-        const t = cv.dataset.t, big = cv.parentNode.classList.contains('big'), u = gu * dpr * (big ? 1.5 : 0.8), c = cv.getContext('2d');   // (small ones a size smaller, as the dialogs' buttons)
-        if (t[0] === '@') {
-          // (the empty columns either side trimmed, so each sits in the middle of its button)
-          const g0 = ICON[iconOf(t)], cols = g0.map(r => [r.indexOf('#'), r.lastIndexOf('#')]).filter(([a]) => a >= 0);
-          const x0 = Math.min(...cols.map(c => c[0])), x1 = Math.max(...cols.map(c => c[1])), g = g0.map(r => r.slice(x0, x1 + 1));
-          const px = Math.max(2, Math.round(gu * dpr * 0.85)), w = x1 - x0 + 1;
-          cv.width = w * px; cv.height = g.length * px; c.fillStyle = '#000';
-          g.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === '#') c.fillRect(x * px, y * px, px, px); });
-        } else if (ARROW[t]) {
-          const n = Math.round(9 * u); cv.width = n; cv.height = n; c.fillStyle = '#000'; c.beginPath();
-          ARROW[t].forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](Math.round(x * n), Math.round(y * n))); c.fill();
-        } else {
-          const m = document.createElement('canvas').getContext('2d'), w = hudText(m, font, t, 0, 8 * u, u, 'left', 0, 0, '0,0,0', false);
-          cv.width = Math.max(1, Math.ceil(w)); cv.height = Math.ceil(9 * u);
-          hudText(c, font, t, 0, 8 * u, u, 'left', 1, 0, '0,0,0', false);
-        }
-        cv.style.width = cv.width / dpr + 'px'; cv.style.height = cv.height / dpr + 'px';
+    const press = StuntsRace.press, val = f => typeof f === 'function' ? f() : f;
+    const all = [], ups = [], letGo = () => { for (const f of ups) f(); };   // (letGo: each button let go of, as if the finger was lifted)
+    // (an arrow of dots, n from its tip to its back)
+    function arrow(p, d, x, y, col) { const n = 11; for (let i = 0; i < n; i++) { const a = d === '<' || d === '^' ? i : n - 1 - i; if (d === '<' || d === '>') p.box(x + i, y + n - 1 - a, 1, 2 * a + 1, col); else p.box(x + n - 1 - a, y + i, 2 * a + 1, 1, col); } }
+    function paint() {   // (each drawn again only when it shows something else)
+      if (!StuntsUI.ready()) return;
+      const dpr = devicePixelRatio || 1, u = StuntsRace.dot(document.getElementById('hud')) / dpr, vm = Math.min(innerWidth, innerHeight), dots = px => Math.ceil(px / u - 1e-6), big = dots(Math.max(64, Math.min(104, vm * .17))), sm = dots(Math.max(42, Math.min(56, vm * .1)));
+      root.style.setProperty('--big', big * u + 'px'); root.style.setProperty('--low', (StuntsRace.low ? StuntsRace.low + 5 : Math.max(48, Math.min(66, 14 + vm * .1))) + 'px');
+      for (const o of all) {
+        const [code, icon, word, cls, , green, shown] = o.b, off = shown ? !shown() : false, ic = val(icon), w = val(word) || '', on = !!val(green), dn = o.el.classList.contains('down'), k = [u, big, sm, off, ic, w, on, dn].join();
+        if (o.k === k) continue; o.k = k; o.el.classList.toggle('none', off); if (off) continue;
+        const h = cls ? big : sm, wd = cls ? big : Math.max(sm, StuntsUI.long(w, StuntsUI.slim()) + 10), p = o.p; p.size(wd, h, u);
+        if (cls === 'big') { p.button(0, 0, wd, h, on, dn, 3); const side = ic === '<' || ic === '>', x = ((wd - (side ? 11 : 21)) >> 1), y = ((h - (side ? 21 : 11)) >> 1) + (dn ? 1 : 0); arrow(p, ic, x + 1, y + 1, on ? StuntsUI.COL.greenDark : StuntsUI.COL.black); arrow(p, ic, x, y, StuntsUI.COL.white); }
+        else StuntsRace.face(p, 0, wd, h, ic, w, on, dn);
       }
+      const t = top.getBoundingClientRect(); if (t.height) api.top = t.bottom;   // (where the race display's own plates start, racehud.js)
     }
-    for (const [label, code, cls, place] of BUTTONS) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.style.cssText = place;
-      const cv = document.createElement('canvas'); cv.dataset.t = label; b.appendChild(cv);
-      b.setAttribute('aria-label', code);
+    const top = document.createElement('div'); top.className = 'top'; const groups = [document.createElement('div'), document.createElement('div')]; top.append(...groups); root.appendChild(top);
+    const add = (def, to) => {
+      const [code, , , cls, place] = def, b = document.createElement('button'), p = StuntsUI.sheet(); b.type = 'button'; if (cls) b.className = cls; if (place) b.style.cssText = place;
+      b.appendChild(p.cv); b.setAttribute('aria-label', { ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Accelerate', ArrowDown: 'Brake', KeyA: 'Gear up', KeyZ: 'Gear down', KeyC: 'Camera', KeyH: 'HD mode', KeyT: 'The other car\'s view' }[code] || val(def[2])); b.dataset.code = code;
       let id = null;
       // (restart: held for a moment, not tapped, so a slip of the finger doesn't throw the race away; the key itself is
       // sent once the hold is long enough)
       const HOLD = code === 'KeyR' ? 450 : 0; let held = 0, sent = false;
-      const up = e => { if (e.pointerId !== id) return; id = null; clearTimeout(held); b.classList.remove('down'); if (sent) press(code, false); sent = false; };
+      const up = (e, really) => { if (e.pointerId !== id) return; id = null; clearTimeout(held); b.classList.remove('down'); const s = sent; sent = false; const r = really && b.getBoundingClientRect(); if (s) press(code, false, !!r && e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom); paint(); };   // (really: let go of on it, not slid off; Effects asks)
       ups.push(() => { if (id != null) up({ pointerId: id }); });
       b.addEventListener('pointerdown', e => {
         e.preventDefault(); e.stopPropagation();   // (not the game's mouse: main.js listens on the window)
@@ -453,14 +423,16 @@
         id = e.pointerId; try { b.setPointerCapture(id); } catch (_) {}
         b.classList.add('down');
         if (HOLD) held = setTimeout(() => { if (id != null) { sent = true; press(code, true); } }, HOLD); else { sent = true; press(code, true); }
+        paint();
       });
-      for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, e => { e.stopPropagation(); up(e); });
+      for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, e => { e.stopPropagation(); up(e, ev === 'pointerup'); });
       b.addEventListener('pointermove', e => e.stopPropagation());
       b.addEventListener('contextmenu', e => e.preventDefault());
-      root.appendChild(b);
-    }
+      to.appendChild(b); all.push({ b: def, el: b, p, k: '' });
+    };
+    for (const d of LEFT) add(d, groups[0]); for (const d of RIGHT) add(d, groups[1]); for (const d of DRIVE) add(d, root);
     document.body.appendChild(root);
-    let used = false;
+    let used = false; const api = window.qolTouch = { root, used: () => used, top: 0, letGo };   // (top: how low the row along the top reaches while it shows, in the page's px)
     const use = e => {
       if (e.pointerType !== 'touch' || used) return;
       used = true;
@@ -478,14 +450,13 @@
       const race = view && view.raceView && (rwHeld || (r8(S.game_replay_mode) === 0 && (racing() || (shown && age < 2000))));
       const on = used && !!race && !document.getElementById('setup');
       root.classList.toggle('auto', !!r8(PS + cs(0xcc)));   // (gears up and down only with the manual gearbox)
-      root.classList.toggle('noopp', !r8(S.gameconfig + 6));   // (the opponent's view only when racing one: game_opponenttype)
       if (shown) paint();   // (a state an icon shows changed: the camera, the look; paint() does nothing otherwise)
       if (on === shown) return;
-      shown = on; root.classList.toggle('on', on); if (on) paint();
+      shown = on; api.top = 0; root.classList.toggle('on', on); if (on) paint();
       if (!on) letGo();
     }, 150);
     addEventListener('resize', () => { if (shown) paint(); });
-    return { root, used: () => used, letGo };
+    return api;
   })();
 
   // ---- typing on a touch screen: where the game reads typed text (a high-score name, the save and load dialogs:

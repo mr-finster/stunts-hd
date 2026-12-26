@@ -353,7 +353,7 @@
   });
   // (a click beside it, on the race, closes it; not a press that began inside and ended out there)
   let downOut = false; dlg.addEventListener('pointerdown', e => { downOut = e.target === dlg; });
-  dlg.addEventListener('click', e => { if (e.target === dlg && downOut) close(); });
+  dlg.addEventListener('click', e => { const out = downOut; downOut = false; if (e.target === dlg && out) close(); });   // (forgotten each time: a finger's tap that opens the menu ends in a click on it, and that closed it again after one like that)
   dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
   // keys: E opens it; while it's up, its keys, and none reach the game (nor their releases)
   const swallow = new Set(), may = () => !OG_MODE && !typing() && !document.getElementById('setup') && !document.querySelector('dialog[open]');

@@ -106,5 +106,6 @@ for the other versions yet, so "plays its own replay to the finish" is the stron
 | `stunts/main.js` | puts the layers together each frame; HUD; keys |
 | `stunts/qol.js`, `setup.js` | ghost car, track sharing, settings, the welcome screen |
 | `stunts/ui.js`, `fx.js` | the look of the page's own menus and panels (the drawing kit), the Effects menu |
+| `stunts/racehud.js` | the race display: the clock, the speed, revs and gear, the keys |
 | `stunts/tools/qa.mjs`, `gaps.py` | headless play-testing; geometry gap checking |
 | `desktop/` | the desktop app (Electron) |

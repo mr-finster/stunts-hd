@@ -121,11 +121,14 @@ Stunts has a lively community, and other projects take different routes. All but
 | <kbd>F10</kbd> | Screenshot: a PNG at your display's resolution |
 | <kbd>^</kbd> / <kbd>`</kbd> | How it runs: frames a second, the slowest frame, the game's own frames (the key left of 1) |
 
+The keys show at the race's start and fold away after a few seconds; they come back when one of them changes something, or
+when the mouse moves, and can be clicked.
+
 Gamepad: stick or d-pad to steer, triggers to drive; press the right stick in for the Effects menu.
 
 Touch (a phone or tablet): buttons over the race, shown once the screen is touched: steer, accelerate,
-brake, gears (manual gearbox), camera, opponent's view (when racing one), rewind (hold), restart (hold), race menu and HD.
-Menus and the replay panel are tapped. Where the game asks for a name (a high score, saving a replay or a track), a
+brake, gears (manual gearbox), camera, opponent's view (when racing one), rewind (hold), restart (hold), race menu, HD, Effects,
+and the ghost and 3D when they are there. Menus and the replay panel are tapped. Where the game asks for a name (a high score, saving a replay or a track), a
 Keyboard button brings up the phone's keyboard. To see how it runs on a phone (there's no key for it), add `?perf` to the
 address: [stunts-recomp.pages.dev/stunts/?perf](https://stunts-recomp.pages.dev/stunts/?perf).
 
@@ -153,6 +156,7 @@ with WebGL at display resolution, interpolated between the game's own frames.
 | `stunts/hires-detail.js`, `hires-detail-a.js` to `-d.js` | more parts on the track's models (windows, sills, a tower's ladder), added to the game's own shapes by their names |
 | `stunts/qol.js`, `setup.js` | ghosts, track sharing, settings, the welcome screen |
 | `stunts/ui.js`, `fx.js` | the look of the page's own menus and panels (the drawing kit), the Effects menu |
+| `stunts/racehud.js` | the race display: the clock, the speed, revs and gear, the keys |
 | `desktop/` | the same game as a desktop app (Electron) |
 | `stunts/tools/` | headless test runner (`qa.mjs`), replay check against DOS (`repcheck.js`), geometry gap checker (`gaps.*`), site build (`site.py`) |
 
