@@ -11,7 +11,8 @@
   // the HD effects one by one (the Effects menu, fx.js; kept as JSON in localStorage 'stunts-fx'); the address's switches
   // still win: ?noshadow, ?norefl off whatever is kept, ?grass, ?full on (issue 41)
   const Q = root.location ? root.location.search : '';
-  const FX = root.stuntsFx = Object.assign({ shadows: true, refl: true, boom: true, crumple: true, grass: false, aa: true, full: false, auto: true, fast: true, dust: false, waves: false, sky3d: true, low: 0 },
+  // (stuntsFxDef: each as the game comes, the one place for it)
+  const FX = root.stuntsFx = Object.assign({}, root.stuntsFxDef = { shadows: true, refl: true, boom: true, crumple: true, grass: false, aa: true, full: false, auto: true, fast: true, dust: false, waves: false, sky3d: true, detail: true, low: 0 },
     (() => { try { return JSON.parse(root.localStorage.getItem('stunts-fx')) || {}; } catch (_) { return {}; } })());
   // (effects lowered by themselves on a computer that can't keep up, FX.low: 1 no water reflections or grass, 2 no shadows
   // either; counted up by the page while pictures still come late at the lowest resolution (main.js, resTick), kept with
@@ -286,7 +287,7 @@ void main() {
 
     // static track meshes, one instanced mesh per (shape, paint job)
     buildWorld() {
-      const W = this.W, H_ = H, n = W[1];
+      const W = this.W, H_ = H, n = W[1]; this.detailOn = !!FX.detail;
       for (const m of this.statics.children) m.dispose && m.dispose();
       this.statics.clear();
       if (!this.loStatics) { this.loStatics = new T.Group(); this.scene.add(this.loStatics); }
@@ -316,7 +317,7 @@ void main() {
       // one overhanging floated over the other's last bit of climb, and the inside of the hill showed under its lip as a
       // hairline of sky. Each piece's edges: their height at the tile's boundary, and whether its surface climbs to it.
       const edges = new Map(), noLap = new Map(), gc = new Map(), v3 = new T.Vector3(), Rm = new T.Matrix4(), ends = new Map(), buried = new Map();
-      const geoOf = (hi, paint, layer) => { const k = hi + ':' + paint + ':' + layer; if (!gc.has(k)) gc.set(k, this.shapeGeo(hi, Math.max(0, paint), layer)); return gc.get(k); };
+      const geoOf = (hi, paint, layer) => { const k = hi + ':' + paint + ':' + layer; if (!gc.has(k)) gc.set(k, this.shapeGeo(hi, Math.max(0, paint), layer, this.shapeOnce(hi, Math.max(0, paint), true))); return gc.get(k); };   // (without the added detail: how pieces meet is the game's faces' matter)
       for (let i = 0; i < n; i++) {
         const o = H_.WHDR + i * H_.WENT, g = geoOf(W[o], W[o + 2], W[o + 7] ? LAYER : 0);
         if (!g || g.userData.flat || !W[o + 7]) continue;   // (track pieces only: the scenery, the map's edge fences, keeps its overlap)
@@ -1253,6 +1254,7 @@ void main() {
       if (j === 0 && hist.length > 1) j = 1;
       const cur = this.cur = hist[j], prev = this.prev = j > 0 ? hist[j - 1] : null, race = this.raceView = !!cur.cam;
       this.previewView = cur.preview;
+      if (race && this.detailOn !== !!FX.detail && this.wkey) this.buildWorld();   // (detailed models switched in the Effects menu: the track's pieces made again, in a race only: elsewhere its shapes aren't in memory, and the next race builds them anyway)
       if (cur.preview) return this.renderPreview(now);
       this.pvT0 = null; this.stage.visible = true; if (this.pvFrame) this.pvFrame.visible = false;
       // (OG mode: nothing eased, the original's own frame, for the ghost laid on its picture: ogGhostDraw)
@@ -2797,14 +2799,24 @@ void main() {
       }
       return out;
     }
-    shapeOnce(ptr, paint) {
+    // a track shape's four-letter name in the game's shape files (shape3d_load_all: the names stand in the order of game3dshapes);
+    // null for any other shape (cars, menus) or a version whose names aren't where they were
+    shapeName(ptr) {
+      const S = this.S, i = (ptr - S.game3dshapes) / 22, N = this._names || (this._names = []); if (S.aBarn == null || !(i >= 0 && i < 0x74) || i % 1) return null;
+      if (N[i] !== undefined) return N[i];
+      const a = (this.D << 4) + S.aBarn + i * 5, n = String.fromCharCode(...this.mem.subarray(a, a + 4));
+      return N[i] = /^[\w-]{4}$/.test(n) && !this.mem[a + 4] ? n : null;
+    }
+    // (plain: as the game has it, no added detail)
+    shapeOnce(ptr, paint, plain) {
       const nv = this.rw(ptr), np = this.rw(ptr + 6) & 0xFF, npaint = this.rw(ptr + 8) & 0xFF;
       const va = this.far(ptr + 2), pa = this.far(ptr + 10), m = this.mem;
       if (paint >= npaint) paint = 0;
       const ci = [2, 3].find(i => ptr === this.rw(this.S.trkObjectList + i * 14 + 4)), rest = ci && nv >= 32 ? this.restVerts(ci, va) : null;
       // vertices can be animated in place (the start banner), so their contents are part of the key
       let h = rest ? 1 : 0; for (let i = va, e = va + nv * 6; i < e; i++) h = (h * 31 + (rest && i >= va + 48 && i < va + 192 ? rest[i - va - 48 >> 1] : m[i])) | 0;
-      const key = va + ':' + pa + ':' + nv + ':' + np + ':' + paint + ':' + h;
+      const det = FX.detail && !plain && root.StuntsDetail ? root.StuntsDetail.of(this.shapeName(ptr)) : null;   // (parts of ours added to the game's model: hires-detail.js)
+      const key = va + ':' + pa + ':' + nv + ':' + np + ':' + paint + ':' + h + (det ? ':detail' : '');
       let sh = this.cache.get(key);
       if (sh) return sh;
       const V = [];
@@ -2992,6 +3004,7 @@ void main() {
           }
         }
       }
+      if (det) root.StuntsDetail.run(det, { prims, bb, paint, color: m => this.color(m), pal: this.pal });   // (last: the game's own faces stay as worked out without it)
       sh = { prims, key, flat: y1 - y0 < 4, bb, atRest: rest };   // flat shapes (roads, flat land) lie on the ground: no shadow
       if (this.cache.size > 3000) this.cache.clear();
       this.cache.set(key, sh);

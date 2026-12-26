@@ -75,7 +75,7 @@
             this.one[v] = this.solid || (!NOSEC && (o.varA & p.cull2)) ? 0 : p.one;
             if (!(p.f3 && this.one[v])) this.fn[j] = this.fn[j + 1] = this.fn[j + 2] = 0; else { const [a, n] = p.f3; this.f0[j] = M[0] * a[0] + M[1] * a[1] + M[2] * a[2] + M[3]; this.f0[j + 1] = M[4] * a[0] + M[5] * a[1] + M[6] * a[2] + M[7]; this.f0[j + 2] = M[8] * a[0] + M[9] * a[1] + M[10] * a[2] + M[11]; this.fn[j] = M[0] * n[0] + M[1] * n[1] + M[2] * n[2]; this.fn[j + 1] = M[4] * n[0] + M[5] * n[1] + M[6] * n[2]; this.fn[j + 2] = M[8] * n[0] + M[9] * n[1] + M[10] * n[2]; }
             if (p.lofs) { const ox = p.lofs[k], oy = p.lofs[k + 1], oz = -p.lofs[k + 2]; this.lofs[j] = M[0] * ox + M[1] * oy + M[2] * oz; this.lofs[j + 1] = M[4] * ox + M[5] * oy + M[6] * oz; this.lofs[j + 2] = M[8] * ox + M[9] * oy + M[10] * oz; } else { this.lofs[j] = this.lofs[j + 1] = this.lofs[j + 2] = 0; }
-            Cc[j] = cc[0]; Cc[j + 1] = cc[1]; Cc[j + 2] = cc[2]; this.rank[v] = (p.rank + (o.layer || 0)) * RANKS + i; this.pat[v] = this.solid ? 65535 : p.pat; this.smat[v] = p.mat;
+            Cc[j] = cc[0]; Cc[j + 1] = cc[1]; Cc[j + 2] = cc[2]; this.rank[v] = (p.rank + (o.layer || 0)) * RANKS + (p.added ? p.idx : i); this.pat[v] = this.solid ? 65535 : p.pat; this.smat[v] = p.mat;
           }
         });
       }

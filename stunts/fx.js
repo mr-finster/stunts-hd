@@ -21,6 +21,7 @@
     { label: 'Car crumpling', k: 'crumple' },
     // (small additions to the look, off until chosen: what the wheels throw up, the water moving)
     { label: 'Clouds with depth', k: 'sky3d' },
+    { label: 'Detailed models', k: 'detail' },   // (more parts on the track's buildings and pieces: hires-detail.js)
     { label: 'Dust and tyre smoke', k: 'dust' },
     { label: 'Moving water', k: 'waves', note: () => FX.waves && !FX.refl ? ' (needs reflections)' : '' },
     { label: 'Full resolution', k: 'full', url: /[?&]full\b/, forced: true, then: () => fit() },

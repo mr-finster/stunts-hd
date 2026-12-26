@@ -147,6 +147,7 @@ with WebGL at display resolution, interpolated between the game's own frames.
 | `stunts/opl-worklet.js` | OPL2 FM synthesis in an AudioWorklet |
 | `stunts/hires-capture.js` | records, each game frame, what the original renderer would draw |
 | `stunts/hires-view.js` | redraws it in HD (three.js): shadows, interpolation, widescreen |
+| `stunts/hires-detail.js`, `hires-detail-a.js` to `-d.js` | more parts on the track's models (windows, sills, a tower's ladder), added to the game's own shapes by their names |
 | `stunts/qol.js`, `setup.js` | ghosts, track sharing, settings, the welcome screen |
 | `desktop/` | the same game as a desktop app (Electron) |
 | `stunts/tools/` | headless test runner (`qa.mjs`), replay check against DOS (`repcheck.js`), geometry gap checker (`gaps.*`), site build (`site.py`) |

@@ -440,6 +440,7 @@
             <li>Much faster, the same picture: the 3D view's colours are worked out once a face instead of again for every pixel, shadows and sky only where they show, and nothing empty is sent to the graphics chip. And the game rests between its frames: it kept a processor core fully busy through every race.</li>
             <li>The chase camera holds steady: the car no longer slides from side to side at each touch of the wheel, and in a loop the camera swings smoothly round with it.</li>
             <li>Cars stand on the road: they hung a little over it, more after each landing, and their shadows began short of the tyres.</li>
+            <li>Detailed models: more to see on the track's buildings and pieces (offices, barns, gas stations, bridges, loops and more), in the game's own flat colours. Detailed models in the Effects menu switches them off, for the game's plain ones.</li>
             <li>Clouds with depth in races: solid ones at places of their own, near ones sliding past far ones as you drive (Effects menu: Clouds with depth, off for the game's flat ones).</li>
             <li>Large and Retina screens: a sharper picture where the graphics chip has room for it.</li>
             <li>Windows, signs and road lines far off no longer flicker through what they lie on.</li>

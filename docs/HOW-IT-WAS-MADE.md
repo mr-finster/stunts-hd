@@ -100,6 +100,7 @@ for the other versions yet, so "plays its own replay to the finish" is the stron
 | `stunts/opl-worklet.js` | OPL2 FM synthesis |
 | `stunts/hires-capture.js` | records, each game frame, what the original renderer would draw |
 | `stunts/hires-view.js` | the HD redraw: models, shadows, interpolation, widescreen, clouds, tyre marks |
+| `stunts/hires-detail.js`, `hires-detail-a.js` to `-d.js` | the detailed models: recipes that add parts to the game's own shapes as the HD view reads them |
 | `stunts/main.js` | puts the layers together each frame; HUD; keys |
 | `stunts/qol.js`, `setup.js` | ghost car, track sharing, settings, the welcome screen |
 | `stunts/tools/qa.mjs`, `gaps.py` | headless play-testing; geometry gap checking |
