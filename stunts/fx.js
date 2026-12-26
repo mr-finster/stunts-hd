@@ -17,7 +17,7 @@
   const D = StuntsCode.DSEG << 4, S = StuntsCode.SYM, Q = location.search;
   const racing = () => view.raceView && performance.now() - (view.lastFrame || 0) < 400 && mem[D + S.game_replay_mode] === 0;
   const save = () => { try { localStorage.setItem('stunts-fx', JSON.stringify(FX)); } catch (_) {} };
-  const HAS_ROMS = (() => { try { return localStorage.getItem('stunts-mt32-roms') === '1'; } catch (_) { return false; } })(), MT0 = !!(window.stuntsMt32 && stuntsMt32.on);
+  const HAS_ROMS = (() => { try { return localStorage.getItem('stunts-mt32-roms') === '1'; } catch (_) { return false; } })(), MT0 = !!(window.stuntsMt32 && stuntsMt32.on), MTNO = SOUND === 'ad' && !/[?&]adlib\b/.test(Q) && (!!FX.mt32 || /[?&]mt32\b/.test(Q));   // (MTNO: asked for as the page began, and it does not play)
   const AA0 = FX.aa, low = () => window.stuntsFxLow ? window.stuntsFxLow() : 0;
   const SLOW = 'Off for now: the computer fell behind. Press to try again.', LITE_M = /[?&]lite\b/.exec(Q), NOHOUR = 'Not with this address\'s look.';
 
@@ -77,7 +77,7 @@
       // (which sound card plays: our own, or the AdLib as it was; at once, no reload: main.js, stuntsCard)
       { label: 'New sound card', k: 'card', cost: 1, text: 'Fuller music and sounds, made from the game\'s own notes. Off: the AdLib sound of 1990.', brief: 'Off: the AdLib of 1990.', url: /[?&]adlib\b/, forced: false,
         then: () => { if (SOUND === 'ad' && actx) stuntsCard.play(); }, held: () => SOUND === 'ad' && !!stuntsCard.error, why: 'It could not play here: the AdLib does.', note: () => MT0 ? 'Not used: the MT-32 plays.' : SOUND === 'pc' ? 'Not used: the PC speaker plays.' : !SOUND ? 'Not used: no sound at all.' : '' },
-      ...(HAS_ROMS ? [{ label: 'MT-32 music', k: 'mt32', cost: 0, text: 'Roland MT-32 music and sounds, from your own ROMs.', url: /[?&]adlib\b/.test(Q) ? /[?&]adlib\b/ : /[?&]mt32\b/, forced: !/[?&]adlib\b/.test(Q), now: () => MT0 }] : []),   // (?adlib wins over ?mt32: main.js)
+      ...(HAS_ROMS ? [{ label: 'MT-32 music', k: 'mt32', cost: 0, text: 'Roland MT-32 music and sounds, from your own ROMs.', url: /[?&]adlib\b/.test(Q) ? /[?&]adlib\b/ : /[?&]mt32\b/, forced: !/[?&]adlib\b/.test(Q), now: () => MT0 || MTNO && !!FX.mt32, held: () => MTNO, why: 'It can\'t play: files missing.' }] : []),   // (?adlib wins over ?mt32: main.js)
     ] },
   ];
   const ROWS = PAGES.flatMap(p => p.rows), SU = StuntsSurprise;
@@ -237,7 +237,7 @@
     if (r) {
       const m = fixed(r); if (r.of) o = o && !m ? o : r.of.find(q => q[0] === val(r)) || r.of[0];
       tx = o ? o[1] + ': ' + o[2][0].toLowerCase() + o[2].slice(1) : L.small && r.brief || r.text; cost = o ? null : r.cost;
-      note = m ? L.small ? 'Fixed by the address.' : 'Fixed by the address (' + m[0].slice(1) + '). Take it out to choose here.' : waits(r) ? 'Changes after a reload.' : held(r) ? r.why || (L.small ? 'Off for now. Press to try.' : SLOW) : r.note ? r.note() : '';
+      note = m && held(r) && r.why ? r.why : m ? L.small ? 'Fixed by the address.' : 'Fixed by the address (' + m[0].slice(1) + '). Take it out to choose here.' : waits(r) ? 'Changes after a reload.' : held(r) ? r.why || (L.small ? 'Off for now. Press to try.' : SLOW) : r.note ? r.note() : '';
     } else if (at.t === 'tabs') { const p = hot && hot.t === 'tab' ? PAGES[hot.i] : P; tx = p.text; }
     else if (at.t === 'reload') tx = 'Starts the page again, with what you chose here.' + (view.raceView ? ' The race starts over.' : '');
     else if (at.t === 'back') tx = undo ? 'Puts back what you had chosen.' : asCame() ? 'Everything is as it came.' : 'Every switch and choice back to how it came.';
@@ -312,7 +312,7 @@
   function act() {
     const s = stops()[idx];
     if (s.t === 'tabs') move(1);
-    else if (s.r) { if (s.r.of) { const j = s.r.of.findIndex(o => o[0] === val(s.r)); change(s.r, s.r.of[(j + 1) % s.r.of.length][0]); } else change(s.r, held(s.r) || !FX[s.r.k]); }
+    else if (s.r) { if (s.r.of) { const j = s.r.of.findIndex(o => o[0] === val(s.r)); change(s.r, s.r.of[(j + 1) % s.r.of.length][0]); } else change(s.r, held(s.r) && !s.r.why || !FX[s.r.k]); }
     else if (s.t === 'reload') { try { sessionStorage.setItem('stunts-restart-go', '1'); } catch (_) {} location.reload(); }   // (straight back into the game, not by way of the welcome screen: index.html)
     else if (s.t === 'back') { keep(back); show(); }
     else close();
