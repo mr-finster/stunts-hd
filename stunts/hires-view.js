@@ -325,7 +325,7 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
     // static track meshes, one instanced mesh per (shape, paint job)
     buildWorld() {
       const W = this.W, H_ = H, n = W[1]; this.madeFor = this.madeWith(); this.shapesGood = new Map();
-      for (const m of this.statics.children) m.dispose && m.dispose();
+      for (const m of this.statics.children) { if (m.dispose) m.dispose(); letGo(m.userData); }
       this.statics.clear();
       if (!this.loStatics) { this.loStatics = new T.Group(); this.scene.add(this.loStatics); }
       for (const m of this.loStatics.children) m.dispose && m.dispose();
@@ -430,9 +430,9 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
         { const c = new T.Vector3(); for (const o of gr.list) c.add(v3.set(W[o + 3], W[o + 4], -W[o + 5])); c.divideScalar(gr.list.length);
           let rr = 0; for (const o of gr.list) rr = Math.max(rr, c.distanceTo(v3.set(W[o + 3], W[o + 4], -W[o + 5])));
           gr.sphere = new T.Sphere(c, rr + (geo.boundingSphere.center.length() + geo.boundingSphere.radius) * 1.01 + 8); }
-        const isec = new T.InstancedBufferAttribute(new Float32Array(gr.list.length), 1).setUsage(T.DynamicDrawUsage);
-        const im = new ChunkMesh(withSec(geo, isec, gr.sphere), this.matPair, gr.list.length);
-        gr.isec = isec; gr.inst = gr.list.map(o => [W[o + 3], W[o + 4], -W[o + 5], -W[o + 6] * Math.PI * 2 / 1024]);
+        gr.isec = new T.InstancedBufferAttribute(new Float32Array(gr.list.length), 1).setUsage(T.DynamicDrawUsage);
+        const im = new ChunkMesh(withSec(geo, gr), this.matPair, gr.list.length);
+        gr.inst = gr.list.map(o => [W[o + 3], W[o + 4], -W[o + 5], -W[o + 6] * Math.PI * 2 / 1024]);
         gr.unk = geo.boundingBox || (geo.computeBoundingBox(), geo.boundingBox);
         gr.unk = Math.max(-gr.unk.min.x, gr.unk.max.x, -gr.unk.min.z, gr.unk.max.z) > 0x280 ? 0x800 : 0x400;
         im.castShadow = !geo.userData.flat; im.receiveShadow = true; im.frustumCulled = true; im.customDepthMaterial = depthNoSee();
@@ -1392,7 +1392,7 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
               if (gr.sailQ !== q || !im.geometry.userData.key || im.geometry.userData.key.indexOf(':sail') < 0) {
                 // (each of the 192 turns made once and kept: a new geometry a frame would pile up on the GPU)
                 const sg = gr.sailGeos || (gr.sailGeos = []);
-                if (!sg[q]) { const g = this.shapeGeo(gr.hi, 0, gr.layer, this.sailShape(si, q)); if (g) sg[q] = withSec(g, gr.isec, gr.sphere); }
+                if (!sg[q]) { const g = this.shapeGeo(gr.hi, 0, gr.layer, this.sailShape(si, q)); if (g) sg[q] = withSec(g, gr); }
                 if (sg[q]) { im.geometry = sg[q]; gr.sailQ = q; }
               }
               continue;
@@ -1406,7 +1406,7 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
           const g = this.shapeGeo(gr.hi, paint, gr.layer);
           // (each paint's geometry made once and kept, as the sails' turns: a new one at each change of paint piled up on the
           // GPU, a vertex array and a geometry more each time)
-          if (g) { const sg = gr.secOf || (gr.secOf = new WeakMap()); if (!sg.has(g)) sg.set(g, withSec(g, gr.isec, gr.sphere)); im.geometry = sg.get(g); }
+          if (g) { const sg = gr.secOf || (gr.secOf = new WeakMap()); if (!sg.has(g)) sg.set(g, withSec(g, gr)); im.geometry = sg.get(g); }
         }
         this.viewSectors();
       }
@@ -3473,7 +3473,7 @@ vec4 giTap( vec3 p ) {
     return _dns;
   }
   // vector_op_unk2: a view direction -> sector 0..31 (15 round the level, 15 round looking up, then straight down, up)
-  // a static shape's geometry with its own per-instance sector attribute (the shape's attributes shared)
+  // a static shape's geometry with its block's own per-instance sector attribute (the shape's attributes shared); the block, gr, keeps a list of its own
   // (an instanced mesh for a block of the track: culled by its sphere round its copies (geometry.boundingSphere, world space);
   // rays tested against each copy with the shape's own sphere, as three.js does for one)
   const CHUNK_S = new T.Sphere();
@@ -3500,12 +3500,15 @@ vec4 giTap( vec3 p ) {
     n.userData = g.userData; n.boundingSphere = g.boundingSphere; n.boundingBox = g.boundingBox;   // (the whole shape's: its extent, as its other copies')
     made.set(key, n); return n;
   }
-  function withSec(g, isec, sphere) {
-    const n = new T.BufferGeometry();
+  function withSec(g, gr) {
+    const n = new T.BufferGeometry(), { isec, sphere } = gr; (gr.own || (gr.own = [])).push(n);
     for (const k in g.attributes) n.setAttribute(k, g.attributes[k]);
-    n.setAttribute('isec', isec); for (const gr of g.groups) n.addGroup(gr.start, gr.count, gr.materialIndex); n.userData = g.userData; if (!g.boundingSphere) g.computeBoundingSphere(); n.boundingSphere = sphere || g.boundingSphere; n.ownSphere = g.boundingSphere; n.boundingBox = g.boundingBox;
+    n.setAttribute('isec', isec); for (const q of g.groups) n.addGroup(q.start, q.count, q.materialIndex); n.userData = g.userData; if (!g.boundingSphere) g.computeBoundingSphere(); n.boundingSphere = sphere || g.boundingSphere; n.ownSphere = g.boundingSphere; n.boundingBox = g.boundingBox;
     return n;
   }
+  // a block of the last track let go, with all its geometries: a vertex array and a small buffer each stayed on the graphics chip for good at every
+  // rebuild. The shape's attributes taken out first: they are shared with the shapes kept (geoCache) and the next track, and dispose() would free them
+  function letGo(gr) { for (const g of gr.own || []) { for (const k of Object.keys(g.attributes)) if (k !== 'isec') g.deleteAttribute(k); g.dispose(); } gr.own = null; }
   const NOCULL = /[?&]nocull/.test(root.location ? root.location.search : '');   // (debug: no back-face culling)
   const NOSEC = /[?&]nosec/.test(root.location ? root.location.search : '');   // (debug: the facing test everywhere)
   const SLOPE_K = /[?&]noslope/.test(root.location ? root.location.search : '') ? 0 : 1.3;   // (hills shaded by the sun: how much a slope's angle to it lightens or darkens it; ?noslope: none, as the original)
