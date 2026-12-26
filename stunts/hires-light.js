@@ -251,11 +251,8 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, vec4 rf ) {
     r.setRenderTarget(was); return { t, d, w, h, free() { gl.deleteFramebuffer(fb); P.remove(t); d.dispose(); } };
   };
   const SZ = new T.Vector2(); let thin = null, tq = null;
-  LI.thinFree = () => { if (thin && thin.w > 1) { thin.free(); thin = null; U.tThin.value = null; } U.liThin.value = 0; };
-  LI.thin = view => {
-    const r = view.r, gl = r.getContext(), sh = view.sun.shadow, n = sh.map ? sh.mapSize.x : 0, half = n >> 1, src = n && sh.map.texture;
-    if (!n) { if (!thin) { thin = depths(r, 1, 1, true); U.tThin.value = thin.d; } return; }   // (none yet: a stand-in, or the chip refuses every draw that names one)
-    if (!tq) { const m = tq = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: true, depthWrite: true, depthFunc: T.AlwaysDepth, extensions: { fragDepth: true }, uniforms: { a: { value: null }, b: { value: null }, pl: V(), st: { value: new T.Vector3() } },
+  function quad() {
+    if (tq) return; const m = tq = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: true, depthWrite: true, depthFunc: T.AlwaysDepth, extensions: { fragDepth: true }, uniforms: { a: { value: null }, b: { value: null }, pl: V(), st: { value: new T.Vector3() } },
       vertexShader: 'varying vec2 q; void main() { q = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
       fragmentShader: `precision highp sampler2D; varying vec2 q; uniform sampler2D a; uniform sampler2D b; uniform vec3 pl; uniform vec3 st;
 float e( vec2 p ) { return pl.x + pl.y * p.x + pl.z * p.y - texture2D( a, p ).r; }
@@ -264,7 +261,13 @@ void main() { float v;
   else if ( st.z < 1.5 ) { v = 1.0; for ( int i = -2; i <= 2; i ++ ) v = min( v, texture2D( a, q + st.xy * float( i ) ).r ); }
   else if ( st.z < 2.5 ) { v = 0.0; for ( int i = -3; i <= 3; i ++ ) v = max( v, texture2D( a, q + st.xy * float( i ) ).r ); }
   else { vec2 o = st.xy * 0.5; v = min( min( e( q + o ), e( q - o ) ), min( e( q + vec2( o.x, -o.y ) ), e( q + vec2( -o.x, o.y ) ) ) ); v = pl.x + pl.y * q.x + pl.z * q.y - min( v, texture2D( b, q ).r ) + ( abs( pl.y ) + abs( pl.z ) ) * st.x * 2.0; }
-  gl_FragDepthEXT = clamp( v, 0.0, 1.0 ); gl_FragColor = vec4( 1.0 ); }` })); m.frustumCulled = false; tq.sc = new T.Scene(); tq.sc.add(m); tq.cam = new T.Camera(); }
+  gl_FragDepthEXT = clamp( v, 0.0, 1.0 ); gl_FragColor = vec4( 1.0 ); }` })); m.frustumCulled = false; tq.sc = new T.Scene(); tq.sc.add(m); tq.cam = new T.Camera();
+  }
+  LI.thinFree = () => { if (thin && thin.w > 1) { thin.free(); thin = null; U.tThin.value = null; } U.liThin.value = 0; };
+  LI.thin = view => {
+    const r = view.r, gl = r.getContext(), sh = view.sun.shadow, n = sh.map ? sh.mapSize.x : 0, half = n >> 1, src = n && sh.map.texture;
+    if (!n) { if (!thin) { thin = depths(r, 1, 1, true); U.tThin.value = thin.d; } return; }   // (none yet: a stand-in, or the chip refuses every draw that names one)
+    quad();
     if (!thin || thin.w !== half) { if (thin) thin.free(); thin = depths(r, half, half, true); U.tThin.value = thin.d; }
     const u = tq.material.uniforms, M = sh.matrix.elements, D = M[0] * M[9] - M[8] * M[1], q = n >> 2, A = depths(r, q, q), B = depths(r, q, q), was = r.getRenderTarget(), ac = r.autoClear, tx = r.properties.get(src).__webglTexture;
     // (the ground's depth over the map: solved from where the world's y = 0 falls in it)
@@ -293,5 +296,9 @@ void main() { float v;
     LI.starM.visible = !!(on && P.stars); LI.moonM.visible = !!(on && P.disc && !P.veil);   // (veil: behind the clouds, hires-weather.js)
     if (LI.starM.visible) { const u = LI.starM.material.uniforms; u.k.value = P.stars; u.px.value = view.r.getDrawingBufferSize(new T.Vector2()).y / 900; LI.starM.position.copy(view.dome.position); }
     if (LI.moonM.visible) { const p = view.dome.position; LI.moonM.position.copy(U.liDir.value).multiplyScalar(1e5).add(p); } };
+  // (made and compiled ahead, one piece at a time, while the menus are up: hires-surprise.js)
+  LI.parts = view => [() => { if (!LI.starM) LI.stars(view); }, quad];
+  LI.scenes = () => [[tq.sc, tq.cam, true]];   // (true: drawn into a picture of its own, not on the screen: another shader to the renderer)
+  LI.heads = hMat;
   root.StuntsLight = LI;
 })(typeof window !== 'undefined' ? window : globalThis);
