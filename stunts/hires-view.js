@@ -671,7 +671,7 @@ void main() {
           pos[v * 3] = t[i]; pos[v * 3 + 1] = t[i + 1]; pos[v * 3 + 2] = -t[i + 2];
           col[v * 3] = c[0]; col[v * 3 + 1] = c[1]; col[v * 3 + 2] = c[2]; rank[v] = (p.rank + layer) * RANKS + p.idx; pat[v] = p.pat; smat[v] = p.mat;
           if (p.lofs) { lo[v * 3] = p.lofs[i]; lo[v * 3 + 1] = p.lofs[i + 1]; lo[v * 3 + 2] = -p.lofs[i + 2]; }
-          one[v] = p.one; spin[v] = p.slope ? -1 : p.lamp || (p.glass ? 0.25 : 0); c2[v * 2] = p.cull2 & 0xFFFF; c2[v * 2 + 1] = p.cull2 >>> 16; nocast[v] = p.canopy ? 1 : p.ribbon || seeThrough(p.pat) && p.plane && p.plane.n[1] > 0.85 ? 2 : 0;   // (2: see-through, casts all the same: decided here, from the face's own plane, as the moving pieces' shadows decide it (DynBuf.fill); the normals three.js makes point the other way)
+          one[v] = p.one; spin[v] = p.slope ? -1 : p.lamp || (p.glass ? 0.25 : 0); c2[v * 2] = p.cull2 & 0xFFFF; c2[v * 2 + 1] = p.cull2 >>> 16; nocast[v] = p.canopy ? 1 : p.ribbon || seeThrough(p.pat) && p.plane && p.plane.n[1] > 0.85 ? 2 : LIT && p.lofs ? 3 : 0;   // (3: a line, a cable: thinner than a step of the whole track's map, only the near one takes it. 2: see-through, casts all the same: decided here, from the face's own plane, as the moving pieces' shadows decide it (DynBuf.fill); the normals three.js makes point the other way)
           if (p.f3 && p.one) { f0.set(p.f3[0], v * 3); fn.set(p.f3[1], v * 3); }
         }
       }
@@ -731,16 +731,13 @@ void main() {
       root.StuntsLight.use(LIT => { mat.needsUpdate = true;
         // (the texture's repeat and offset round the circle: a ShaderMaterial does not apply them itself)
         mat.vertexShader = 'uniform vec2 uvT; varying vec2 vUv; ' + (LIT ? 'varying vec3 vDir; ' : '') + 'void main() { ' + (LIT ? 'vDir = mat3( modelMatrix ) * position; ' : '') + 'vUv = vec2(uv.x * uvT.x + uvT.y, uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
-        mat.fragmentShader = `uniform sampler2D map; uniform vec3 haze; uniform vec3 key; uniform float mode; uniform float hazeAmt; uniform float foot; varying vec2 vUv;${LIT ? ' varying vec3 vDir;' + LIT.SKY : ''}
+        mat.fragmentShader = `uniform sampler2D map; uniform vec3 haze; uniform vec3 key; uniform float mode; uniform float hazeAmt; uniform float foot; varying vec2 vUv;${LIT ? ' varying vec3 vDir; uniform vec3 liGround;' + LIT.SKY + LIT.MATTE : ''}
 void main() {
   if (${GAPVIZ ? 1 : 0} > 0) discard;
   vec4 t = texture2D(map, vUv);
   float w = fwidth(t.a) * 0.7 + 0.02;
   float a = mode < 0.5 ? t.a : mode < 1.5 ? smoothstep(0.08, 0.2, distance(t.rgb, key)) : mode < 2.5 ? 1.0 - smoothstep(0.45, 0.92, vUv.y) : smoothstep(0.5 - w, 0.5 + w, t.a);
-${LIT ? `  if ( liOn > 0.5 ) {   // (lit as slopes facing here would be, the sky's own colour over them, more of it at their foot; the picture's leftover specks of its own blue sky greyed)
-    vec3 d = normalize( vDir ), n = normalize( vec3( -d.x, 0.8, -d.z ) ), c = sRGBToLinear( vec4( mix( t.rgb, vec3( dot( t.rgb, vec3( 0.3, 0.59, 0.11 ) ) * 0.8 ), smoothstep( 0.1, 0.35, t.b - t.r ) ), 1.0 ) ).rgb * ( liSun * max( dot( n, liDir ), 0.0 ) + skyLight( n ) ); if ( liLamps > 0.0 ) c = liDark( c );
-    gl_FragColor = LinearTosRGB( vec4( liTone( mix( c, skyAt( d ), ( liRod.w > 0.0 ? 0.35 : 0.1 ) + 0.14 * ( 1.0 - smoothstep( 0.0, 0.5, vUv.y ) ) ) ), 1.0 ) ); gl_FragColor.a = a; return; }
-` : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - hazeAmt) * (1.0 - smoothstep(0.0, 0.2, vUv.y))), a);   // hazier at its foot (as the land there)
+${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - hazeAmt) * (1.0 - smoothstep(0.0, 0.2, vUv.y))), a);   // hazier at its foot (as the land there)
 }`; }, mat);
       const geo = new T.CylinderGeometry(R, R, h, 256, 1, true).translate(0, h / 2, 0);
       const m = new T.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = 1;
@@ -1651,7 +1648,7 @@ ${LIT ? `  if ( liOn > 0.5 ) {   // (lit as slopes facing here would be, the sky
       if (LIT) {
         const o = race && cars.find(c => this.carIdx && this.carIdx.get(c.ptr) === 2), was = this.mirWas; this.mirWas = false;
         // (the headlights' picture: in turns with the water's mirror picture where there is one, else in the pictures that draw no shadow map, so no picture is much heavier than the next)
-        LIT.lights(this, o ? ease(o) : null, race && !o && inCar && !this.debugCam, fwd, turn === 2 || was || !REFL.on.value && (this.everyRefresh ? turn > 2 : turn === 0)); LIT.sky(this);
+        LIT.lights(this, o ? ease(o) : null, race && !o && inCar && !this.debugCam, fwd, this.r.shadowMap.enabled ? turn === 2 || was || !REFL.on.value && (this.everyRefresh ? turn > 2 : turn === 0) : (this.headT = !this.headT)); LIT.sky(this);
       }
       this.ghostLap(race, cars, cur, prev, a);
       if (this.grass) for (const g of this.grass) g.update(this, this.camPos, this.groundMat.color, this.sun, this.hemi, this.scene.fog, now, race);
@@ -1818,6 +1815,7 @@ ${LIT ? `  if ( liOn > 0.5 ) {   // (lit as slopes facing here would be, the sky
     }
 
     reflect() {
+      if (LIT && LIT.on && this.r.shadowMap.enabled && !this.sun.shadow.map) return;   // (a race's first picture, or another light's: its shadow map comes with the picture itself, and the shaders can't be drawn without one)
       const r = this.r, sz = r.getDrawingBufferSize(new T.Vector2()), q = 1, w = Math.max(1, sz.x >> q), h = Math.max(1, sz.y >> q);   // (half the picture's width and height: with the picture at about a million pixels, a quarter million)
       if (this.reflRT && (this.reflRT.texture.encoding === T.sRGBEncoding) !== !!LIT) { this.reflRT.dispose(); this.reflRT = null; }
       if (!this.reflRT) { this.reflRT = new T.WebGLRenderTarget(w, h, { depthBuffer: true }); if (LIT) this.reflRT.texture.encoding = T.sRGBEncoding; }   // (by the hour: kept in the screen's own steps, no bands in the dark)
@@ -2199,6 +2197,7 @@ ${LIT ? `  if ( liOn > 0.5 ) {   // (lit as slopes facing here would be, the sky
     // shadow's edge does. What moves (a piece the game itself draws) casts into the near map only; the cars into their own
     farSun(hr) {
       const L = this.sun, sh = L.shadow, sc = sh.camera, key = this.worldVer + ':' + hr.ver, want = Math.min(this.r.capabilities.maxTextureSize, this.farMax || (this.phone ? 4096 : 8192));
+      if (!this.r.shadowMap.enabled) return;   // (shadows off: nothing to work out)
       if (!this.farDirty && this.farAt === key && sh.map) { this.farBias(sh, sc); return; }
       const mb = this.mapBox, d = hr.dir, ax = new T.Vector3().crossVectors(L.up, d).normalize(), ay = new T.Vector3().crossVectors(d, ax), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], v = new T.Vector3();
       if (!mb || mb.x0 > mb.x1) return;
@@ -2210,11 +2209,11 @@ ${LIT ? `  if ( liOn > 0.5 ) {   // (lit as slopes facing here would be, the sky
       L.target.position.copy(ax).multiplyScalar((lo[0] + hi[0]) / 2).addScaledVector(ay, (lo[1] + hi[1]) / 2).addScaledVector(d, hi[2]); L.position.copy(L.target.position).addScaledVector(d, 200);
       sc.left = -ex; sc.right = ex; sc.bottom = -ey; sc.top = ey; sc.near = 100; sc.far = 100 + dep; sc.updateProjectionMatrix();
       this.farAt = key; this.farDirty = false; this.farN = (this.farN || 0) + 1; sh.needsUpdate = true; this.farBias(sh, sc);
-      hr.U.liF0.value.set(6 * ex, 6 * ey, 1.2 / want, 1.2 / want);
+      hr.U.liF0.value.set(6 * ex, 6 * ey, 1.2 / want, 1.2 / want); hr.U.liShT.value.set(2 * ex / want, 2 * NEAR_SH_R / NEAR_SH_N, 12, 26); hr.U.liThin.value = 0;
     }
     farBias(sh, sc) { sh.bias = -2.5 / (sc.far - sc.near); sh.normalBias = 0; }
     // (back to the map the menus' pictures use, with the offsets a race leaves it)
-    farFree() { const sh = this.sun.shadow; this.farAt = null; if (this.shFree) this.shFree(this.sun); sh.mapSize.setScalar(2048); sh.camera.right = NaN; sh.bias = -0.00012 * 4000 / 7000; sh.normalBias = Math.max(NB, 0.7 * 2 * 7000 / 2048); }
+    farFree() { const sh = this.sun.shadow; this.farAt = null; root.StuntsLight.thinFree(); if (this.shFree) this.shFree(this.sun); sh.mapSize.setScalar(2048); sh.camera.right = NaN; sh.bias = -0.00012 * 4000 / 7000; sh.normalBias = Math.max(NB, 0.7 * 2 * 7000 / 2048); }
 
     // The near map: round the camera, a little ahead, its texels fixed along the sun's axes as it moves; its depths over
     // the same range as the sun's (the same offsets and fades); drawn with everything that casts, in the main render
@@ -2230,7 +2229,9 @@ ${LIT ? `  if ( liOn > 0.5 ) {   // (lit as slopes facing here would be, the sky
       const c = this.camPos.clone().addScaledVector(fwd.clone().setY(0).normalize(), NEAR_AHEAD), ss = this.sun.shadow.camera, back = this.sun.position.distanceTo(this.sun.target.position);
       // (by the hour: pressed flat for a low sun, as fine up and down as that lets it be, about the land's heights near here; and held in
       // steps along the sun's way as well, so nothing in it shifts at all while the camera moves)
-      const hr = this.farAt && LIT, ry = hr ? Math.min(NEAR_SH_R, NEAR_SH_R * sunDir.y + 420 * Math.sqrt(1 - sunDir.y * sunDir.y)) : NEAR_SH_R, ty = hr ? tx * ry / NEAR_SH_R : tx; if (hr) c.y = Math.min(300, Math.max(0, c.y - 100));
+      // (the heights: from the ground to a little over the camera, in three sizes, so its steps seldom change)
+      const hr = this.farAt && LIT; if (hr) { const w = (c.y + 220) / 2, L = [240, 360, 540], n = this.nearH || 0; this.nearH = w > L[n] ? L.findIndex((x, i) => x >= w || i === 2) : n && w < 0.8 * L[n - 1] ? n - 1 : n; }
+      const nh = [240, 360, 540][this.nearH || 0], ry = hr ? Math.min(NEAR_SH_R, NEAR_SH_R * sunDir.y + nh * Math.sqrt(1 - sunDir.y * sunDir.y)) : NEAR_SH_R, ty = hr ? tx * ry / NEAR_SH_R : tx; if (hr) c.y = nh < 540 ? nh - 60 : Math.max(480, c.y - 300);
       const fx = Math.round(c.dot(ax) / tx) * tx, fy = Math.round(c.dot(ay) / ty) * ty, fz = hr ? Math.round(c.dot(sunDir) / 64) * 64 : c.dot(sunDir);
       l.target.position.copy(ax).multiplyScalar(fx).addScaledVector(ay, fy).addScaledVector(sunDir, fz); l.position.copy(l.target.position).addScaledVector(sunDir, hr ? 26000 : back);
       if (sc.top !== ry) { sc.top = ry; sc.bottom = -ry; sc.updateProjectionMatrix(); } if (hr) hr.U.liF3.value.set(6 * NEAR_SH_R, 6 * ry, 1.2 / NEAR_SH_N, 1.2 / NEAR_SH_N);
@@ -2283,18 +2284,21 @@ ${LIT ? `  if ( liOn > 0.5 ) {   // (lit as slopes facing here would be, the sky
         return SH_HW = on;
       };
       sm.render = (lights, scene, cam) => {
+        const far = this.farAt && sm.enabled && (sm.autoUpdate || sm.needsUpdate) && this.sun.shadow.needsUpdate && lights.includes(this.sun); if (far) for (let k = 0; k < 20 && gl.getError(); k++);   // (what others left: it would stand before the answer looked for below)
         if (SH_HW && sm.enabled && (sm.autoUpdate || sm.needsUpdate)) for (const L of lights) {
           const sh = L.shadow; if (!sh || !sh.autoUpdate && !sh.needsUpdate) continue;
           if (sh.map && (!sh.map.shHw || !sh.map.shCol !== !col(L))) this.shFree(L);
           if (sh.map === null) sh.map = make(L);
         }
         // (the whole track's map, once: the track as it stands, without what moves)
-        if (this.farAt && this.sun.shadow.needsUpdate && lights.includes(this.sun)) {
+        if (far) {
           const m = this.dynShadow.mesh, M = new T.Matrix4(), was = []; m.castShadow = false;
           for (const h of this.hidden) { h.im.getMatrixAt(h.j, M); if (!M.elements[5]) { was.push(h); h.im.setMatrixAt(h.j, h.m); h.im.instanceMatrix.needsUpdate = true; } }
-          draw([this.sun], scene, cam); m.castShadow = true;
+          FAR_ONLY.value = 1; draw([this.sun], scene, cam); FAR_ONLY.value = 0; m.castShadow = true;
           if (was.length) { M.makeScale(0, 0, 0); for (const h of was) { h.im.setMatrixAt(h.j, M); h.im.instanceMatrix.needsUpdate = true; } }
-          if (this.sun.shadow.mapSize.x > 4096 && gl.getError() === gl.OUT_OF_MEMORY) { this.farMax = 4096; this.farDirty = true; }   // (no room for it: a quarter of the size, from the next picture on)
+          let full = false; for (let e, k = 0; k < 20 && (e = gl.getError()); k++) if (e === gl.OUT_OF_MEMORY) full = true;
+          if (full && this.sun.shadow.mapSize.x > 4096) { this.farMax = 4096; this.farDirty = true; }   // (no room for it: a quarter of the size, from the next picture on)
+          else if (LIT) LIT.thin(this);
           lights = lights.filter(L => L !== this.sun); if (!lights.length) return;
         }
         return draw(lights, scene, cam);
@@ -3356,12 +3360,13 @@ vec4 giTap( vec3 p ) {
   // the sun's shadow map for static pieces: their see-through (stippled) faces standing up cast no shadow (a fence's shadow is
   // its posts), as up close (dynShadow.noSee); lying flat facing up (a bridge's deck) they do, and a loop's all do (its ring
   // of road, connected): nocast 2, set per face in shapeGeo, the same rule as the pieces near the camera (DynBuf.fill)
-  let _dns = null;
+  let _dns = null; const FAR_ONLY = { value: 0 };
   function depthNoSee() {
     if (_dns) return _dns;
-    _dns = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
+    _dns = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }); _dns.customProgramCacheKey = () => LIT ? 'dnslit' : _dns.onBeforeCompile.toString(); root.StuntsLight.use(() => { if (_dns) _dns.needsUpdate = true; });
     _dns.onBeforeCompile = sh => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float pat; attribute float nocast; varying float vPatD;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPatD = nocast > 1.5 ? 65535.0 : nocast > 0.5 ? 0.0 : pat;').replace('#include <project_vertex>', '#include <project_vertex>\nif ( nocast > 1.5 ) { mvPosition.z -= 8.0; gl_Position = projectionMatrix * mvPosition; }');   // (a see-through deck that casts: a few units farther from the sun in its map, so it shades the ground under it but not itself: in the sun's coarser map it did, and lit up in a step as the near map took over)   // (a tree on another piece, as a traffic island's: no shadow, see shape)
+      sh.uniforms.farOnly = FAR_ONLY;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float pat; attribute float nocast; varying float vPatD;' + (LIT ? ' uniform float farOnly;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvPatD = ' + (LIT ? 'nocast > 2.5 ? ( farOnly > 0.5 ? 0.0 : pat ) : ' : '') + 'nocast > 1.5 ? 65535.0 : nocast > 0.5 ? 0.0 : pat;').replace('#include <project_vertex>', '#include <project_vertex>\nif ( nocast > 1.5' + (LIT ? ' && nocast < 2.5' : '') + ' ) { mvPosition.z -= 8.0; gl_Position = projectionMatrix * mvPosition; }');   // (a see-through deck that casts: a few units farther from the sun in its map, so it shades the ground under it but not itself: in the sun's coarser map it did, and lit up in a step as the near map took over)   // (a tree on another piece, as a traffic island's: no shadow, see shape)
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vPatD;').replace('void main() {', 'void main() {\n  float pd = floor(vPatD + 0.5); if (pd < 65535.0) discard;');
     };
     return _dns;

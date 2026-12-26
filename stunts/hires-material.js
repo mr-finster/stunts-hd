@@ -334,7 +334,7 @@ float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
 #endif`}`);
     sh.vertexShader = v;
     if (o.colorWrite === false) { sh.fragmentShader = `varying vec3 vWPos; uniform float waterY;\nvoid main() {${refl ? ' if ( vWPos.y < waterY ) discard;' : ''} gl_FragColor = vec4( 1.0 ); }`; return; }
-    const hard = (i, c, b = ` + directionalLightShadows[ ${i} ].shadowBias`) => `smoothstep( 0.42, 0.58, ${`( ${c}.z${b} > 1.0 ? 1.0 : textureLod( directionalShadowMap[ ${i} ], vec3( ${c}.xy, ${c}.z${b} ), 0.0 ) )`} )`;
+    const hard = (i, c, b = ` + directionalLightShadows[ ${i} ].shadowBias`, map = `directionalShadowMap[ ${i} ]`, k = i === 0 ? 'kF' : i === 3 ? 'kN' : 'kC') => `smoothstep( ${LIT ? `0.5 - ${k}, 0.5 + ${k}` : '0.42, 0.58'}, ${`( ${c}.z${b} > 1.0 ? 1.0 : textureLod( ${map}, vec3( ${c}.xy, ${c}.z${b} ), 0.0 ) )`} )`;
     // (a car's shadow: how far along the sun's ray the car is, for its shadow a little lighter the higher it flies; only the
     // taps that see the car count, so the edge doesn't come out darker than the middle)
     const carS = (i, raw) => `
@@ -399,7 +399,7 @@ void main() {
   if ( vWPos.x > roofU.x && vWPos.x < roofU.z && vWPos.z > roofU.y && vWPos.z < roofU.w )
     for ( int i = 0; i < ${NROOF}; i ++ ) { vec4 a = roofA[ i ]; if ( vWPos.x > a.x && vWPos.x < a.z && vWPos.z > a.y && vWPos.z < a.w && vWPos.y < roofLo[ i ] ) { roof = true; ${LIT ? 'rf = a; ' : ''}break; } }
   vec3 col;
-  if ( roof ) col = base * ${LIT ? '( liOn > 0.5 ? 0.42 * skyLight( vec3( 0.0, 1.0, 0.0 ) ) + 0.1 * liSun : vec3( 0.55 ) )' : '0.55'};
+  if ( roof ) col = base * ${LIT ? '( liOn > 0.5 ? ' + LIT.ROOF + ' : vec3( 0.55 ) )' : '0.55'};
   else {
     float shade = 1.0, lit = 1.0;
     ${car ? 'vec3 cN = normalize( vNormal ) * ( gl_FrontFacing ? 1.0 : -1.0 ), sunW = normalize( sunDirW ); float turn = dot( cN, ( viewMatrix * vec4( sunW, 0.0 ) ).xyz );' : 'float turn = vFace.x;'}
@@ -408,11 +408,11 @@ void main() {
     if ( receiveShadow && turn > ${LIT ? '( liOn > 0.5 ? 0.0 : 0.02 )' : '0.02'} && far < 1.0 ) {
       // (every shadow the same shade, a car's as the scenery's, darker again where they overlap; the scenery's from the near map
       // close by, the sun's further off, mixed across the near map's edge: each read only where it counts)
-      const float K = ${OG_SHADOW.toFixed(3)};
+      const float K = ${OG_SHADOW.toFixed(3)};${LIT ? LIT.SHADE(car) : ''}
       vec3 n = vDirectionalShadowCoord[ 3 ].xyz, g = vDirectionalShadowCoord[ 0 ].xyz;
       float eN = max( abs( n.x - 0.5 ), abs( n.y - 0.5 ) ) * 2.0, w = eN >= 1.0 ? 1.0 : smoothstep( 0.7, 0.92, eN ), sN = 1.0, sS = 1.0;
       if ( w < 1.0 ) sN = mix( ${hard(3, 'n')}, 1.0, far );
-      if ( w > 0.0 ) { float eS = max( abs( g.x - 0.5 ), abs( g.y - 0.5 ) ) * 2.0; if ( eS < 1.0 ) sS = mix( mix( ${hard(0, 'g')}, 1.0, smoothstep( 0.8, 0.98, eS ) ), 1.0, far ); }
+      if ( w > 0.0 ) { float eS = max( abs( g.x - 0.5 ), abs( g.y - 0.5 ) ) * 2.0; if ( eS < 1.0 ) ${LIT ? `{ if ( th < 1.0 ) sS = ${hard(0, 'g')}; if ( th > 0.0 ) sS = mix( sS, ${hard(0, 'g', undefined, 'tThin')}, th ); sS = mix( mix( sS, 1.0, liOn > 0.5 ? 0.0 : smoothstep( 0.8, 0.98, eS ) ), 1.0, far ); }` : `sS = mix( mix( ${hard(0, 'g')}, 1.0, smoothstep( 0.8, 0.98, eS ) ), 1.0, far );`} }
       lit = mix( sN, sS, w ); shade = 1.0 - K * ( 1.0 - lit );${carS(1, 'shRawC0')}${carS(2, 'shRawC1')}
     }
 #endif

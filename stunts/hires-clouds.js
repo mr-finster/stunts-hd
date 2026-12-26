@@ -43,6 +43,7 @@
       const side = Math.ceil(Math.sqrt(per * KINDS));
       for (let i = 0; i < per * KINDS; i++) { const h = r(); this.list.push({ x: ((i % side) + 0.15 + 0.7 * r()) / side * SPAN, z: ((Math.floor(i / side)) + 0.15 + 0.7 * r()) / side * SPAN, y: 4500 + h * 5200, s: 1400 + h * 1400 + r() * 1100, w: 0.75 + r() * 0.5, turn: r() * 6.283 }); }
     }
+    free(scene) { for (const m of this.meshes) { scene.remove(m); m.geometry.dispose(); m.dispose(); } this.mat.dispose(); }
     show(on) { for (const m of this.meshes) m.visible = on; }
     update(cam, t, horizon) {
       this.mat.uniforms.haze.value.copy(horizon);

@@ -16,18 +16,19 @@
   // what dust, spray and smoke keep of their colours
   const HOURS = {
     day: { el: 32, az: 132, hor: [0.62, 0.8, 1], zen: [0.12, 0.35, 0.95], glow: [1, 0.95, 0.85], sunC: [1, 0.9, 0.75], sun: 2.2, sky: 0.5, exp: 1.8, haze: 0.07 },
-    sunset: { el: 5, az: 132, hor: [1, 0.5, 0.25], zen: [0.12, 0.17, 0.45], glow: [1, 0.55, 0.2], sunC: [1, 0.55, 0.25], sun: 3.2, sky: 0.55, exp: 1.9, haze: 0.06 },
+    // (the pictures' own sunset had sky: 0.55, sun: 3.2: its road was darker than the night's; the sky as it was, more of its light on the land)
+    sunset: { el: 5, az: 132, hor: [1, 0.5, 0.25], zen: [0.12, 0.17, 0.45], glow: [1, 0.55, 0.2], sunC: [1, 0.55, 0.25], sun: 4.4, sky: 1.55, mir: 0.55, exp: 1.9, haze: 0.06 },
     // (the pictures' page had a dusk nobody was shown: its hues kept, its land lifted out of the black, by the sky's light, so night is no brighter)
     dusk: { el: 1.5, az: 132, hor: [0.46, 0.24, 0.4], zen: [0.028, 0.055, 0.18], glow: [0.95, 0.36, 0.2], sunC: [1, 0.35, 0.18], sun: 1.2, sky: 3.1, mir: 0.8, exp: 2.1, haze: 0.06, stars: 0.6, lamps: 1.35, dim: [0.3, 0.2, 0.28] },
     // (the moon as the sun, its light much stronger on the land than in the sky's own colours, as an eye used to the dark sees it)
-    night: { el: 30, az: 132, hor: [0.047, 0.097, 0.21], zen: [0.0077, 0.014, 0.048], glow: [0.02, 0.029, 0.046], sunC: [0.55, 0.75, 1], sun: 1.4, sky: 5.4, mir: 1.6, exp: 2.6, haze: 0.07, stars: 1, lamps: 1, rod: [0.75, 0.95, 1.28, 0.38], disc: 1, dim: [0.18, 0.28, 0.45] },
+    night: { el: 30, az: 132, hor: [0.0165, 0.0345, 0.081], zen: [0.0017, 0.0032, 0.0122], glow: [0.011, 0.0165, 0.027], sunC: [0.44, 0.7, 1.12], sun: 1.6, sky: 1.6, mir: 1.6, exp: 1.75, haze: 0.07, stars: 1, lamps: 2.1, rod: [0.6, 0.95, 1.5, 0.26], disc: 1, dim: [0.13, 0.21, 0.36] },
   };
   const MOON = [0.6, 1, 1.55], MOONS = clamp0(+(/[?&]moon=([\d.]+)/.exec(Q) || [])[1] || 2);   // (?moon=1|2|3: how strong the moonlight)
   function clamp0(v) { return Math.round(Math.min(3, Math.max(1, v))); }
 
   // ---- the sky, and the light it gives, once here and once below for the shaders ----
   const V = c => ({ value: new T.Vector3(...(c || [0, 0, 0])) }), F = v => ({ value: v }), V4 = () => ({ value: new T.Vector4() });
-  const U = { liOn: F(0), liHor: V(), liZen: V(), liGlow: V(), liSkyI: F(1), liSun: V(), liDir: V([0, 1, 0]), liG: V4(), liGd: V([0, 1, 0]), liLand: V(), liExp: F(1), liHaze: V(), liMir: F(1), liRod: V4(), liLamps: F(0), liHead: V4(), liHeadL: { value: new T.Matrix4() }, liHeadM: { value: new T.Matrix4() }, tHead: { value: null }, liLamp: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, liLampD: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, liF0: V4(), liF3: V4(),
+  const U = { liOn: F(0), liHor: V(), liZen: V(), liGlow: V(), liSkyI: F(1), liSun: V(), liDir: V([0, 1, 0]), liG: V4(), liGd: V([0, 1, 0]), liLand: V(), liExp: F(1), liHaze: V(), liMir: F(1), liRod: V4(), liLamps: F(0), liPx: F(0.002), liShT: { value: new T.Vector4(5, 0.6, 12, 26) }, tThin: { value: null }, liThin: F(0), liGround: V(), liRound: { value: new T.Vector2(1, 1) }, liHead: V4(), liHeadL: { value: new T.Matrix4() }, liHeadM: { value: new T.Matrix4() }, tHead: { value: null }, liLamp: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, liLampD: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, liF0: V4(), liF3: V4(),
     liCar: { value: [new T.Matrix4(), new T.Matrix4()] }, liCarH: { value: [new T.Vector4(), new T.Vector4()] } };
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   // what the eye sees looking along d (a unit vector): pale at the horizon, deeper overhead, a glow round the sun
@@ -76,33 +77,34 @@ vec3 liDark( vec3 c ) { float y = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); retu
   // In the pixel: matte land and walls. nl: the face's turn to the sun, lit: the shadow maps' answer, E: the sky's light on the
   // face. Besides the palette's colour times the light: what even a dull surface throws off at a glancing angle, the sun's (the
   // grass turned gold towards a low sun) and the sky's
-  const FRAG = SKY + `
-flat varying vec3 vNw; flat varying vec3 vSky; flat varying float vWin; uniform mat4 liCar[ 2 ]; uniform vec4 liCarH[ 2 ];
-uniform vec4 liHead; uniform mat4 liHeadL; uniform mat4 liHeadM; uniform sampler2DShadow tHead; uniform vec4 liLamp[ 4 ]; uniform vec4 liLampD[ 4 ];
+  const MATTE = `
 float p5( float x ) { float y = x * x; return y * y * x; }
 vec3 liMatte( vec3 base, vec3 N, vec3 V, vec3 E, float nl, float lit ) {
   float nv = max( dot( N, V ), 0.01 ), k = 1.0 - nv, br = 0.0196 + 0.0685 * k * k * k * k; vec3 c = base * 0.95 * E;
   if ( nl > 0.0 ) { vec3 H = normalize( V + liDir ); float nh = dot( N, H ), d = 1.0 - 0.3439 * nh * nh, f = 0.04 + 0.96 * p5( 1.0 - dot( V, H ) );
     float s = 0.6561 / ( d * d ) * f * nl * 0.5 / ( nl * sqrt( 0.6561 + 0.3439 * nv * nv ) + nv * sqrt( 0.6561 + 0.3439 * nl * nl ) );
     c += liSun * lit * ( base * nl * ( 1.0 - f ) + s ) + liGlow * ( liSkyI * 0.104 * s ); }
-  return c + br * skyLight( normalize( mix( N, 2.0 * nv * N - V, 0.368 + 0.115 * nv ) ) ); }
+  return c + br * skyLight( normalize( mix( N, 2.0 * nv * N - V, 0.368 + 0.115 * nv ) ) ); }`;
+  const FRAG = SKY + MATTE + `
+flat varying vec3 vNw; flat varying vec3 vSky; flat varying float vWin; uniform mat4 liCar[ 2 ]; uniform vec4 liCarH[ 2 ];
+uniform vec4 liHead; uniform mat4 liHeadL; uniform mat4 liHeadM; uniform sampler2DShadow tHead; uniform vec4 liLamp[ 4 ]; uniform vec4 liLampD[ 4 ]; uniform float liPx; uniform vec4 liShT; uniform sampler2DShadow tThin; uniform float liThin;
 // (a car's own dark on what is under and round it: how much of the sky its body hides, by formula from its box; without it a low sun leaves it floating)
 float liUnder( vec3 p ) { float a = 1.0;
   for ( int i = 0; i < 2; i ++ ) if ( liCarH[ i ].w > 0.5 ) { vec3 q = ( liCar[ i ] * vec4( p, 1.0 ) ).xyz; if ( dot( q, q ) < 40000.0 ) {
     vec2 e = abs( q.xz ) - liCarH[ i ].xy; float s = length( max( e, 0.0 ) ) + min( max( e.x, e.y ), 0.0 ), w = s < 0.0 ? 9.0 : liCarH[ i ].z;
     a *= 1.0 - ( 0.5 - 0.5 * s / sqrt( s * s + w * w ) ) * 0.9 * ( 1.0 - smoothstep( 6.0, 90.0, abs( q.y ) ) ); } }
   return a; }
+vec3 liInside( vec3 N ) { vec3 e = liHor * 0.5 + liZen + 0.8; return e / max( e.r, max( e.g, e.b ) ) * ( 0.44 + 0.17 * N.y + 0.09 * N.x + 0.04 * N.z ); }
 // After sunset: the lamps' light, over the moon's. The headlights: one wide fan, flat across its middle and soft at every edge, as
 // the car has it now; what stands in its way from their own small depth picture (the one read). Lamps before the nearest lit
 // windows, by formula, only on their own side of the wall. Then the windows, the cars' own lamps, and a tunnel's, the same all along, a tone for each face (rf: its roof)
 vec3 liNight( vec3 col, vec3 base, vec3 p, vec4 rf ) {
-  vec3 c = vec3( 0.0 ), N = vNw; col = liDark( col ); float y = dot( base, vec3( 0.3, 0.6, 0.1 ) ); base = mix( base, vec3( y ), 0.5 ) / ( 1.0 + 1.5 * y );   // (softer than by day: a lamp on grass is no green lamp)
- 
+  vec3 c = vec3( 0.0 ), N = vNw; col = liDark( col ); float hold = 1.0 / ( 1.0 + 5.0 * dot( col, vec3( 0.3, 0.6, 0.1 ) ) ), y = dot( base, vec3( 0.3, 0.6, 0.1 ) ); base = mix( base, vec3( y ), 0.5 ) / ( 1.0 + 1.5 * y );   // (softer than by day: a lamp on grass is no green lamp; and held down on what the moon has made pale already)
   if ( rf.z > rf.x ) c += vec3( 1.0, 0.87, 0.66 ) * ( 0.72 + 0.22 * N.y + 0.08 * N.x );
   if ( liHead.w > 0.0 ) { vec3 q = ( liHeadL * vec4( p, 1.0 ) ).xyz; float z = - q.z;
     if ( z > 10.0 && z < 3600.0 ) { float s = q.x / z; s *= s * 6.0; vec3 l = liHead.xyz - p; float n = dot( N, l ) / length( l ), z9 = z / 1100.0;
-      float b = 1.0 / ( 1.0 + s * s ) * smoothstep( 0.6, 0.0, q.y / z ) * smoothstep( 20.0, 380.0, z ) / ( 1.0 + z9 * z9 ) * ( 1.0 - smoothstep( 1800.0, 3600.0, z ) ) * smoothstep( 0.0, 0.02, n ) * ( 0.6 + 0.4 * n );
-      if ( b > 0.004 ) { vec4 h = liHeadM * vec4( p + N * ( 1.5 + 0.0025 * z ), 1.0 ); h.xyz = h.xyz / h.w * 0.5 + 0.5; c += vec3( 1.8, 1.5, 1.06 ) * ( b * liHead.w * smoothstep( 0.3, 0.7, textureLod( tHead, vec3( h.xy, min( h.z, 1.0 ) ), 0.0 ) ) ); } } }
+      float b = 1.0 / ( 1.0 + s * s ) * smoothstep( 0.6, 0.0, q.y / z ) * smoothstep( 20.0, mix( 90.0, 380.0, smoothstep( 0.3, 0.8, N.y ) ), z ) / ( 1.0 + z9 * z9 ) * ( 1.0 - smoothstep( 1800.0, 3600.0, z ) ) * smoothstep( 0.0, 0.02, n ) * ( 0.6 + 0.4 * n );
+      if ( b > 0.004 ) { vec4 h = liHeadM * vec4( p + N * ( 1.5 + 0.0025 * z ), 1.0 ); h.xyz = h.xyz / h.w * 0.5 + 0.5; c += vec3( 1.8, 1.5, 1.06 ) * ( b * hold * liHead.w * smoothstep( 0.3, 0.7, textureLod( tHead, vec3( h.xy, min( h.z, 1.0 ) ), 0.0 ) ) ); } } }
   for ( int i = 0; i < 4; i ++ ) if ( liLamp[ i ].w > 0.0 ) { vec3 l = liLamp[ i ].xyz - p; float d2 = dot( l, l ); if ( d2 < 640000.0 ) { float d = sqrt( d2 );
     c += vec3( 1.0, 0.68, 0.34 ) * ( liLamp[ i ].w * smoothstep( -4.0, 60.0, dot( p, liLampD[ i ].xyz ) - liLampD[ i ].w ) * ( 0.3 + 0.7 * max( dot( N, l ) / d, 0.0 ) ) / ( 1.0 + d2 / 26000.0 ) * ( 1.0 - smoothstep( 300.0, 800.0, d ) ) ); } }
   col += base * c * liLamps;
@@ -133,10 +135,27 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, vec4 rf ) {
   // the clouds' three tones, by the hour: the sides the sun is on, the sides it is not, and their feet; each flat, lit as the sky lights it
   const CLOUD = ` vec3 cn = normalize( mat3( instanceMatrix ) * fnn ); float cs = dot( cn, liDir ); vW = w.xyz;
   vec3 cm = mix( liZen, liHor, 0.55 ) * 0.6; vC = tone > 1.5 ? 0.6 * cm + 0.05 * liSun : cs > 0.08 ? 0.85 * ( liSun * 0.8 + skyLight( normalize( liDir + vec3( 0.0, 0.5, 0.0 ) ) ) ) : 0.7 * cm + 0.14 * liSun;`;
+  // A shadow map's answer, sharp up close and one pixel soft at its edge where the map is finer than the picture (its step t: against
+  // the pixel's size there, liPx). And how much of the far map gives way to its copy without the thin things (th): bridge pillars, rails and
+  // posts far off at a flat look throw shadows thinner than a pixel of the ground, which came and went as rows of dashes
+  const SHADE = car => `
+      float kF = 0.08, kN = 0.08, kC = 0.08, th = 0.0; if ( liOn > 0.5 ) { float px = 0.5 * dist * liPx; kF = clamp( px / liShT.x, 0.08, 0.5 ); kN = clamp( px / liShT.y, 0.08, 0.5 ); kC = clamp( px * 5.0, 0.08, 0.5 );${car ? '' : `
+        th = liThin * smoothstep( liShT.z, liShT.w, 2.0 * px * dist / max( abs( dot( vNw, cameraPosition - vWPos ) ), 0.02 * dist ) );`} }`;
+  // inside a tunnel: a little light of its own all along, a tone for each face, so road, walls and roof stand apart; as cool or as warm as the hour
+  const ROOF = '( 0.42 * skyLight( vec3( 0.0, 1.0, 0.0 ) ) + 0.1 * liSun + ( liLamps > 0.0 ? 0.0 : 1.0 ) * liInside( vNw ) )';
   const HAZE = 'if ( dist > liHaze.x ) { vec3 d = ( vWPos - cameraPosition ) / dist; col = mix( col, skyAt( normalize( vec3( d.x, max( d.y, 0.0 ), d.z ) ) ), liHaze.z * smoothstep( liHaze.x, liHaze.y, dist ) ); }';
 
+  // the far mountains: lit as slopes facing here would be, the sky's own colour over them (the picture's leftover specks of its own blue
+  // sky greyed; a little less green under a low sun, as the land is); at their feet they run into the land as it looks that far off
+  const HILLS = `  if ( liOn > 0.5 ) {
+    vec3 d = normalize( vDir ), n = normalize( vec3( -d.x, 0.8, -d.z ) ), c = sRGBToLinear( vec4( mix( t.rgb, vec3( dot( t.rgb, vec3( 0.3, 0.59, 0.11 ) ) * 0.8 ), smoothstep( 0.1, 0.35, t.b - t.r ) ), 1.0 ) ).rgb;
+    c = mix( c, vec3( dot( c, vec3( 0.4, 0.5, 0.1 ) ) ), 0.35 - 0.35 * smoothstep( 0.1, 0.4, liDir.y ) ) * ( liSun * max( dot( n, liDir ), 0.0 ) + skyLight( n ) ); if ( liLamps > 0.0 ) c = liDark( c );
+    vec3 up = vec3( 0.0, 1.0, 0.0 ), f = mix( liMatte( liGround, up, normalize( vec3( -d.x, 0.0, -d.z ) ), skyLight( up ), liDir.y, 1.0 ), skyAt( normalize( vec3( d.x, 0.0, d.z ) ) ), liHaze.z ); if ( liLamps > 0.0 ) f = liDark( f );
+    float q = 1.0 - smoothstep( 0.0, 0.5, vUv.y ); gl_FragColor = LinearTosRGB( vec4( liTone( mix( mix( c, skyAt( d ), ( liRod.w > 0.0 ? 0.35 : 0.1 ) + 0.1 * q ), f, q * q ) ), 1.0 ) ); gl_FragColor.a = a; return; }
+`;
+
   // ---- the hour ----
-  const LI = { U, SKY, VERT, VMAIN, FRAG, CAR, WATER, HAZE, CLOUD, HOURS, moon: MOONS, skyAt, skyLight, name: 'original', on: false, P: null, dir: U.liDir.value };
+  const LI = { U, SKY, MATTE, SHADE, ROOF, HILLS, VERT, VMAIN, FRAG, CAR, WATER, HAZE, CLOUD, HOURS, moon: MOONS, skyAt, skyLight, name: 'original', on: false, P: null, dir: U.liDir.value };
   // Who writes a shader by it: fn(LI), or fn(null) for the original's light, at once and again each time the one gives way to the other
   // (between two hours nothing is written: they differ by the uniforms only). of: its material, forgotten when that is thrown away
   const users = new Set();
@@ -156,7 +175,7 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, vec4 rf ) {
     LI.land(LI.ground || new T.Color(0.018, 0.142, 0.015)); LI.ver = (LI.ver || 0) + 1; if (!was) for (const f of users) f(LI);
   };
   // (the land's own light, on what looks down at it: its colour lit by the sun and the sky)
-  LI.land = c => { LI.ground = c.clone(); U.liLand.value.set(0, 0, 0); const E = skyLight(new T.Vector3(0, 1, 0)).addScaledVector(U.liSun.value, U.liDir.value.y); U.liLand.value.set(c.r * E.x, c.g * E.y, c.b * E.z); };
+  LI.land = c => { LI.ground = c.clone(); U.liGround.value.set(c.r, c.g, c.b); U.liLand.value.set(0, 0, 0); const E = skyLight(new T.Vector3(0, 1, 0)).addScaledVector(U.liSun.value, U.liDir.value.y); U.liLand.value.set(c.r * E.x, c.g * E.y, c.b * E.z); };
   LI.frame = (view, race) => { if (!race && LI.starM) LI.starM.visible = LI.moonM.visible = false; LI.on = !!race; U.liOn.value = race ? 1 : 0; if (race && !LI.ground.equals(view.groundMat.color)) LI.land(view.groundMat.color); };
 
   // ---- after sunset ----
@@ -202,13 +221,15 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, vec4 rf ) {
     const r = view.r, sc = view.scene; hCam.position.copy(p); hCam.up.set(0, 1, 0); hCam.lookAt(p.x + d.x, p.y + d.y, p.z + d.z); hCam.updateMatrixWorld(); hCam.matrixWorldInverse.copy(hCam.matrixWorld).invert();
     U.liHead.value.set(p.x, p.y, p.z, 1); U.liHeadL.value.copy(hCam.matrixWorldInverse); if (!draw && LI.headN) return;
     U.liHeadM.value.multiplyMatrices(hCam.projectionMatrix, hCam.matrixWorldInverse); LI.headN = (LI.headN || 0) + 1;
-    const on = [view.statics, view.dyn.mesh, view.dynFlat.mesh], vis = sc.children.map(o => o.visible), prev = r.getRenderTarget(), sm = r.shadowMap.autoUpdate, nu = r.shadowMap.needsUpdate, ac = r.autoClear;
-    for (const o of sc.children) if (!on.includes(o)) o.visible = false;
+    const on = [view.statics, view.dyn.mesh], flat = view.statics.children.filter(m => m.visible && m.geometry.userData.flat), vis = sc.children.map(o => o.visible), prev = r.getRenderTarget(), sm = r.shadowMap.autoUpdate, nu = r.shadowMap.needsUpdate, ac = r.autoClear;
+    for (const o of sc.children) if (!on.includes(o)) o.visible = false; for (const m of flat) m.visible = false;   // (what lies flat on the land stands in no lamp's way; and a road's large face reaching back past the lamp could come out as if close before it, a dark wedge in the beam)
     sc.overrideMaterial = hMat; r.shadowMap.autoUpdate = r.shadowMap.needsUpdate = false; r.autoClear = true; r.setRenderTarget(LI.headRT); r.render(sc, hCam);
-    r.setRenderTarget(prev); sc.overrideMaterial = null; r.shadowMap.autoUpdate = sm; r.shadowMap.needsUpdate = nu; r.autoClear = ac; sc.children.forEach((o, k) => { o.visible = vis[k]; });
+    r.setRenderTarget(prev); sc.overrideMaterial = null; r.shadowMap.autoUpdate = sm; r.shadowMap.needsUpdate = nu; r.autoClear = ac; sc.children.forEach((o, k) => { o.visible = vis[k]; }); for (const m of flat) m.visible = true;
   }
   // (M: the player's car, where it is drawn; none: seen from inside. fwd: the way the camera looks. draw: their depth picture anew in this picture)
   LI.lights = (view, M, inCar, fwd, draw) => {
+    if (!thin) LI.thin({ r: view.r, sun: { shadow: {} } });
+    U.liPx.value = 2 / (view.cam.projectionMatrix.elements[5] * view.r.getDrawingBufferSize(SZ).y); { const k = 0.031 * view.cam.projectionMatrix.elements[5]; U.liRound.value.set(k * SZ.y / SZ.x, k); }
     if (!LI.headRT) { LI.headRT = headMap(view.r); U.tHead.value = LI.headRT.depthTexture; }
     U.liHead.value.w = 0; if (!LI.on || !LI.P.lamps) return;
     lamps(view, fwd); if (LI.headOff) return;
@@ -216,6 +237,43 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, vec4 rf ) {
     if (M) { d.set(-M[2], -M[6], -M[10]).normalize(); p.set(M[3] + d.x * 46, M[7] + 20, M[11] + d.z * 46); }
     else if (inCar) { const e = view.cam.matrixWorld.elements; d.set(-e[8], -e[9], -e[10]).normalize(); p.set(view.camPos.x + d.x * 40, view.camPos.y - 8, view.camPos.z + d.z * 40); } else return;
     heads(view, p, d, draw);
+  };
+  // The far shadow map's second copy, without the thin things, made once with it: each step's height off the flat ground along the sun's
+  // way (so the ground is nothing, whatever the sun's angle), at a quarter of the size the least of five steps each way, then the most
+  // of seven: what is narrower than some 100 units is gone, the rest back in its place; and in the copy, half the far map's size,
+  // no step stands higher than that. Four small passes and the copy's; the pictures between are let go
+  const depths = (r, w, h, cmp) => {
+    const gl = r.getContext(), P = r.properties, was = r.getRenderTarget(), f = cmp ? T.LinearFilter : T.NearestFilter, d = new T.DepthTexture(w, h, cmp ? T.UnsignedShortType : T.FloatType, undefined, undefined, undefined, f, f), t = new T.WebGLRenderTarget(w, h, { minFilter: T.NearestFilter, magFilter: T.NearestFilter });
+    d.needsUpdate = true; r.initTexture(d); const fb = P.get(t).__webglFramebuffer = gl.createFramebuffer(); r.setRenderTarget(t);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, P.get(d).__webglTexture, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+    if (cmp) { r.state.bindTexture(gl.TEXTURE_2D, P.get(d).__webglTexture); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL); r.state.unbindTexture(); }
+    r.setRenderTarget(was); return { t, d, w, h, free() { gl.deleteFramebuffer(fb); P.remove(t); d.dispose(); } };
+  };
+  const SZ = new T.Vector2(); let thin = null, tq = null;
+  LI.thinFree = () => { if (thin && thin.w > 1) { thin.free(); thin = null; U.tThin.value = null; } U.liThin.value = 0; };
+  LI.thin = view => {
+    const r = view.r, gl = r.getContext(), sh = view.sun.shadow, n = sh.map ? sh.mapSize.x : 0, half = n >> 1, src = n && sh.map.texture;
+    if (!n) { if (!thin) { thin = depths(r, 1, 1, true); U.tThin.value = thin.d; } return; }   // (none yet: a stand-in, or the chip refuses every draw that names one)
+    if (!tq) { const m = tq = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: true, depthWrite: true, depthFunc: T.AlwaysDepth, extensions: { fragDepth: true }, uniforms: { a: { value: null }, b: { value: null }, pl: V(), st: { value: new T.Vector3() } },
+      vertexShader: 'varying vec2 q; void main() { q = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
+      fragmentShader: `precision highp sampler2D; varying vec2 q; uniform sampler2D a; uniform sampler2D b; uniform vec3 pl; uniform vec3 st;
+float e( vec2 p ) { return pl.x + pl.y * p.x + pl.z * p.y - texture2D( a, p ).r; }
+void main() { float v;
+  if ( st.z < 0.5 ) v = clamp( e( q ), 0.0, 1.0 );
+  else if ( st.z < 1.5 ) { v = 1.0; for ( int i = -2; i <= 2; i ++ ) v = min( v, texture2D( a, q + st.xy * float( i ) ).r ); }
+  else if ( st.z < 2.5 ) { v = 0.0; for ( int i = -3; i <= 3; i ++ ) v = max( v, texture2D( a, q + st.xy * float( i ) ).r ); }
+  else { vec2 o = st.xy * 0.5; v = min( min( e( q + o ), e( q - o ) ), min( e( q + vec2( o.x, -o.y ) ), e( q + vec2( -o.x, o.y ) ) ) ); v = pl.x + pl.y * q.x + pl.z * q.y - min( v, texture2D( b, q ).r ) + ( abs( pl.y ) + abs( pl.z ) ) * st.x * 2.0; }
+  gl_FragDepthEXT = clamp( v, 0.0, 1.0 ); gl_FragColor = vec4( 1.0 ); }` })); m.frustumCulled = false; tq.sc = new T.Scene(); tq.sc.add(m); tq.cam = new T.Camera(); }
+    if (!thin || thin.w !== half) { if (thin) thin.free(); thin = depths(r, half, half, true); U.tThin.value = thin.d; }
+    const u = tq.material.uniforms, M = sh.matrix.elements, D = M[0] * M[9] - M[8] * M[1], q = n >> 2, A = depths(r, q, q), B = depths(r, q, q), was = r.getRenderTarget(), ac = r.autoClear, tx = r.properties.get(src).__webglTexture;
+    // (the ground's depth over the map: solved from where the world's y = 0 falls in it)
+    { const py = (M[2] * M[9] - M[10] * M[1]) / D, pz = (M[0] * M[10] - M[8] * M[2]) / D; u.pl.value.set(M[14] - py * M[12] - pz * M[13], py, pz); }
+    const filt = (cmp, f) => { r.state.bindTexture(gl.TEXTURE_2D, tx); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, cmp); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f); r.state.unbindTexture(); };
+    const pass = (to, a, b, x, y, k) => { u.a.value = a; u.b.value = b; u.st.value.set(x, y, k); r.setRenderTarget(to.t); r.render(tq.sc, tq.cam); }, sa = r.shadowMap.autoUpdate, sn = r.shadowMap.needsUpdate;
+    r.autoClear = false; r.shadowMap.autoUpdate = r.shadowMap.needsUpdate = false; filt(gl.NONE, gl.NEAREST);
+    pass(A, src, B.d, 0, 0, 0); pass(B, A.d, src, 1 / q, 0, 1); pass(A, B.d, src, 0, 1 / q, 1); pass(B, A.d, src, 1 / q, 0, 2); pass(A, B.d, src, 0, 1 / q, 2);
+    pass(thin, src, A.d, 1 / n, 1 / n, 3);
+    filt(gl.COMPARE_REF_TO_TEXTURE, gl.LINEAR); u.a.value = u.b.value = null; r.setRenderTarget(was); r.autoClear = ac; r.shadowMap.autoUpdate = sa; r.shadowMap.needsUpdate = sn; A.free(); B.free(); U.liThin.value = 1;
   };
   // The stars, each a small soft dot, some nine hundred, and the moon, a disc: shapes of their own behind the mountains, so no pixel of the sky works out more
   LI.stars = view => {
@@ -226,12 +284,12 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, vec4 rf ) {
     const add = { transparent: true, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor };
     const pts = LI.starM = new T.Points(g, new T.ShaderMaterial(Object.assign({ uniforms: { k: { value: 1 }, px: { value: 1 } }, vertexShader: 'attribute vec4 c; uniform float px; varying vec3 vC; void main() { float s = ( 2.0 + 3.0 * c.a ) * px, w = max( s, 2.4 ); vC = c.rgb * c.a * s * s / ( w * w ); gl_PointSize = w; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
       fragmentShader: 'uniform float k; varying vec3 vC; void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float a = max( 0.0, 1.0 - dot( q, q ) ); gl_FragColor = vec4( vC * ( a * a * 1.5 * k ), 0.0 ); }' }, add)));
-    const mo = LI.moonM = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 q; void main() { q = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+    const mo = LI.moonM = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { rd: U.liRound }, vertexShader: 'uniform vec2 rd; varying vec2 q; void main() { q = uv * 2.0 - 1.0; vec4 m = modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ); vec2 u = normalize( viewMatrix[ 1 ].xy + vec2( 0.0, 1e-5 ) ), e = q.x * vec2( u.y, -u.x ) + q.y * u; gl_Position = projectionMatrix * m; gl_Position.xy += e * rd * gl_Position.w; }',
       fragmentShader: 'varying vec2 q; float sea( vec2 c, float r ) { return smoothstep( 0.02, -0.02, length( q - c ) - r ); } void main() { float d = length( q ), w = fwidth( d ); vec3 c = vec3( 1.0, 0.99, 0.93 ); c = mix( c, vec3( 0.86, 0.89, 0.92 ), max( max( sea( vec2( -0.3, 0.25 ), 0.34 ), sea( vec2( 0.18, 0.42 ), 0.2 ) ), max( sea( vec2( -0.1, -0.35 ), 0.22 ), sea( vec2( 0.45, 0.02 ), 0.16 ) ) ) ); gl_FragColor = vec4( c, clamp( ( 0.985 - d ) / w + 0.5, 0.0, 1.0 ) ); }' }));
-    mo.scale.setScalar(1e5 * 0.062); pts.renderOrder = 0.4; mo.renderOrder = 0.5; for (const m of [pts, mo]) { m.frustumCulled = m.visible = false; view.domeScene.add(m); }
+    pts.renderOrder = 0.4; mo.renderOrder = 0.5; for (const m of [pts, mo]) { m.frustumCulled = m.visible = false; view.domeScene.add(m); }
   };
   LI.sky = view => { const P = LI.P, on = LI.on && view.dome.visible;
     LI.starM.visible = !!(on && P.stars); LI.moonM.visible = !!(on && P.disc); if (LI.starM.visible) { const u = LI.starM.material.uniforms; u.k.value = P.stars; u.px.value = view.r.getDrawingBufferSize(new T.Vector2()).y / 900; LI.starM.position.copy(view.dome.position); }
-    if (LI.moonM.visible) { const p = view.dome.position; LI.moonM.position.copy(U.liDir.value).multiplyScalar(1e5).add(p); LI.moonM.up.set(0, 1, 0); LI.moonM.lookAt(p); } };
+    if (LI.moonM.visible) { const p = view.dome.position; LI.moonM.position.copy(U.liDir.value).multiplyScalar(1e5).add(p); } };
   root.StuntsLight = LI;
 })(typeof window !== 'undefined' ? window : globalThis);
