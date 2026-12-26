@@ -438,6 +438,8 @@
             <li>Tyre marks on the grass start at the wheels again: they were hidden near the car, and at speed on a slow computer they stopped behind it.</li>
             <li>Roland MT-32 music, a first version (thanks, vrbandwagon!): drop your own two MT-32 ROM files (MT32_CONTROL.ROM, MT32_PCM.ROM) on the game once, then turn on MT-32 music in the Effects menu (E) and reload. The ROMs stay in your browser. The game's own MT-32 driver plays, through the Munt emulator.</li>
             <li>Much faster, the same picture: the 3D view's colours are worked out once a face instead of again for every pixel, shadows and sky only where they show, and nothing empty is sent to the graphics chip. And the game rests between its frames: it kept a processor core fully busy through every race.</li>
+            <li>Wide screens: the 3D view's resolution settles where the graphics chip can hold it, instead of stepping up and down every few seconds, a hitch each time.</li>
+            <li>The performance box (the key left of 1) counts pictures, not the screen's refreshes; Shift and that key save a log of the last minute, to send with a report.</li>
             <li>Track pieces: a wall or a road's end that was missing from some angles is back.</li>
             <li>Slow computers: when pictures still come late at the lowest resolution, effects switch off by themselves (water reflections first, then shadows). The Effects menu shows it, takes it back, and has a switch for it ("Lower when slow").</li>
           </ul>

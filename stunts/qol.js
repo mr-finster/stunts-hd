@@ -40,7 +40,7 @@
   osd.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);padding:0.45em 0.9em;background:rgba(0,0,0,.78);color:#fff;font:600 clamp(14px, 2.2vh, 30px) ui-monospace,Menlo,monospace;border-radius:4px;pointer-events:none;opacity:0;transition:opacity .25s;z-index:10';
   document.body.appendChild(osd);
   let osdT = 0;
-  const say = window.qolSay = t => { osd.textContent = t; osd.style.opacity = 1; clearTimeout(osdT); osdT = setTimeout(() => { osd.style.opacity = 0; }, 1600); };
+  const say = window.qolSay = t => { osd.style.top = perfOn ? perf.getBoundingClientRect().bottom + 8 + 'px' : '12px'; osd.textContent = t; osd.style.opacity = 1; clearTimeout(osdT); osdT = setTimeout(() => { osd.style.opacity = 0; }, 1600); };
 
   // ---- how it runs (the key left of 1: ^ or `): frames a second on the display, the slowest frame, the game's own frames
   // a second (20 in a race, as in 1990) and the 3D view's size; kept on or off from visit to visit. At the top in the middle:
@@ -52,6 +52,7 @@
   const perfShow = on => {
     perfOn = on; perf.style.display = on ? 'block' : 'none'; store('stunts-perf', on ? '1' : '0');
     if (typeof view !== 'undefined' && view && view.profInit && view.modern) view.profInit().on = on;
+    if (window.stuntsPerfLog && typeof view !== 'undefined' && view) stuntsPerfLog.on(on);   // (every picture kept, to send: perflog.js)
     if (!on) return;
     const I = typeof sceneI !== 'undefined' ? sceneI : null, gl = document.getElementById('gl');
     let n = 0, worst = 0, last = performance.now(), t0 = last, g0 = I ? Atomics.load(I, 1) : 0;
@@ -63,8 +64,10 @@
         // (and where a frame's time goes, hires-view.js profInit: the graphics chip's time on each part, the processor's on the 3D view)
         const ps = typeof view !== 'undefined' && view && view.prof && view.prof.stats;
         const gpuTxt = !ps ? '' : ps.gpu ? `\nGPU ${ps.gpuAll.toFixed(1)} ms: ` + ps.gpu.filter(x => x[1] >= 0.05).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ') : '\nGPU timing: not in this browser';
-        perf.textContent = `${Math.round(n / dt)} fps  ${worst.toFixed(1)} ms max\n` + (I ? `game frames ${Math.round((g - g0) / dt)}/s` : '')
-          + (gl && !gl.hidden && gl.width ? `  ${gl.width}\u00d7${gl.height}` : '') + gpuTxt + (ps ? `\nCPU 3D view ${ps.cpu.toFixed(1)} ms` : '');
+        // (the pictures drawn, not the screen's refreshes, which read 120 however it looked; and how many of them moved on unevenly)
+        const rc = window.stuntsPerfLog && stuntsPerfLog.recent();
+        perf.textContent = (rc ? `${Math.round(rc.pics)} pictures/s on a ${Math.round(n / dt)} Hz screen` + (rc.uneven >= 0.01 ? `, ${Math.round(rc.uneven * 100)}% uneven` : '') : `${Math.round(n / dt)} fps`) + `  ${worst.toFixed(1)} ms max\n` + (I ? `game frames ${Math.round((g - g0) / dt)}/s` : '')
+          + (gl && !gl.hidden && gl.width ? `  ${gl.width}\u00d7${gl.height}` : '') + gpuTxt + (ps ? `\nCPU 3D view ${ps.cpu.toFixed(1)} ms` : '') + '\nShift and this key: save a log of the last minute';
         n = 0; worst = 0; t0 = now; g0 = g;
       }
       requestAnimationFrame(tick);
@@ -258,7 +261,9 @@
       mine = true;
     }
     else if (e.code === 'F10') { if (down && !e.repeat && typeof frame === 'function') frame.shot = true; mine = true; }   // (F10: a screenshot, main.js; F1-F4 are the game's own)
-    else if (e.code === 'Backquote' && !(typeof typing === 'function' && typing())) { if (down && !e.repeat) perfShow(!perfOn); mine = true; }   // (the key left of 1: how it runs)
+    else if (e.code === 'Backquote' && !(typeof typing === 'function' && typing())) {   // (with Shift: the log of the last minute saved, the box turned on first when it wasn't)
+      if (down && !e.repeat) { if (!e.shiftKey) perfShow(!perfOn); else if (!perfOn) { perfShow(true); say('Performance log on: Shift and this key again to save it'); } else { const s = window.stuntsPerfLog && stuntsPerfLog.save(); say(s === false ? 'Nothing logged yet' : 'Performance log saved: the last ' + s + ' seconds'); } }
+      mine = true; }   // (the key left of 1: how it runs)
     else if (e.code === 'KeyQ' && !(typeof typing === 'function' && typing()) && (racing() || rwHeld)) {   // (Q: rewind, see above)
       if (down && !e.repeat && noRewind()) say('Rewind is off with 1:1 steering');
       else if (down && !e.repeat) { rewindStop(); rewindOnce(); rwHeld = setInterval(rewindOnce, 300); } else if (!down) rewindStop();

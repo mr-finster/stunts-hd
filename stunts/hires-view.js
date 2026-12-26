@@ -2862,8 +2862,8 @@ void main() {
     profInit() {
       if (this.prof) return this.prof;
       const r = this.r, gl = r.getContext(), ext = r.capabilities.isWebGL2 ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
-      const P = this.prof = { on: false, gpu: !!ext, sum: {}, cpu: 0, n: 0, stats: null, cur: null, q: null, pend: [], pool: [] };
-      const end = () => { if (!P.q) return; gl.endQuery(ext.TIME_ELAPSED_EXT); P.pend.push([P.q, P.cur]); P.q = null; };
+      const P = this.prof = { on: false, gpu: !!ext, fid: 0, last: 0, sum: {}, cpu: 0, n: 0, stats: null, cur: null, q: null, pend: [], pool: [] };
+      const end = () => { if (!P.q) return; gl.endQuery(ext.TIME_ELAPSED_EXT); P.pend.push([P.q, P.cur, P.fid, performance.now()]); P.q = null; };
       const begin = cat => { if (!ext) return; end(); P.cur = cat; if (!cat) return; P.q = P.pool.pop() || gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, P.q); };
       const catOf = (sc, cam) => {
         const t = r.getRenderTarget();
@@ -2881,12 +2881,12 @@ void main() {
       r.shadowMap.render = (...a) => { if (!P.on) return sm(...a); const was = P.cur; begin('shadows'); sm(...a); begin(was); };
       P.frame = (t0, t1) => {
         if (!P.on) return;
-        P.cpu += t1 - t0; P.n++;
+        P.cpu += t1 - t0; P.n++; P.last = t1 - t0;
         if (ext) {
           const lost = gl.getParameter(ext.GPU_DISJOINT_EXT);
           while (P.pend.length && gl.getQueryParameter(P.pend[0][0], gl.QUERY_RESULT_AVAILABLE)) {
-            const [q, cat] = P.pend.shift();
-            if (!lost) P.sum[cat] = (P.sum[cat] || 0) + gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6;
+            const [q, cat, fid, at] = P.pend.shift();
+            if (!lost) { const ms = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; P.sum[cat] = (P.sum[cat] || 0) + ms; if (root.perfLog) root.perfLog.gpuTime(fid, cat, ms, t1 - at); }
             P.pool.push(q);
           }
           if (P.pend.length > 400) { P.pool.push(...P.pend.map(p => p[0])); P.pend.length = 0; }   // (results that never come: dropped)
@@ -2901,7 +2901,7 @@ void main() {
     }
 
     render(now, keep) {
-      if (this.prof && this.prof.on) { const t0 = performance.now(), ok = this.modern ? this.renderModern(now, keep) : this.renderClassic(now, keep); this.prof.frame(t0, performance.now()); return ok; }
+      if (this.prof && this.prof.on) { this.prof.fid++; const t0 = performance.now(), ok = this.modern ? this.renderModern(now, keep) : this.renderClassic(now, keep); this.prof.frame(t0, performance.now()); return ok; }
       return this.modern ? this.renderModern(now, keep) : this.renderClassic(now, keep);
     }
 

@@ -291,20 +291,24 @@ const WIDE = MODERN && !/[?&]narrow/.test(location.search);
 // (?full, or Full resolution in the Effects menu, fx.js)
 const fullRes = () => /[?&]full\b/.test(location.search) || !!(window.stuntsFx && stuntsFx.full);
 const res = { k: (() => { try { const v = +localStorage.getItem('stunts-res'); return v > 0.05 && v <= 1 ? v : 1; } catch (_) { return 1; } })(),
-  disp: 16.7, rawAt: 0, n: 0, late: 0, since: 0, upAt: 0, slow: 0 };
+  disp: 16.7, rawAt: 0, n: 0, late: 0, since: 0, upAt: 0, slow: 0, bad: 0, hold: 30000 };   // (bad: the size last found too much, hold: how long until it is tried again, see resTick)
 function fit() {
   const s = Math.min(innerWidth / 320, innerHeight / 240), gw = WIDE ? Math.max(320 * s, innerWidth) : 320 * s;   // (as wide as the window, 32:9 too)
   for (const c of [canvas, bgCanvas]) { c.style.width = 320 * s + 'px'; c.style.height = 240 * s + 'px'; }
   glCanvas.style.width = gw + 'px'; glCanvas.style.height = 240 * s + 'px';
   sidesCanvas.style.width = gw + 'px'; sidesCanvas.style.height = 240 * s + 'px';
   const hc = document.getElementById('hud'), dpr = devicePixelRatio || 1;
-  hc.style.width = gw + 'px'; hc.style.height = 240 * s + 'px'; hc.width = Math.round(gw * dpr); hc.height = Math.round(240 * s * dpr); hud.drawn = null;
+  hc.style.width = gw + 'px'; hc.style.height = 240 * s + 'px';
+  // (made anew only for another size: set again to the same one it is emptied and made over too, up to 11 million pixels on a wide
+  // screen, each time the 3D view's resolution alone moved a step)
+  { const w = Math.round(gw * dpr), h = Math.round(240 * s * dpr); if (hc.width !== w || hc.height !== h) { hc.width = w; hc.height = h; hud.drawn = null; } }
   // (the 3D view at most about 5.2 million pixels (2880x1800's worth), times the share the graphics chip keeps up with (res.k,
   // below: lowered while pictures come late, raised again when they're on time), never under about half a million; the menus
   // and text stay at the screen's own; ?full: every pixel, always; ?lite: at most about 0.6 million; issue 37)
   const px = Math.round(gw) * Math.round(240 * s), full = fullRes();
   const cap = full ? dpr : Math.min(dpr, Math.sqrt((LITE ? 0.6e6 : 5.2e6) / px)), floor = Math.min(cap, Math.sqrt(0.5e6 / px));
   res.kmin = Math.min(1, floor / cap); res.k = Math.max(res.k, res.kmin);
+  if (res.px !== px) { res.px = px; res.bad = 0; res.hold = 30000; }   // (another window: nothing known of it yet)
   if (view) view.resize(Math.round(gw), Math.round(240 * s), full ? cap : Math.max(floor, cap * res.k), gw / (320 * s));
 }
 // The race display: time, speed and camera in the font and style of the game's race messages ("Fasten your
@@ -554,8 +558,11 @@ function resTick(t, drew, racing) {
   if (slow && res.k <= (res.kmin || 0.05) * 1.001) {
     if (++res.slow >= 6 && fx && fx.auto !== false && (fx.low | 0) < 2) { fx.low = (fx.low | 0) + 1; res.slow = 0; try { localStorage.setItem('stunts-fx', JSON.stringify(fx)); } catch (_) {} if (view && view.applyFx) view.applyFx(); }
   } else res.slow = 0;
-  if (slow) { res.k = Math.max(res.kmin || 0.05, res.k * 0.85); res.upAt = t; }
-  else if (!res.late && res.k < 1 && t - res.upAt > 2000) { res.k = Math.min(1, res.k * 1.15); res.upAt = t; }
+  // (the size that came late is remembered, and a step that would reach it again waits: half a minute, and twice as long each time it
+  // fails, up to five minutes. Tried every two seconds as before, a chip that runs a little short went up and down for ever, some
+  // 30 steps a minute, each a new picture buffer and a visible hitch, worst on a wide screen)
+  if (slow) { if (res.bad && res.k >= res.bad * 0.97) res.hold = Math.min(300000, res.hold * 2); res.bad = res.k; res.k = Math.max(res.kmin || 0.05, res.k * 0.85); res.upAt = t; }
+  else if (!res.late && res.k < 1 && t - res.upAt > (res.bad && res.k * 1.15 >= res.bad * 0.97 ? res.hold : 2000)) { res.k = Math.min(1, res.k * 1.15); res.upAt = t; }
   res.n = res.late = 0; res.since = t;
   if (res.k !== k0) { fit(); try { localStorage.setItem('stunts-res', res.k.toFixed(3)); } catch (_) {} }
 }
@@ -565,7 +572,8 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   // (by the screen's own interval, measured: a fixed 10 ms let a refresh that came a little early draw twice in a row)
   const draw = FPS120 || res.disp >= 10 || t - (frame.at || 0) > res.disp * 1.5;
   resTick(t, draw, !!(view && view.raceView && t - (view.lastFrame || 0) < 1500));
-  if (!draw) { requestAnimationFrame(frame); return; }
+  const PL = window.perfLog, j0 = PL ? performance.now() : 0;   // (the performance log, while its box shows: perflog.js)
+  if (!draw) { if (PL) PL.tick(t, false, 0); requestAnimationFrame(frame); return; }
   frame.at = t;
   // one snapshot of the screen and the see-through marks for this whole frame: the game runs on meanwhile,
   // and two layers built from different moments leave holes where pixels turned see-through in between
@@ -762,6 +770,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
       }
     } else { if (h2 && !h2.hidden) { h2.hidden = true; for (const el of over) el.style.visibility = ''; } } }
   if (frame.shot) { frame.shot = false; screenshot(); }
+  if (PL) PL.tick(t, true, performance.now() - j0);
   requestAnimationFrame(frame);
 }
 // a screenshot (F10, qol.js): the page's layers as they show, at the display's own resolution, in one PNG; taken
