@@ -24,11 +24,12 @@
   W.want0 = W.want; const h0 = LI.want; LI.want = fx => LI.asked || (on() && SU.now ? SU.now.hour : h0(fx)); W.want = fx => W.asked || (on() && SU.now ? SU.now.weather : W.want0(fx));
   // what the view is to be lit by (hires-view.js, setHour): in the menus already what the next race gets, seen nowhere there
   SU.ahead = () => on() && !racing;
+  const due = () => !racing && (on() || !SU.test && !!LI.P);   // (what a race will need made ready: Each race's, or the hour or weather chosen for all)
   SU.wants = fx => { if (!SU.ahead()) return { hour: LI.want(fx), weather: W.want(fx) }; if (EACH() === 'surprise') W.learn(); return SU.next || (SU.next = pick()); };
   SU.begin = v => { view = v; if (!going) { going = steps(v); requestAnimationFrame(go); } };
   // (worker.js: out of a race; the race routine begins. live: driven, not a replay)
   // (a moment later: the race's last picture may still stand while the menu or the results come up)
-  SU.menu = v => { view = v; racing = false; const n = ++turn; if (v.hourCan()) setTimeout(() => { if (n === turn && SU.ahead()) SU.begin(v); }, 1200); };
+  SU.menu = v => { view = v; racing = false; const n = ++turn; if (v.hourCan()) setTimeout(() => { if (n === turn && due()) SU.begin(v); }, 1200); };
   SU.race = (v, live) => {
     view = v; racing = true; turn++; going = null;
     if (on() && v.hourCan()) { if (live || !SU.now) { SU.now = SU.next || pick(); last = SU.now; try { root.localStorage.setItem(KEY, JSON.stringify(last)); } catch (_) {} } v.setHour(); }
@@ -40,7 +41,7 @@
     SU.next = null; going = null;
     if (k === 'each') { last = null; try { root.localStorage.removeItem(KEY); } catch (_) {} hold = {}; SU.now = v === 'same' ? null : SU.now || (racing ? plain() : null); }
     else if (on()) { if (!racing) hold[k] = v; if (SU.now) SU.now = Object.assign({}, SU.now, { [k]: v }); }
-    if (view && SU.ahead()) setTimeout(() => { if (SU.ahead()) SU.begin(view); }, 600);
+    if (view && !racing) setTimeout(() => { if (due()) SU.begin(view); }, 600);
   };
   // (the Effects menu's word on it)
   SU.note = small => !on() || !SU.now ? '' : racing ? small ? 'Above: this race\'s own.' : 'Above: what this race has. A restart keeps it.' : small ? 'Above: your last race\'s.' : 'Above: what your last race had.';
@@ -53,7 +54,7 @@
     if (r.done) { going = null; SU.readyAt = performance.now(); } else requestAnimationFrame(go);
   };
   function* steps(v) {
-    const p = SU.wants(FX()); yield; if (!LI.P || LI.madeAt !== LI.made) { W.set(p.weather); LI.set(p.hour); } yield;   // (only for the shaders' words: the light itself changes as the race begins)
+    const p = SU.wants(FX()); yield; if (!on() && !LI.P) return; if (!LI.P || LI.madeAt !== LI.made) { W.set(p.weather); LI.set(p.hour); } yield;   // (only for the shaders' words: the light itself changes as the race begins)
     const key = [EACH(), EACH() === 'surprise' || p.weather, LI.writes, v.r.shadowMap.enabled].join(); if (key === ready) return;
     const r = v.r, rt = new T.WebGLRenderTarget(1, 1), one = (sc, cam, o, m, own) => { const was = o.material, t = r.getRenderTarget(); o.material = m; sc.traverse = f => f(o); if (own) r.setRenderTarget(rt); try { r.compile(sc, cam); } catch (_) {} finally { delete sc.traverse; o.material = was; if (own) r.setRenderTarget(t); } };
     if (FX().sky3d && root.StuntsClouds && !v.clouds3 && !/[?&]noclouds3d\b/.test(root.location.search)) { v.clouds3 = new root.StuntsClouds(v.scene); v.clouds3.show(false); yield; }

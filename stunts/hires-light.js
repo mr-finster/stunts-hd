@@ -224,7 +224,7 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, vec4 rf ) {
     U.liHeadM.value.multiplyMatrices(hCam.projectionMatrix, hCam.matrixWorldInverse); LI.headN = (LI.headN || 0) + 1;
     const on = [view.statics, view.dyn.mesh], flat = view.statics.children.filter(m => m.visible && m.geometry.userData.flat), vis = sc.children.map(o => o.visible), prev = r.getRenderTarget(), sm = r.shadowMap.autoUpdate, nu = r.shadowMap.needsUpdate, ac = r.autoClear;
     for (const o of sc.children) if (!on.includes(o)) o.visible = false; for (const m of flat) m.visible = false;   // (what lies flat on the land stands in no lamp's way; and a road's large face reaching back past the lamp could come out as if close before it, a dark wedge in the beam)
-    sc.overrideMaterial = hMat; r.shadowMap.autoUpdate = r.shadowMap.needsUpdate = false; r.autoClear = true; r.setRenderTarget(LI.headRT); r.render(sc, hCam);
+    sc.overrideMaterial = hMat; r.shadowMap.autoUpdate = r.shadowMap.needsUpdate = false; r.autoClear = true; r.setRenderTarget(LI.headRT); view.ready('heads', sc, hCam, [view.statics.children[0], view.dyn.mesh].map(o => [o, hMat])); r.render(sc, hCam);
     r.setRenderTarget(prev); sc.overrideMaterial = null; r.shadowMap.autoUpdate = sm; r.shadowMap.needsUpdate = nu; r.autoClear = ac; sc.children.forEach((o, k) => { o.visible = vis[k]; }); for (const m of flat) m.visible = true;
   }
   // (M: the player's car, where it is drawn; none: seen from inside. fwd: the way the camera looks. draw: their depth picture anew in this picture)

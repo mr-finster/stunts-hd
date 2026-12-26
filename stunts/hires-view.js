@@ -309,6 +309,14 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
       this.prewarmMs = (this.prewarmMs || 0) + Math.round(performance.now() - t0);
     }
 
+    // The shaders of a picture of their own (the roads' mirror, the headlights' depths) for all that ever comes into it, made with the first such
+    // picture: what the game itself draws comes near it only here and there, and its shader made then stopped the race for 25 to 45 ms.
+    // k: which picture; os: [thing, its material there]; made anew when they are written anew, or shadows go on or off
+    ready(k, sc, cam, os) {
+      const R = this.readyFor || (this.readyFor = {}), key = root.StuntsLight.writes + ':' + this.r.shadowMap.enabled; if (R[k] === key) return; R[k] = key;
+      sc.traverse = f => os.forEach(([o, m]) => { if (o) f(Object.create(o, { material: { value: m || o.material } })); }); try { this.r.compile(sc, cam); } catch (_) {} finally { delete sc.traverse; }
+    }
+
     // (the materials a track will be drawn with, and the one for its shadows: hires-surprise.js makes their shaders before there is a track)
     trackMats() { return [this.matPair, depthNoSee()]; }
 
@@ -1904,6 +1912,7 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
         for (const o of this.scene.children) if (o.visible) put(o);
         if (this.marks && this.marks.mesh.visible) { this.marks.mesh.visible = false; sw.push(this.marks.mesh, null); }   // (they lie on the ground, which isn't in the mirror)
       }
+      if (W && LEAN) this.ready('road', this.scene, cam, [this.statics.children[0], ...near.slice(1)].map(o => [o, o && [].concat(o.material).map(m => m.userData.refl || m)]));
       r.render(this.scene, cam);
       for (let i = 0; i < sw.length; i += 2) if (sw[i + 1]) sw[i].material = sw[i + 1]; else sw[i].visible = true;
       CLIP.constant = 1e9; r.shadowMap.autoUpdate = sm; r.setRenderTarget(prevT);
