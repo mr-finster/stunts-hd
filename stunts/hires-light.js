@@ -203,7 +203,7 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, vec4 rf ) {
   }
   // the four nearest shown, each fading as a fifth comes as near
   function lamps(view, fwd) {
-    if (LI.lampAt !== view.worldVer) { LI.lampAt = view.worldVer; LI.lampL = findLamps(view); }
+    if (LI.lampAt !== view.wkey) { LI.lampAt = view.wkey; LI.lampL = findLamps(view); }
     const x = view.camPos.x + fwd.x * 700, z = view.camPos.z + fwd.z * 700, L = LI.lampL; for (const l of L) l.r = Math.hypot(l.p.x - x, l.p.z - z);
     L.sort((a, b) => a.r - b.r); const far = L[4] ? L[4].r : 1e9;
     for (let i = 0; i < 4; i++) { const l = L[i], q = U.liLamp.value[i]; if (!l) { q.w = 0; continue; } q.copy(l.p); q.w = l.k * clamp((far - l.r) / 300, 0, 1) * clamp((16000 - l.r) / 3000, 0, 1); U.liLampD.value[i].copy(l.d); }

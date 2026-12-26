@@ -153,6 +153,11 @@ vec3 liMatte( vec3 base, vec3 N, vec3 V, vec3 E, float nl, float lit ) {
   // smeared, mostly up and down, each thing by how high it is: a road rough by so many degrees spreads what it mirrors by
   // Y / (Y + the eye's height), so a foot stays by its foot and a top melts away. No pixel of the screen does more than one read of it
   const SOFT = 1, SW = 320, SH = 320, OW = 160, OH = 80;
+  // (what looks through the whole track: with the piece the game itself draws just then, round the camera, back in its place)
+  const whole = (view, f) => {
+    const M = new T.Matrix4(), was = view.hidden.filter(h => { h.im.getMatrixAt(h.j, M); return !M.elements[5]; });
+    for (const h of was) h.im.setMatrixAt(h.j, h.m); try { return f(view); } finally { M.makeScale(0, 0, 0); for (const h of was) h.im.setMatrixAt(h.j, M); }
+  };
   function standing(view) {   // (one mesh of all that stands: place, the face's turn, colour)
     const pos = [], nor = [], col = [], a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), n = new T.Vector3(), e = new T.Vector3(), M = new T.Matrix4(), mean = new Map(), plain = new Map(), DT = root.StuntsDetail;
     // (a shape with parts of ours added: the game's own, without them. Smeared they do not tell, and on a track of trees they were 40% more to draw)
@@ -202,7 +207,7 @@ void main() { vec3 c = vec3( 0.0 ); float A = 0.0, B = 1e-6;
   W.soft = (view, mir) => {
     const r = view.r, k = +W.STR || 0; U.weSoft.value = 0; if (!k || !view.statics.children.length) return;
     const S = smear();
-    if (S.of !== view.wkey) { S.of = view.wkey; S.mesh.geometry.dispose(); S.mesh.geometry = standing(view); }
+    if (S.of !== view.wkey) { S.of = view.wkey; S.mesh.geometry.dispose(); S.mesh.geometry = whole(view, standing); }
     const c = S.cam, P = c.projectionMatrix.copy(mir.projectionMatrix).elements, z = +WIDE, n = 20, f = 40000; for (const i of [0, 8, 5, 9]) P[i] *= z; P[10] = -(f + n) / (f - n); P[14] = -2 * f * n / (f - n);
     c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); c.matrixWorld.copy(mir.matrixWorld); c.matrixWorldInverse.copy(mir.matrixWorldInverse);
     S.u.eyeH.value = Math.max(5, view.cam.matrixWorld.elements[13] - 0.5);
@@ -334,7 +339,7 @@ void main() {
     if (!W.on) return;
     const w = WX[W.name], cam = view.camPos;
     U.weT.value = now / 1000 % 3600; U.weEye.value.copy(cam);
-    if (W.coverOf !== view.worldVer) { W.coverOf = view.worldVer; W.cover(view); }
+    if (W.coverOf !== view.wkey) { W.coverOf = view.wkey; whole(view, W.cover); }
     { const f = U.weFog.value, u = -Math.max(cam.y, 1) / f.y; U.weFoot.value = f.x ? f.w * (1 - Math.exp(-f.x * 40000 * Math.exp(u) * (1 - Math.exp(-u)) / u)) : 0; }   // (as much fog as lies over the land's far edge)
     // the clouds' second layer: larger, flatter, closer together
     if (w.deck && root.StuntsClouds) {
