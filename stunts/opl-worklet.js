@@ -66,7 +66,7 @@ class OPL extends AudioWorkletProcessor {
         this.write(0x01, this.R[1]);
         for (let a = 0x20; a < 0x100; a++) this.write(a, this.R[a]);
         this.write(0xBD, this.R[0xBD]);
-      }
+      } else if (m.sab === null) this.F = null;   // (the other one plays: nothing to work out)
       if (m.offset != null) this.offset = m.offset;   // epoch ms - context ms
       if (m.vol != null) this.vol = m.vol;
     };

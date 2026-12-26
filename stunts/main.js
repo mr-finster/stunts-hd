@@ -229,7 +229,7 @@ const stuntsCard = window.stuntsCard = { on: false, error: card ? '' : 'not used
     if (k !== (!this.error && this.want() ? 1 : 0)) return;   // (changed again while it was loading: the later call sees to it)
     if (k) n.onprocessorerror = () => this.fail('it stopped');
     const old = window.stuntsAudioNode; if (old === n) return;
-    if (old) old.disconnect();
+    if (old) { old.disconnect(); old.port.postMessage({ sab: null }); }   // (and told to rest: off the output it is still run, at its full cost)
     n.port.postMessage({ sab: k ? card : audio }); n.connect(actx.destination); this.on = !!k; window.stuntsAudioNode = n;
     if (window.qolAudio) qolAudio(n);
     const vol = /[?&]vol=([\d.]+)/.exec(location.search); if (vol) n.port.postMessage({ vol: +vol[1] });

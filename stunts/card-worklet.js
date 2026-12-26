@@ -151,7 +151,7 @@ class Card extends AudioWorkletProcessor {
     // (the room: eight delays fed into one another; their lengths at 48 kHz, 13 to 34 ms, with few common divisors)
     this.RL = [631, 743, 857, 983, 1123, 1279, 1453, 1637].map(n => Math.round(n * SR / 48000)); this.RB = this.RL.map(() => new Float32Array(RBM + 1)); this.ri = 0; this.rs = new Float64Array(8); this.rh = new Float64Array(2); this.RG = Float64Array.from(this.RL, n => Math.pow(10, -3 * n / SR / 0.62));
     this.dfb = [0, 1, 2, 3].map(() => new Float32Array(DFM + 1)); this.dfn = [179, 193, 467, 443].map(n => Math.round(n * SR / 48000));
-    this.port.onmessage = e => { const m = e.data; if (m.sab) this.attach(m.sab); if (m.offset != null) this.offset = m.offset; if (m.vol != null) this.vol = m.vol; };
+    this.port.onmessage = e => { const m = e.data; if (m.sab) this.attach(m.sab); else if (m.sab === null) this.I = null; if (m.offset != null) this.offset = m.offset; if (m.vol != null) this.vol = m.vol; };
     // (its cost measured, main.js: the last seconds played over, from the ring, for nobody to hear)
     const q = o.processorOptions; this.again = !!(q && q.back); if (this.again) { this.port.onmessage({ data: q }); const w = this.rd; while (this.rd > 0 && w - this.rd < RING - 256 && this.F[((this.rd - 1) % RING) * 4] > q.back) this.rd--; }
   }
