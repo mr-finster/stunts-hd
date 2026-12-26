@@ -159,8 +159,8 @@
     // (the chip's times: picture: [until its answer came, part, ms, part, ms ...], the parts by their place in the list)
     const first = m ? out[0][iOf.fid] || (out.find(a => a[iOf.fid] != null) || [])[iOf.fid] || 0 : 0, G = {}, t0 = m ? out[0][0] : 0;
     for (const [f, g] of gpu) if (f >= first && !g.lost) { const a = [g.wait]; for (const k in g) if (k !== 'wait') { const i = bit(k); if (i >= 0) a.push(i, +g[k].toFixed(3)); } G[f] = a; }
-    // (the screen's rate: the middle one of the last gaps between refreshes; res.disp leans to the short ones, on purpose)
-    const gaps = out.slice(-120).map((a, i, l) => i ? a[0] - l[i - 1][0] : 0).filter(x => x > 2 && x < 40).sort((a, b) => a - b);
+    // (the screen's rate: the middle one of the last gaps between refreshes; res.disp leans to the short ones, on purpose, and says which gaps are of one refresh: a slow computer misses some)
+    const gaps = out.slice(-120).map((a, i, l) => i ? a[0] - l[i - 1][0] : 0).filter(x => x > 2 && x < res.disp * 1.3).sort((a, b) => a - b);
     if (!now) look(); const st = backTo(t0), S = view.sun && view.sun.shadow;
     return { log: 'stunts-perf', v: 2, saved: new Date().toISOString(), at: +clock().toFixed(1),
       version: (root.StuntsSetup && StuntsSetup.version || '') + ' ' + root.stuntsBuild, game: StuntsCode.VER ? StuntsCode.VER.name : 'Stunts 1.1', address: address(),

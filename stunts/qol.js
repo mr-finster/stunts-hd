@@ -122,7 +122,7 @@
           ['Pictures', `${Math.round(rc ? rc.pics : n / dt)} a second`, rc ? `screen ${Math.round(n / dt)} Hz` : ''],
           ['Slowest', worst.toFixed(1) + ' ms', rc && rc.uneven >= 0.01 ? `${Math.round(rc.uneven * 100)}% uneven` : ''],
           ['Size', gl && !gl.hidden && gl.width ? `${gl.width} x ${gl.height}` : '', I ? `game ${Math.round((g - g0) / dt)}/s` : ''],
-          ...(ps ? [ps.gpu ? ['Chip', ps.gpuAll.toFixed(1) + ' ms', 'in parts that overlap: ' + ps.gpu.filter(x => x[1] >= 0.05).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ')] : ['Chip', '', 'no clock in this browser'], ['Page', ps.cpu.toFixed(1) + ' ms', 'for the 3D view']] : [])]);
+          ...(ps ? [ps.gpu ? ['Chip', ps.gpuAll.toFixed(1) + ' ms', (fingers() ? 'overlapping: ' : 'in parts that overlap: ') + ps.gpu.filter(x => x[1] >= 0.05).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ')] : ['Chip', '', 'no clock in this browser'], ['Page', ps.cpu.toFixed(1) + ' ms', 'for the 3D view']] : [])]);
         n = 0; worst = 0; t0 = now; g0 = g;
       }
       requestAnimationFrame(tick);
@@ -307,7 +307,8 @@
     hits.addEventListener('pointerdown', e => set(hot, at(e))); for (const ev of ['pointerup', 'pointercancel']) hits.addEventListener(ev, () => set(hot, -1));
     hits.addEventListener('click', e => {
       const n = names[at(e)]; if (!n) return; document.activeElement.blur();   // (the keys stay the game's)
-      const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(load('stunts:' + n) || ''), c => c.charCodeAt(0))])), l = document.createElement('a');
+      let d; try { d = Uint8Array.from(atob(load('stunts:' + n) || ''), c => c.charCodeAt(0)); } catch (_) { told = n + ' could not be read.'; return draw(); }
+      const url = URL.createObjectURL(new Blob([d])), l = document.createElement('a');
       l.href = url; l.download = n; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); told = 'Saved ' + n + ', with your other downloads.'; draw();
     });
     roll.addEventListener('scroll', scrolled, { passive: true });
@@ -328,7 +329,7 @@
   };
   const swallowed = new Set();
   window.qolKey = (e, down) => {
-    if (ask.up && down) { if (!e.repeat) { if (e.code === 'KeyY' || ask.onYes && /^(Enter|NumpadEnter|Space)$/.test(e.code)) ask.answer(true); else if (/^(KeyN|Escape|Enter|NumpadEnter)$/.test(e.code)) ask.answer(false); } return true; }   // (a question up: nothing reaches the game; keys let go do, the Enter that picked Re-Start Driving)
+    if (ask.up && down) { if (!e.repeat) { if (e.code === 'KeyY' || ask.onYes && /^(Enter|NumpadEnter|Space)$/.test(e.code)) ask.answer(true); else if (/^(KeyN|Escape|Enter|NumpadEnter|Space)$/.test(e.code)) ask.answer(false); } return true; }   // (a question up: nothing reaches the game; keys let go do, the Enter that picked Re-Start Driving)
     if (!down && swallowed.has(e.code)) { swallowed.delete(e.code); if (e.code === 'KeyQ') rewindStop(); return true; }   // (Q let go: the rewind stops)
     let mine = false;
     if (e.code === 'KeyR' && !(typeof typing === 'function' && typing()) && racing()) { if (down && !e.repeat) restart(); mine = true; }

@@ -7,7 +7,7 @@ const q = (a, p) => { a = a.filter(x => x != null && x === x).sort((x, y) => x -
 const mean = a => { a = a.filter(x => x != null && x === x); return a.length ? a.reduce((s, x) => s + x, 0) / a.length : NaN; }, say = v => v === true ? 'on' : v === false ? 'off' : v == null ? '(none)' : v === '' ? 'nothing' : String(v), many = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 console.log(`${L.game}, version ${L.version}, address ${L.address || '(none)'}, ${L.app ? 'the app' : 'browser'}\n${L.browser}\n${L.gpu}, ${L.cores} cores, antialiasing ${L.samples}`);
 // (the screen's rate: the middle gap of the last refreshes (refreshMs itself was too short in the logs up to 26 December 2026)
-const gaps = L.rows.slice(-120).map((r, i, l) => i ? r[0] - l[i - 1][0] : 0).filter(x => x > 2 && x < 40), refresh = gaps.length ? q(gaps, .5) : L.refreshMs;
+const gaps = L.rows.slice(-120).map((r, i, l) => i ? r[0] - l[i - 1][0] : 0).filter(x => x > 2 && x < L.refreshMs * 1.3), refresh = gaps.length ? q(gaps, .5) : L.refreshMs;
 console.log(`screen ${L.screen.join('x')} at ${L.pixelRatio}, window ${L.window.join('x')}${L.fullscreen ? ' fullscreen' : ''}, refresh ${f(1000 / refresh, 0)} Hz; 3D ${L.picture.join('x')} (${f(L.picture[0] * L.picture[1] / 1e6)} Mpx, scale ${f(L.res.k, 2)}), overlay ${L.display.join('x')}`);
 // the chip's times: in the logs of version 2 as [until its answer came, part, ms, part, ms ...], before that { part: ms, wait }
 const chipOf = g => { if (!g) return null; if (!Array.isArray(g)) { const { wait, lost, ...of } = g; return { wait, of }; } const of = {}; for (let i = 1; i < g.length; i += 2) of[L.parts[g[i]]] = g[i + 1]; return { wait: g[0], of }; };

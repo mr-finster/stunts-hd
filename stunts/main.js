@@ -568,7 +568,7 @@ function less(t) { if (!res.bad || res.k >= res.bad * 0.97) res.wait = Math.min(
 const keepRes = () => { try { localStorage.setItem('stunts-res', res.k.toFixed(3)); } catch (_) {} };
 function resTick(t, drew, racing) {
   const raw = t - res.rawAt; res.rawAt = t;
-  if (raw > 2 && raw < 40) res.disp = raw < res.disp ? res.disp * 0.8 + raw * 0.2 : res.disp + (raw - res.disp) * 0.002;   // (the screen's interval)
+  if (raw > 2 && raw < 40) res.disp = raw < res.disp ? res.disp * 0.8 + raw * 0.2 : res.disp + (res.poor >= 1 && res.k > 1.01 ? 0 : (raw - res.disp) * 0.002);   // (the screen's interval; not led up by late pictures while they are being counted, or they'd soon pass for on time)
   if (!racing || res.still) { res.n = res.late = res.poor = 0; res.since = t; res.drawAt = 0; return; }   // (still: the speed test, perflog.js, holds everything as it is)
   if (!drew) return;   // (a refresh passed over: nothing to count. It began the second anew, so on a fast screen, every other one passed over, none ever ended, and nothing here was ever lowered)
   if (!res.upAt) res.upAt = t;
