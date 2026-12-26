@@ -3254,9 +3254,9 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
     }
 
     render(now, keep) {
-      // (one picture in twenty timed, box or no box, where the graphics chip has a clock: how much room it has left, for a sharper picture
+      // (one picture in 21 timed (odd: in turn each of the pictures the shadow maps and the mirrors take turns over), box or no box, where the graphics chip has a clock: how much room it has left, for a sharper picture
       // where the screen has more pixels than the view (main.js sharpen))
-      const P = this.prof, some = this.timeSome && !(P && P.on) && (this.profN = (this.profN | 0) + 1) % 20 === 0; if (some) { this.profInit().on = true; try { return this.render(now, keep); } finally { this.prof.on = false; } }
+      const P = this.prof, some = this.timeSome && !(P && P.on) && (this.profN = (this.profN | 0) + 1) % 21 === 0; if (some) { this.profInit().on = true; try { return this.render(now, keep); } finally { this.prof.on = false; } }
       if (this.prof && this.prof.on) { P.fid++; const t0 = P.mark = performance.now(); P.cur = null; P.split = !!root.perfLog && !root.perfLog.still && P.fid % 33 === 0; const ok = this.modern ? this.renderModern(now, keep) : this.renderClassic(now, keep); this.prof.frame(t0, performance.now()); return ok; }
       return this.modern ? this.renderModern(now, keep) : this.renderClassic(now, keep);
     }
