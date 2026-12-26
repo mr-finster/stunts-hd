@@ -229,7 +229,7 @@ onmessage = async e => {
     return to;
   }
   let intro = null;
-  let lastUF = null, inUF = 0, inRun = 0, lastGF = -1;
+  let lastUF = null, inUF = 0, inRun = 0, lastGF = -1, runBp = -1;
   // The original's bump bug: after touching the other car, a car's extra wheel angle (car_36MwhlAngle) dies away by
   // 15/16 a frame, rounded down: from a positive value it reaches 0, from -15 it stays (-225 >> 4 = -15), and the car
   // pulls left for good. Here, after the original's own update, a value stuck in -15..-1 shrinks as a positive one does.
@@ -281,7 +281,7 @@ onmessage = async e => {
     rewind(r, m, P, back);
     m.ret(r, 4, 0);   // (this frame's update not made: the race carries on from the frame rewound to)
   }; }
-  { const rg = StuntsCode.P.run_game; if (rg) StuntsCode.P.run_game = function (r, m, P, e) { inRun++; try { return rg(r, m, P, e); } finally { inRun--; } }; }   // (inside the race routine: the only place a picture may be drawn again)
+  { const rg = StuntsCode.P.run_game; if (rg) StuntsCode.P.run_game = function (r, m, P, e) { const was = runBp; runBp = (r.sp - 2) & 0xFFFF; inRun++; try { return rg(r, m, P, e); } finally { inRun--; runBp = was; } }; }   // (inside the race routine: the only place a picture may be drawn again)
   // The game waits by asking, over and over, what the timer says (or whether the screen is in its retrace): a real PC had
   // nothing else to do, here it held a whole core at work, menus and pauses too, and a laptop slowed down all over (issue 37).
   // Asked over 200 times within a millisecond, which no real work does, the worker sleeps until the timer's next tick (4 ms at
@@ -289,6 +289,24 @@ onmessage = async e => {
   // (Enter on the title). (k[1037]: tenths of ms slept, to measure)
   const sleepW = new Int32Array(keys, 4 * 1036, 2);
   const sleepToTick = cap => { if (pc.inIrq) return; const ms = Math.min(cap, pc.nextTick - performance.now()); if (ms > 0.25) { Atomics.wait(sleepW, 0, 0, ms); Atomics.add(sleepW, 1, Math.round(ms * 10)); } };
+  // The race itself, between one picture and the next: run_game asks memory alone, over and over, whether the timer has moved the
+  // clock on (elapsed_time2 past state.game_frame), and calls nothing meanwhile, so none of the waits here saw it: a core stood
+  // at work through every race, and on a computer whose graphics chip shares the processor's power and heat that is taken from
+  // the picture. Seen where the machine looks for its interrupts (poll, every 4000 jumps back): the race routine's own frame, no
+  // call made since the last look, the clock where the picture is. It sleeps to the timer's next tick, and looks again at once.
+  // (over: how late this system wakes a sleeper, learned as it goes, a coarse timer several ms: woken that much earlier)
+  { const hook = pc.hook, ET = SY.elapsed_time2, GF = SY.state + 320; let mark = -1, over = 0;
+    if (ET != null) pc.hook = (now, r) => {
+      hook(now, r);
+      if (!inRun || inUF || !r || r.bp !== runBp || pc.keys.length) { mark = -1; return; }
+      const idle = pc.marker === mark && pc.rw(D, ET) === pc.rw(D, GF); mark = pc.marker;
+      if (!idle || !pc.nextTick) return;
+      const t = performance.now(), ms = Math.min(12, pc.nextTick - t - over);
+      if (ms < 0.25) { over *= 0.98; return; }
+      Atomics.wait(sleepW, 0, 0, ms); const late = performance.now() - t - ms;
+      over += (Math.max(0, Math.min(10, late)) - over) * (late > over ? 0.3 : 0.05); Atomics.add(sleepW, 1, Math.round(ms * 10)); pc.budget = 8;
+    };
+  }
   // (the screen's retrace, on 1.2 ms of every 14.3 (dos.js, port 0x3DA): not slept past, or a wait for it missed it and took
   // several: the worker sleeps then only until it next goes on or off)
   { let at = 0, n = 0;

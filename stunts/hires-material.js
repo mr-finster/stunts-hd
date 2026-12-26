@@ -8,16 +8,18 @@
   // lit, fogged, shadowed; plus the original's 4x4 stipple masks and a depth bias for decals
   // grain: subtle world-space texture (asphalt, walls, ground); patch: broad colour variation (ground)
   function modernMaterial(o, grain = 0, patch = 0, car = false) {
-    const m = new (car ? T.MeshPhysicalMaterial : T.MeshStandardMaterial)(Object.assign({ vertexColors: true, flatShading: true, side: T.DoubleSide, roughness: 0.92, metalness: 0 }, o));
+    const lean = ENV.LEAN, refl = !!o.refl; if ('refl' in o) { o = Object.assign({}, o); delete o.refl; }
+    if (lean) { o = Object.assign({}, o); delete o.envMap; delete o.envMapIntensity; }   // (nothing of it is drawn)
+    const m = new (car && !lean ? T.MeshPhysicalMaterial : T.MeshStandardMaterial)(Object.assign({ vertexColors: true, flatShading: true, side: T.DoubleSide, roughness: 0.92, metalness: 0 }, lean && car ? { flatShading: false, side: o.side == null ? T.DoubleSide : o.side } : o));
     if (OG) { grain = 0; patch = 0; }
-    m.customProgramCacheKey = () => 'm' + grain + ':' + patch + ':' + car + ':' + !!(o.alphaToCoverage || o.transparent) + ':' + OG + ':' + (o.fog === false) + ':' + ENV.SH_HW;
+    m.customProgramCacheKey = () => 'm' + grain + ':' + patch + ':' + car + ':' + !!(o.alphaToCoverage || o.transparent) + ':' + OG + ':' + (o.fog === false) + ':' + ENV.SH_HW + (lean ? ':lean' + refl + (o.colorWrite === false) : '');
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, GI_U);
       sh.uniforms.shRawSun = SH_RAW.sun; sh.uniforms.shRawC0 = SH_RAW.c0; sh.uniforms.shRawC1 = SH_RAW.c1;
-      sh.uniforms.sunDirW = SUN_DIR; sh.uniforms.roofA = ROOF.a; sh.uniforms.roofLo = ROOF.lo; sh.uniforms.linePx = LINE_PX; sh.uniforms.carP = CAR_P; sh.uniforms.headP = HEAD.p; sh.uniforms.headD = HEAD.d; sh.uniforms.ripple = RIPPLE; sh.uniforms.tCarPic = CARPIC.tex; sh.uniforms.carPicOn = CARPIC.on; sh.uniforms.shRange = SH_RANGE; sh.uniforms.shFade = SH_FADE; sh.uniforms.tRefl = REFL.tex; sh.uniforms.reflOn = REFL.on; sh.uniforms.waterC = REFL.waterC; sh.uniforms.reflRes = REFL.res; sh.uniforms.waterY = REFL.level; sh.uniforms.depthC = DEPTH.c; sh.uniforms.depthNear = DEPTH.near; sh.uniforms.depthFar = DEPTH.far; sh.uniforms.depthAmt = DEPTH.amt; sh.uniforms.tCarEnv = CARENV.tex; sh.uniforms.carEnvOn = CARENV.on; sh.uniforms.carEnvSky = CARENV.sky; sh.uniforms.carEnvAmt = CARENV.amt; sh.uniforms.zVp = ZVP;
+      sh.uniforms.sunDirW = SUN_DIR; sh.uniforms.roofA = ROOF.a; sh.uniforms.roofU = ROOF.u; sh.uniforms.roofLo = ROOF.lo; sh.uniforms.linePx = LINE_PX; sh.uniforms.carP = CAR_P; sh.uniforms.headP = HEAD.p; sh.uniforms.headD = HEAD.d; sh.uniforms.ripple = RIPPLE; sh.uniforms.tCarPic = CARPIC.tex; sh.uniforms.carPicOn = CARPIC.on; sh.uniforms.shRange = SH_RANGE; sh.uniforms.shFade = SH_FADE; sh.uniforms.tRefl = REFL.tex; sh.uniforms.reflOn = REFL.on; sh.uniforms.waterC = REFL.waterC; sh.uniforms.reflRes = REFL.res; sh.uniforms.waterY = REFL.level; sh.uniforms.depthC = DEPTH.c; sh.uniforms.depthNear = DEPTH.near; sh.uniforms.depthFar = DEPTH.far; sh.uniforms.depthAmt = DEPTH.amt; sh.uniforms.tCarEnv = CARENV.tex; sh.uniforms.carEnvOn = CARENV.on; sh.uniforms.carEnvSky = CARENV.sky; sh.uniforms.carEnvAmt = CARENV.amt; sh.uniforms.zVp = ZVP;
       sh.vertexShader = sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>' + ZBIAS('rank', 'spin > 0.5', '1e-4', 'dot(fn, fn) > 0.25 ? mat3(modelViewMatrix) * zFn : transformedNormal', 'vec3 zFn = fn;\n#ifdef USE_INSTANCING\n  zFn = mat3(instanceMatrix) * fn;\n#endif'))
         .replace('#include <common>', '#include <common>\n' + (ZSLICE ? 'uniform vec2 zVp; ' : '') + 'uniform vec3 sunDirW; uniform float linePx;\nattribute float rank; attribute float pat; attribute float spin; attribute vec3 lofs; attribute float isec; attribute vec2 c2; attribute vec3 f0; attribute vec3 fn; varying float vOne; varying float vRank; varying float vPat; varying float vSpin; varying vec3 vWPos;')
-        .replace('#include <logdepthbuf_vertex>', `#include <logdepthbuf_vertex>\nvRank = rank; vPat = pat; vSpin = spin; vOne = 0.0;\nif (dot(fn, fn) > 0.25) { vec4 p0 = vec4(f0, 1.0); vec3 n0 = fn;\n#ifdef USE_INSTANCING\np0 = instanceMatrix * p0; n0 = mat3(instanceMatrix) * n0;\n#endif\nvec4 e0 = modelViewMatrix * p0; vOne = (dot(mat3(modelViewMatrix) * n0, -e0.xyz) > 0.0) == ${ONE_FRONT ? 'false' : 'true'} && ${NOCULL ? 'false' : 'true'} ? 1.0 : 0.0; if (vOne > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }\n#ifdef USE_INSTANCING\nif (isec > 0.5) { float b = 32.0 - isec; float w = b < 16.0 ? c2.x : c2.y; if (mod(floor(w / exp2(mod(b, 16.0))), 2.0) > 0.5) vOne = 0.0; }\n#endif\n`)
+        .replace('#include <logdepthbuf_vertex>', `#include <logdepthbuf_vertex>\nvRank = rank; vPat = pat; vSpin = spin; vOne = 0.0;\nif (dot(fn, fn) > 0.25) { vec4 p0 = vec4(f0, 1.0); vec3 n0 = fn;\n#ifdef USE_INSTANCING\np0 = instanceMatrix * p0; n0 = mat3(instanceMatrix) * n0;\n#endif\nvec4 e0 = modelViewMatrix * p0; vOne = (dot(mat3(modelViewMatrix) * n0, -e0.xyz) > 0.0) == ${ONE_FRONT ? 'false' : 'true'} && ${NOCULL ? 'false' : 'true'} ? 1.0 : 0.0; }\n#ifdef USE_INSTANCING\nif (isec > 0.5) { float b = 32.0 - isec; float w = b < 16.0 ? c2.x : c2.y; if (mod(floor(w / exp2(mod(b, 16.0))), 2.0) > 0.5) vOne = 0.0; }\n#endif\nif (vOne > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);\n`)   // (left out only once the view's sector has had its say: put off the screen before it, faces it shows were missing)
         // lines (cables, letters on signs, a car's strokes): their built width, shrinking with distance, but
         // never under 0.3 of the original's pixels on screen (its pixel: 1/230 of a radian, its race projection),
         // nearby
@@ -292,8 +294,142 @@ float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
 #include <tonemapping_fragment>`)
         .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.a *= cov < 1.0 ? min(1.0, cov * 1.1) : 1.0;')   // (as see-through as the share of dots, a little more, at every distance: it was solid up close); solid close by: the deck you drive on is not a window)
         .replace('#include <logdepthbuf_fragment>', `#include <logdepthbuf_fragment>\n#if defined( USE_LOGDEPTHBUF ) && defined( USE_LOGDEPTHBUF_EXT )\n{ float d0 = gl_FragDepthEXT, rk = floor((vRank + 0.5) / ${RANKS}.0), ti = vRank - rk * ${RANKS}.0; gl_FragDepthEXT = vSpin > 0.5 ? d0 : d0 - rk * (0.6 * min(fwidth(d0), 1e-4) + 1e-5) - ti * ${TIE_D}; }\n#endif`);   // (decals over their base by the surface's own depth slope: nothing farther off shows through what is in front)
+      if (lean) leanShader(sh, car, refl, o);
     };
+    if (lean && !refl) m.userData.refl = modernMaterial(Object.assign({}, o, { refl: true }), grain, patch, car);   // (the same, cut at the water's level: only for its mirror image, see reflect)
     return m;
   }
+
+  // The original look's own shader (ENV.LEAN; ?fullshader: the renderer's standard one, patched, as before). The look is the
+  // palette's colour, flat, darker in a sun shadow and paler far off, but every pixel of it went through a material made for
+  // film (roughness, reflections, a light at a time), worked out and thrown away: 1700 lines for what follows. As the game
+  // did it in 1990: what is the same all over a face is worked out once for the face (its turn to the sun, a slope's shade,
+  // how see-through it is), and a pixel does only what differs from its neighbour's, the shadow's edge and the distance's haze,
+  // and those only where there are any. And nothing in it leaves a pixel out (discard): with that, the graphics chip can't
+  // skip what is hidden behind what it has drawn. The pictures are the same but for a rounding here and there.
+  // (the lights' shadow maps in the order they are made, initModern: 0 the sun's, 1 and 2 the cars', 3 the near one)
+  function leanShader(sh, car, refl, o) {
+    const solid = !(o.alphaToCoverage || o.transparent), haze = o.fog !== false;
+    let v = sh.vertexShader;
+    v = v.replace('#include <common>', '#include <common>\nflat varying vec3 vFace; flat varying float vCov;')
+      .replace('#include <clipping_planes_pars_vertex>', '').replace('#include <clipping_planes_vertex>', '')
+      .replace('#include <fog_vertex>', `#include <fog_vertex>
+  {
+    vec3 fN = transformedNormal / max( length( transformedNormal ), 1e-9 ); if ( dot( fN, mvPosition.xyz ) > 0.0 ) fN = -fN;   // (towards the eye, whichever way the face is wound)
+    vec3 fW = inverseTransformDirection( fN, viewMatrix ), sW = normalize( sunDirW );
+    vFace = vec3( dot( fN, ( viewMatrix * vec4( sW, 0.0 ) ).xyz ), 1.0, abs( fW.y ) );
+    if ( spin < -0.5 ) { if ( fW.y < 0.0 ) fW = -fW; vFace.y = clamp( 1.0 + ${SLOPE_K.toFixed(2)} * ( dot( fW, sW ) - sW.y ), 0.5, 1.35 ); }   // (a hill's slopes: lighter turned towards the sun, darker turned away)
+    float pm = floor( pat + 0.5 ); vCov = 1.0;
+    ${solid ? 'if ( pm < 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );' : `if ( pm < 65535.0 ) { float n = 0.0; for ( int i = 0; i < 16; i ++ ) n += mod( floor( pm / exp2( float( i ) ) ), 2.0 ); n /= 16.0; if ( n <= 0.0 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); vCov = n < 1.0 ? min( 1.0, n * 1.1 ) : 1.0; }   // (the stipple mask: as see-through as the share of its dots)`}
+  }`);
+    sh.vertexShader = v;
+    if (o.colorWrite === false) { sh.fragmentShader = `varying vec3 vWPos; uniform float waterY;\nvoid main() {${refl ? ' if ( vWPos.y < waterY ) discard;' : ''} gl_FragColor = vec4( 1.0 ); }`; return; }
+    const hard = (i, c) => `smoothstep( 0.42, 0.58, ${`( ${c}.z + directionalLightShadows[ ${i} ].shadowBias > 1.0 ? 1.0 : textureLod( directionalShadowMap[ ${i} ], vec3( ${c}.xy, ${c}.z + directionalLightShadows[ ${i} ].shadowBias ), 0.0 ) )`} )`;
+    // (a car's shadow: how far along the sun's ray the car is, for its shadow a little lighter the higher it flies; only the
+    // taps that see the car count, so the edge doesn't come out darker than the middle)
+    const carS = (i, raw) => `
+      { vec3 c = vDirectionalShadowCoord[ ${i} ].xyz; float e = max( abs( c.x - 0.5 ), abs( c.y - 0.5 ) ) * 2.0;
+        if ( e < 1.0 ) {
+          float s = ${hard(i, 'c')}; s = mix( mix( s, 1.0, smoothstep( 0.8, 0.98, e ) ), 1.0, far ); lit = min( lit, s );
+          if ( s < 0.999 ) {
+            vec2 tx = 1.5 / directionalLightShadows[ ${i} ].shadowMapSize; float lim = c.z - 0.0004, d0 = unpackRGBAToDepth( textureLod( ${raw}, c.xy, 0.0 ) ), sum = 0.0, n = 0.0, d;
+            if ( d0 < lim ) { sum += d0; n += 1.0; }
+            d = unpackRGBAToDepth( textureLod( ${raw}, c.xy + vec2( tx.x, 0.0 ), 0.0 ) ); if ( d < lim ) { sum += d; n += 1.0; }
+            d = unpackRGBAToDepth( textureLod( ${raw}, c.xy - vec2( tx.x, 0.0 ), 0.0 ) ); if ( d < lim ) { sum += d; n += 1.0; }
+            d = unpackRGBAToDepth( textureLod( ${raw}, c.xy + vec2( 0.0, tx.y ), 0.0 ) ); if ( d < lim ) { sum += d; n += 1.0; }
+            d = unpackRGBAToDepth( textureLod( ${raw}, c.xy - vec2( 0.0, tx.y ), 0.0 ) ); if ( d < lim ) { sum += d; n += 1.0; }
+            float h = max( 0.0, c.z - ( n > 0.0 ? sum / n : d0 ) ) * shRange;
+            shade *= 1.0 - K * ( 1.0 - 0.6 * smoothstep( 150.0, 1200.0, h ) ) * ( 1.0 - s );
+          } } }`;
+    sh.fragmentShader = `precision highp sampler2DShadow;
+#include <common>
+#include <packing>
+uniform vec3 diffuse; uniform float opacity;
+#ifdef USE_COLOR
+varying vec3 vColor;
+#endif
+flat varying vec3 vFace; flat varying float vCov; varying vec3 vWPos; varying float vSpin;
+#ifdef USE_SHADOWMAP
+uniform bool receiveShadow;
+uniform sampler2DShadow directionalShadowMap[ NUM_DIR_LIGHT_SHADOWS ]; varying vec4 vDirectionalShadowCoord[ NUM_DIR_LIGHT_SHADOWS ];
+struct DirectionalLightShadow { float shadowBias; float shadowNormalBias; float shadowRadius; vec2 shadowMapSize; };
+uniform DirectionalLightShadow directionalLightShadows[ NUM_DIR_LIGHT_SHADOWS ];
+uniform float shRange; uniform vec2 shFade; uniform sampler2D shRawC0; uniform sampler2D shRawC1;
+#endif
+uniform sampler2D tRefl; uniform float reflOn; uniform vec3 waterC; uniform vec2 reflRes; uniform float waterY; uniform vec4 ripple[ 2 ];
+uniform vec3 depthC; uniform float depthNear; uniform float depthFar; uniform float depthAmt;
+uniform vec4 roofU; uniform vec4 roofA[ ${NROOF} ]; uniform float roofLo[ ${NROOF} ]; uniform vec4 headP; uniform vec3 headD; uniform vec3 sunDirW;
+${car ? 'varying vec3 vNormal; varying vec3 vViewPosition;' : ''}
+void main() {
+  ${refl ? 'if ( vWPos.y < waterY ) discard;   // (the water\'s mirror image: nothing from under it)' : ''}
+  vec3 base = diffuse;
+#ifdef USE_COLOR
+  base *= vColor;
+#endif
+  float dist = distance( vWPos, cameraPosition );
+  ${car ? '' : `if ( reflOn > 0.5 && abs( vWPos.y - waterY ) < 6.0 && vFace.z > 0.97 && ( distance( base, waterC ) < 0.02 || ( base.b > base.r + 0.25 && base.b > base.g + 0.05 ) ) ) {   // (the water colour, or another clear blue lying flat at its level)
+    float up = ( cameraPosition.y - vWPos.y ) / dist, fres = reflOn > 1.5 ? 1.0 : 0.05 + 0.13 * pow( 1.0 - clamp( up, 0.0, 1.0 ), 3.0 ), rip = 0.0;
+    vec2 ruv = gl_FragCoord.xy / reflRes;
+    // (ripples: rings running out from where a car went in, a few waves behind the front, bending the reflection)
+    for ( int ri = 0; ri < 2; ri ++ ) if ( ripple[ ri ].w > 0.5 ) {
+      float d = distance( vWPos.xz, ripple[ ri ].xy ), age = ripple[ ri ].z, front = 60.0 + age * 300.0, u = ( d - front ) / 260.0;
+      rip += sin( d * 0.06 - age * 14.0 ) * exp( -u * u ) * exp( -age * 0.7 ) * step( d, front + 120.0 );
+    }
+    ruv.y += rip * 0.02; base *= 1.0 + rip * 0.06;
+    base = mix( base, textureLod( tRefl, ruv, 0.0 ).rgb * 0.82, fres );   // (the water's own colour stays first)
+  }`}
+  // (under a tunnel's roof: the same shade all over. First the box round all the near ones, then each)
+  bool roof = false;
+  if ( vWPos.x > roofU.x && vWPos.x < roofU.z && vWPos.z > roofU.y && vWPos.z < roofU.w )
+    for ( int i = 0; i < ${NROOF}; i ++ ) { vec4 a = roofA[ i ]; if ( vWPos.x > a.x && vWPos.x < a.z && vWPos.z > a.y && vWPos.z < a.w && vWPos.y < roofLo[ i ] ) { roof = true; break; } }
+  vec3 col;
+  if ( roof ) col = base * 0.55;
+  else {
+    float shade = 1.0, lit = 1.0;
+    ${car ? 'vec3 cN = normalize( vNormal ) * ( gl_FrontFacing ? 1.0 : -1.0 ), sunW = normalize( sunDirW ); float turn = dot( cN, ( viewMatrix * vec4( sunW, 0.0 ) ).xyz );' : 'float turn = vFace.x;'}
+#ifdef USE_SHADOWMAP
+    float far = smoothstep( shFade.x, shFade.y, dist );   // (the shadows fade out far off, before their maps end)
+    if ( receiveShadow && turn > 0.02 && far < 1.0 ) {
+      // (every shadow the same shade, a car's as the scenery's, darker again where they overlap; the scenery's from the near map
+      // close by, the sun's further off, mixed across the near map's edge: each read only where it counts)
+      const float K = ${OG_SHADOW.toFixed(3)};
+      vec3 n = vDirectionalShadowCoord[ 3 ].xyz, g = vDirectionalShadowCoord[ 0 ].xyz;
+      float eN = max( abs( n.x - 0.5 ), abs( n.y - 0.5 ) ) * 2.0, w = eN >= 1.0 ? 1.0 : smoothstep( 0.7, 0.92, eN ), sN = 1.0, sS = 1.0;
+      if ( w < 1.0 ) sN = mix( ${hard(3, 'n')}, 1.0, far );
+      if ( w > 0.0 ) { float eS = max( abs( g.x - 0.5 ), abs( g.y - 0.5 ) ) * 2.0; if ( eS < 1.0 ) sS = mix( mix( ${hard(0, 'g')}, 1.0, smoothstep( 0.8, 0.98, eS ) ), 1.0, far ); }
+      lit = mix( sN, sS, w ); shade = 1.0 - K * ( 1.0 - lit );${carS(1, 'shRawC0')}${carS(2, 'shRawC1')}
+    }
+#endif
+    col = base * shade * vFace.y;
+    ${car ? CAR_GLSL : ''}
+    if ( headP.w > 0.5 ) {   // (night: two beams ahead of the car, flat-lit)
+      vec3 L = vWPos - headP.xyz; float hd = length( L ); vec3 Ln = L / max( hd, 1.0 );
+      col += base * vec3( 1.0, 0.95, 0.8 ) * smoothstep( 0.86, 0.95, dot( Ln, headD ) ) * ( 1.0 - smoothstep( 500.0, 4200.0, hd ) ) * step( 60.0, hd ) * 2.6;
+    }
+    ${haze ? 'if ( dist > depthNear ) col = mix( col, depthC, depthAmt * smoothstep( depthNear, depthFar, dist ) );' : ''}
+  }
+  gl_FragColor = linearToOutputTexel( vec4( col, opacity * vCov ) );
+}`;
+  }
+  // cars: lit by the sun, the sky and a cool rim light, but only ever by scaling the palette colour as a whole (its hue stays
+  // the original's), then a neutral lacquer: two broad studio light strips and the rim of the body at glancing angles; and
+  // glass, dark with the sky in it. (The same sums as in modernMaterial above)
+  const CAR_GLSL = `{
+      vec3 cV = normalize( vViewPosition ), wN = normalize( inverseTransformDirection( cN, viewMatrix ) ), wV = ( cameraPosition - vWPos ) / dist;
+      float hemi = 0.5 + 0.5 * wN.y, key = max( dot( wN, sunW ), 0.0 ) * lit, rim = max( dot( wN, normalize( vec3( -0.6, 0.45, -0.6 ) ) ), 0.0 );
+      float spec = vSpin < 0.5 || vSpin > 2.5 ? min( pow( max( dot( reflect( -wV, wN ), sunW ), 0.0 ), 80.0 ) * 0.5 * lit, 0.5 ) : 0.0;
+      float li = clamp( 0.35 * hemi + 0.55 * key + 0.1 * rim, 0.0, 1.0 );
+      col = base * ( mix( 0.5, 1.0, li ) + spec );
+      if ( vSpin < 0.5 ) {
+        vec3 R = reflect( -cV, cN ); float fc = 1.0 - clamp( dot( cN, cV ), 0.0, 1.0 );
+        float s1 = pow( max( dot( R, normalize( vec3( -0.35, 0.75, 0.55 ) ) ), 0.0 ), 70.0 ), s2 = pow( max( dot( R, normalize( vec3( 0.55, 0.45, 0.7 ) ) ), 0.0 ), 110.0 );
+        col += vec3( 1.0, 0.98, 0.95 ) * ( s1 * 0.55 + s2 * 0.45 + pow( fc, 5.0 ) * 0.06 );   // (highlights only: the paint itself stays its colour)
+        float sat = max( max( base.r, base.g ), base.b ) - min( min( base.r, base.g ), base.b ), lum = dot( base, vec3( 0.3, 0.59, 0.11 ) );
+        if ( vSpin > 0.1 && sat < 0.02 && lum < 0.12 ) {
+          vec3 Rw = normalize( inverseTransformDirection( R, viewMatrix ) );
+          vec3 env = Rw.y > 0.0 ? mix( vec3( 0.62, 0.74, 0.86 ), vec3( 0.2, 0.42, 0.78 ), clamp( Rw.y * 1.6, 0.0, 1.0 ) ) : vec3( 0.07, 0.08, 0.06 );
+          col = base * 0.55 * mix( 0.5, 1.0, li ) + env * ( 0.12 + 0.88 * pow( fc, 4.0 ) ) * 0.55 + vec3( 1.0, 0.97, 0.9 ) * pow( max( dot( Rw, sunW ), 0.0 ), 400.0 ) * 3.0 * lit;
+        } }
+    }`;
   root.StuntsMaterial = env => { ENV = env; ({ OG, GI_U, SH_RAW, SUN_DIR, ROOF, LINE_PX, CAR_P, HEAD, RIPPLE, CARPIC, SH_RANGE, SH_FADE, REFL, DEPTH, CARENV, ZVP, ZBIAS, ZSLICE, ONE_FRONT, NOCULL, shHw, NROOF, OG_SHADOW, SLOPE_K, GI_GLSL, RANKS, TIE_D } = env); return modernMaterial; };   // (SH_HW read from env each time: it is set after the page starts)
 })(window);

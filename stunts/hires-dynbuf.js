@@ -79,7 +79,7 @@
         });
       }
       }
-      if (split) { this.geo.clearGroups(); this.geo.addGroup(0, nSolid, 0); this.geo.addGroup(nSolid, v - nSolid, 2); this.geo.addGroup(nSolid, v - nSolid, 1); }
+      if (split) { this.geo.clearGroups(); if (nSolid) this.geo.addGroup(0, nSolid, 0); if (v > nSolid) { this.geo.addGroup(nSolid, v - nSolid, 2); this.geo.addGroup(nSolid, v - nSolid, 1); } }   // (only what there is: an empty part was a draw all the same, with all its settings)
       // face normals (three.js's shadow lookup offsets along them; shading itself uses flat derivatives),
       // or, for cars, normals smoothed across gentle bends (see smoothNormals)
       const Nn = this.nrm;

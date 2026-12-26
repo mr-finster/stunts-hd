@@ -61,6 +61,10 @@
         if (r.capabilities.isWebGL2 && /[?&]centroid\b/.test(Q)) for (const k of ['logdepthbuf_pars_fragment', 'logdepthbuf_pars_vertex']) C[k] = C[k].replace(/(?<!centroid )varying float vFragDepth;/, 'centroid varying float vFragDepth;'); }
       r.shadowMap.enabled = FX.shadows && fxLow() < 2 && !/[?&]noshadow\b/.test(Q); r.shadowMap.type = T.PCFSoftShadowMap;   // (?noshadow, ?flat: to measure what the picture costs, issue 37)   // (filtered, then re-sharpened in getShadow: straight hard edges, no stair steps, no blur)
       this.shadowHw(!/[?&]shpack\b/.test(Q));   // (the shadow maps as depth textures the graphics chip compares itself, one lookup a map; ?shpack: colour pictures of packed depths, four lookups a map, as before)
+      // (the original look's own shader, hires-material.js leanShader; not with what only the old one draws: the realistic look, the
+      // baked light, the old depth and shadow maps)
+      LEAN = OG && ZSLICE > 0 && SH_HW && !/[?&](fullshader|light|carsh)\b/.test(Q);
+      if (LEAN) r.clippingPlanes = [];   // (its reflections' materials cut themselves at the water)
       if (!/[?&]shevery\b/.test(Q)) this.shadowSkip();   // (?shevery: every map drawn every picture, as before)
       this.W = new Int32Array(opts.world); this.bgU8 = new Uint8Array(opts.bg); this.worldVer = -1;
       this.cache = new Map(); this.geoCache = new Map();
@@ -84,7 +88,7 @@
       env.add(new T.Mesh(dome, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide })));
       const sunDisc = new T.Mesh(new T.SphereGeometry(6, 16, 8), new T.MeshBasicMaterial({ color: new T.Color(12, 11, 9) }));
       sunDisc.position.set(-45, 78, 43); env.add(sunDisc);
-      const pm = new T.PMREMGenerator(r), envMap = pm.fromScene(env, 0.02).texture; pm.dispose();
+      let envMap = null; if (!LEAN) { const pm = new T.PMREMGenerator(r); envMap = pm.fromScene(env, 0.02).texture; pm.dispose(); }   // (the original look's own shader reflects nothing: not made)
       this.mat = modernMaterial({ envMap, envMapIntensity: 0.05, roughness: 0.95 }, 0.16, 0.08);
       // the original's stippled (see-through) faces: flat colour, as see-through as the share of their dots,
       // blended after everything solid (no dot or dither pattern)
@@ -94,11 +98,14 @@
       // the camera, it switched between dark and see-through while driving towards it)
       this.matTD = modernMaterial({ envMap, envMapIntensity: 0.05, roughness: 0.95, transparent: true, colorWrite: false, depthWrite: true }, 0.16, 0.08);
       this.matPair = [this.mat, this.matT, this.matTD];
-      this.matT.depthWrite = false;
+      this.matT.depthWrite = false; if (this.matT.userData.refl) this.matT.userData.refl.depthWrite = false;
       // car paint: glossy, reflecting the sky and catching the sun
       this.carMat = modernMaterial({ flatShading: false, envMap, envMapIntensity: 0.6, roughness: 0.42, metalness: 0.08, clearcoat: 0.9, clearcoatRoughness: 0.07 }, 0, 0, true);
       this.bgMat = modernMaterial({ depthTest: false, depthWrite: false, fog: false });
-      this.dyn = new DynBuf(this.matPair); this.dyn.mesh.castShadow = this.dyn.mesh.receiveShadow = true;
+      // (the moving pieces' own copies: one material on both a track piece (drawn many at once) and these had the renderer look its
+      // program up again at every change from the one to the other, several times a frame)
+      this.matPairD = LEAN ? [0, 1, 2].map(i => { const o = { roughness: 0.95 }; if (i) { o.transparent = true; o.depthWrite = i === 2; } if (i === 2) o.colorWrite = false; return modernMaterial(o, 0.16, 0.08); }) : this.matPair;
+      this.dyn = new DynBuf(this.matPairD); this.dyn.mesh.castShadow = this.dyn.mesh.receiveShadow = true;
       this.carShadow = ((root.location && /[?&]carsh=(\w+)/.exec(root.location.search)) || [])[1] || (OG ? 'crisp' : 'map');   // the cars' shadows in a race: 'crisp' (their own maps, see carSunsAt) or 'map' (the sun's, as the scenery's; ?realistic shades by the lights' own shadows)
       this.bgDyn = new DynBuf(this.bgMat); this.bgDyn.mesh.renderOrder = -10;
       // clouds: soft, slightly see-through, lit mostly by the sky
@@ -106,7 +113,7 @@
       this.cloudMat = modernMaterial({ depthWrite: false, fog: false, transparent: !OG, opacity: OG ? 1 : 0.72, emissive: 0x9aa4b0, roughness: 1 });
       this.cloudDyn = new DynBuf(this.cloudMat); this.cloudDyn.mesh.renderOrder = -9;
       this.scene.add(this.cloudDyn.mesh);
-      this.dynFlat = new DynBuf(this.matPair); this.dynFlat.mesh.receiveShadow = true;
+      this.dynFlat = new DynBuf(this.matPairD); this.dynFlat.mesh.receiveShadow = true;
       this.dynCar = new DynBuf(this.carMat); this.dynCar.mesh.receiveShadow = true; this.dynCar.solid = true; this.dynCar.smooth = true;   // (stipple reads as glass on a car)
       this.scene.add(this.dynCar.mesh);
       // what the original drew is shown (its facing tests hide the inside of buildings the camera is in);
@@ -258,7 +265,7 @@ void main() {
     applyFx() {
       if (!this.modern) return;
       const r = this.r, sh = FX.shadows && fxLow() < 2 && !/[?&]noshadow\b/.test(Q);
-      if (r.shadowMap.enabled !== sh) { r.shadowMap.enabled = sh; this.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); }
+      if (r.shadowMap.enabled !== sh) { r.shadowMap.enabled = sh; this.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) { m.needsUpdate = true; if (m.userData.refl) m.userData.refl.needsUpdate = true; } }); }
       const grass = root.StuntsGrass && /[?&]grass/.test(Q);   // (an experiment kept behind its switch: taken out of the Effects menu, it did not look right)
       if (grass && !this.grass) this.grass = this.grassKept || [
         new root.StuntsGrass(r, this.scene, { R: 1200, CELL: 32, PER: 56, FADE: 0.5 }),                                       // dense, near
@@ -659,7 +666,9 @@ void main() {
       g.setAttribute('rank', new T.BufferAttribute(rank, 1)); g.setAttribute('pat', new T.BufferAttribute(pat, 1)); g.setAttribute('lofs', new T.BufferAttribute(lo, 3)); g.setAttribute('c2', new T.BufferAttribute(c2, 2)); g.setAttribute('f0', new T.BufferAttribute(f0, 3)); g.setAttribute('fn', new T.BufferAttribute(fn, 3));
       g.setAttribute('nocast', new T.BufferAttribute(nocast, 1)); g.setAttribute('spin', new T.BufferAttribute(spin, 1));
       g.setAttribute('smat', new T.BufferAttribute(smat, 1));   // (each face's game material: what a wheel stands on, for the kerb rumble (kerbProbe))
-      g.addGroup(0, nSolid, 0); g.addGroup(nSolid, nv - nSolid, 2); g.addGroup(nSolid, nv - nSolid, 1);
+      // (only the parts there are: most pieces have no see-through face, and each was sent to be drawn three times, twice with
+      // nothing in it and its settings changed each time: two draws in three of a race's picture)
+      if (nSolid) g.addGroup(0, nSolid, 0); if (nv > nSolid) { g.addGroup(nSolid, nv - nSolid, 2); g.addGroup(nSolid, nv - nSolid, 1); }
       g.computeVertexNormals();   // face normals (non-indexed); three.js's shadow lookup needs a normal
       g.userData.flat = sh.flat; g.userData.key = sh.key; g.userData.roofed = sh.prims.some(p => p.roof);
       { // (a see-through deck, a bridge's: along its length, no overlap with the next piece (two layers of it at the joint
@@ -1471,7 +1480,14 @@ void main() {
       SUN_DIR.value.copy(sunDir);
       const fx = Math.round(focus.dot(ax) / tx) * tx, fy = Math.round(focus.dot(ay) / tx) * tx, fz = focus.dot(sunDir);
       focus = ax.multiplyScalar(fx).add(ay.multiplyScalar(fy)).addScaledVector(sunDir, fz);
-      this.sun.target.position.copy(focus); this.sun.position.copy(focus).addScaledVector(sunDir, 3 * ext);
+      // The scenery's two shadow maps, the near one and the far one, take turns, one a picture (the original look in a race). What they
+      // show stands still in the world, so a map drawn for the last picture is as right for this one, each kept with the place it was
+      // drawn for; both were drawn every picture. Not now and then, as the camera needs it: that made most pictures light and the odd
+      // one heavy, and the motion lurched (issue 37). Both at once only when the view jumps (another camera, a new race)
+      const H_ = this.shHeld, jump = !H_ || !race || !LEAN || !this.sun.shadow.map || H_.world !== this.worldVer || H_.p.distanceTo(this.camPos) > 400 || H_.f.dot(fwd) < 0.9;
+      const turn = this.shTurn = jump ? 2 : this.shTurn === 0 ? 1 : 0;   // (0 the sun's, 1 the near one, 2 both)
+      this.shHeld = race ? { p: this.camPos.clone(), f: fwd.clone(), world: this.worldVer } : null;
+      if (turn !== 1) { this.sun.target.position.copy(focus); this.sun.position.copy(focus).addScaledVector(sunDir, 3 * ext); }
       if (sc.right !== ext) { sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.near = ext * 1.2; sc.far = ext * 4.8; sc.updateProjectionMatrix(); }
       SH_RANGE.value = sc.far - sc.near;
       if (SH_HW && this.sun.shadow.map && !this.sun.shadow.map.shCol !== !low) this.shFree(this.sun);   // (its depths read plainly only in the baked light's mode: made anew with or without its colour picture, see shadowHw)
@@ -1479,15 +1495,16 @@ void main() {
       this.sun.target.updateMatrixWorld(); this.sun.updateMatrixWorld();
       // (drawn every picture, as the near map and the cars' are: drawn only now and then, most pictures were light and the odd one
       // heavy, and the motion lurched; at 2048 the steady cost is the smoother one, issue 37)
-      const sh = this.sun.shadow; sh.autoUpdate = true;
+      const sh = this.sun.shadow; sh.autoUpdate = turn === 2; if (turn !== 2) sh.needsUpdate = turn === 0;
       this.slot = true;   // (one timed redraw a frame: the car's reflections, see takeSlot)
-      if (this.carSuns && !this.ogHide) { this.carSunsAt(race, cars, ease, sunDir); this.nearSunAt(race, fwd, sunDir); }
+      if (this.carSuns && !this.ogHide) { this.carSunsAt(race, cars, ease, sunDir); if (turn !== 0) this.nearSunAt(race, fwd, sunDir); }
       this.explosions(now, race, camWorld);
       this.tyreMarks(race, cars, ease);
       this.contactShadows(race, cars, ease);
       this.ghostLap(race, cars, cur, prev, a);
       if (this.grass) for (const g of this.grass) g.update(this, this.camPos, this.groundMat.color, this.sun, this.hemi, this.scene.fog, now, race);
-      this.r.autoClear = false; this.r.clear();
+      const solidBg = race && LEAN && !this.ogHide;   // (a race's picture is solid from the start, and nothing in it writes otherwise: see opaque)
+      this.r.autoClear = false; if (solidBg) this.r.setClearColor(0x000000, 1); this.r.clear(); if (solidBg) this.r.setClearColor(0x000000, 0);
       this.ogGhost = null;
       if (this.ogHide) { this.ogGhostDraw(); return true; }   // (OG mode in a race: the 3D layers are invisible, so nothing is drawn: no shadows, reflections or passes; the ghost alone, for the page)
       // (the water's reflection, the whole scene drawn again: every other frame, the last one standing between)
@@ -1503,7 +1520,9 @@ void main() {
           const q = near[i] && near[i][1], pad = 10;
           if (!q) { ROOF.a.value[i].set(1, 1, 0, 0); continue; }
           ROOF.a.value[i].set(q[0] - pad, q[1] - pad, q[2] + pad, q[3] + pad); ROOF.lo.value[i] = q[4];
-        } }
+        }
+        ROOF.u.value.set(1e9, 1e9, -1e9, -1e9); for (const v of ROOF.a.value) if (v.z > v.x) { const b = ROOF.u.value; b.set(Math.min(b.x, v.x), Math.min(b.y, v.y), Math.max(b.z, v.z), Math.max(b.w, v.w)); }
+      }
       this.tunnelShadows(race, cars, ease);   // (after the roofs above: this track's, this frame's)
       CARENV.on.value = 0;   // (cars: a lacquer of fixed light strips now, no reflection of what is round them; see carReflect)
       if (TOD) {   // (the time-of-day mockup: the sky's own colours)
@@ -1513,20 +1532,24 @@ void main() {
       }
       if (this.dome.visible) this.domeMat.uniforms.sunDir.value.copy(this.sun.position).sub(this.sun.target.position).normalize();
       if (this.skyQuad.visible && this.skyPaint) { this.skyPaint(); this.skyPaint = null; }
+      // (the sky, only as far down as it can be seen: below the land's far edge the ground covers all of it, and half a picture of sky
+      // was painted for nothing, three layers deep)
+      const st = race ? root.stuntsStereo | 0 : 0, cut = race && LEAN && !st ? this.skyBottom() : -1;   // (V: 3D for glasses, in a race: 1 red and cyan, 2 side by side; main.js)
       const sky = () => {
+        if (cut > -1) { const z = this.r.getSize(new T.Vector2()), y = Math.max(0, Math.floor((cut + 1) / 2 * z.y) - 2); this.r.setScissor(0, y, z.x + 2, z.y - y + 2); this.r.setScissorTest(true); }   // (past the edges: scaled and rounded down, it stopped a row short of the top)
         if (this.dome.visible) this.r.render(this.domeScene, this.cam);
         if (this.skyQuad.visible) this.r.render(this.skyScene, this.skyCam);
         if (this.bandOn) this.r.render(this.bandScene, this.skyCam);
         if (this.stripOn) this.r.render(this.stripScene, this.skyCam);
+        if (cut > -1) this.r.setScissorTest(false);
       };
-      const st = race ? root.stuntsStereo | 0 : 0;   // (V: 3D for glasses, in a race: 1 red and cyan, 2 side by side; main.js)
       if (st) { this.giFrame(); this.stereo(st, () => { sky(); this.r.render(this.scene, this.cam); }); }
       else { sky(); this.giFrame(); this.r.render(this.scene, this.cam); }
       // (the baked light's fine detail, while it is on: the screen's own ambient occlusion over it, for what the volume is
       // too coarse to see: a tree's foot, a kerb, the eaves of a roof)
       const giAO = GI_U.giOn.value > 0.5 && root.StuntsAO ? this.giAO || (this.giAO = new root.StuntsAO(this.r, { radius: +((/[?&]aor=([\d.]+)/.exec(root.location.search) || [])[1] || 16), strength: 0.55 })) : null;
       if (race && !st && (this.aoPass || giAO)) (this.aoPass || giAO).render(this.scene, this.cam, [this.dynShadow.mesh, this.dynCar.mesh, this.cloudDyn.mesh, this.bgDyn.mesh, this.stage].concat(this.grass ? this.grass.map(g => g.mesh) : [], this.blobs || []));
-      if (race) this.opaque();
+      if (race && !solidBg) this.opaque();
       return true;
     }
 
@@ -1662,7 +1685,18 @@ void main() {
       // shader program twice each time, issue 37)
       CLIP.constant = -lv;
       r.shadowMap.autoUpdate = false;
+      // (the original look's shader: a copy of each material that cuts at the water, only for this picture. The plane above, always
+      // on, had every pixel of every picture asked whether to leave it out, and a chip can't skip hidden pixels that way)
+      const sw = [];
+      if (LEAN) {
+        REFL.level.value = lv;
+        const twin = m => { const t = m.userData && m.userData.refl; if (!t) return m; t.visible = m.visible; return t; }, put = o => { const m = o.material; if (!m) return; const t = Array.isArray(m) ? (m.forEach(twin), m.reflPair || (m.reflPair = m.map(twin))) : twin(m); if (t !== m) { sw.push(o, m); o.material = t; } };
+        for (const o of this.statics.children) put(o);
+        for (const o of this.scene.children) if (o.visible) put(o);
+        if (this.marks && this.marks.mesh.visible) { this.marks.mesh.visible = false; sw.push(this.marks.mesh, null); }   // (they lie on the ground, which isn't in the mirror)
+      }
       r.render(this.scene, cam);
+      for (let i = 0; i < sw.length; i += 2) if (sw[i + 1]) sw[i].material = sw[i + 1]; else sw[i].visible = true;
       CLIP.constant = 1e9; r.shadowMap.autoUpdate = sm; r.setRenderTarget(prevT);
       hide.forEach((o, i) => { o.visible = vis[i]; });
       REFL.tex.value = this.reflRT.texture; REFL.res.value.copy(sz); REFL.level.value = lv; REFL.on.value = /[?&]reflall/.test(root.location.search) ? 2 : 1;
@@ -2378,6 +2412,7 @@ void main() {
       const B = this.worldBox;
       if (!B) return false;
       for (let i = 0; i < NROOF; i++) ROOF.a.value[i].set(1, 1, 0, 0);   // (no tunnel shade from the last race on this overview)
+      ROOF.u.value.set(1, 1, 0, 0);
       if (this.carSuns) { this.carSunsAt(false, [], null, SUN_DIR.value); this.nearSunAt(false); }   // (nor the cars' shadows, nor the near map's)
       this.domeEased = false;   // (its own sky colours: the next race's are put straight in, not eased from these)
       if (this.marks) { const X = this.marks; X.n = 0; X.head = 0; X.last.clear(); X.g.setDrawRange(0, 0); X.mesh.visible = false; }   // (no tyre marks from the last race)
@@ -2497,6 +2532,22 @@ void main() {
 
     // the canvas's alpha set to 1 everywhere: see-through (stipple) surfaces leave less in it, and the page
     // would show what is under the canvas through them
+    // How far down the picture any sky can show (-1 the bottom, 1 the top): a little below the land's far edge, at the picture's
+    // two sides and middle, whatever the camera's tilt. -1, all of it, where that can't be said: the camera on or under the
+    // ground, or leaning too far over (a loop)
+    skyBottom() {
+      const h = this.camPos.y, e = this.cam.matrixWorld.elements, P = this.cam.projectionMatrix.elements;
+      if (!(h > 12) || e[5] < 0.5) return -1;
+      const lim = -Math.sin(Math.atan(h / (HZ_R * 0.95)) + 0.012); let low = 1;
+      for (const x of [-1, -0.5, 0, 0.5, 1]) {
+        const vx = (x + P[8]) / P[0], up = y => { const vy = (y + P[9]) / P[5]; return (e[1] * vx + e[5] * vy - e[9]) / Math.hypot(vx, vy, 1); };
+        let a = -1, b = 1; if (up(-1) >= lim) return -1; if (up(1) <= lim) continue;
+        for (let i = 0; i < 12; i++) { const m = (a + b) / 2; if (up(m) < lim) a = m; else b = m; }
+        low = Math.min(low, a);
+      }
+      return low;
+    }
+
     // 3D for glasses (issue 18): the race drawn twice, from two eyes a little apart (the camera moved along its own
     // side-to-side axis, each eye's picture slid so that what is STEREO_AT away lies in the screen's plane: nearer comes
     // out of it, farther goes in). mode 1: red and cyan glasses, the left eye in red and the right in green and blue, one
@@ -2959,10 +3010,11 @@ vec4 giTap( vec3 p ) {
   // (the shadow maps as depth pictures the graphics chip compares and filters itself: see shadowHw. A car's map, and in the
   // baked light's mode the sun's, are also read as plain depths: from their colour pictures, drawn as before)
   let SH_HW = false;
+  let LEAN = false;
   const SH_RAW = { sun: { value: null }, c0: { value: null }, c1: { value: null } };
   const shHw = s => !SH_HW ? s : 'precision highp sampler2DShadow;\n' + s.replace('uniform sampler2D directionalShadowMap[', 'uniform sampler2DShadow directionalShadowMap[').split('sampler2D shadowMap').join('sampler2DShadow shadowMap').split('sampler2D depths').join('sampler2DShadow depths')
     .replace('return step( compare, unpackRGBAToDepth( texture2D( depths, uv ) ) );', 'return texture( depths, vec3( uv, compare ) );');   // (the renderer's own filter, the car select's stage: each texel compared at its middle)
-  const NROOF = 16, ROOF = { a: { value: Array.from({ length: NROOF }, () => new T.Vector4(1, 1, 0, 0)) }, lo: { value: new Array(NROOF).fill(0) } };   // the nearest tunnel roofs' extents (world x0, z0, x1, z1) and heights: under them, shade
+  const NROOF = 16, ROOF = { a: { value: Array.from({ length: NROOF }, () => new T.Vector4(1, 1, 0, 0)) }, lo: { value: new Array(NROOF).fill(0) }, u: { value: new T.Vector4(1, 1, 0, 0) } };   // (u: the box round them all)   // the nearest tunnel roofs' extents (world x0, z0, x1, z1) and heights: under them, shade
   const CAR_P = { value: [new T.Vector4(), new T.Vector4()] };   // the cars' places (w 1: there): their sun shadows darker close to them   // lines' least width on screen, in the original's pixels (the track preview, seen from far: thinner)
   // water reflections (races): the scene mirrored in the water's level, drawn into a texture each frame; flat
   // faces in the scenery's water colour show it, more at a glancing angle
@@ -3065,7 +3117,7 @@ vec4 giTap( vec3 p ) {
     for (const k in g.attributes) { const a = g.attributes[k], s = a.itemSize, arr = new a.array.constructor(keep.length * s);
       keep.forEach((v, j) => { for (let c = 0; c < s; c++) arr[j * s + c] = a.array[v * s + c]; }); n.setAttribute(k, new T.BufferAttribute(arr, s, a.normalized)); }
     const before = at => { let c = 0; while (c < keep.length && keep[c] < at) c++; return c; };
-    for (const gr of g.groups) n.addGroup(before(gr.start), before(gr.start + gr.count) - before(gr.start), gr.materialIndex);
+    for (const gr of g.groups) { const a = before(gr.start), b = before(gr.start + gr.count); if (b > a) n.addGroup(a, b - a, gr.materialIndex); }
     if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox();
     n.userData = g.userData; n.boundingSphere = g.boundingSphere; n.boundingBox = g.boundingBox;   // (the whole shape's: its extent, as its other copies')
     made.set(key, n); return n;
@@ -3109,7 +3161,7 @@ vec4 giTap( vec3 p ) {
 
   const mirror = R => { const m = R.clone(), e = m.elements; e[2] = -e[2]; e[6] = -e[6]; e[8] = -e[8]; e[9] = -e[9]; return m; };
   // (the material: hires-material.js; a frame's shapes in one buffer: hires-dynbuf.js)
-  const modernMaterial = root.StuntsMaterial({ get SH_HW() { return SH_HW; }, OG, GI_U, SH_RAW, SUN_DIR, ROOF, LINE_PX, CAR_P, HEAD, RIPPLE, CARPIC, SH_RANGE, SH_FADE, REFL, DEPTH, CARENV, ZVP, ZBIAS, ZSLICE, ONE_FRONT, NOCULL, shHw, NROOF, OG_SHADOW, SLOPE_K, GI_GLSL, RANKS, TIE_D });
+  const modernMaterial = root.StuntsMaterial({ get SH_HW() { return SH_HW; }, get LEAN() { return LEAN; }, OG, GI_U, SH_RAW, SUN_DIR, ROOF, LINE_PX, CAR_P, HEAD, RIPPLE, CARPIC, SH_RANGE, SH_FADE, REFL, DEPTH, CARENV, ZVP, ZBIAS, ZSLICE, ONE_FRONT, NOCULL, shHw, NROOF, OG_SHADOW, SLOPE_K, GI_GLSL, RANKS, TIE_D });
   const DynBuf = root.StuntsDynBuf({ atCamera, lin, NOSEC, RANKS, SMOOTH_ANGLE });
   // the tunnel roofs' extents in the world (x0, z0, x1, z1, the roof's underside), pieces that meet edge to edge at
   // the same height joined into one strip

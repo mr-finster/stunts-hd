@@ -729,7 +729,8 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
     // (every see-through pixel shows what the original had there before it became see-through)
     const b = sceneI[15] ? sceneI[15] - 1 : sceneI[0];   // (the frame on screen, see hires-capture.js)
     // (each picture handed to the browser only when it changed: the game changes 20 times a second, the page draws 60; issue 37)
-    let ch = false; for (let i = 0; i < 64000; i++) { const v = scr[i] === StuntsHires.KEY && mk[i] ? rgb[bgU8[b * 64000 + i]] : 0; if (bgPx[i] !== v) { bgPx[i] = v; ch = true; } }
+    // (nor worked out while its canvas is hidden, all through a race: the 3D view draws its own sky)
+    let ch = false; if (!bgCanvas.hidden) for (let i = 0; i < 64000; i++) { const v = scr[i] === StuntsHires.KEY && mk[i] ? rgb[bgU8[b * 64000 + i]] : 0; if (bgPx[i] !== v) { bgPx[i] = v; ch = true; } }
     if (ch) bgG.putImageData(bgImg, 0, 0);
   }
   // the 3D window shows through the pixels the worker made see-through
