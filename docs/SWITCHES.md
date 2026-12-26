@@ -81,7 +81,7 @@ The box shows with `?perf` or the key left of 1. It has two buttons, for a phone
   slow computer takes a little longer). Hands off meanwhile; Esc or Stop ends it. So does the race going on or another view (a gamepad). Everything is put back as it was and nothing of it is
   kept in the browser. Then the log is saved by itself, with a table: each setting's milliseconds a picture on the chip and on the page, its
   share, and how sure that is. Without a graphics clock (Safari, Firefox) it measures the time to finish a picture instead. What
-  only shows while driving (dust, explosions, fireworks) it cannot try: compare drives for those.
+  only shows while driving (dust, explosions) it cannot try: compare drives for those.
 
 `node stunts/tools/perflog.mjs <file>` prints a log in plain words, older ones too: settings, changes, the speed test's table by
 cost, the parts by cost, the drive split by what ran (rain against clear, say), and the worst moments.

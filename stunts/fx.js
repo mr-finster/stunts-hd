@@ -55,11 +55,10 @@
       { label: 'Moving water', k: 'waves', cost: 1, text: 'Small waves run over the water.', note: () => FX.waves && (!FX.refl || low() >= 1 || /[?&]norefl\b/.test(Q)) ? 'Needs Water reflections on.' : '' },
       { label: 'Clouds with depth', k: 'sky3d', cost: 1, text: 'Solid clouds that move past as you drive.', url: /[?&]noclouds3d\b/, forced: false },
     ] },
-    { name: 'Action', icon: 'crash', text: 'What happens as you drive, crash and win.', rows: [
+    { name: 'Action', icon: 'crash', text: 'What happens as you drive and crash.', rows: [
       { label: 'HD explosions', k: 'boom', cost: 1, text: 'Fire and smoke in full detail. Off: the game\'s own.', then: () => { Atomics.store(ogI, 3, FX.boom ? 0 : 1); if (view.raceView && view.boomFx && Object.values(view.boomFx.cars || {}).some(Boolean)) Atomics.add(ogI, 2, 1); } },   // (off: the original's own, hires-capture.js; after a crash the paused picture asked for once more, as H does)
       { label: 'Car crumpling', k: 'crumple', cost: 0, text: 'The car\'s body bends where it was hit.' },
       { label: 'Dust and tyre smoke', k: 'dust', cost: 1, text: 'What the wheels throw up on dirt, grass and in a skid.' },
-      { label: 'Win fireworks', k: 'win', cost: 1, text: 'Fireworks over the finish when you win.' },
     ] },
     { name: 'Speed', icon: 'speed', text: 'Speed and sharpness: how smooth and how fine the picture is.', rows: [
       { label: 'Full resolution', k: 'full', cost: 3, text: 'Every dot of your screen, always. Slow on a big one.', url: /[?&]full\b/, forced: true, then: () => fit() },

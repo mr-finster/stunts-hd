@@ -11,8 +11,8 @@
   // the HD effects one by one (the Effects menu, fx.js; kept as JSON in localStorage 'stunts-fx'); the address's switches
   // still win: ?noshadow, ?norefl off whatever is kept, ?grass, ?full on (issue 41)
   const Q = root.location ? root.location.search : '';
-  // (stuntsFxDef: each as the game comes, the one place for it. each, win: hires-surprise.js)
-  const FX = root.stuntsFx = Object.assign({}, root.stuntsFxDef = { shadows: true, refl: true, boom: true, crumple: true, grass: false, aa: true, full: false, auto: true, fast: true, dust: false, waves: false, sky3d: true, detail: true, hour: 'original', weather: 'clear', each: 'same', win: true, card: true, mt32: false, low: 0 },
+  // (stuntsFxDef: each as the game comes, the one place for it. each: hires-surprise.js)
+  const FX = root.stuntsFx = Object.assign({}, root.stuntsFxDef = { shadows: true, refl: true, boom: true, crumple: true, grass: false, aa: true, full: false, auto: true, fast: true, dust: false, waves: false, sky3d: true, detail: true, hour: 'original', weather: 'clear', each: 'same', card: true, mt32: false, low: 0 },
     (() => { try { return JSON.parse(root.localStorage.getItem('stunts-fx')) || {}; } catch (_) { return {}; } })());
   // (effects lowered by themselves on a computer that can't keep up, FX.low: 1 no water reflections or grass, 2 no shadows
   // either; counted up by the page while pictures still come late at the lowest resolution (main.js, resTick), kept with
@@ -255,7 +255,7 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
       // layer 1: what the grass map sees (land and track, no cars or sky)
       // (only the ground, the land shapes and flat track pieces: grass grows on under bridges and buildings)
       for (const m of [this.ground, this.dynFlat.mesh]) m.layers.enable(1);
-      this.grass = null; if (FX.win && LEAN) root.StuntsSurprise.make(this); this.applyFx();
+      this.grass = null; this.applyFx();
       this.aoPass = !OG && root.StuntsAO && /[?&](ao|full)\b/.test(Q) ?   // (off unless ?ao or ?full: a pass over the whole picture each frame, for little to see, issue 37)
          new root.StuntsAO(r) : null;
       this.seq = -1; this.lastFrame = 0;
@@ -1656,7 +1656,6 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
         // (the headlights' picture: in turns with the water's mirror picture where there is one, else in the pictures that draw no shadow map, so no picture is much heavier than the next)
         LIT.lights(this, o ? ease(o) : null, race && !o && inCar && !this.debugCam, fwd, this.r.shadowMap.enabled ? turn === 2 || was || !REFL.on.value && (this.everyRefresh ? turn > 2 : turn === 0) : (this.headT = !this.headT)); LIT.sky(this);
       }
-      root.StuntsSurprise.frame(this, now, race && LEAN);   // (a shooting star, the fireworks after a win: hires-surprise.js)
       this.ghostLap(race, cars, cur, prev, a);
       if (this.grass) for (const g of this.grass) g.update(this, this.camPos, this.groundMat.color, this.sun, this.hemi, this.scene.fog, now, race);
       const solidBg = race && LEAN && !this.ogHide;   // (a race's picture is solid from the start, and nothing in it writes otherwise: see opaque)
