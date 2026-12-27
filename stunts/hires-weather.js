@@ -344,7 +344,7 @@ void main() {
     // the clouds' second layer: larger, flatter, closer together
     if (w.deck && root.StuntsClouds) {
       const of = W.name + !!view.clouds3; if (W.deckOf !== of) { W.deckOf = of; const l = sheet(view, W.name); W.deck.list = l; }
-      W.deck.update(cam, now / 1000, view.domeMat.uniforms.horizon.value);
+      W.deck.update(cam, now / 1000, view.domeMat.uniforms.horizon.value, view.cam);
     }
     if (W.deck) W.deck.show(!!w.deck);
     // what falls
