@@ -45,7 +45,7 @@ const StuntsRace = (() => {
   function plate(hc, name, key, w, h, x, y, paint) {
     const old = plates[name]; if (old && old.key === key) return;
     if (!w) { old.cv.remove(); delete plates[name]; return; }
-    const p = UI.sheet(), cv = old ? old.cv : hc.appendChild(document.createElement('canvas')), c = cv.getContext('2d'); p.size(w, h, 1); paint(p);
+    const p = UI.sheet(), cv = hc.appendChild(old ? old.cv : document.createElement('canvas')), c = cv.getContext('2d'); p.size(w, h, 1); paint(p);
     cv.width = w * q + 4; cv.height = h * q + 4; cv.style.cssText = `left: 0; top: 0; transform-origin: 0 0; transform: scale(${1 / dpr}) translate(${x - 2}px, ${y - 2}px); image-rendering: auto; z-index: 2`;   // (by a transform: a place and a size are rounded to the page's own px, two of the screen's dots)
     c.imageSmoothingEnabled = false; c.setTransform(1, 0, 0, 1, 2 - x, 2 - y); c.drawImage(p.cv, 0, 0, w, h, x, y, w * q, h * q);   // (drawn in the whole picture's dots; two empty ones round it, so its edges look the same where it is drawn smaller, 3D side by side)
     plates[name] = { key, x, y, w, h, cv, c, now: {} };
