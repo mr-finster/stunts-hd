@@ -643,11 +643,16 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   const edge = frame.edge || (frame.edge = new Uint8Array(200)); edge.fill(0);   // rows whose both ends are see-through (the 3D view may go past the frame there)
   const rowKey = frame.rowKey || (frame.rowKey = new Uint16Array(200)); rowKey.fill(0);   // see-through pixels per row (a row mostly see-through goes wide too: the crash's cracked glass touches the edges)
   let marked = 0, shown = 0;
-  if (view) for (let i = 0; i < 64000; i++) {
+  // (the game draws some 20 pictures a second, the page as many as the screen shows: the same one as last time is not counted again)
+  const Z = frame.seen || (frame.seen = { S: new Uint32Array(scr.buffer), M: new Uint32Array(mk.buffer), s: new Uint32Array(16000), m: new Uint32Array(16000), rgb: new Uint32Array(256), edge: new Uint8Array(200), row: new Uint16Array(200), n: null, how: '' });
+  const like = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }, again = !!Z.n && like(Z.S, Z.s) && like(Z.M, Z.m);
+  if (again) { edge.set(Z.edge); rowKey.set(Z.row); [marked, shown, keyed, anyKey] = Z.n; }
+  else if (view) for (let i = 0; i < 64000; i++) {
     const m_ = mk[i];
     if (m_) marked++;
     if (scr[i] === StuntsHires.KEY) { anyKey = true; if (m_) { shown++; keyed = true; const x = i % 320, y = (i / 320) | 0; rowKey[y]++; if (x === 0 || x === 319) edge[y]++; } }
   }
+  if (!again) { Z.s.set(Z.S); Z.m.set(Z.M); Z.edge.set(edge); Z.row.set(rowKey); Z.n = [marked, shown, keyed, anyKey]; }
   // (an edge pixel made see-through that the game's pointer now covers still counts as see-through: issue 9 / PR 6)
   const pb = view && pointerBox();
   if (pb) for (let y = Math.max(0, pb[1]); y < Math.min(200, pb[3]); y++) for (const x of [0, 319]) {
@@ -661,7 +666,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   if (view && view.previewView && (keyed ? (view.previewShown = true, false) : view.previewShown && !anyKey)) view.previewView = false;   // (left the menu)
   // the replay and pause panel: the black the game paints round it, below the 3D window, shows the 3D view instead (the
   // black reached from the screen's edges only, so the panel's own black, its clocks, stays), out to the wide edges too
-  const hole = frame.hole || (frame.hole = new Uint8Array(64000)); hole.fill(0);
+  const hole = frame.hole || (frame.hole = new Uint8Array(64000)); hole.fill(0); let holed = false;
   if (view && view.raceView && !OG_MODE && keyed && !mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.dashb_toggle]) {
     let yk = -1; for (let y = 199; y >= 0; y--) if (rowKey[y] > 0) { yk = y; break; }
     if (yk >= 100 && yk < 196) {
@@ -671,7 +676,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
       for (let x = 0; x < 320; x++) push(199 * 320 + x);
       while (st.length) { const i = st.pop(), x = i % 320, y = (i / 320) | 0;
         if (x > 0) push(i - 1); if (x < 319) push(i + 1); if (y > yk + 1) push(i - 320); if (y < 199) push(i + 320); }
-      if (hole.some(Boolean)) for (let y = yk + 1; y < 200; y++) edge[y] = 2;   // (all of it wide: the panel itself is the game's picture, over the view)
+      if ((holed = hole.some(Boolean))) for (let y = yk + 1; y < 200; y++) edge[y] = 2;   // (all of it wide: the panel itself is the game's picture, over the view)
     }
   }
   let live = false;
@@ -789,8 +794,10 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   // (the Effects menu up, fx.js: what the game put over the 3D view since, its PAUSE box, left out; without the dashboard, all of it. And where
   // a message of the game's stood already ("Fasten your Seatbelt!"), the message as it was: else the box showed through its letters)
   const lift = live && !og && view.raceView ? window.stuntsFxUnder : null, liftAll = lift && !mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.dashb_toggle];
-  let pch = false;
-  for (let i = 0; i < 64000; i++) { const c = lift && mk[i] && window.stuntsPaused ? lift[i] : scr[i], v = hole[i] && live && !og || lift && mk[i] && (liftAll || lift[i] === StuntsHires.KEY) ? 0 : c === StuntsHires.KEY && mk[i] ? (ogStill ? rgb[bgU8[192000 + i]] : live && !og ? 0 : rgb[c]) : rgb[c]; if (px[i] !== v) { px[i] = v; pch = true; } }
+  // (nor worked out again from the same picture, colours and kind of view: in a race, but for the rarer things that change it: a hole, a lift, a still)
+  const how = live && view.raceView && !lift && !ogStill && !holed && !view.stageShadow ? 'race' + og : ''; let pch = false;
+  if (!(again && how && how === Z.how && like(rgb, Z.rgb))) for (let i = 0; i < 64000; i++) { const c = lift && mk[i] && window.stuntsPaused ? lift[i] : scr[i], v = hole[i] && live && !og || lift && mk[i] && (liftAll || lift[i] === StuntsHires.KEY) ? 0 : c === StuntsHires.KEY && mk[i] ? (ogStill ? rgb[bgU8[192000 + i]] : live && !og ? 0 : rgb[c]) : rgb[c]; if (px[i] !== v) { px[i] = v; pch = true; } }
+  Z.how = how; Z.rgb.set(rgb);
   if (live && !og && view.stageShadow && !view.previewView && openStage(view.stageShadow)) bgG.putImageData(bgImg, 0, 0);
   if (pch) g.putImageData(img, 0, 0);
   // (and only while the 3D view shows through in this very frame, or in OG mode: leaving car select or a race for the
