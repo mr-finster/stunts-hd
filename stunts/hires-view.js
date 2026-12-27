@@ -294,7 +294,7 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
     // forgotten, not freed (they went with the old chip), and made as they are next wanted. With the dead ones every draw was refused
     restored() {
       for (const l of [this.sun, this.nearSun, ...(this.carSuns || [])]) if (l) { l.shadow.map = null; l.shadow.needsUpdate = true; l.userData.parked = false; }
-      this.early.lost(); root.StuntsLight.lost(); this.shadowHw(!/[?&]shpack\b/.test(Q)); if (!/[?&]shevery\b/.test(Q)) this.shadowSkip();
+      this.early.lost(); root.StuntsLight.lost(); root.StuntsSurprise.lost(); this.shadowHw(!/[?&]shpack\b/.test(Q)); if (!/[?&]shevery\b/.test(Q)) this.shadowSkip();
       this.farAt = this.shHeld = this.reflRT = this.roadRT = this.readyFor = null; this.farDirty = true; REFL.on.value = 0; REFL.tex.value = null;
       const P = this.prof; if (P) { P.q = null; P.pend.length = P.pool.length = 0; if (P.gpu) this.r.getContext().getExtension('EXT_disjoint_timer_query_webgl2'); }   // (the performance box's clocks too)
     }

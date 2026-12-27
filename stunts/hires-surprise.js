@@ -12,7 +12,7 @@
   // ---- each race its own hour and weather ----
   // now: what this race has, in place of the menu's plain choice (which stays as it was chosen); next: what the coming one gets,
   // chosen as a race is over. The same race started again (R, or Re-Start Driving: the race routine is not left) and its replay keep theirs
-  let racing = false, out = false, rest = [], turn = 0, hold = {}, view = null, last = null; try { last = JSON.parse(root.localStorage.getItem(KEY)); } catch (_) {}
+  let racing = false, out = false, rest = [], going = null, ready = '', turn = 0, hold = {}, view = null, last = null; try { last = JSON.parse(root.localStorage.getItem(KEY)); } catch (_) {}
   const plain = () => ({ hour: FX().hour, weather: FX().weather }), on = () => !SU.test && (EACH() === 'surprise' || EACH() === 'pass'), other = (a, was) => { const l = a.filter(x => x !== was); return l[Math.floor(rnd() * l.length)]; };
   function pick() {
     const was = SU.now || last, i = HOURS.indexOf(was ? was.hour : '');
@@ -27,6 +27,8 @@
   const due = () => !racing && !SU.test, lit = () => on() || !!LI.P;   // (what a race will need made ready; lit: Each race's, or the hour or weather chosen for all: more than the original's light needs)
   SU.wants = fx => { if (!SU.ahead()) return { hour: LI.want(fx), weather: W.want(fx) }; if (EACH() === 'surprise') W.learn(); return SU.next || (SU.next = pick()); };
   SU.racing = () => racing;
+  // (the graphics chip lost and given back: all shaders went with it, made again)
+  SU.lost = () => { going = null; rest = []; ready = ''; if (view && due()) SU.begin(view); };
   SU.begin = v => { view = v; if (!going) { going = steps(v); requestAnimationFrame(go); } };
   // (the page loads: what was chosen last time is known, and its shaders have the title and the menus to be made in: hires-view.js)
   SU.load = v => { if (due()) SU.begin(v); };
@@ -44,10 +46,10 @@
   };
   // (chosen in the Effects menu, fx.js: an hour or a weather for the race that is on; switched over: this race stays as it is)
   SU.chose = (k, v) => {
-    if (!/^(hour|weather|each)$/.test(k)) return;
-    SU.next = null; going = null;
+    if (!/^(hour|weather|each|shadows)$/.test(k)) return;
+    going = null; if (k !== 'shadows') SU.next = null;   // (shadows: other shaders, the same race)
     if (k === 'each') { last = null; try { root.localStorage.removeItem(KEY); } catch (_) {} hold = {}; SU.now = v === 'same' ? null : SU.now || (racing ? plain() : null); }
-    else if (on()) { if (!racing) hold[k] = v; if (SU.now) SU.now = Object.assign({}, SU.now, { [k]: v }); }
+    else if (k !== 'shadows' && on()) { if (!racing) hold[k] = v; if (SU.now) SU.now = Object.assign({}, SU.now, { [k]: v }); }
     if (view && !racing) setTimeout(() => { if (due()) SU.begin(view); }, 600);
   };
   // (the Effects menu's word on it)
@@ -55,7 +57,6 @@
 
   // One piece a picture, while the page loads and the menus are up: the shaders' words, then what the weathers and the night are made of, then
   // each shader, handed over without waiting (hires-view.js early), and asked for once all are made (true: still being made)
-  let going = null, ready = '';
   const go = () => {
     if (!going) return; if (document.hidden) { requestAnimationFrame(go); return; }
     const t = performance.now(); let r; do { const t1 = performance.now(); r = going.next(); SU.longest = Math.max(SU.longest, performance.now() - t1); } while (!r.done && !r.value && performance.now() - t < 4);
@@ -64,19 +65,20 @@
   function* steps(v) {
     const p = SU.wants(FX()); yield; if (lit() && (!LI.P || LI.madeAt !== LI.made)) { W.set(p.weather); LI.set(p.hour); } yield;   // (only for the shaders' words: the light itself changes as the race begins)
     const key = [EACH(), EACH() === 'surprise' || p.weather, LI.writes, v.r.shadowMap.enabled].join(); if (key === ready) return;
-    const r = v.r, rt = new T.WebGLRenderTarget(1, 1), mir = new T.WebGLMultisampleRenderTarget(1, 1), one = (sc, cam, o, m, own) => { const was = o.material, t = r.getRenderTarget(); o.material = m; sc.traverse = f => f(o); if (own) r.setRenderTarget(own === true ? rt : own); try { r.compile(sc, cam); } catch (_) {} finally { delete sc.traverse; o.material = was; if (own) r.setRenderTarget(t); } };
+    const r = v.r, rt = new T.WebGLRenderTarget(1, 1), mir = new T.WebGLMultisampleRenderTarget(1, 1), pool = new T.WebGLRenderTarget(1, 1), one = (sc, cam, o, m, own) => { const was = o.material, t = r.getRenderTarget(); o.material = m; sc.traverse = f => f(o); if (own) r.setRenderTarget(own === true ? rt : own); try { r.compile(sc, cam); } catch (_) {} finally { delete sc.traverse; o.material = was; if (own) r.setRenderTarget(t); } };
     const todo = [], late = [], make = (f, ...x) => { todo.push(f); v.early.hand(f); if (x[0]) late.push(x); };
     if (FX().sky3d && root.StuntsClouds && !v.clouds3 && !/[?&]noclouds3d\b/.test(root.location.search)) { v.clouds3 = new root.StuntsClouds(v.scene); v.clouds3.show(false); yield; }
-    const all = EACH() === 'surprise' ? KINDS : [p.weather], seen = new Map(), more = lit();
+    const all = EACH() === 'surprise' ? KINDS : [p.weather], seen = new Map(), more = lit(), wet = !more && FX().refl;   // (wet: the original's light, its water's mirror a picture in other steps of colour: shaders of its own)
     for (const f of [() => v.extras(), ...more ? [...LI.parts(v), ...W.parts(v, all)] : []]) { f(); yield; }
     // (each material once for what it is on: one thing, or many drawn at once; and its copy for the roads' mirror)
     for (const [sc, cam, own] of [[v.scene, v.cam], [v.domeScene, v.cam], [v.skyScene, v.skyCam], ...more ? [...LI.scenes(r), ...W.scenes()] : []]) {
-      const l = []; sc.traverse(o => { for (const m of [].concat(o.material || [])) for (const q of [m, more && m.userData.refl]) if (q) { const k = o.isInstancedMesh ? 1 : 2, had = seen.get(q) || 0; if (!(had & k)) { seen.set(q, had | k); l.push([o, q, own || q !== m && (o === v.dyn.mesh || o === v.dynCar.mesh ? mir : true)]); } } });
-      for (const [o, m, to] of l) { make(() => one(sc, cam, o, m, own), to !== true && sc, cam, o, m, to); yield; }
+      const l = []; sc.traverse(o => { for (const m of [].concat(o.material || [])) for (const q of [m, (more || wet) && m.userData.refl]) if (q) { const k = o.isInstancedMesh ? 1 : 2, had = seen.get(q) || 0; if (!(had & k)) { seen.set(q, had | k); l.push([o, q, own || q !== m && (o === v.dyn.mesh || o === v.dynCar.mesh ? mir : true)]); } } });
+      for (const [o, m, to] of l) { const c = wet && m !== o.material && ![].concat(o.material).includes(m); make(() => one(sc, cam, o, m, own || c), !c && to !== true && sc, cam, o, m, to); if (m !== o.material && FX().refl && (o === v.dyn.mesh || o === v.dynCar.mesh)) late.push([sc, cam, o, m, pool]); if (wet && sc === v.domeScene) make(() => one(sc, cam, o, m, true)); yield; }
     }
     // (the track, which is not there yet: a stand-in for its pieces, their mirrored copies, their shadows, and their depths before the headlights)
-    const [mats, dns] = v.trackMats(), g = new T.BufferGeometry(), im = new T.InstancedMesh(g, mats[0], 1), dark = new T.Scene(); dark.fog = v.scene.fog; mir.texture.encoding = T.sRGBEncoding; v.trackAttrs(g);
-    for (const m of mats) for (const q of [m, more && m.userData.refl]) if (q) { make(() => one(v.scene, v.cam, im, q), v.scene, v.cam, im, q, q !== m && mir); yield; }
+    const [mats, dns] = v.trackMats(), g = new T.BufferGeometry(), im = new T.InstancedMesh(g, mats[0], 1), dark = new T.Scene(); dark.fog = v.scene.fog; mir.texture.encoding = T.sRGBEncoding; if (more) pool.texture.encoding = T.sRGBEncoding;   // (pool: the water's mirror, its edges not smoothed, which a chip counts as another kind of picture)
+    v.trackAttrs(g);
+    for (const m of mats) for (const q of [m, (more || wet) && m.userData.refl]) if (q) { make(() => one(v.scene, v.cam, im, q, wet && q !== m), (more || q === m) && v.scene, v.cam, im, q, q !== m && mir); if (q !== m && FX().refl) late.push([v.scene, v.cam, im, q, pool]); yield; }
     // (as the renderer draws a shadow map: no fog, a face from behind; the cars' by its own plain depths, one like them here, and by two lights only)
     if (r.shadowMap.enabled) {
       const sc = Object.create(v.scene, { fog: { value: null } }), D = SU.depths || (SU.depths = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking })); dns.side = D.side = [T.BackSide, T.FrontSide, T.DoubleSide][mats[0].side];
@@ -84,12 +86,12 @@
     }
     if (v.dynCarSh) { const o = v.dynCarSh.mesh; make(() => one(v.scene, v.carShCam, o, o.material), v.scene, v.carShCam, o, o.material); }   // (and the picture they are drawn with)
     if (more) for (const o of [im, v.dyn.mesh]) { make(() => one(dark, v.cam, o, LI.heads, true), dark, v.cam, o, LI.heads, LI.headRT); yield; }
-    { const hz = SU.hills || (SU.hills = v.horizonMesh(new T.Texture(), 1, 0, [0, 0, 0], 0)); v.domeScene.remove(hz); make(() => one(v.domeScene, v.cam, hz, hz.material), v.domeScene, v.cam, hz, hz.material); yield; }   // (and the far mountains, one shader whatever the scenery: kept, or it is let go of)
+    { const hz = SU.hills || (SU.hills = v.horizonMesh(new T.Texture(), 1, 0, [0, 0, 0], 0)); v.domeScene.remove(hz); make(() => one(v.domeScene, v.cam, hz, hz.material), v.domeScene, v.cam, hz, hz.material); if (wet) make(() => one(v.domeScene, v.cam, hz, hz.material, true)); yield; }   // (and the far mountains, one shader whatever the scenery: kept, or it is let go of)
     // (twice: two things of the same words need one each, and only one waits)
     for (let i = 0; i < 2; i++) { if (i) for (const f of todo) { v.early.hand(f); yield; } for (const f of todo) { while (!v.early.done()) yield true; v.early.take(f); yield; } }
     // (in the main menu, a still picture, the view's own not up: each drawn once unseen, the next when that is through. In the order a race wants them)
     const turns = [im, v.ground, v.dynCar.mesh, v.dome, SU.hills, null, v.dyn.mesh, v.cloudDyn.mesh, v.stage], at = x => { const i = turns.indexOf(x[2]); return i < 0 ? 5 : i; };
     rest = late.sort((a, b) => at(a) - at(b)); while (rest.length) { while (!out || !v.r.domElement.hidden || !v.early.idle()) yield true; v.first(...rest.shift()); v.early.mark(); yield true; }
-    rt.dispose(); mir.dispose(); ready = key;
+    rt.dispose(); mir.dispose(); pool.dispose(); ready = key;
   }
 })(typeof window !== 'undefined' ? window : globalThis);
