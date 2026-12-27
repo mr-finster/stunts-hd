@@ -2319,14 +2319,14 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
     // four round the point and weighs them the same way (a comparing sampler, filtered). The renderer knows no such maps,
     // so each light's is made here before it would make its own: the depth picture stands as the map's picture (what the
     // shaders are handed), comparing switched on behind the renderer's back. The near map and the sun's: no colour picture
-    // at all; a car's (the height it flies at, getShadow) and the sun's in the baked light's mode (its soft shadows) keep
-    // theirs, packed depths as before, for those plain reads (SH_RAW). Not on WebGL1, nor where the chip's answer to a
+    // at all; a car's (the height it flies at, getShadow; by the hour nothing reads it, and there is none) and the sun's in the baked
+    // light's mode (its soft shadows) keep theirs, packed depths as before, for those plain reads (SH_RAW). Not on WebGL1, nor where the chip's answer to a
     // small test isn't the weighed one (shProbe), nor with ?shpack: the maps as before.
     shadowHw(want) {
       const r = this.r, gl = r.getContext(), sm = r.shadowMap, P = r.properties, draw = sm.render.bind(sm);
       SH_HW = (r.capabilities.isWebGL2 && this.shProbe()) && !!want;
       const raw = L => L === this.sun ? SH_RAW.sun : !this.carSuns ? null : L === this.carSuns[0] ? SH_RAW.c0 : L === this.carSuns[1] ? SH_RAW.c1 : null;
-      const col = L => L === this.sun ? GI_U.giSoft.value > 0.5 : L !== this.nearSun;
+      const col = L => L === this.sun ? GI_U.giSoft.value > 0.5 : L !== this.nearSun && !this.farAt;
       const make = L => {
         const max = r.capabilities.maxTextureSize, w = Math.min(L.shadow.mapSize.x, max), h = Math.min(L.shadow.mapSize.y, max), prev = r.getRenderTarget(), face = r.getActiveCubeFace(), lev = r.getActiveMipmapLevel();
         const dt = new T.DepthTexture(w, h, this.farAt && L === this.sun ? T.UnsignedShortType : T.FloatType, undefined, undefined, undefined, T.LinearFilter, T.LinearFilter);   // (32-bit floats: compared as they are, no rounding of what is compared to them)
