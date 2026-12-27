@@ -1744,14 +1744,15 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       if (this.skyQuad.visible && this.skyPaint) { this.skyPaint(); this.skyPaint = null; }
       // (the sky, only as far down as it can be seen: below the land's far edge the ground covers all of it, and half a picture of sky
       // was painted for nothing, three layers deep)
-      const st = race ? root.stuntsStereo | 0 : 0, cut = race && LEAN && !st ? this.skyBottom() : -1;   // (V: 3D for glasses, in a race: 1 red and cyan, 2 side by side; main.js)
+      const st = race ? root.stuntsStereo | 0 : 0;   // (V: 3D for glasses, in a race: 1 red and cyan, 2 side by side; main.js)
       const sky = () => {
-        if (cut > -1) { const z = this.r.getSize(new T.Vector2()), y = Math.max(0, Math.floor((cut + 1) / 2 * z.y) - 2); this.r.setScissor(0, y, z.x + 2, z.y - y + 2); this.r.setScissorTest(true); }   // (past the edges: scaled and rounded down, it stopped a row short of the top)
+        const cut = race && LEAN ? this.skyBottom() : -1, half = this.r.getScissorTest() && this.r.getScissor(new T.Vector4());   // (half: an eye's, side by side)
+        if (cut > -1) { const z = this.r.getSize(new T.Vector2()), y = Math.max(0, Math.floor((cut + 1) / 2 * z.y) - 2); this.r.setScissor(half ? half.x : 0, y, half ? half.z : z.x + 2, z.y - y + 2); this.r.setScissorTest(true); }   // (past the edges: scaled and rounded down, it stopped a row short of the top)
         if (this.dome.visible) this.r.render(this.domeScene, this.cam);
         if (this.skyQuad.visible) this.r.render(this.skyScene, this.skyCam);
         if (this.bandOn) this.r.render(this.bandScene, this.skyCam);
         if (this.stripOn) this.r.render(this.stripScene, this.skyCam);
-        if (cut > -1) this.r.setScissorTest(false);
+        if (half) this.r.setScissor(half); else if (cut > -1) this.r.setScissorTest(false);
       };
       this.giFrame();
       if (st) { wipe(); this.stereo(st, () => { sky(); this.r.render(this.scene, this.cam); }); }
