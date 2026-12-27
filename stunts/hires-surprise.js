@@ -12,7 +12,7 @@
   // ---- each race its own hour and weather ----
   // now: what this race has, in place of the menu's plain choice (which stays as it was chosen); next: what the coming one gets,
   // chosen as a race is over. The same race started again (R, or Re-Start Driving: the race routine is not left) and its replay keep theirs
-  let racing = false, out = false, turn = 0, hold = {}, view = null, last = null; try { last = JSON.parse(root.localStorage.getItem(KEY)); } catch (_) {}
+  let racing = false, out = false, rest = [], turn = 0, hold = {}, view = null, last = null; try { last = JSON.parse(root.localStorage.getItem(KEY)); } catch (_) {}
   const plain = () => ({ hour: FX().hour, weather: FX().weather }), on = () => !SU.test && (EACH() === 'surprise' || EACH() === 'pass'), other = (a, was) => { const l = a.filter(x => x !== was); return l[Math.floor(rnd() * l.length)]; };
   function pick() {
     const was = SU.now || last, i = HOURS.indexOf(was ? was.hour : '');
@@ -36,6 +36,8 @@
   SU.race = (v, live) => {
     // (not through yet, or just chosen: the rest handed over at once, to be made while the track is read)
     out = false; if (!going && v.hourCan() && due()) going = steps(v); for (let r; going && !(r = going.next()).done && !r.value;);
+    if (v.r.domElement.hidden) for (const x of rest) if (x[2] !== v.stage && !(x[2] === v.dyn.mesh && x[3].transparent)) v.first(...x);   // (nor all drawn: what a race wants, now, not as something first moves in it)
+    rest = [];
     view = v; racing = true; turn++; going = null;
     if (on() && v.hourCan()) { if (live || !SU.now) { SU.now = SU.next || pick(); last = SU.now; try { root.localStorage.setItem(KEY, JSON.stringify(last)); } catch (_) {} } v.setHour(); }
     SU.next = null; hold = {};
@@ -87,7 +89,7 @@
     for (let i = 0; i < 2; i++) { if (i) for (const f of todo) { v.early.hand(f); yield; } for (const f of todo) { while (!v.early.done()) yield true; v.early.take(f); yield; } }
     // (in the main menu, a still picture, the view's own not up: each drawn once unseen, the next when that is through. In the order a race wants them)
     const turns = [im, v.ground, v.dynCar.mesh, v.dome, SU.hills, null, v.dyn.mesh, v.cloudDyn.mesh, v.stage], at = x => { const i = turns.indexOf(x[2]); return i < 0 ? 5 : i; };
-    for (const x of late.sort((a, b) => at(a) - at(b))) { while (!out || !v.r.domElement.hidden || !v.early.idle()) yield true; v.first(...x); v.early.mark(); yield true; }
+    rest = late.sort((a, b) => at(a) - at(b)); while (rest.length) { while (!out || !v.r.domElement.hidden || !v.early.idle()) yield true; v.first(...rest.shift()); v.early.mark(); yield true; }
     rt.dispose(); mir.dispose(); ready = key;
   }
 })(typeof window !== 'undefined' ? window : globalThis);
