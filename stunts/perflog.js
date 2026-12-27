@@ -51,7 +51,7 @@
     if (r.state === 'menu') return r;
     r.camera = ['in the car', 'high', 'chase', 'TV'][v.cur && v.cur.mode] || 'other'; r.dashboard = !!g8('dashb_toggle'); r.display = !!hc && !hc.hidden && !has(/[?&]nohud/);
     r.hour = lit && !(L.own === false && L.name === 'day') ? L.name : v.giOn && v.giAvail !== false ? 'baked light' : 'original';   // (a weather with the original light chosen: drawn by day's sums, L.own false)
-    r.moon = lit && L.P && L.P.disc ? L.moon : 0; r.lamps = !!(lit && L.P && L.P.lamps);
+    r.moon = lit && L.P && L.P.moon ? L.moon : 0; r.lamps = !!(lit && L.P && L.P.lamps);
     r.weather = lit && W ? W.name : 'clear'; r.models = v.detailOn || /detail/.test(v.madeFor) ? 'detailed' : 'original';   // (what the track's pieces were really made with)
     r.eachRace = SU ? SU.each() || 'same' : 'same'; r.shadows = !!v.r.shadowMap.enabled;
     r.waterReflections = !!FX.refl && low() < 1 && !has(/[?&]norefl\b/); r.waves = !!FX.waves && r.waterReflections; r.crumpling = !!FX.crumple; r.dust = !!FX.dust; r.explosions = FX.boom ? 'HD' : 'original'; r.grass = !!v.grass;

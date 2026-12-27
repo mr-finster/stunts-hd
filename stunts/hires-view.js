@@ -3374,7 +3374,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         const nm = (n, ...os) => { for (const o of os.flat()) if (o && !o.userData.part) o.userData.part = n; }, W = root.StuntsWeather, m = d => d && d.mesh;
         nm('scene, clouds', this.clouds3 && this.clouds3.meshes, m(this.cloudDyn)); if (W) { nm('scene, cloud deck', W.deck && W.deck.meshes); nm('scene, rain or snow', W.fall); nm('scene, lightning', W.bolt); }
         nm('scene, fire, smoke and dust', m(this.boomFx)); nm('scene, cars', m(this.dynCar), m(this.footBuf)); nm('scene, ghost', m(this.ghostBuf), this.ghostDepth); nm('scene, grass', (this.grass || []).map(m));
-        if (LIT) nm('sky, stars and moon', LIT.starM, LIT.moonM); nm('sky, mountains', this.domeScene.children.filter(o => o !== this.dome && !(LIT && (o === LIT.starM || o === LIT.moonM))));
+        if (LIT) nm('sky, stars', LIT.starM); nm('sky, mountains', this.domeScene.children.filter(o => o !== this.dome && !(LIT && o === LIT.starM)));
       };
       const rr = r.render.bind(r);
       r.render = (sc, cam) => {

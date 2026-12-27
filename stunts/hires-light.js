@@ -12,7 +12,7 @@
   // degrees (at night the moon's); sunC, sun: its colour and strength; sky: how much of the sky's light reaches the land (against
   // what the eye sees of it), mir: of it mirrored (the same but at night); exp: the exposure; haze: the most of the sky's colour the
   // far land takes. After sunset: stars: how bright; lamps: headlights, lit windows, tunnels' lamps; rod: a tint and how far the
-  // colours fade towards it, as an eye sees by moonlight (in lamplight they come back); disc: the moon's; dim:
+  // colours fade towards it, as an eye sees by moonlight (in lamplight they come back); moon: its light is the moon's (?moon); dim:
   // what dust, spray and smoke keep of their colours
   const HOURS = {
     day: { el: 32, az: 132, hor: [0.62, 0.8, 1], zen: [0.12, 0.35, 0.95], glow: [1, 0.95, 0.85], sunC: [1, 0.9, 0.75], sun: 2.2, sky: 0.5, exp: 1.8, haze: 0.07 },
@@ -21,14 +21,14 @@
     // (the pictures' page had a dusk nobody was shown: its hues kept, its land lifted out of the black, by the sky's light, so night is no brighter)
     dusk: { el: 1.5, az: 132, hor: [0.46, 0.24, 0.4], zen: [0.028, 0.055, 0.18], glow: [0.95, 0.36, 0.2], sunC: [1, 0.35, 0.18], sun: 1.2, sky: 3.1, mir: 0.8, exp: 2.1, haze: 0.06, stars: 0.6, lamps: 1.35, dim: [0.3, 0.2, 0.28] },
     // (the moon as the sun, its light much stronger on the land than in the sky's own colours, as an eye used to the dark sees it)
-    night: { el: 30, az: 132, hor: [0.0165, 0.0345, 0.081], zen: [0.0017, 0.0032, 0.0122], glow: [0.011, 0.0165, 0.027], sunC: [0.44, 0.7, 1.12], sun: 1.6, sky: 1.6, mir: 1.6, exp: 1.75, haze: 0.07, stars: 1, lamps: 2.1, rod: [0.6, 0.95, 1.5, 0.26], disc: 1, dim: [0.13, 0.21, 0.36] },
+    night: { el: 30, az: 132, hor: [0.0165, 0.0345, 0.081], zen: [0.0017, 0.0032, 0.0122], glow: [0.011, 0.0165, 0.027], sunC: [0.44, 0.7, 1.12], sun: 1.6, sky: 1.6, mir: 1.6, exp: 1.75, haze: 0.07, stars: 1, lamps: 2.1, rod: [0.6, 0.95, 1.5, 0.26], moon: 1, dim: [0.13, 0.21, 0.36] },
   };
   const MOON = [0.6, 1, 1.55], MOONS = clamp0(+(/[?&]moon=([\d.]+)/.exec(Q) || [])[1] || 2);   // (?moon=1|2|3: how strong the moonlight)
   function clamp0(v) { return Math.round(Math.min(3, Math.max(1, v))); }
 
   // ---- the sky, and the light it gives, once here and once below for the shaders ----
   const V = c => ({ value: new T.Vector3(...(c || [0, 0, 0])) }), F = v => ({ value: v }), V4 = () => ({ value: new T.Vector4() });
-  const U = { liOn: F(0), liHor: V(), liZen: V(), liGlow: V(), liSkyI: F(1), liSun: V(), liDir: V([0, 1, 0]), liG: V4(), liGd: V([0, 1, 0]), liLand: V(), liExp: F(1), liHaze: V(), liMir: F(1), liRod: V4(), liLamps: F(0), liPx: F(0.002), liShT: { value: new T.Vector4(5, 0.6, 12, 26) }, tThin: { value: null }, liThin: F(0), liGround: V(), liRound: { value: new T.Vector2(1, 1) }, liHead: V4(), liHeadL: { value: new T.Matrix4() }, liHeadM: { value: new T.Matrix4() }, tHead: { value: null }, liLamp: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, liLampD: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, liF0: V4(), liF3: V4(),
+  const U = { liOn: F(0), liHor: V(), liZen: V(), liGlow: V(), liSkyI: F(1), liSun: V(), liDir: V([0, 1, 0]), liG: V4(), liGd: V([0, 1, 0]), liLand: V(), liExp: F(1), liHaze: V(), liMir: F(1), liRod: V4(), liLamps: F(0), liPx: F(0.002), liShT: { value: new T.Vector4(5, 0.6, 12, 26) }, tThin: { value: null }, liThin: F(0), liGround: V(), liHead: V4(), liHeadL: { value: new T.Matrix4() }, liHeadM: { value: new T.Matrix4() }, tHead: { value: null }, liLamp: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, liLampD: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, liF0: V4(), liF3: V4(),
     liCar: { value: [new T.Matrix4(), new T.Matrix4()] }, liCarH: { value: [new T.Vector4(), new T.Vector4()] } };
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   // what the eye sees looking along d (a unit vector): pale at the horizon, deeper overhead, a glow round the sun
@@ -165,11 +165,11 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, vec4 rf ) {
   LI.asked = ASKED || null; LI.want = FX => ASKED || (HOURS[FX.hour] ? FX.hour : 'original');
   // (o: any of the hour's values otherwise, for trying them)
   LI.set = (name, o) => {
-    const was = !!LI.P; if (!HOURS[name]) { LI.P = null; LI.name = 'original'; LI.on = false; U.liOn.value = 0; if (LI.starM) LI.starM.visible = LI.moonM.visible = false; if (was) write(null); return; }
+    const was = !!LI.P; if (!HOURS[name]) { LI.P = null; LI.name = 'original'; LI.on = false; U.liOn.value = 0; if (LI.starM) LI.starM.visible = false; if (was) write(null); return; }
     const P = LI.P = Object.assign({}, HOURS[name], o), e = P.el * Math.PI / 180, a = P.az * Math.PI / 180; LI.name = name;
     U.liDir.value.set(Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a));
     for (const [k, v] of [['liHor', 'hor'], ['liZen', 'zen'], ['liGlow', 'glow']]) U[k].value.set(...P[v]);
-    const k = P.disc ? MOON[LI.moon - 1] : 1, ks = Math.pow(k, 0.35); for (const u of [U.liHor, U.liZen, U.liGlow]) u.value.multiplyScalar(ks);   // (a stronger moon: the land by all of it, the sky by less)
+    const k = P.moon ? MOON[LI.moon - 1] : 1, ks = Math.pow(k, 0.35); for (const u of [U.liHor, U.liZen, U.liGlow]) u.value.multiplyScalar(ks);   // (a stronger moon: the land by all of it, the sky by less)
     U.liSun.value.set(...P.sunC).multiplyScalar(P.sun * k / Math.PI); U.liSkyI.value = P.sky * k / ks; U.liMir.value = P.mir == null ? P.sky : P.mir; U.liLamps.value = P.lamps || 0; U.liRod.value.set(...(P.rod || [1, 1, 1, 0])); U.liExp.value = P.exp; U.liHaze.value.set(4000, 34000, P.haze);
     const q = clamp(P.el, GLOW[0][0], GLOW[GLOW.length - 1][0]), i = Math.min(GLOW.length - 2, GLOW.findIndex((g, i) => i === GLOW.length - 1 || q <= GLOW[i + 1][0])), w = (q - GLOW[i][0]) / (GLOW[i + 1][0] - GLOW[i][0]), g = GLOW[i].map((x, k) => x + (GLOW[i + 1][k] - x) * w);
     U.liG.value.set(g[1] / 2, g[3] * g[3], g[4], 0); U.liGd.value.set(Math.cos(g[2]) * Math.cos(a), Math.sin(g[2]), Math.cos(g[2]) * Math.sin(a));
@@ -177,7 +177,7 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, vec4 rf ) {
   };
   // (the land's own light, on what looks down at it: its colour lit by the sun and the sky)
   LI.land = c => { LI.ground = c.clone(); U.liGround.value.set(c.r, c.g, c.b); U.liLand.value.set(0, 0, 0); const E = skyLight(new T.Vector3(0, 1, 0)).addScaledVector(U.liSun.value, U.liDir.value.y); U.liLand.value.set(c.r * E.x, c.g * E.y, c.b * E.z); };
-  LI.frame = (view, race) => { slots(view.r); if (!race && LI.starM) LI.starM.visible = LI.moonM.visible = false; LI.on = !!race; U.liOn.value = race ? 1 : 0; if (race && !LI.ground.equals(view.groundMat.color)) LI.land(view.groundMat.color); };
+  LI.frame = (view, race) => { slots(view.r); if (!race && LI.starM) LI.starM.visible = false; LI.on = !!race; U.liOn.value = race ? 1 : 0; if (race && !LI.ground.equals(view.groundMat.color)) LI.land(view.groundMat.color); };
 
   // ---- after sunset ----
   // which faces of a piece are windows, by the game's own materials (42 its glass, and the office's black panes, 0: large and
@@ -229,7 +229,7 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, vec4 rf ) {
   }
   // (M: the player's car, where it is drawn; none: seen from inside. fwd: the way the camera looks. draw: their depth picture anew in this picture)
   LI.lights = (view, M, inCar, fwd, draw) => {
-    U.liPx.value = 2 / (view.cam.projectionMatrix.elements[5] * view.r.getDrawingBufferSize(SZ).y); { const k = 0.031 * view.cam.projectionMatrix.elements[5]; U.liRound.value.set(k * SZ.y / SZ.x, k); }
+    U.liPx.value = 2 / (view.cam.projectionMatrix.elements[5] * view.r.getDrawingBufferSize(SZ).y);
     U.liHead.value.w = 0; if (!LI.on || !LI.P.lamps) return;
     lamps(view, fwd); if (LI.headOff) return;
     const p = new T.Vector3(), d = new T.Vector3();
@@ -283,7 +283,7 @@ void main() { float v;
     pass(thin, src, A.d, 1 / n, 1 / n, 3);
     filt(gl.COMPARE_REF_TO_TEXTURE, gl.LINEAR); u.a.value = u.b.value = null; r.setRenderTarget(was); r.autoClear = ac; r.shadowMap.autoUpdate = sa; r.shadowMap.needsUpdate = sn; A.free(); B.free(); U.liThin.value = 1;
   };
-  // The stars, each a small soft dot, some nine hundred, and the moon, a disc: shapes of their own behind the mountains, so no pixel of the sky works out more
+  // The stars, each a small soft dot, some nine hundred, a shape of their own behind the mountains, so no pixel of the sky works out more. (Neither sun nor moon is seen, only their light)
   LI.stars = view => {
     let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, N = 900, pos = [], c = [], g = new T.BufferGeometry(), k = new T.Color();
     for (let i = 0; i < N; i++) { const y = 0.03 + 0.97 * rnd(), a = rnd() * 6.28318, h = Math.sqrt(1 - y * y), m = Math.pow(rnd(), 4), t = rnd();
@@ -292,14 +292,11 @@ void main() { float v;
     const add = { transparent: true, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor };
     const pts = LI.starM = new T.Points(g, new T.ShaderMaterial(Object.assign({ uniforms: { k: { value: 1 }, px: { value: 1 } }, vertexShader: 'attribute vec4 c; uniform float px; varying vec3 vC; void main() { float s = ( 2.0 + 3.0 * c.a ) * px, w = max( s, 2.4 ); vC = c.rgb * c.a * s * s / ( w * w ); gl_PointSize = w; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
       fragmentShader: 'uniform float k; varying vec3 vC; void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float a = max( 0.0, 1.0 - dot( q, q ) ); gl_FragColor = vec4( vC * ( a * a * 1.5 * k ), 0.0 ); }' }, add)));
-    const mo = LI.moonM = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { rd: U.liRound }, vertexShader: 'uniform vec2 rd; varying vec2 q; void main() { q = uv * 2.0 - 1.0; vec4 m = modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ); vec2 u = normalize( viewMatrix[ 1 ].xy + vec2( 0.0, 1e-5 ) ), e = q.x * vec2( u.y, -u.x ) + q.y * u; gl_Position = projectionMatrix * m; gl_Position.xy += e * rd * gl_Position.w; }',
-      fragmentShader: 'varying vec2 q; float sea( vec2 c, float r ) { return smoothstep( 0.02, -0.02, length( q - c ) - r ); } void main() { float d = length( q ), w = fwidth( d ); vec3 c = vec3( 1.0, 0.99, 0.93 ); c = mix( c, vec3( 0.86, 0.89, 0.92 ), max( max( sea( vec2( -0.3, 0.25 ), 0.34 ), sea( vec2( 0.18, 0.42 ), 0.2 ) ), max( sea( vec2( -0.1, -0.35 ), 0.22 ), sea( vec2( 0.45, 0.02 ), 0.16 ) ) ) ); gl_FragColor = vec4( c, clamp( ( 0.985 - d ) / w + 0.5, 0.0, 1.0 ) ); }' }));
-    pts.renderOrder = 0.4; mo.renderOrder = 0.5; for (const m of [pts, mo]) { m.frustumCulled = m.visible = false; view.domeScene.add(m); }
+    pts.renderOrder = 0.4; pts.frustumCulled = pts.visible = false; view.domeScene.add(pts);
   };
   LI.sky = view => { const P = LI.P, on = LI.on && view.dome.visible; if (!LI.starM) LI.stars(view);
-    LI.starM.visible = !!(on && P.stars); LI.moonM.visible = !!(on && P.disc && !P.veil);   // (veil: behind the clouds, hires-weather.js)
-    if (LI.starM.visible) { const u = LI.starM.material.uniforms; u.k.value = P.stars; u.px.value = view.r.getDrawingBufferSize(new T.Vector2()).y / 900; LI.starM.position.copy(view.dome.position); }
-    if (LI.moonM.visible) { const p = view.dome.position; LI.moonM.position.copy(U.liDir.value).multiplyScalar(1e5).add(p); } };
+    LI.starM.visible = !!(on && P.stars);
+    if (LI.starM.visible) { const u = LI.starM.material.uniforms; u.k.value = P.stars; u.px.value = view.r.getDrawingBufferSize(new T.Vector2()).y / 900; LI.starM.position.copy(view.dome.position); } };
   // (made and compiled ahead, one piece at a time, while the menus are up: hires-surprise.js)
   LI.parts = view => [() => { if (!LI.starM) LI.stars(view); }, quad];
   LI.scenes = r => [[tq.sc, tq.cam, LI.blank(r).t]];   // (true: drawn into a picture of its own, not on the screen: another shader to the renderer)

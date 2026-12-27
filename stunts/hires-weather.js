@@ -127,7 +127,7 @@ vec3 liMatte( vec3 base, vec3 N, vec3 V, vec3 E, float nl, float lit ) {
   // (dusk and night, which list no colours: the hour's own sky, greyed (less at dusk: it keeps its purple), darker at dusk than the clear one, with a weaker sun or moon; under a
   // closed sky no stars and no moon. How much of its light reaches the land: late, for each weather, so that the road is always a
   // little darker at dusk than at sunset, and darker again by night, but never black)
-  const other = (h, w, i) => { const gr = w.grey * (i ? 1 : 0.55), g = (c, t) => { const l = lum(c); return c.map((x, i) => x + (l * t[i] - x) * gr); }, m = i ? 0.9 : 0.68, v = w.veil; return { hor: g(h.hor, [0.92, 1, 1.12]).map(x => x * m), zen: g(h.zen, [0.9, 1, 1.2]), glow: h.glow.map(x => x * 0.3), sun: h.sun * (i ? 0.65 : 0.35), sky: w.late[i], haze: 0.15, stars: h.stars * (v ? 0 : 0.5), veil: v }; };
+  const other = (h, w, i) => { const gr = w.grey * (i ? 1 : 0.55), g = (c, t) => { const l = lum(c); return c.map((x, i) => x + (l * t[i] - x) * gr); }, m = i ? 0.9 : 0.68, v = w.veil; return { hor: g(h.hor, [0.92, 1, 1.12]).map(x => x * m), zen: g(h.zen, [0.9, 1, 1.2]), glow: h.glow.map(x => x * 0.3), sun: h.sun * (i ? 0.65 : 0.35), sky: w.late[i], haze: 0.15, stars: h.stars * (v ? 0 : 0.5) }; };
   const hook = () => {
   const set0 = LI.set, land0 = LI.land, frame0 = LI.frame;
   // (out of a race: no weather)
