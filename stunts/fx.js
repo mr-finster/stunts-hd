@@ -51,8 +51,10 @@
     { name: 'Looks', icon: 'looks', text: 'What the world is made of.', rows: [
       { label: 'Detailed models', k: 'detail', cost: 1, text: 'More to see on the buildings and pieces of the track.' },
       { label: 'Shadows', k: 'shadows', cost: 2, text: 'Shadows of cars, trees and track.', url: /[?&]noshadow\b/, forced: false, held: () => low() >= 2 },
-      { label: 'Reflections', k: 'refl', cost: 3, text: 'Water and roads mirror sky, track and cars.', url: /[?&]norefl\b/, forced: false, lite: () => !FX.full, held: () => low() >= 1 },
-      { label: 'Moving water', k: 'waves', cost: 1, text: 'Small waves run over the water.', note: () => FX.waves && (!FX.refl || low() >= 1 || /[?&]norefl\b/.test(Q)) ? 'Needs Reflections on.' : '' },
+      { label: 'Road reflections', k: 'road', cost: 3, text: 'Roads mirror track and cars.', url: /[?&]norefl\b/, forced: false, lite: () => !FX.full, held: () => low() >= 1,
+        note: () => { if (!view.hourCan()) return NOHOUR; const p = SU.wants(FX); return p.hour === 'original' && p.weather === 'clear' ? L.small ? 'None in the original light.' : 'The original light has none in clear weather.' : ''; } },
+      { label: 'Water reflections', k: 'refl', cost: 2, text: 'Water mirrors sky, track and cars.', url: /[?&]norefl\b/, forced: false, lite: () => !FX.full, held: () => low() >= 1 },
+      { label: 'Moving water', k: 'waves', cost: 1, text: 'Small waves run over the water.', note: () => FX.waves && (!FX.refl || low() >= 1 || /[?&]norefl\b/.test(Q)) ? 'Needs Water reflections on.' : '' },
       { label: 'Clouds with depth', k: 'sky3d', cost: 1, text: 'Solid clouds that move past as you drive.', url: /[?&]noclouds3d\b/, forced: false,
         note: () => !FX.sky3d && view.hourCan() && (StuntsWeather.WX[StuntsWeather.want(FX)] || {}).deck ? L.small ? 'This weather keeps its own.' : 'This weather keeps clouds of its own.' : '' },
     ] },
@@ -173,8 +175,8 @@
     dlg.style.setProperty('--u', u + 'px'); dlg.classList.toggle('tall', tall);
   }
   const stops = () => [{ t: 'tabs' }, ...PAGES[page].rows.map(r => ({ t: 'row', r })), ...(PAGES[page].rows.some(waits) ? [{ t: 'reload' }] : []), { t: 'back' }, { t: 'close' }];
-  // (a row's place: rows of pictures share what the page's one-line rows leave)
-  const tiles = r => !!r.of && !r.line, rowBox = i => { const b = L.body, R = PAGES[page].rows, nt = R.filter(tiles).length, ht = nt ? (b.h - (R.length - nt) * L.rh) / nt : 0, at = q => Math.round(b.y + R.slice(0, q).reduce((h, r) => h + (tiles(r) ? ht : L.rh), 0)), y = at(i); return { x: b.x, y, w: b.w, h: at(i + 1) - y }; };
+  // (a row's place: rows of pictures share what the page's one-line rows leave; more rows than there is room for: all a little lower)
+  const tiles = r => !!r.of && !r.line, rowBox = i => { const b = L.body, R = PAGES[page].rows, nt = R.filter(tiles).length, rh = Math.min(L.rh, b.h / R.length), ht = nt ? (b.h - (R.length - nt) * L.rh) / nt : 0, at = q => Math.round(b.y + R.slice(0, q).reduce((h, r) => h + (tiles(r) ? ht : nt ? L.rh : rh), 0)), y = at(i); return { x: b.x, y, w: b.w, h: at(i + 1) - y }; };
   const tileBox = (i, j) => { const b = rowBox(i), n = PAGES[page].rows[i].of.length, w = (b.w - 4) / n; return { x: Math.round(b.x + 2 + j * w), y: b.y + 12, w: Math.round(w) - 1, h: b.h - 14 }; };
   const reloadBox = () => { const b = rowBox(PAGES[page].rows.length); return { x: b.x + 2, y: b.y + (L.small ? 1 : 3), w: b.w - 4, h: Math.max(16, L.rh - 2) }; };
 

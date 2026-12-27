@@ -140,7 +140,7 @@ const bgImg = bgG.createImageData(320, 200), bgPx = new Uint32Array(bgImg.data.b
 // (no mouse: nothing that can hover; some Android phones report a fine pointer with none connected, issue 27)
 const FPS120 = /[?&]fps120\b/.test(location.search);
 const PHONE = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-hover: hover)').matches && !/[?&]full\b/.test(location.search);
-// ?lite: lighter still, the 3D view at most about 0.8 million pixels, no water reflections or ambient occlusion (issue 37)
+// ?lite: lighter still, the 3D view at most about 0.8 million pixels, no reflections or ambient occlusion (issue 37)
 const LITE = /[?&]lite\b/.test(location.search);
 const view = HIRES ? new HiresView(glCanvas, mem, pal, scene, StuntsCode.DSEG, StuntsCode.SYM, MODERN ? { world, bg, phone: PHONE, lite: LITE } : {}) : null;
 const NOHUD = /[?&]nohud/.test(location.search);

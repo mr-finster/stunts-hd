@@ -11,10 +11,11 @@
   // the HD effects one by one (the Effects menu, fx.js; kept as JSON in localStorage 'stunts-fx'); the address's switches
   // still win: ?noshadow, ?norefl off whatever is kept, ?grass, ?full on (issue 41)
   const Q = root.location ? root.location.search : '';
-  // (stuntsFxDef: each as the game comes, the one place for it. each: hires-surprise.js)
-  const FX = root.stuntsFx = Object.assign({}, root.stuntsFxDef = { shadows: true, refl: true, boom: true, crumple: true, grass: false, aa: true, full: false, auto: true, fast: true, dust: false, waves: false, sky3d: true, detail: true, hour: 'original', weather: 'clear', each: 'same', card: true, mt32: false, low: 0 },
-    (() => { try { return JSON.parse(root.localStorage.getItem('stunts-fx')) || {}; } catch (_) { return {}; } })());
-  // (effects lowered by themselves on a computer that can't keep up, FX.low: 1 no water reflections or grass, 2 no shadows
+  // (stuntsFxDef: each as the game comes, the one place for it. each: hires-surprise.js. refl: the water's reflections, road: the roads'; one switch
+  // had both: kept from then, road is what refl was chosen as)
+  const FX = root.stuntsFx = Object.assign({}, root.stuntsFxDef = { shadows: true, refl: true, road: true, boom: true, crumple: true, grass: false, aa: true, full: false, auto: true, fast: true, dust: false, waves: false, sky3d: true, detail: true, hour: 'original', weather: 'clear', each: 'same', card: true, mt32: false, low: 0 },
+    (() => { try { const s = JSON.parse(root.localStorage.getItem('stunts-fx')) || {}; return 'refl' in s ? Object.assign({ road: s.refl }, s) : s; } catch (_) { return {}; } })());
+  // (effects lowered by themselves on a computer that can't keep up, FX.low: 1 no reflections or grass, 2 no shadows
   // either; counted up by the page while pictures still come late at the lowest resolution (main.js, resTick), kept with
   // the other switches, back to none when one is changed in the Effects menu; FX.auto off: never. ?lite: from 1. Issue 18)
   const fxLow = root.stuntsFxLow = () => FX.full ? 0 : Math.max(/[?&]lite\b/.test(Q) ? 1 : 0, FX.auto !== false ? FX.low | 0 : 0);
@@ -1760,7 +1761,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // (the water's reflection, the whole scene drawn again: every other frame, the last one standing between)
       // (the sun's map is made in the picture itself, after this: with none yet, the first picture after an hour is chosen or left, no mirror)
       if (race && REFL_ON && FX.refl && fxLow() < 1 && (!this.r.shadowMap.enabled || this.sun.shadow.map) && this.waterInView()) { if ((this.reflN = (this.reflN || 0) + 1) % 2 || !REFL.on.value || this.reflFor !== 'race') { this.reflect(); this.reflFor = 'race'; } } else REFL.on.value = 0;
-      { const W = root.StuntsWeather, on = !!hr && W.wet && REFL_ON && FX.refl && fxLow() < 1 && (!this.r.shadowMap.enabled || !!this.sun.shadow.map); if (on) this.reflect(W); W.U.weRoad.value = on ? 1 : 0; if (!on) W.U.weSoft.value = 0; }   // (the roads: a picture of their own, with little in it)
+      { const W = root.StuntsWeather, on = !!hr && W.wet && REFL_ON && FX.road && fxLow() < 1 && (!this.r.shadowMap.enabled || !!this.sun.shadow.map); if (on) this.reflect(W); W.U.weRoad.value = on ? 1 : 0; if (!on) W.U.weSoft.value = 0; }   // (the roads: a picture of their own, with little in it)
       { const cp = this.camPos || new T.Vector3();
         // (the roofs as strips: pieces in a row joined, so a long tunnel takes one slot and the nearest strips cover
         // every tunnel in view; ranked by the camera's or a car's distance to the strip, whichever is nearer: a TV
@@ -3432,7 +3433,7 @@ vec4 giTap( vec3 p ) {
   const TOD = (/[?&]tod=(dusk|night)/.exec(root.location ? root.location.search : '') || [])[1] || '';
   const SH_RANGE = { value: 1 };   // the sun's shadow camera, far minus near
   // the water's reflection (and its ripples): the whole scene drawn again, at half the picture's width and height, every other
-  // picture; ?norefl: off (issue 37)
+  // picture; ?norefl: off, and the roads' with it (issue 37)
   const REFL_ON = !/[?&]norefl\b/.test(root.location.search);
   const NB = +((root.location && /[?&]nb=([\d.]+)/.exec(root.location.search)) || [0, 1.2])[1];   // shadow maps' offset along the normal (?nb=)
   const CAR_SH_R = 110, CAR_SH_N = 2048;   // each car's own shadow map (carSunsAt): its reach either side of the car (seen along the sun's rays its shadow is no larger than the car, however far off it falls), its texels

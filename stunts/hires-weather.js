@@ -337,9 +337,9 @@ void main() {
   const flash = (view, now) => { if (!W.bolt) { view.scene.add(W.bolt = bolt()); W.strike(view, now); W.hit = null; W.warm = 1; } };   // (seen through on its first picture: its shader made then, not as it strikes)
   // (made and compiled ahead, one piece at a time, while the menus are up: hires-surprise.js; kinds: the weathers that may come)
   W.learn = () => { if (!W.on) into(); };
-  W.parts = (view, kinds) => { const l = kinds.map(k => WX[k]), some = f => l.some(f), out = []; if (some(w => w.fall)) out.push(() => drops(view)); if (some(w => w.bolts)) out.push(() => flash(view, 0)); out.push(smear);
+  W.parts = (view, kinds) => { const l = kinds.map(k => WX[k]), some = f => l.some(f), out = []; if (some(w => w.fall)) out.push(() => drops(view)); if (some(w => w.bolts)) out.push(() => flash(view, 0)); if (root.stuntsFx.road) out.push(smear);
     if (root.StuntsClouds && some(w => w.deck)) { out.push(() => layer(view)); for (const k of kinds) if (WX[k].deck) out.push(() => sheet(view, k)); } return out; };
-  W.scenes = () => W.S ? [[W.S.sc, W.S.cam, W.S.a], [W.S.sm, W.S.cam, W.S.b]] : [];
+  W.scenes = () => W.S && root.stuntsFx.road ? [[W.S.sc, W.S.cam, W.S.a], [W.S.sm, W.S.cam, W.S.b]] : [];
 
   // Each picture of a race, after the light's own (hires-view.js)
   const v = new T.Vector3(), slip = new T.Vector3(), camV = new T.Vector3();

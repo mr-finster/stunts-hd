@@ -54,10 +54,10 @@
     r.moon = lit && L.P && L.P.disc ? L.moon : 0; r.lamps = !!(lit && L.P && L.P.lamps);
     r.weather = lit && W ? W.name : 'clear'; r.models = v.detailOn || /detail/.test(v.madeFor) ? 'detailed' : 'original';   // (what the track's pieces were really made with)
     r.eachRace = SU ? SU.each() || 'same' : 'same'; r.shadows = !!v.r.shadowMap.enabled;
-    r.reflections = !!FX.refl && low() < 1 && !has(/[?&]norefl\b/); r.waves = !!FX.waves && r.reflections; r.crumpling = !!FX.crumple; r.dust = !!FX.dust; r.explosions = FX.boom ? 'HD' : 'original'; r.grass = !!v.grass;
+    r.waterReflections = !!FX.refl && low() < 1 && !has(/[?&]norefl\b/); r.waves = !!FX.waves && r.waterReflections; r.crumpling = !!FX.crumple; r.dust = !!FX.dust; r.explosions = FX.boom ? 'HD' : 'original'; r.grass = !!v.grass;
     r.clouds = v.clouds3 && v.clouds3.meshes[0].visible ? 'solid' : 'flat'; if (W && W.deck && W.deck.meshes[0].visible) r.clouds += ' and a deck';
-    // (a wet road's own mirror picture, and the two small passes that smear what stands far off into it)
-    r.wetRoad = !!(W && W.U && W.U.weRoad.value > 0); r.farOnRoad = !!(W && W.U && W.U.weSoft.value > 0);
+    // (the roads' own mirror picture, and the two small passes that smear what stands far off into it)
+    r.roadReflections = !!(W && W.U && W.U.weRoad.value > 0); r.farOnRoad = !!(W && W.U && W.U.weSoft.value > 0);
     Object.assign(r, track(v)); r.notAsChosen = why(FX, r);
     return r;
   }
@@ -74,11 +74,12 @@
   function why(FX, r) {
     const out = [], by = (k, re, off, self) => { if (off) out.push(k + ': ' + (has(re) ? 'the address' : self)); };
     const slow = 'by itself, pictures still came late at the lowest sharpness', each = r.eachRace !== 'same' ? 'Each race: ' + r.eachRace : 'not running';
-    by('shadows', /[?&]noshadow\b/, FX.shadows && !r.shadows, slow); by('reflections', /[?&](norefl|lite)\b/, FX.refl && !r.reflections, slow);
+    by('shadows', /[?&]noshadow\b/, FX.shadows && !r.shadows, slow); by('water reflections', /[?&](norefl|lite)\b/, FX.refl && !r.waterReflections, slow);
+    by('road reflections', /[?&](norefl|lite)\b/, FX.road && !r.roadReflections, low() ? slow : /^(original|baked light)$/.test(r.hour) ? 'none in this light' : 'not running');
     by('hour', /[?&]hour=/, (FX.hour || 'original') !== r.hour, r.eachRace === 'same' && (FX.hour || 'original') === 'original' && r.weather !== 'clear' ? 'a weather needs the light by the hour, so midday\'s' : each); by('each race', /[?&]each=/, (FX.each || 'same') !== r.eachRace, 'not running'); by('weather', /[?&]weather=/, (FX.weather || 'clear') !== r.weather, each);
     by('models', /[?&]nodetail\b/, FX.detail !== undefined && !!FX.detail !== (r.models === 'detailed'), 'not running'); by('clouds', /[?&]noclouds3d\b/, FX.sky3d && /^flat/.test(r.clouds), 'none on this track, or not running');
     by('full refresh rate', /[?&]lite\b/, FX.fast && !r.everyRefresh && res.disp < 10, 'by itself, pictures came late'); by('full resolution', /[?&]full\b/, !FX.full && has(/[?&]full\b/), ''); by('sharpness', /[?&]lite\b/, r.sharpness < 0.999 && !FX.full, 'by itself, pictures came late');
-    if (FX.waves && !r.waves) out.push('waves: need the reflections');
+    if (FX.waves && !r.waves) out.push('waves: need the water reflections');
     if (FX.aa !== undefined && !!FX.aa !== r.smoothEdges) out.push('smooth edges: after a reload'); if (FX.mt32 && !/^MT|^off|^not/.test(r.sound)) out.push('MT-32: after a reload');
     if (FX.card !== false && r.sound === 'AdLib') out.push('sound card: ' + (has(/[?&]adlib\b/) ? 'the address' : root.stuntsCard && stuntsCard.error ? noUrl(stuntsCard.error) : 'not running'));
     return out.join('; ');
@@ -197,8 +198,8 @@
   const NOT = { auto: 'not a part of the picture', fast: 'how many pictures, not what one costs', each: 'chooses the hour and the weather, tried themselves', aa: 'needs a reload: compare two logs', mt32: 'sound, on a thread of its own: its load is in the log', card: 'sound, on a thread of its own: its load is in the log',
     boom: 'only shows in a crash', crumple: 'only shows in a crash', dust: 'only shows while driving', grass: 'an experiment, not in the menu' };
   // (where the running state shows whether a switch took hold)
-  const SHOWS = { hour: 'hour', weather: 'weather', shadows: 'shadows', refl: 'reflections', detail: 'models', sky3d: 'clouds', waves: 'waves', full: 'size', half: 'size' };
-  const WORDS = { shadows: 'shadows', refl: 'reflections', waves: 'moving water', sky3d: 'clouds with depth', detail: 'detailed models', full: 'full resolution', boom: 'HD explosions', crumple: 'car crumpling', dust: 'dust and tyre smoke', far: 'far things on the road', fast: 'full refresh rate', auto: 'lower when slow', aa: 'smooth edges', card: 'new sound card', mt32: 'MT-32 music' }, called = x => x.name ? x.name : x.kind === 'switch' ? WORDS[x.set] || x.set : x.set === 'hour' && x.to === 'original' ? 'the original light' : x.to;
+  const SHOWS = { hour: 'hour', weather: 'weather', shadows: 'shadows', refl: 'waterReflections', road: 'roadReflections', detail: 'models', sky3d: 'clouds', waves: 'waves', full: 'size', half: 'size' };
+  const WORDS = { shadows: 'shadows', refl: 'water reflections', road: 'road reflections', waves: 'moving water', sky3d: 'clouds with depth', detail: 'detailed models', full: 'full resolution', boom: 'HD explosions', crumple: 'car crumpling', dust: 'dust and tyre smoke', far: 'far things on the road', fast: 'full refresh rate', auto: 'lower when slow', aa: 'smooth edges', card: 'new sound card', mt32: 'MT-32 music' }, called = x => x.name ? x.name : x.kind === 'switch' ? WORDS[x.set] || x.set : x.set === 'hour' && x.to === 'original' ? 'the original light' : x.to;
   const mid = a => { a = a.slice().sort((x, y) => x - y); const h = a.length >> 1; return a.length % 2 ? a[h] : (a[h - 1] + a[h]) / 2; }, mean = a => a.reduce((s, x) => s + x, 0) / a.length;
   // The sums, by themselves: legs, in the order run: { i: which try (-1: as it is now), chip: [ms of each picture], page: [...] }; tries of them.
   // Pictures by fours (the shadow maps and the mirror take turns over two or four), the middle one of the fours' means: one hitch counts for nothing
@@ -277,7 +278,7 @@
         if (!chip) p.chip = c - a; p.wait = c - b; return ok;
       };
       // as it is now, said outright: what was held off by itself or drawn by lot stays as it is, until its turn comes
-      const hasH = 'hour' in FX, hasW = 'weather' in FX, base = Object.assign({}, FX, { low: 0, shadows: was.shadows, refl: was.reflections }); if ('each' in FX) base.each = 'same'; if (hasH) base.hour = was.hour; if (hasW) base.weather = was.weather;
+      const hasH = 'hour' in FX, hasW = 'weather' in FX, base = Object.assign({}, FX, { low: 0, shadows: was.shadows, refl: was.waterReflections, road: FX.road && low() < 1 }); if ('each' in FX) base.each = 'same'; if (hasH) base.hour = was.hour; if (hasW) base.weather = was.weather;
       const tries = [], not = [], add = (set, from, to, fx, more) => tries.push(Object.assign({ set, from, to, fx }, more));
       const choice = (k, list, now, there) => { if (k in FX || there) for (const x of list) if (x !== now) add(k, now, x, k in FX ? { [k]: x } : {}, { kind: 'choice' }); };
       for (const k in FX) if (typeof FX[k] === 'boolean') { if (NOT[k]) not.push([WORDS[k] || k, NOT[k]]); else add(k, base[k], !base[k], { [k]: !base[k] }, { kind: 'switch' }); }
@@ -288,7 +289,7 @@
       { const off = {}; for (const x of tries) if (x.kind === 'switch' && x.from && x.set in FX) off[x.set] = false; if (hasH) off.hour = 'original'; if (hasW) off.weather = 'clear'; if (Object.keys(off).length > 1) add('all', 'as it is', 'all of these off', off, { kind: 'choice' }); }
       // (the hours and the weathers last: they can take whole seconds to switch, their shaders made again, and on a slow computer the first round may not get to its end)
       choice('hour', hasH || !L ? HOURS : Object.keys(L.HOURS), was.hour, L); choice('weather', hasW || !W ? WEATHERS : Object.keys(W.WX), was.weather, W);
-      if (hasW && W && was.reflections && !was.wetRoad) add('weather', was.weather, 'rain', { weather: 'rain' }, { kind: 'choice', name: 'rain, its road without the far things', soft: 0 });
+      if (hasW && W && base.road && !has(/[?&]norefl\b/) && !was.roadReflections) add('weather', was.weather, 'rain', { weather: 'rain' }, { kind: 'choice', name: 'rain, its road without the far things', soft: 0 });
       let sized = false;
       const apply = x => {
         if (SU) SU.test = {}; if (W) W.STR = x && x.soft === 0 ? 0 : soft; Object.assign(FX, base, x && x.fx); v.applyFx();
@@ -301,15 +302,15 @@
       const settle = async least => { const a = clock(); let calm = 0, made = -1, before = 0; for (let i = 0; i < least || calm < 3; i++) { const b = clock(); await next(); const d = clock() - b, p = v.r.info.programs.length; calm = p === made && d < 2 * Math.max(usual, before) ? calm + 1 : 0; made = p; before = d; if (clock() - a > 4000) break; } };
       const many = () => gap > 60 ? 4 : 12;
       apply(null); await settle(12); { const a = clock(); for (let i = 0; i < 12; i++) await next(); usual = gap = (clock() - a) / 12; }
-      const mirrors = () => Object.keys(t.seen || {}).some(k => /^mirror/.test(k)), wet = mirrors();
+      const mirrors = () => Object.keys(t.seen || {}).some(k => /^mirror, water/.test(k)), wet = mirrors();
       // once through all of them: the shaders made, and what does not take hold here struck out
       const here = running(), k0 = tries.length; let done = 0, whole = k0 * 6;
       const tell = x => { text.textContent = `Speed test ${Math.min(99, Math.round(100 * done / whole))}%: ${x ? called(x) + (x.kind === 'switch' ? x.to ? ' on' : ' off' : '') : 'as it is now'}\nHands off for about a minute. Esc or Stop ends it, all as it was`; };
       const list = [];
       for (const x of tries) {
         tell(x); done++; try { apply(x); } catch (e) { console.error(e); not.push([called(x), 'does not work here']); apply(null); continue; } await settle(4); const s = SHOWS[x.set], r = running();
-        if (s && r[s] === here[s]) { not.push([called(x), new RegExp('[?&](no)?' + x.set).test(Q) || x.set === 'refl' && has(/[?&]lite\b/) ? 'held by the address' : 'changes nothing here']); continue; }
-        if ((x.set === 'refl' || x.set === 'waves') && !wet && !mirrors()) x.note = 'nothing in this view mirrors';
+        if (s && r[s] === here[s]) { not.push([called(x), new RegExp('[?&](no)?' + x.set).test(Q) || (x.set === 'refl' || x.set === 'road') && has(/[?&](norefl|lite)\b/) ? 'held by the address' : 'changes nothing here']); continue; }
+        if ((x.set === 'refl' || x.set === 'waves') && !wet && !mirrors()) x.note = 'no water in this view';
         if (x.kind === 'choice') x.ran = { hour: r.hour, weather: r.weather };
         list.push(x);
       }
