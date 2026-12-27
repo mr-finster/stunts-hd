@@ -456,7 +456,7 @@
             <li>Large and Retina screens: a sharper picture where the graphics chip has room for it.</li>
             <li>Wide windows: the score screens and the page where you choose an opponent reach out to the sides too, where they had black bars.</li>
             <li>Windows, signs and road lines far off no longer flicker through what they lie on.</li>
-            <li>New in the Effects menu, off until you choose them: dust and tyre smoke, moving water.</li>
+            <li>New in the Effects menu, on from the start: dust and tyre smoke, moving water.</li>
             <li>Fast screens (120 Hz and up): every refresh is drawn where the computer keeps up, for smoother motion; it was every other one. Full refresh rate in the Effects menu switches it off, to save power.</li>
             <li>Slower graphics chips: the 3D view's resolution settles where it can be held, instead of stepping up and down every few seconds, a hitch each time; and it is lowered on fast screens too, where that never worked.</li>
             <li>The performance box (the key left of 1) counts pictures, not the screen's refreshes; Shift and that key save a log of the last minute, to send with a report; Alt and that key, in a race, measure what each setting costs.</li>

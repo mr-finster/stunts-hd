@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 const L = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')), top = +(process.argv[3] || 12), I = Object.fromEntries(L.cols.map((c, i) => [c, i]));
 const q = (a, p) => { a = a.filter(x => x != null && x === x).sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(p * a.length))] : NaN; }, f = (x, d = 1) => x == null || x !== x ? '-' : x.toFixed(d), line = (n, a, d) => console.log('  ' + n.padEnd(34) + ['median ' + f(q(a, .5), d), '95% ' + f(q(a, .95), d), '99% ' + f(q(a, .99), d), 'worst ' + f(q(a, 1), d)].join('   '));
-const mean = a => { a = a.filter(x => x != null && x === x); return a.length ? a.reduce((s, x) => s + x, 0) / a.length : NaN; }, say = v => v === true ? 'on' : v === false ? 'off' : v == null ? '(none)' : v === '' ? 'nothing' : String(v), many = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+const mean = a => { a = a.filter(x => x != null && x === x); return a.length ? a.reduce((s, x) => s + x, 0) / a.length : NaN; }, say = v => v === true ? 'on' : v === false ? 'off' : v == null ? '(none)' : v === '' ? 'nothing' : String(v), light = v => v === 'original' ? 'off' : say(v), of = k => k === 'hour' ? 'ray tracing' : k, is = (k, v) => k === 'hour' ? light(v) : say(v), many = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 console.log(`${L.game}, version ${L.version}, address ${L.address || '(none)'}, ${L.app ? 'the app' : 'browser'}\n${L.browser}\n${L.gpu}, ${L.cores} cores, antialiasing ${L.samples}`);
 // (the screen's rate: the middle gap of the last refreshes (refreshMs itself was too short in the logs up to 26 December 2026)
 const gaps = L.rows.slice(-120).map((r, i, l) => i ? r[0] - l[i - 1][0] : 0).filter(x => x > 2 && x < L.refreshMs * 1.3), refresh = gaps.length ? q(gaps, .5) : L.refreshMs;
@@ -16,22 +16,22 @@ const t0 = L.rows.length ? L.rows[0][0] : 0, at = t => f((t - t0) / 1000, 1) + '
 // ---- what was chosen, what ran, and what changed
 if (!L.now) console.log('effects ' + JSON.stringify(L.effects));
 else {
-  const list = o => Object.entries(o).filter(([k]) => k !== 'notAsChosen').map(([k, v]) => k + ' ' + say(v)).join(', ');
+  const list = o => Object.entries(o).filter(([k]) => k !== 'notAsChosen').map(([k, v]) => of(k) + ' ' + is(k, v)).join(', ');
   const same = JSON.stringify(L.start) === JSON.stringify(L.now);
   console.log('\nsettings, as chosen: ' + list(L.now.chosen) + '\nsettings, as they ran: ' + list(L.now.running)); if (L.now.running.notAsChosen) console.log('not as chosen: ' + L.now.running.notAsChosen);
   if (L.race) console.log('saved from a menu; in the race before it, as chosen: ' + list(L.race.chosen) + '\n  as they ran: ' + list(L.race.running) + (L.race.running.notAsChosen ? '\n  not as chosen: ' + L.race.running.notAsChosen : ''));
   if (L.sound) console.log('sound: ' + list(L.sound)); if (L.shadowMaps) console.log('shadow maps, dots across: ' + list(L.shadowMaps));
-  if (!same) console.log('(these are as the log ended; ' + (L.start.running.state === 'menu' ? 'it began in a menu' : 'at its start, what differed: ' + (Object.keys(L.start.running).filter(k => L.start.running[k] !== L.now.running[k] && k !== 'notAsChosen').map(k => k + ' ' + say(L.start.running[k])).join(', ') || 'nothing that ran')) + ')');
+  if (!same) console.log('(these are as the log ended; ' + (L.start.running.state === 'menu' ? 'it began in a menu' : 'at its start, what differed: ' + (Object.keys(L.start.running).filter(k => L.start.running[k] !== L.now.running[k] && k !== 'notAsChosen').map(k => of(k) + ' ' + is(k, L.start.running[k])).join(', ') || 'nothing that ran')) + ')');
   // (one that comes and goes, as the camera, told once with how often; a race begun or left changes all of them at once: said as that)
   const ch = L.changes.filter(c => c[3] !== null && c[4] !== null && c[2] !== 'size' && c[2] !== 'notAsChosen'), times = {}; for (const c of ch) times[c[2]] = (times[c[2]] || 0) + 1;
   console.log(`\nchanges during the log: ${ch.length || 'none'}`); const told = {};
-  for (const c of ch) { told[c[2]] = (told[c[2]] || 0) + 1; if (told[c[2]] <= 6) console.log(`  ${at(c[0]).padStart(8)}  ${c[2]}${c[1] === 'chosen' ? ' (chosen)' : ''}: ${say(c[3])} > ${say(c[4])}${told[c[2]] === 6 && times[c[2]] > 6 ? `   (and ${times[c[2]] - 6} times more)` : ''}`); }
+  for (const c of ch) { told[c[2]] = (told[c[2]] || 0) + 1; if (told[c[2]] <= 6) console.log(`  ${at(c[0]).padStart(8)}  ${of(c[2])}${c[1] === 'chosen' ? ' (chosen)' : ''}: ${is(c[2], c[3])} > ${is(c[2], c[4])}${told[c[2]] === 6 && times[c[2]] > 6 ? `   (and ${times[c[2]] - 6} times more)` : ''}`); }
 }
 
 // ---- the speed test: each setting by itself
 if (L.speed) {
   const S = L.speed, chip = /^graphics/.test(S.clock), sg = x => x == null ? '-' : (x > 0 ? '+' : '') + x.toFixed(2);
-  console.log(`\nSPEED TEST, one still view (${S.still.camera}, ${S.still.size}, ${S.still.hour}, ${S.still.weather}): ${many(S.rounds, 'full round')}${S.short ? ' and a part (cut short: too slow here to go on)' : ''}, ${S.pictures} pictures, ${S.seconds} s`);
+  console.log(`\nSPEED TEST, one still view (${S.still.camera}, ${S.still.size}, ray tracing ${light(S.still.hour)}, ${S.still.weather}): ${many(S.rounds, 'full round')}${S.short ? ' and a part (cut short: too slow here to go on)' : ''}, ${S.pictures} pictures, ${S.seconds} s`);
   console.log(`  ${chip ? 'the graphics chip, parts added up' : S.clock}: ${f(S.chip, 2)} ms a picture (at the start ${f(S.drift[0], 2)}, at the end ${f(S.drift[1], 2)}); the page: ${f(S.page, 2)} ms`);
   const row = x => '  ' + (x.name || x.set).padEnd(24) + (x.kind === 'switch' ? x.now ? 'on' : 'off' : '').padEnd(5) + (sg(x.chip) + ' ms').padStart(10) + ('+-' + f(x.off, 2)).padStart(8) + (x.share == null ? '-' : (x.share * 100).toFixed(0) + '%').padStart(7) + '  ' + x.sure.padEnd(19) + (sg(x.page) + ' ms').padStart(9) + '  ' + x.pageSure + (x.note ? '   (' + x.note + ')' : '') + (x.ran && x.set === 'weather' && x.ran.hour !== S.still.hour ? `   (with ${x.ran.hour})` : '');
   const by = (a, b) => (b.chip ?? -1e9) - (a.chip ?? -1e9), head = w => console.log('\n  ' + w.padEnd(29) + (chip ? 'chip' : 'to finish').padStart(10) + 'give'.padStart(8) + 'share'.padStart(7) + '  how sure             page  how sure');
@@ -81,7 +81,7 @@ if (L.page && L.page.length) { const on = L.page.filter(s => P.some(p => p.t >= 
 if (L.now) {
   const skip = new Set(['state', 'size', 'sharpness', 'notAsChosen', 'scenery', 'pieces', 'waterSquares']), keys = new Set(L.changes.filter(c => c[1] === 'running' && !skip.has(c[2])).map(c => c[2])), s = { ...L.start.running }; let i = 0; const got = {};
   const water = p => Object.keys(p.g).filter(k => /^mirror/.test(k)).map(k => k.slice(8)).join(' and ') || 'none', put = (k, v, p) => { const a = got[k] = got[k] || {}; (a[v] = a[v] || []).push(p); };
-  for (const p of P) { while (i < L.changes.length && L.changes[i][0] <= p.t + 40) { const c = L.changes[i++]; if (c[1] === 'running') s[c[2]] = c[4]; } for (const k of keys) if (s[k] != null) put(k, say(s[k]), p); if (p.gpu != null) put('mirror picture', water(p), p); }
+  for (const p of P) { while (i < L.changes.length && L.changes[i][0] <= p.t + 40) { const c = L.changes[i++]; if (c[1] === 'running') s[c[2]] = c[4]; } for (const k of keys) if (s[k] != null) put(of(k), is(k, s[k]), p); if (p.gpu != null) put('mirror picture', water(p), p); }
   const out = Object.entries(got).map(([k, a]) => [k, Object.entries(a).filter(x => x[1].length >= 30)]).filter(x => x[1].length > 1);
   if (out.length) { console.log('\nthe drive split by what ran (averages, ms a picture, the parts of the chip added up; other things may have differed too: the speed test compares like with like)');
     for (const [k, a] of out) for (const [v, p] of a.sort((x, y) => mean(y[1].map(p => p.gpu ?? p.js)) - mean(x[1].map(p => p.gpu ?? p.js)))) console.log(`  ${(k + ' ' + v).padEnd(34)} chip ${f(mean(p.map(x => x.gpu)), 2).padStart(6)}   page ${f(mean(p.map(x => x.js)), 2).padStart(6)}   late ${f(100 * p.filter(x => x.dt > x.want * 1.4).length / p.length).padStart(5)}%   ${p.length} pictures`); }
@@ -92,6 +92,6 @@ const sl = L.rows.at(-1)[I.slept] - L.rows[0][I.slept]; if (sl > 0) console.log(
 const ch = L.events.filter(e => e[1] === 'size'); console.log(`\npicture size changed ${ch.length} times${ch.length ? ': ' + ch.slice(-8).map(e => f((e[0] - t0) / 1000, 1) + 's ' + e[2]).join(', ') : ''}`);
 const cnt = {}; for (const e of L.events) cnt[e[1]] = (cnt[e[1]] || 0) + 1; console.log('other events: ' + (Object.entries(cnt).filter(e => e[0] !== 'size').map(e => e.join(' x')).join(', ') || 'none'));
 console.log(`\nthe ${top} worst moments (s into the log)`);
-const Ev = L.events.concat((L.changes || []).filter(c => c[2] !== 'size' && c[2] !== 'notAsChosen' && c[3] !== null && c[4] !== null).map(c => [c[0], c[2], say(c[3]) + ' > ' + say(c[4])]));
+const Ev = L.events.concat((L.changes || []).filter(c => c[2] !== 'size' && c[2] !== 'notAsChosen' && c[3] !== null && c[4] !== null).map(c => [c[0], of(c[2]), is(c[2], c[3]) + ' > ' + is(c[2], c[4])]));
 for (const p of [...P].sort((a, b) => Math.max(b.dt - b.want, Math.abs(b.dc - b.dt)) - Math.max(a.dt - a.want, Math.abs(a.dc - a.dt))).slice(0, top)) { const e = Ev.filter(e => e[0] > p.t - p.dt - 60 && e[0] < p.t + 40).map(e => e[1] + (e[2] !== '' ? ' ' + e[2] : ''));
   console.log(`  ${f((p.t - t0) / 1000, 2).padStart(6)}  after ${f(p.dt)} ms, clock +${f(p.dc)}; page ${f(p.js)}, chip ${f(p.gpu)}, started ${f(p.start)} late, memory ${p.dheap > 0 ? '+' : ''}${f(p.dheap)} MB${e.length ? '; ' + e.join('; ') : ''}`); }

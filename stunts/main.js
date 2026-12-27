@@ -209,7 +209,7 @@ function stripeAt(x, y, right) {
 // mouse pointer may lie on them, there or half put back), and by what no pointer can hide at both ends: the line between the
 // panels, the black under the folder. drop: the panels' old ends, left out of the picture so that what goes on behind them
 // shows, but not where the pointer covers them
-const PANEL_X = [0, 1, 2, 3, 317, 318, 319], ends = { at: 0, drop: [], drawn: '' };
+const PANEL_X = [0, 1, 2, 3, 317, 318, 319], ends = { at: 0, drop: [], drawn: '', tip: '' };
 function findEnds() {
   const at = (x, y) => rgb[scr[y * 320 + x]], all = (x0, x1, y0, y1, is) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (at(x, y) !== is(x, y)) return false; return true; };
   const most = (xs, is) => { let off = 0; for (const x of xs) for (let y = 0; y < 200; y++) if (at(x, y) !== is(x, y) && ++off > 100) return false; return true; };
@@ -228,7 +228,7 @@ function findEnds() {
 // seam at any size. Drawn once, and again only for another window. Where there is no room for the bands, the panels alone)
 function drawEnds(kind) {
   const dpr = devicePixelRatio || 1, W = Math.round(fit.wide * dpr), u = fit.dot * dpr, b = fit.out / fit.dot >= BAND ? BAND : 0, sig = [kind, W, u].join();
-  if (ends.drawn === sig) return; ends.drawn = sig;
+  if (ends.drawn === sig) return; ends.drawn = sig; ends.tip = '';
   endsCanvas.width = W; endsCanvas.height = 200;
   const X = x => Math.round(x * u), fill = (c, x0, x1, y0, y1) => { endsG.fillStyle = 'rgb(' + [c & 255, c >> 8 & 255, c >> 16 & 255] + ')'; endsG.fillRect(x0, y0, x1 - x0, y1 - y0); };
   if (kind === 2) { fill(BLACK, 0, W, 0, 200); fill(FOLDER, 0, W, 0, 182); fill(RIM, W >> 1, Math.round(W / 2 + 161 * u), 0, 182); return; }   // (one dot of its lit edge where the wood ends)
@@ -236,6 +236,20 @@ function drawEnds(kind) {
     fill(panelAt(99, 99, y), 0, W, y, y + 1);
     for (let x = 0; x < 3; x++) { fill(panelAt(x, 99, y), X(b + x), X(b + x + 1), y, y + 1); if (x < 2) fill(panelAt(99, x, y), W - X(b + x + 1), W - X(b + x), y, y + 1); }
     for (let x = 0; x < b; x++) { fill(stripeAt(x, y), X(x), X(x + 1), y, y + 1); fill(stripeAt(x, y, true), W - X(x + 1), W - X(x), y, y + 1); }
+  }
+}
+// (the mouse pointer at the picture's right edge: what of it hangs over that edge, on what goes on there; else it was cut off in
+// the middle of the panel. Drawn again only when it is at another place)
+function endsPointer(kind) {
+  const p = pointerBox(), key = p && p[2] > 320 ? p.slice(0, 2).join() : ''; if (key === ends.tip) return;
+  if (ends.tip) { ends.drawn = ''; drawEnds(kind); }
+  if (!(ends.tip = key)) return;
+  const w16 = a => mem[a] | mem[a + 1] << 8, far = a => ((w16(a + 2) << 4) + w16(a)) & 0xFFFFF, pic = far(far((StuntsCode.DSEG << 4) + StuntsCode.SYM.smouspriteptr)), w = w16(pic);
+  if (w !== p[2] - p[0]) return;   // (its mask and its picture: of one size)
+  const u = fit.dot * (devicePixelRatio || 1), X = x => Math.round(endsCanvas.width / 2 + (x - 160) * u);
+  for (let y = Math.max(0, p[1]); y < Math.min(200, p[3]); y++) for (let x = 320; x < p[2]; x++) {
+    const i = (y - p[1]) * w + x - p[0]; if (mem[p[4] + i] === 255) continue;
+    const c = rgb[mem[pic + 16 + i]]; endsG.fillStyle = 'rgb(' + [c & 255, c >> 8 & 255, c >> 16 & 255] + ')'; endsG.fillRect(X(x), y, X(x + 1) - X(x), 1);
   }
 }
 const DASH_COLS = { ANSX: { l: 5, r: 243 }, AUDI: { l: 33, r: 317 }, COUN: { l: 46, r: 314 }, FGTO: { l: 10, r: 301 }, JAGU: { l: 68, r: 294 },
@@ -465,8 +479,8 @@ function drawHud(t, race, shown) {
     // (not where it would lie on the replay's panel: a phone upright)
     const ver = window.StuntsSetup && StuntsSetup.version && !(view.raceView && mem[D + Sy.game_replay_mode] && hc.width < hc.height * 1.6) ? 'V' + StuntsSetup.version + (/^[0-9a-f]+$/.test(self.stuntsBuild) ? ' ' + self.stuntsBuild.slice(0, 6).toUpperCase() : '') : '';
     const back = OG_MODE && view.raceView && (mem[D + Sy.game_replay_mode] || window.stuntsPaused) && window.qolTouch && qolTouch.used();   // (the original's look over a stopped replay or a paused race: a finger has no H to come back with)
-    const grey = !endsCanvas.hidden && ends.at === 1, clear = grey && fit.out > 30 * fit.dot ? Math.round((BAND + 5) * fit.dot * (devicePixelRatio || 1)) : 0;   // (over the panel carried out: clear of its edge, where there is room beside the picture)
-    StuntsRace.menu(hc, { ver, grey, clear, keys: shown ? [HD, LI, FX].filter(Boolean) : back ? [HD] : [] });
+    const grey = !endsCanvas.hidden && ends.at === 1, dot = fit.dot * (devicePixelRatio || 1), clear = grey ? Math.round(((fit.out >= BAND * fit.dot ? BAND : 0) + 5) * dot) : 0, room = grey ? fit.out * (devicePixelRatio || 1) + 4 * dot : 0;   // (over the panel carried out: clear of its edge; and how far across it can go before the first button)
+    StuntsRace.menu(hc, { ver, grey, clear, room, keys: shown ? [HD, LI, FX].filter(Boolean) : back ? [HD] : [] });
     return;
   }
   const rw = a => mem[a] | mem[a + 1] << 8;
@@ -496,7 +510,7 @@ function drawHud(t, race, shown) {
     back: window.qolRewind ? qolRewind.secs : 0,   // (seconds rewound with Q in this race, qol.js: the race marked)
     keys: [CAMS[d.cam] && ['KeyC', 'C', 'Camera', CAMS[d.cam]], HD, LI, FX, view.ghostAvail && ['KeyG', 'G', 'Ghost', view.ghostOn ? 'On' : 'Off'], !OG_MODE && st3 && ['KeyV', 'V', '3D', st3 === 2 ? 'Side by side' : 'Red cyan']].filter(Boolean) });
 }
-addEventListener('resize', fit); fit();
+let fitAt = devicePixelRatio; addEventListener('resize', fit); fit();
 
 // the car select: the turntable round the car is opened up (the picture moved to the layer below the 3D view),
 // so the 3D view's shadow under the car shows there, drawn at full resolution (S: the shadow's centre c and
@@ -703,6 +717,7 @@ function resTick(t, drew, racing) {
   if (res.k !== k0) { fit(); keepRes(); }
 }
 function frame(t) {   // t: the display frame's time (steadier than reading the clock mid-work)
+  if (devicePixelRatio !== fitAt) { fitAt = devicePixelRatio; fit(); }   // (the window moved to a screen of another scaling: that comes with no resize where its size stays the same)
   // (on a screen faster than 100 Hz: every refresh where the computer keeps up, else every other one, see resTick; ?fps120 always all)
   // (by the screen's own interval, measured: a fixed 10 ms let a refresh that came a little early draw twice in a row)
   const all = FPS120 || res.fast && !PHONE && !LITE && !(window.stuntsFx && stuntsFx.fast === false), draw = all || res.disp >= 10 || t - (frame.at || 0) > res.disp * 1.5;
@@ -750,7 +765,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   if (!WIDE || !view || keyed) ends.at = 0; else if (!again || !ends.at && !like(rgb, Z.rgb)) findEnds();
   const out = !OG_MODE && fit.out * (devicePixelRatio || 1) >= 1 ? ends.at : 0;
   if (endsCanvas.hidden !== !out) endsCanvas.hidden = !out;
-  if (out) drawEnds(out);
+  if (out) { drawEnds(out); endsPointer(out); }
   // (an edge pixel made see-through that the game's pointer now covers still counts as see-through: issue 9 / PR 6)
   const pb = view && pointerBox();
   if (pb) for (let y = Math.max(0, pb[1]); y < Math.min(200, pb[3]); y++) for (const x of [0, 319]) {
@@ -906,7 +921,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   // (3D side by side, V: what lies over the 3D view (the dashboard and the game's own picture, the side fills, the race
   // display) once in each half, squeezed as the 3D picture is, on a canvas of its own laid over them; they are hidden
   // meanwhile. A 3D screen stretches each half back to full width)
-  { const over = [sidesCanvas, canvas, ...document.querySelectorAll('#hud canvas')]; let h2 = document.getElementById('hud2');
+  { const over = [sidesCanvas, endsCanvas, canvas, ...document.querySelectorAll('#hud canvas')]; let h2 = document.getElementById('hud2');
     const sbs = window.stuntsStereo === 2 && !OG_MODE && live && view.raceView;
     if (sbs) {
       const g = glCanvas.getBoundingClientRect(), dpr = devicePixelRatio || 1, W = Math.round(g.width * dpr), H = Math.round(g.height * dpr);
