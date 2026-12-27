@@ -1871,7 +1871,7 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
     // little: from an old one the car's image would lag behind the car
     reflect(W) {
       if (LIT && LIT.on && this.r.shadowMap.enabled && !this.sun.shadow.map) return;   // (a race's first picture, or another light's: its shadow map comes with the picture itself, and the shaders can't be drawn without one)
-      const r = this.r, sz = r.getDrawingBufferSize(new T.Vector2()), q = 1, w = Math.max(1, sz.x >> q), h = Math.max(1, sz.y >> q);   // (half the picture's width and height: with the picture at about a million pixels, a quarter million)
+      const r = this.r, sz = r.getDrawingBufferSize(new T.Vector2()), q = W ? Math.min(0.5, Math.sqrt((W.WX[W.name].wet ? 1.3e6 : 0.65e6) / (sz.x * sz.y))) : 0.5, w = Math.max(1, Math.floor(sz.x * q)), h = Math.max(1, Math.floor(sz.y * q));   // (half the picture's width and height: with the picture at about a million pixels, a quarter million. The roads' no finer than for a picture of 5.2 million, however sharp the picture itself, and half of that on a dry road, a hint only)
       if (this.reflRT && (this.reflRT.texture.encoding === T.sRGBEncoding) !== !!LIT) { this.reflRT.dispose(); this.reflRT = null; }
       if (!this.reflRT) { this.reflRT = new T.WebGLRenderTarget(w, h, { depthBuffer: true }); if (LIT) this.reflRT.texture.encoding = T.sRGBEncoding; }   // (by the hour: kept in the screen's own steps, no bands in the dark)
       if (W && !this.roadRT) { this.roadRT = new T.WebGLMultisampleRenderTarget(w, h, { depthBuffer: true }); this.roadRT.texture.encoding = T.sRGBEncoding; }   // (its edges smoothed: at half size they stood in steps)
@@ -1892,8 +1892,8 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       const near = W && [this.statics, this.dyn.mesh, this.dynCar.mesh, this.ghostBuf && this.ghostBuf.mesh], land = o => { const g = o.userData; return g.land != null ? g.land : (g.land = this.isTerrain(g.hi) || this.isHillRoad(g.hi)); };   // (the land's own slopes: never, they would paint the road the colour of grass)
       const hide = W ? this.scene.children.filter(o => o.visible && !o.isLight && !near.includes(o)).concat(this.statics.children.filter(land)) : [this.ground, this.stage, this.dynShadow.mesh], vis = hide.map(o => o.visible);
       hide.forEach(o => { o.visible = false; });
-      const prevT = r.getRenderTarget(), sm = r.shadowMap.autoUpdate;
-      r.setRenderTarget(RT); r.clear();
+      const prevT = r.getRenderTarget(), sm = r.shadowMap.autoUpdate; if (W) RT.depthBuffer = true;
+      r.setRenderTarget(RT); r.clear(); if (W) RT.depthBuffer = false;   // (its depths are not asked for after: false as the samples are made one, or three.js has the chip do them too)
       // (by the hour the water works the sky out itself: see-through here, so its place is known)
       const lit = LIT && LIT.on, dv = this.dome.visible; if (lit) { this.dome.visible = false; LIT.sky(this); }
       if (dv && !W) r.render(this.domeScene, cam);
