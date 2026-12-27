@@ -13,7 +13,7 @@
   const Q = root.location ? root.location.search : '';
   // (stuntsFxDef: each as the game comes, the one place for it. each: hires-surprise.js. refl: the water's reflections, road: the roads'; one switch
   // had both: kept from then, road is what refl was chosen as)
-  const FX = root.stuntsFx = Object.assign({}, root.stuntsFxDef = { shadows: true, refl: true, road: true, boom: true, crumple: true, grass: false, aa: true, full: false, auto: true, fast: true, dust: false, waves: false, sky3d: true, detail: true, hour: 'original', weather: 'clear', each: 'same', card: true, mt32: false, low: 0 },
+  const FX = root.stuntsFx = Object.assign({}, root.stuntsFxDef = { shadows: true, refl: true, road: true, boom: true, crumple: true, grass: false, aa: true, full: false, auto: true, fast: true, dust: true, waves: true, sky3d: true, detail: true, hour: 'original', weather: 'clear', each: 'same', card: true, mt32: false, low: 0 },
     (() => { try { const s = JSON.parse(root.localStorage.getItem('stunts-fx')) || {}; return 'refl' in s ? Object.assign({ road: s.refl }, s) : s; } catch (_) { return {}; } })());
   // (effects lowered by themselves on a computer that can't keep up, FX.low: 1 no reflections or grass, 2 no shadows
   // either; counted up by the page while pictures still come late at the lowest resolution (main.js, resTick), kept with
@@ -190,6 +190,13 @@
       g.setAttribute('color', new T.BufferAttribute(new Float32Array(n * 3).fill(1), 3));   // white: "the ground" for the grass map
       this.ground = new T.Mesh(g, this.groundMat); this.ground.receiveShadow = true; this.ground.frustumCulled = false;
       this.ground.scale.set(FAR, 1, FAR); this.scene.add(this.ground);
+      // (it is flat: a ray that doesn't come through its height within its reach can't meet it, and its thousands of triangles needn't be
+      // asked one by one. camClear sends four rays a picture, a third of the page's own work in the car)
+      this.ground.raycast = function (r, out) {
+        const y = this.matrixWorld.elements[13], a = r.ray.origin.y, e = a + r.ray.direction.y * r.far;
+        if (Math.min(a, e) > y + 0.001 || Math.max(a, e) < y - 0.001) return;
+        T.Mesh.prototype.raycast.call(this, r, out);
+      };
       // car select: the stage is a picture, so a shadow-only disc at the car's wheels catches its shadow
       this.stage = new T.Mesh(new T.CircleGeometry(1, 48).rotateX(-Math.PI / 2), new T.ShadowMaterial({ opacity: 0.42, side: T.DoubleSide }));
       // (the shadow as in a race: the same shade all over, its edges made hard as getShadow's; fading out only at the disc's rim)

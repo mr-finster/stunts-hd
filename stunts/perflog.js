@@ -199,7 +199,7 @@
     boom: 'only shows in a crash', crumple: 'only shows in a crash', dust: 'only shows while driving', grass: 'an experiment, not in the menu' };
   // (where the running state shows whether a switch took hold)
   const SHOWS = { hour: 'hour', weather: 'weather', shadows: 'shadows', refl: 'waterReflections', road: 'roadReflections', detail: 'models', sky3d: 'clouds', waves: 'waves', full: 'size', half: 'size' };
-  const WORDS = { shadows: 'shadows', refl: 'water reflections', road: 'road reflections', waves: 'moving water', sky3d: 'clouds with depth', detail: 'detailed models', full: 'full resolution', boom: 'HD explosions', crumple: 'car crumpling', dust: 'dust and tyre smoke', far: 'far things on the road', fast: 'full refresh rate', auto: 'lower when slow', aa: 'smooth edges', card: 'new sound card', mt32: 'MT-32 music' }, called = x => x.name ? x.name : x.kind === 'switch' ? WORDS[x.set] || x.set : x.set === 'hour' && x.to === 'original' ? 'the original light' : x.to;
+  const WORDS = { shadows: 'shadows', refl: 'water reflections', road: 'road reflections', waves: 'moving water', sky3d: 'clouds with depth', detail: 'detailed models', full: 'full resolution', boom: 'HD explosions', crumple: 'car crumpling', dust: 'dust and tyre smoke', far: 'far things on the road', fast: 'full refresh rate', auto: 'lower when slow', aa: 'smooth edges', card: 'new sound card', mt32: 'MT-32 music' }, called = x => x.name ? x.name : x.kind === 'switch' ? WORDS[x.set] || x.set : x.set === 'hour' && x.to === 'original' ? 'ray tracing off' : x.to;
   const mid = a => { a = a.slice().sort((x, y) => x - y); const h = a.length >> 1; return a.length % 2 ? a[h] : (a[h - 1] + a[h]) / 2; }, mean = a => a.reduce((s, x) => s + x, 0) / a.length;
   // The sums, by themselves: legs, in the order run: { i: which try (-1: as it is now), chip: [ms of each picture], page: [...] }; tries of them.
   // Pictures by fours (the shadow maps and the mirror take turns over two or four), the middle one of the fours' means: one hitch counts for nothing
@@ -340,7 +340,7 @@
     }
     if (!got) return say('Speed test ended: ' + (t.why || 'a fault') + '. All as it was');
     last = got; ev('speed test', got.seconds + ' s'); save();
-    const w = x => x.kind === 'switch' ? x.name + (x.now ? ', on now' : ', off now: if on') : x.name + (x.set === 'hour' || x.set === 'weather' ? ' in place of ' + (x.now === 'original' ? 'the original light' : x.now) : ''), sg = x => (x > 0 ? '+' : '') + x.toFixed(2);
+    const w = x => x.kind === 'switch' ? x.name + (x.now ? ', on now' : ', off now: if on') : x.name + (x.set === 'hour' || x.set === 'weather' ? ' in place of ' + (x.now === 'original' ? 'ray tracing off' : x.now) : ''), sg = x => (x > 0 ? '+' : '') + x.toFixed(2);
     show(`Speed test done, the log is saved. All as it was; the race is paused.\n${chip ? 'On the graphics chip' : 'No clock on the graphics chip in this browser: time to finish'}, ms a picture: ${got.chip == null ? '-' : got.chip.toFixed(1)}\n` + got.table.filter(x => x.chip != null && x.sure !== 'too little to tell').slice(0, 8).map(x => '  ' + sg(x.chip).padStart(6) + '  ' + w(x)).join('\n'), ['Save it again', save], ['Close', shut]);
     return got;
   }

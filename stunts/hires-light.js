@@ -1,4 +1,4 @@
-// The HD view by the hour (Time of day in the Effects menu, stuntsFx.hour; ?hour=day|sunset|dusk|night|original): the light of the path-traced pictures, worked out by formula. Every face is lit by
+// The HD view by the hour (Ray tracing in the Effects menu, stuntsFx.hour; ?hour=day|sunset|dusk|night|original): the light of the path-traced pictures, worked out by formula. Every face is lit by
 // the sun (its angle to it, the shadow maps) and by the sky's own colour from the side the face looks to, so shade is blue, purple
 // or dark green, not just darker; low light glances off grass and road towards the sun; then an exposure and a tone curve. No
 // texture is read for any of it, nothing is random, and all of an hour's colours are uniforms: another hour recompiles nothing.

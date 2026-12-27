@@ -28,9 +28,9 @@
   // chosen, but off by itself (shown off, one press brings it back; why: the reason, when it is not a slow computer); now: what it is till a reload.
   // A row with of: a choice, [value, name, line, picture]
   const PAGES = [
-    { name: 'Scene', icon: 'scene', text: 'The time of day and the weather.', rows: [
-      { label: 'Time of day', k: 'hour', url: /[?&]hour=(\w+)/, note: () => !view.hourCan() ? NOHOUR : StuntsLight.want(FX) === 'original' && StuntsWeather.want(FX) !== 'clear' ? L.small ? 'In this weather: midday.' : 'In any weather but Clear: midday\'s light.' : '', of: [
-        ['original', 'Original', 'The game\'s own light, as it was in 1990.'],
+    { name: 'Scene', icon: 'scene', text: 'Ray tracing by the time of day, and the weather.', rows: [
+      { label: 'Ray tracing', k: 'hour', url: /[?&]hour=(\w+)/, note: () => !view.hourCan() ? NOHOUR : StuntsLight.want(FX) === 'original' && StuntsWeather.want(FX) !== 'clear' ? L.small ? 'In this weather: midday.' : 'In any weather but Clear: midday\'s light.' : '', of: [
+        ['original', 'Off', 'The plain HD look, in the game\'s own light.'],
         ['day', 'Midday', 'A high sun, a soft blue sky, cool shade.'],
         ['sunset', 'Sunset', 'A low sun, long shadows, a pink sky.'],
         ['dusk', 'Dusk', 'The sun just gone, a last glow in the sky.'],
@@ -52,7 +52,7 @@
       { label: 'Detailed models', k: 'detail', cost: 1, text: 'More to see on the buildings and pieces of the track.' },
       { label: 'Shadows', k: 'shadows', cost: 2, text: 'Shadows of cars, trees and track.', url: /[?&]noshadow\b/, forced: false, held: () => low() >= 2 },
       { label: 'Road reflections', k: 'road', cost: 3, text: 'Roads mirror track and cars.', url: /[?&]norefl\b/, forced: false, lite: () => !FX.full, held: () => low() >= 1,
-        note: () => { if (!view.hourCan()) return NOHOUR; const p = SU.wants(FX); return p.hour === 'original' && p.weather === 'clear' ? L.small ? 'None in the original light.' : 'The original light has none in clear weather.' : ''; } },
+        note: () => { if (!view.hourCan()) return NOHOUR; const p = SU.wants(FX); return p.hour === 'original' && p.weather === 'clear' ? 'Only with Ray tracing on.' : ''; } },
       { label: 'Water reflections', k: 'refl', cost: 2, text: 'Water mirrors sky, track and cars.', url: /[?&]norefl\b/, forced: false, lite: () => !FX.full, held: () => low() >= 1 },
       { label: 'Moving water', k: 'waves', cost: 1, text: 'Small waves run over the water.', note: () => FX.waves && (!FX.refl || low() >= 1 || /[?&]norefl\b/.test(Q)) ? 'Needs Water reflections on.' : '' },
       { label: 'Clouds with depth', k: 'sky3d', cost: 1, text: 'Solid clouds that move past as you drive.', url: /[?&]noclouds3d\b/, forced: false,

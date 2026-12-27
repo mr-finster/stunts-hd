@@ -369,7 +369,7 @@
             <li><b>Locked chase cam,</b> now the default.</li>
             <li><b>Cars in HD 3D,</b> crumpling when they crash, and 3D explosions.</li>
             <li><b>Unlimited draw distance,</b> car shadows, tyre marks, water reflections and ripples.</li>
-            <li><b>Time of day and weather</b> of your choice: sunset, night, rain, snow and more, in the Effects menu (<kbd>E</kbd>).</li>
+            <li><b>Ray tracing and weather</b> of your choice: sunset, night, rain, snow and more, in the Effects menu (<kbd>E</kbd>).</li>
             <li><b>Ghost car:</b> race your best lap, kept for every track.</li>
             <li><b>Share tracks:</b> Import/Export in the track menu, as a short code or a <code>.TRK</code> file.</li>
             <li><b>3D track preview:</b> drag to turn it, scroll to zoom.</li>
@@ -410,7 +410,7 @@
             <span><kbd>G</kbd></span><span>Ghost car on and off (once you have a best lap)</span>
             <span><kbd>V</kbd></span><span>3D for glasses in a race: red and cyan, side by side, off</span>
             <span><kbd>D</kbd></span><span>Dashboard on and off</span>
-            <span><kbd>E</kbd></span><span>Effects menu: time of day, weather, looks, speed, sound</span>
+            <span><kbd>E</kbd></span><span>Effects menu: ray tracing, weather, looks, speed, sound</span>
             <span><kbd>I</kbd></span><span>Import or export a track (in the track menu)</span>
             <span><kbd>R</kbd></span><span>Restart the race</span>
             <span><kbd>Q</kbd> (hold)</span><span>Rewind the race</span>
@@ -444,8 +444,8 @@
             <li>The chase camera holds steady: the car no longer slides from side to side at each touch of the wheel, and in a loop the camera swings smoothly round with it.</li>
             <li>Cars stand on the road: they hung a little over it, more after each landing, and their shadows began short of the tyres.</li>
             <li>The Effects menu (E, or the right stick pressed in) made anew, in the style of the game's replay panel: pages, real switches, little pictures to choose by, and a line on what each does and costs. It stands beside the race, so every change shows at once, and fits a phone.</li>
-            <li>Time of day in races: midday, sunset, dusk or night, chosen in the Effects menu and seen at once. Long shadows and a pink sky at sunset; moonlight, stars, lit windows and headlights at night. The roads catch a little of the sky and of what stands on them. Original, the game's own light, is what you start with. Road reflections and Water reflections are two switches in the Effects menu.</li>
-            <li>Weather in races: cloudy, rain, fog, snow or storm, at any hour, chosen beside the time of day. Wet roads that shine, drops and flakes that fall, lightning in a storm. Looks only: the car drives the same.</li>
+            <li>Ray tracing in races, by the time of day: midday, sunset, dusk or night, chosen in the Effects menu and seen at once. Long shadows and a pink sky at sunset; moonlight, stars, lit windows and headlights at night. The roads catch a little of the sky and of what stands on them. Off, the plain HD look, is what you start with. Road reflections and Water reflections are two switches in the Effects menu.</li>
+            <li>Weather in races: cloudy, rain, fog, snow or storm, at any hour, chosen beside Ray tracing. Wet roads that shine, drops and flakes that fall, lightning in a storm. Looks only: the car drives the same.</li>
             <li>Each race its own: with Each race in the Effects menu every race can have another hour and other weather, or a day passes, from midday to night, an hour on with each.</li>
             <li>The race display made anew: small instruments in the corners for the clock, the speed, the revs and the gear, easy to read over anything. Its keys can be clicked, and on a phone each is a button.</li>
             <li>Import / Export made anew: a map shows the track before you add it, and it works with a finger, the keys or a gamepad (I or Y in the track menu).</li>
