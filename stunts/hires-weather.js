@@ -263,8 +263,9 @@ void main() {
       fragmentShader: '#include <common>\n#include <logdepthbuf_pars_fragment>\nuniform float a;\nvoid main() {\n#include <logdepthbuf_fragment>\n  gl_FragColor = vec4( 0.93, 0.92, 1.0, a ); }' }));
     m.frustumCulled = false; m.visible = false; m.renderOrder = 40; return m;
   }
+  // (ahead, within some 49 degrees of where the camera looks: by its matrix, the only thing the view sets)
   W.strike = (view, now, ang) => {
-    const f = new T.Vector3(0, 0, -1).applyQuaternion(view.cam.quaternion), R = Math.random, a = ang != null ? ang : (R() - 0.5) * 1.7, h = Math.atan2(f.x, -f.z) + a, D = 15000 + R() * 9000, out = [];
+    const f = new T.Vector3(0, 0, -1).transformDirection(view.cam.matrixWorld), R = Math.random, a = ang != null ? ang : (R() - 0.5) * 1.7, h = Math.atan2(f.x, -f.z) + a, D = 15000 + R() * 9000, out = [];
     const X = Math.cos(h), Z = Math.sin(h), quad = (x0, y0, x1, y1, w0, w1) => { for (const [x, y] of [[x0 - w0, y0], [x0 + w0, y0], [x1 + w1, y1], [x0 - w0, y0], [x1 + w1, y1], [x1 - w1, y1]]) out.push(x * X, y, x * Z); };
     const run = (x, y, end, w, dx, fork) => { while (y > end) { const ny = Math.max(end, y - 380 - R() * 620), nx = x + (R() - 0.5) * 900 + dx, nw = Math.max(24, w * 0.92); quad(x, y, nx, ny, w, nw); if (fork && R() < 0.28) run(nx, ny, ny - 900 - R() * 1500, nw * 0.45, dx + (R() < 0.5 ? -330 : 330), false); x = nx; y = ny; w = nw; } };
     run(0, 6000, 0, 95, (R() - 0.5) * 200, true);
