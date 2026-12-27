@@ -36,7 +36,7 @@
   SU.race = (v, live) => {
     // (not through yet, or just chosen: the rest handed over at once, to be made while the track is read)
     out = false; if (!going && v.hourCan() && due()) going = steps(v); for (let r; going && !(r = going.next()).done && !r.value;);
-    if (v.r.domElement.hidden) for (const x of rest) if (x[2] !== v.stage && !(x[2] === v.dyn.mesh && x[3].transparent)) v.first(...x);   // (nor all drawn: what a race wants, now, not as something first moves in it)
+    if (v.r.domElement.hidden) for (const x of rest) if (x[2] === v.dyn.mesh && !x[3].transparent) v.first(...x);   // (nor all drawn: its first picture draws the others; what moves comes later, a stop while driving)
     rest = [];
     view = v; racing = true; turn++; going = null;
     if (on() && v.hourCan()) { if (live || !SU.now) { SU.now = SU.next || pick(); last = SU.now; try { root.localStorage.setItem(KEY, JSON.stringify(last)); } catch (_) {} } v.setHour(); }
@@ -84,7 +84,7 @@
     }
     if (v.dynCarSh) { const o = v.dynCarSh.mesh; make(() => one(v.scene, v.carShCam, o, o.material), v.scene, v.carShCam, o, o.material); }   // (and the picture they are drawn with)
     if (more) for (const o of [im, v.dyn.mesh]) { make(() => one(dark, v.cam, o, LI.heads, true), dark, v.cam, o, LI.heads, LI.headRT); yield; }
-    if (!SU.hills) { const hz = SU.hills = v.horizonMesh(new T.Texture(), 1, 0, [0, 0, 0], 0); v.domeScene.remove(hz); make(() => one(v.domeScene, v.cam, hz, hz.material), v.domeScene, v.cam, hz, hz.material); yield; }   // (and the far mountains, one shader whatever the scenery: kept, or it is let go of)
+    { const hz = SU.hills || (SU.hills = v.horizonMesh(new T.Texture(), 1, 0, [0, 0, 0], 0)); v.domeScene.remove(hz); make(() => one(v.domeScene, v.cam, hz, hz.material), v.domeScene, v.cam, hz, hz.material); yield; }   // (and the far mountains, one shader whatever the scenery: kept, or it is let go of)
     // (twice: two things of the same words need one each, and only one waits)
     for (let i = 0; i < 2; i++) { if (i) for (const f of todo) { v.early.hand(f); yield; } for (const f of todo) { while (!v.early.done()) yield true; v.early.take(f); yield; } }
     // (in the main menu, a still picture, the view's own not up: each drawn once unseen, the next when that is through. In the order a race wants them)
