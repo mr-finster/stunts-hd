@@ -130,6 +130,7 @@
       // these (drawn into them on their own, see carSunsAt), and the cars' own lights add no light
       if (this.carShadow === 'crisp') {
         this.dynCarSh = new DynBuf(new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: T.DoubleSide }), 20000); this.dynCarSh.mesh.castShadow = true; this.dynCarSh.noSee = true; this.dynCarSh.posOnly = true; this.dynCarSh.mesh.layers.set(5);
+        { const a = this.dynShadow.mesh, m = this.dynCarSh.mesh; m.onBeforeRender = a.onBeforeRender; m.onAfterRender = a.onAfterRender; }   // (nor this one into the view: it opened the screen's own picture once more, before all else, to write nothing)
         this.scene.add(this.dynCarSh.mesh);
         this.carSuns = [0, 1].map(i => {
           const l = new T.DirectionalLight(0xffffff, 0); l.castShadow = true; l.shadow.mapSize.set(CAR_SH_N, CAR_SH_N); l.shadow.autoUpdate = false; l.shadow.radius = 3 + i; l.layers.enable(5);
