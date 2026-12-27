@@ -151,8 +151,7 @@ function drawCurve(dashRow, solidUp) {
   // (drawn at SS times the game's resolution: the curve's edge smooth, not a staircase of the game's pixels)
   const SS = 4, cw = Math.max(320, Math.round(320 * (view.wide || 1))), m = (cw - 320) >> 1, W = cw * SS, H = 200 * SS;
   if (sidesCanvas.width !== W) { sidesCanvas.width = W; sidesCanvas.height = H; sidesCanvas.img = sidesG.createImageData(W, H); sidesCanvas.px = new Uint32Array(sidesCanvas.img.data.buffer); }
-  const sp = sidesCanvas.px; sp.fill(0);
-  const D = StuntsCode.DSEG << 4, G = StuntsCode.SYM.gameconfig, code = String.fromCharCode(...mem.subarray(D + G, D + G + 4));
+  const sp = sidesCanvas.px, D = StuntsCode.DSEG << 4, G = StuntsCode.SYM.gameconfig, code = String.fromCharCode(...mem.subarray(D + G, D + G + 4));
   const cols = DASH_COLS[code] || { l: 0, r: 318 }, K = StuntsHires.KEY;
   // (the dashboard: the block of rows at the bottom, bending down off the screen; the roof strip at the top, if the car has
   // one, bending up off it the opposite way: both on the same gentle curve, so the cockpit wraps round the view)
@@ -171,8 +170,12 @@ function drawCurve(dashRow, solidUp) {
   top = C.top; roof = C.roof;
   const A = (200 - top) * 0.35;   // (the drop at the window's edge: about a third of the dash's height)
   let waterC = 0; if (solidUp) for (let y = top - 1; y >= 0; y--) if (solidUp[y]) { waterC = rgb[scr[y * 320]]; break; }
+  // (painted only when something in it is another than last time, nearly two million dots: the game's own colours, so a change of palette too)
+  const solid = Array.from({ length: 200 }, (_, y) => solidUp && y < top && solidUp[y] ? rgb[scr[y * 320]] : 0), P = drawCurve.was;
+  if (P && P.sp === sp && same(P.C, C) && P.waterC === waterC && P.solid.every((c, y) => c === solid[y])) return;
+  drawCurve.was = { sp, C, waterC, solid }; sp.fill(0);
   const put = (X, Y, c) => { sp[Y * W + X] = c; sp[Y * W + W - 1 - X] = c; };
-  if (solidUp) for (let y = 0; y < top; y++) if (solidUp[y]) { const c = rgb[scr[y * 320]]; for (let Y = y * SS; Y < (y + 1) * SS; Y++) for (let X = 0; X < (m + 3) * SS; X++) put(X, Y, c); }
+  for (let y = 0; y < top; y++) if (solid[y]) { const c = solid[y]; for (let Y = y * SS; Y < (y + 1) * SS; Y++) for (let X = 0; X < (m + 3) * SS; X++) put(X, Y, c); }
   for (let X = 0; X < (m + 3) * SS; X++) {
     const x = X / SS, d = (m + 2 - x) / 220, sh = A * d * d * SS,   // (in the game's pixels from the picture's edge: the same curve at any width, a narrower window showing less of it)
     k = Math.floor(m + 2 - x) % 2, Lc = k ? C.l1 : C.l0, Rc = k ? C.r1 : C.r0, T0 = Math.round(top * SS + sh), R0 = Math.round(roof * SS - sh);
