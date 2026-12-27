@@ -2043,7 +2043,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         const ra = hit.object.geometry.getAttribute('rank'), r0 = ra && hit.face ? ra.getX(hit.face.a) : 0, rank = r0 < 0 ? r0 + RANKS : r0 + 1;
         return { p: hit.point.clone().addScaledVector(n, 0.2), s: side.clone().addScaledVector(n, -side.dot(n)), rank };
       };
-      let added = false;
+      const first = X.head; let added = false;
       const kerb = [-1, -1, -1, -1], kerbFront = [1, 1, 0, 0], kerbSurf = [-1, -1, -1, -1];
       this.markFoot.footOn.value = 0;
       // (each car's wheels from its full shape, wherever it is: far off the game draws a car's low-detail shape, which has
@@ -2099,7 +2099,9 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
           if (ok) X.last.set(key, pv); else X.last.delete(key);
         }
       }
-      if (added) { X.g.attributes.position.needsUpdate = true; X.g.attributes.rank.needsUpdate = true; if (ZSLICE) X.g.attributes.normal.needsUpdate = true; X.g.setDrawRange(0, X.n * 6); X.mesh.visible = true; }
+      // (only the new ones sent, with what was not sent yet, and all of it as the ring begins again: not the 6000 there is room for)
+      const send = a => { const n = 6 * a.itemSize, R = a.updateRange, all = X.head <= first, was = R.count >= 0, from = all ? 0 : first * n, to = all ? a.array.length : X.head * n, end = was ? Math.max(to, R.offset + R.count) : to; R.offset = was ? Math.min(from, R.offset) : from; R.count = end - R.offset; a.needsUpdate = true; };
+      if (added) { send(X.g.attributes.position); send(X.g.attributes.rank); if (ZSLICE) send(X.g.attributes.normal); X.g.setDrawRange(0, X.n * 6); X.mesh.visible = true; }
       this.wheelMat = kerb; this.wheelFront = kerbFront; this.wheelSurf = kerbSurf; this.wheelMatAt = performance.now();
     }
 
@@ -2701,7 +2703,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         }
         n++;
       }
-      X.g.setDrawRange(0, n * 3); X.g.attributes.position.needsUpdate = true; X.g.attributes.color.needsUpdate = true;
+      X.g.setDrawRange(0, n * 3); if (n) for (const a of [X.g.attributes.position, X.g.attributes.color]) { a.updateRange.count = n * 9; a.needsUpdate = true; }   // (only those there are)
       X.mesh.visible = n > 0 && FX.boom;   // (off in the Effects menu: still worked out, the car crumples as it keeps them; the original's own explosion drawn instead, hires-capture.js)
     }
 
