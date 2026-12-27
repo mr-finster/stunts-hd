@@ -179,28 +179,34 @@ vec3 liMatte( vec3 base, vec3 N, vec3 V, vec3 E, float nl, float lit ) {
   }
   function smear() {
     if (W.S) return W.S;
-    const rt = (w, h, f, d) => new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, format: T.RGBAFormat, minFilter: f, magFilter: f, depthBuffer: d }), u = Object.assign({}, U, { eyeH: F(1) }), v = { t: F(null), axis: F(new T.Vector4()), up: F(new T.Vector3()) };
-    const S = W.S = { a: rt(SW * 3, SH * 2, T.NearestFilter, true), b: rt(OW, OH, T.LinearFilter, false), cam: new T.Camera(), sc: new T.Scene(), sm: new T.Scene(), u, v };
+    const rt = (w, h, f, d, C = T.WebGLRenderTarget) => new C(w, h, { type: T.HalfFloatType, format: T.RGBAFormat, minFilter: f, magFilter: f, depthBuffer: d }), u = Object.assign({}, U, { eyeH: F(1) }), v = { t: F(null), axis: F(new T.Vector4()), up: F(new T.Vector3()), K: F([]) };
+    const S = W.S = { a: rt(SW * 1.5, SH, T.LinearFilter, true, T.WebGLMultisampleRenderTarget), b: rt(OW, OH, T.LinearFilter, false), cam: new T.Camera(), sc: new T.Scene(), sm: new T.Scene(), u, v };
     S.mesh = new T.Mesh(new T.BufferGeometry(), new T.ShaderMaterial({ side: T.DoubleSide, uniforms: u,
-      vertexShader: `attribute vec3 color; varying vec3 vC; varying float vY; ${LI.SKY}
+      vertexShader: `attribute vec3 color; centroid varying vec3 vC; centroid varying float vY; ${LI.SKY}
 void main() {
   vec3 vWPos = position, N = normal; float dist = distance( position, cameraPosition ); vec4 e = vec4( cameraPosition.x, - cameraPosition.y, cameraPosition.z, 0.0 ); if ( dot( N, N ) < 0.5 ) N = normalize( vec3( normalize( e.xz - position.xz + 0.001 ) * 0.4, 0.9 ).xzy ); else if ( dot( N, e.xyz - position ) < 0.0 ) N = -N;   // (towards the eye itself, over the road; a floor as the slope before it)
   vec3 col = mix( color, vec3( 0.8, 0.83, 0.87 ), weSnow * smoothstep( 0.1, 0.4, N.y ) ) * ( skyLight( N ) + liSun * max( dot( N, liDir ), 0.0 ) ); const vec3 LU = vec3( 0.3, 0.55, 0.15 );
   col = mix( col, dot( col, LU ) / dot( liHor, LU ) * liHor, 0.5 );
   ${LI.HAZE}
   vC = col * min( liMir, 0.85 ) * 0.85; vY = position.y; gl_Position = projectionMatrix * viewMatrix * vec4( position, 1.0 ); }`,
-      fragmentShader: 'varying vec3 vC; varying float vY; uniform float eyeH;\nvoid main() { if ( vY < 0.5 ) discard; gl_FragColor = vec4( vC, 0.02 + vY / ( vY + eyeH ) ); }' }));
+      fragmentShader: 'centroid varying vec3 vC; centroid varying float vY; uniform float eyeH;\nvoid main() { if ( vY < 0.5 ) discard; gl_FragColor = vec4( vC, 20.02 + vY / ( vY + eyeH ) ); }' }));   // (20: what is there counted with how high it is, see below)
     // (each thing's own smear, gathered: how likely it is that a ray from this place on the road, tipped at random, meets it. Nothing nearer the
-    // horizon than here: that is road beyond the thing's foot, not sky, and is not counted, or every foot would pale)
+    // horizon than here: that is road beyond the thing's foot, not sky, and is not counted, or every foot would pale.
+    // K: where it is read, up and across (y: towards the horizon; steps closer together near by), how much each counts, and how much an empty place there. Rows and
+    // columns a little apart, each on rows of its own: an edge that moves crosses them one by one, in a row it jerked. One read is of four pixels, right
+    // between them, and each of those the mean of four samples: 16 places at once, nothing slips through between two reads. How many of the 16 are
+    // anything, and how high on the mean, both from the one number: 20 for each and its height, never more than 16.4 together)
+    for (let j = 0; j < 12; j++) for (let i = 0; i < 5; i++) { let y = (j + (i * 2 % 5 + 0.5) / 5) * 2.5 - 15, x = (i + (j * 0.618034 + 0.4) % 1) * 2.4 - 6, p = (1 + 0.032 * y * y) * (1 + 0.0625 * x * x);
+      y *= 1 + 0.01067 * y * y; x *= 1 + 0.02083 * x * x; p *= Math.max(0, 1 - y * y / 2600) * Math.max(0, 1 - x * x / 121); v.K.value.push(new T.Vector4(x, y, p, y < 0 ? p * Math.exp(-0.5 * (y * y / 424.4 + x * x / 36)) / 123.6 : 0)); }
     S.quad = new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: v,
       vertexShader: 'varying vec2 vU; void main() { vU = position.xy * 0.5 + 0.5; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
-      fragmentShader: `varying vec2 vU; uniform sampler2D t; uniform vec4 axis; uniform vec3 up;
-void main() { vec3 c = vec3( 0.0 ); float A = 0.0, B = 1e-6;
+      fragmentShader: `varying vec2 vU; uniform sampler2D t; uniform vec4 axis; uniform vec3 up; uniform vec4 K[ 60 ];
+void main() { vec4 c = vec4( 0.0 ); float B = 1e-6; const vec2 Z = vec2( ${SW * 1.5}.0, ${SH}.0 );
   float h = dot( up, vec3( vU, 1.0 ) ); if ( h < -0.05 ) { gl_FragColor = vec4( 0.0 ); return; }   // (the picture's half above the horizon: never seen)
-  for ( int j = -15; j < 15; j ++ ) for ( int i = -6; i < 6; i ++ ) { float y = float( j ) + 0.5 + 0.5 * mod( float( i + 6 ), 2.0 ) - 0.25, x = float( i ) + 0.5 + ( mod( float( j + 15 ), 3.0 ) - 1.0 ) / 3.0, p = ( 1.0 + 0.036 * y * y ) * ( 1.0 + 0.09 * x * x ); y *= 1.0 + 0.012 * y * y; x *= 1.0 + 0.03 * x * x;   // (y: towards the horizon; steps closer together near by. Rows and columns of them a little apart, each on finer pixels of its own: an edge that moves crosses them one by one, in a row it jerked)
-    vec4 s = textureLod( t, vU + axis.xy * y + axis.zw * x, 0.0 ); bool on = s.a > 0.01; if ( ! on && j >= 0 ) continue; float r = on ? s.a : 1.0;
-    float sv = 2.6 + 18.0 * r, sh = 1.7 + 4.3 * r, e = 1.0 - y * y / 2600.0, w = p * exp( -0.5 * ( y * y / ( sv * sv ) + x * x / ( sh * sh ) ) ) / ( sv * sh ) * max( e, 0.0 ) * ( 1.0 - x * x / 121.0 ); B += w; if ( on ) { A += w; c += w * s.rgb; } }
-  gl_FragColor = vec4( c, A ) * ( 1.0 - 0.8 * smoothstep( 0.05, 0.4, h ) ) / B; }` }));
+  for ( int i = 0; i < 60; i ++ ) { vec4 k = K[ i ], s = textureLod( t, floor( ( vU + axis.xy * k.y + axis.zw * k.x ) * Z + 0.5 ) / Z, 0.0 ); float q = s.a * 0.8, n = floor( q + 0.08 );
+    if ( n > 0.5 ) { float r = clamp( ( q / n - 1.0 ) * 20.0, 0.0, 1.02 ), sv = 2.6 + 18.0 * r, sh = 1.7 + 4.3 * r, w = k.z * exp( -0.5 * ( k.y * k.y / ( sv * sv ) + k.x * k.x / ( sh * sh ) ) ) / ( sv * sh ); n *= 0.0625; c += w * vec4( s.rgb, n ); B += w * n + k.w * ( 1.0 - n ); }
+    else B += k.w; }
+  gl_FragColor = c * ( 1.0 - 0.8 * smoothstep( 0.05, 0.4, h ) ) / B; }` }));
     S.mesh.frustumCulled = S.quad.frustumCulled = false; S.sc.add(S.mesh); S.sm.add(S.quad); S.cam.matrixAutoUpdate = false; S.a.part = 'mirror, far things on a road'; S.b.part = 'mirror, the same smeared'; return S;   // (part: its name in the performance log)
   }
   W.STR = SOFT;
@@ -211,7 +217,7 @@ void main() { vec3 c = vec3( 0.0 ); float A = 0.0, B = 1e-6;
     const c = S.cam, P = c.projectionMatrix.copy(mir.projectionMatrix).elements, z = +WIDE, n = 20, f = 40000; for (const i of [0, 8, 5, 9]) P[i] *= z; P[10] = -(f + n) / (f - n); P[14] = -2 * f * n / (f - n);
     c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); c.matrixWorld.copy(mir.matrixWorld); c.matrixWorldInverse.copy(mir.matrixWorldInverse);
     S.u.eyeH.value = Math.max(5, view.cam.matrixWorld.elements[13] - 0.5);
-    // (which way is up in the picture, the camera leaning or not: towards the horizon, in steps of the first picture's rows)
+    // (which way is up in the picture, the camera leaning or not: towards the horizon, in steps of a 320th of it)
     { const m = c.matrixWorldInverse.elements; let x = -m[4], y = -m[5]; const l = Math.hypot(x, y) || 1; x /= l; y /= l; S.v.axis.value.set(x / SW, y / SH, y / SW, -x / SH);
       const w = c.matrixWorld.elements, a = w[1] / P[0], b = w[5] / P[5], d = a * P[8] + b * P[9] - w[9]; S.v.up.value.set(2 * a, 2 * b, d - a - b); }   // (how steeply up the picture looks there)
     const was = r.getRenderTarget(), sm = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
