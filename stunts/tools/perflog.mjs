@@ -45,14 +45,18 @@ if (L.speed) {
 
 const race = L.rows.filter(r => r[I.drew] === 2), secs = L.rows.length ? (L.rows.at(-1)[0] - t0) / 1000 : 0;
 if (race.length < 10) { console.log(`\n${f(secs, 0)} s logged, but no race in it`); process.exit(0); }
+// (what was meant to be drawn: each refresh, or on a fast screen every other, on purpose (main.js resTick): the log says when that changed. The first
+// logs don't: there a refresh passed over between two pictures says it)
+const every = L.start ? [[-1e9, L.start.running.everyRefresh], ...L.changes.filter(c => c[2] === 'everyRefresh' && c[4] !== null).map(c => [c[0], c[4]])] : null; let ei = 0; const passed = new Set(); { let n = 0; for (const r of L.rows) { if (r[I.drew] === 2) { if (n) passed.add(r); n = 0; } else if (r[I.drew] === 0) n++; } }
+const meant = r => { if (refresh >= 10) return refresh; while (every && ei + 1 < every.length && every[ei + 1][0] <= r[0] + 1) ei++; const all = every ? every[ei][1] : null; return (all == null ? passed.has(r) : !all) ? 2 * refresh : refresh; };
 // consecutive race pictures: real time against the view's clock and the camera
 const P = []; for (let i = 1; i < race.length; i++) { const a = race[i - 1], b = race[i], dt = b[0] - a[0]; if (dt > 1500) continue; const c = chipOf(L.graphics[b[I.fid]]), gs = c ? Object.values(c.of) : [], g = c ? c.of : {}, cut = 'scene, land and track' in g || 'sky, itself' in g;
-  P.push({ t: b[0], dt, dc: b[I.clock] - a[I.clock], move: Math.hypot(b[I.x] - a[I.x], b[I.y] - a[I.y], b[I.z] - a[I.z]), turn: Math.abs(b[I.yaw] - a[I.yaw]), js: b[I.js], view: b[I.view], start: b[I.start], gpu: gs.length ? gs.reduce((s, x) => s + x, 0) : null, g, cut, wait: c ? c.wait : null, ease: b[I.ease], late: b[I.late], sh: b[I.turn], calls: b[I.calls], tris: b[I.tris], heap: b[I.heap], dheap: b[I.heap] - a[I.heap], arr: b[I.arrived], px: b[I.px], display: b[I.display], rest: b[I.rest], bits: b[I.bits] }); }
+  P.push({ t: b[0], dt, want: meant(b), dc: b[I.clock] - a[I.clock], move: Math.hypot(b[I.x] - a[I.x], b[I.y] - a[I.y], b[I.z] - a[I.z]), turn: Math.abs(b[I.yaw] - a[I.yaw]), js: b[I.js], view: b[I.view], start: b[I.start], gpu: gs.length ? gs.reduce((s, x) => s + x, 0) : null, g, cut, wait: c ? c.wait : null, ease: b[I.ease], late: b[I.late], sh: b[I.turn], calls: b[I.calls], tris: b[I.tris], heap: b[I.heap], dheap: b[I.heap] - a[I.heap], arr: b[I.arrived], px: b[I.px], display: b[I.display], rest: b[I.rest], bits: b[I.bits] }); }
 // (the race paused: the view stands still for a long while and nothing is drawn; not choppiness, left out)
 { let i = 0, cut = 0; while (i < P.length) { let j = i; while (j < P.length && P[j].dc < 0.1) j++; if (j - i > 15) { cut += j - i; P.splice(i, Math.min(j + 1, P.length) - i); } else i = Math.max(j, i + 1); } if (cut) console.log(`\n(${cut} pictures of a paused race left out)`); }
 if (P.length < 10) { console.log(`\n${f(secs, 0)} s logged, hardly any driving in it`); process.exit(0); }
-const want = q(P.map(p => p.dt), .5), late = P.filter(p => p.dt > want * 1.4), stuck = P.filter(p => p.dc < 0.1), un = P.filter(p => Math.abs(p.dc - p.dt) > 4);
-console.log(`\nTHE DRIVE: ${f(secs, 0)} s logged, ${P.length} race pictures: one every ${f(want)} ms (${f(1000 / want, 0)} a second)`);
+const half = P.filter(p => p.want > refresh * 1.5).length, late = P.filter(p => p.dt > p.want * 1.4), stuck = P.filter(p => p.dc < 0.1), un = P.filter(p => Math.abs(p.dc - p.dt) > 4);
+console.log(`\nTHE DRIVE: ${f(secs, 0)} s logged, ${P.length} race pictures: one every ${f(mean(P.map(p => p.dt)))} ms (${f(1000 / mean(P.map(p => p.dt)), 0)} a second)${half ? `; ${f(100 * half / P.length, 0)}% of them meant for every other refresh` : ''}`);
 console.log(`  late pictures ${late.length} (${f(100 * late.length / P.length)}%), motion stood still in ${stuck.length} (${f(100 * stuck.length / P.length)}%), moved unevenly in ${un.length} (${f(100 * un.length / P.length)}%)`);
 console.log('\nmilliseconds a picture'); line('between pictures', P.map(p => p.dt)); line("the view's clock moved on", P.map(p => p.dc)); line('page, all its work', P.map(p => p.js)); line('  of it the 3D view', P.map(p => p.view));
 if (I.display != null) { line('  of it the race display', P.map(p => p.display)); line("the page's other scripts", P.map(p => p.rest)); } line('page started late by', P.map(p => p.start));
@@ -80,7 +84,7 @@ if (L.now) {
   for (const p of P) { while (i < L.changes.length && L.changes[i][0] <= p.t + 40) { const c = L.changes[i++]; if (c[1] === 'running') s[c[2]] = c[4]; } for (const k of keys) if (s[k] != null) put(k, say(s[k]), p); if (p.gpu != null) put('mirror picture', water(p), p); }
   const out = Object.entries(got).map(([k, a]) => [k, Object.entries(a).filter(x => x[1].length >= 30)]).filter(x => x[1].length > 1);
   if (out.length) { console.log('\nthe drive split by what ran (averages, ms a picture, the parts of the chip added up; other things may have differed too: the speed test compares like with like)');
-    for (const [k, a] of out) for (const [v, p] of a.sort((x, y) => mean(y[1].map(p => p.gpu ?? p.js)) - mean(x[1].map(p => p.gpu ?? p.js)))) console.log(`  ${(k + ' ' + v).padEnd(34)} chip ${f(mean(p.map(x => x.gpu)), 2).padStart(6)}   page ${f(mean(p.map(x => x.js)), 2).padStart(6)}   late ${f(100 * p.filter(x => x.dt > want * 1.4).length / p.length).padStart(5)}%   ${p.length} pictures`); }
+    for (const [k, a] of out) for (const [v, p] of a.sort((x, y) => mean(y[1].map(p => p.gpu ?? p.js)) - mean(x[1].map(p => p.gpu ?? p.js)))) console.log(`  ${(k + ' ' + v).padEnd(34)} chip ${f(mean(p.map(x => x.gpu)), 2).padStart(6)}   page ${f(mean(p.map(x => x.js)), 2).padStart(6)}   late ${f(100 * p.filter(x => x.dt > x.want * 1.4).length / p.length).padStart(5)}%   ${p.length} pictures`); }
 }
 console.log('');
 const gf = []; let lg = null; for (const r of race) { if (r[I.gf] !== lg?.[0]) { if (lg && r[I.gf] - lg[0] === 1) gf.push(r[I.arrived] - lg[1]); lg = [r[I.gf], r[I.arrived]]; } } line("the game's own frames, apart", gf);
@@ -89,5 +93,5 @@ const ch = L.events.filter(e => e[1] === 'size'); console.log(`\npicture size ch
 const cnt = {}; for (const e of L.events) cnt[e[1]] = (cnt[e[1]] || 0) + 1; console.log('other events: ' + (Object.entries(cnt).filter(e => e[0] !== 'size').map(e => e.join(' x')).join(', ') || 'none'));
 console.log(`\nthe ${top} worst moments (s into the log)`);
 const Ev = L.events.concat((L.changes || []).filter(c => c[2] !== 'size' && c[2] !== 'notAsChosen' && c[3] !== null && c[4] !== null).map(c => [c[0], c[2], say(c[3]) + ' > ' + say(c[4])]));
-for (const p of [...P].sort((a, b) => Math.max(b.dt - want, Math.abs(b.dc - b.dt)) - Math.max(a.dt - want, Math.abs(a.dc - a.dt))).slice(0, top)) { const e = Ev.filter(e => e[0] > p.t - p.dt - 60 && e[0] < p.t + 40).map(e => e[1] + (e[2] !== '' ? ' ' + e[2] : ''));
+for (const p of [...P].sort((a, b) => Math.max(b.dt - b.want, Math.abs(b.dc - b.dt)) - Math.max(a.dt - a.want, Math.abs(a.dc - a.dt))).slice(0, top)) { const e = Ev.filter(e => e[0] > p.t - p.dt - 60 && e[0] < p.t + 40).map(e => e[1] + (e[2] !== '' ? ' ' + e[2] : ''));
   console.log(`  ${f((p.t - t0) / 1000, 2).padStart(6)}  after ${f(p.dt)} ms, clock +${f(p.dc)}; page ${f(p.js)}, chip ${f(p.gpu)}, started ${f(p.start)} late, memory ${p.dheap > 0 ? '+' : ''}${f(p.dheap)} MB${e.length ? '; ' + e.join('; ') : ''}`); }
