@@ -12,7 +12,8 @@
   // degrees (at night the moon's); sunC, sun: its colour and strength; sky: how much of the sky's light reaches the land (against
   // what the eye sees of it), mir: of it mirrored (the same but at night); exp: the exposure; haze: the most of the sky's colour the
   // far land takes. After sunset: stars: how bright; lamps: headlights, lit windows, tunnels' lamps; rod: a tint and how far the
-  // colours fade towards it, as an eye sees by moonlight (in lamplight they come back); moon: its light is the moon's (?moon); dim:
+  // colours fade towards it, as an eye sees by moonlight (in lamplight they come back); moon: its light is the moon's (?moon); halo: the glow round it so much stronger to the
+  // eye than in the light it gives, so that a night sky is shaded as a day's is; dim:
   // what dust, spray and smoke keep of their colours
   const HOURS = {
     day: { el: 32, az: 132, hor: [0.62, 0.8, 1], zen: [0.12, 0.35, 0.95], glow: [1, 0.95, 0.85], sunC: [1, 0.9, 0.75], sun: 2.2, sky: 0.5, exp: 1.8, haze: 0.07 },
@@ -21,7 +22,7 @@
     // (the pictures' page had a dusk nobody was shown: its hues kept, its land lifted out of the black, by the sky's light, so night is no brighter)
     dusk: { el: 1.5, az: 132, hor: [0.46, 0.24, 0.4], zen: [0.028, 0.055, 0.18], glow: [0.95, 0.36, 0.2], sunC: [1, 0.35, 0.18], sun: 1.2, sky: 3.1, mir: 0.8, exp: 2.1, haze: 0.06, stars: 0.6, lamps: 1.35, dim: [0.3, 0.2, 0.28] },
     // (the moon as the sun, its light much stronger on the land than in the sky's own colours, as an eye used to the dark sees it)
-    night: { el: 30, az: 132, hor: [0.0165, 0.0345, 0.081], zen: [0.0017, 0.0032, 0.0122], glow: [0.011, 0.0165, 0.027], sunC: [0.44, 0.7, 1.12], sun: 1.6, sky: 1.6, mir: 1.6, exp: 1.75, haze: 0.07, stars: 1, lamps: 2.1, rod: [0.6, 0.95, 1.5, 0.26], moon: 1, dim: [0.13, 0.21, 0.36] },
+    night: { el: 30, az: 132, hor: [0.0165, 0.0345, 0.081], zen: [0.0017, 0.0032, 0.0122], glow: [0.011, 0.0165, 0.027], sunC: [0.44, 0.7, 1.12], sun: 1.6, sky: 1.6, mir: 1.6, exp: 1.75, haze: 0.07, stars: 1, lamps: 2.1, rod: [0.6, 0.95, 1.5, 0.26], moon: 1, halo: 2.5, dim: [0.13, 0.21, 0.36] },
   };
   const MOON = [0.6, 1, 1.55], MOONS = clamp0(+(/[?&]moon=([\d.]+)/.exec(Q) || [])[1] || 2);   // (?moon=1|2|3: how strong the moonlight)
   function clamp0(v) { return Math.round(Math.min(3, Math.max(1, v))); }
@@ -83,7 +84,7 @@ vec3 liMatte( vec3 base, vec3 N, vec3 V, vec3 E, float nl, float lit ) {
   float nv = max( dot( N, V ), 0.01 ), k = 1.0 - nv, br = 0.0196 + 0.0685 * k * k * k * k; vec3 c = base * 0.95 * E;
   if ( nl > 0.0 ) { vec3 H = normalize( V + liDir ); float nh = dot( N, H ), d = 1.0 - 0.3439 * nh * nh, f = 0.04 + 0.96 * p5( 1.0 - dot( V, H ) );
     float s = 0.6561 / ( d * d ) * f * nl * 0.5 / ( nl * sqrt( 0.6561 + 0.3439 * nv * nv ) + nv * sqrt( 0.6561 + 0.3439 * nl * nl ) );
-    c += liSun * lit * ( base * nl * ( 1.0 - f ) + s ) + liGlow * ( liSkyI * 0.104 * s ); }
+    c += liSun * lit * ( base * nl * ( 1.0 - f ) + s ) + liGlow * ( liSkyI * 0.104 * s * liG.w ); }
   return c + br * skyLight( normalize( mix( N, 2.0 * nv * N - V, 0.368 + 0.115 * nv ) ) ); }`;
   const FRAG = SKY + MATTE + `
 flat varying vec3 vNw; flat varying vec3 vSky; flat varying float vWin; uniform mat4 liCar[ 2 ]; uniform vec4 liCarH[ 2 ];
@@ -170,9 +171,10 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, vec4 rf ) {
     U.liDir.value.set(Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a));
     for (const [k, v] of [['liHor', 'hor'], ['liZen', 'zen'], ['liGlow', 'glow']]) U[k].value.set(...P[v]);
     const k = P.moon ? MOON[LI.moon - 1] : 1, ks = Math.pow(k, 0.35); for (const u of [U.liHor, U.liZen, U.liGlow]) u.value.multiplyScalar(ks);   // (a stronger moon: the land by all of it, the sky by less)
+    const ho = P.halo || 1; U.liGlow.value.multiplyScalar(ho);
     U.liSun.value.set(...P.sunC).multiplyScalar(P.sun * k / Math.PI); U.liSkyI.value = P.sky * k / ks; U.liMir.value = P.mir == null ? P.sky : P.mir; U.liLamps.value = P.lamps || 0; U.liRod.value.set(...(P.rod || [1, 1, 1, 0])); U.liExp.value = P.exp; U.liHaze.value.set(4000, 34000, P.haze);
     const q = clamp(P.el, GLOW[0][0], GLOW[GLOW.length - 1][0]), i = Math.min(GLOW.length - 2, GLOW.findIndex((g, i) => i === GLOW.length - 1 || q <= GLOW[i + 1][0])), w = (q - GLOW[i][0]) / (GLOW[i + 1][0] - GLOW[i][0]), g = GLOW[i].map((x, k) => x + (GLOW[i + 1][k] - x) * w);
-    U.liG.value.set(g[1] / 2, g[3] * g[3], g[4], 0); U.liGd.value.set(Math.cos(g[2]) * Math.cos(a), Math.sin(g[2]), Math.cos(g[2]) * Math.sin(a));
+    U.liG.value.set(g[1] / 2 / ho, g[3] * g[3], g[4], 1 / ho); U.liGd.value.set(Math.cos(g[2]) * Math.cos(a), Math.sin(g[2]), Math.cos(g[2]) * Math.sin(a));
     LI.land(LI.ground || new T.Color(0.018, 0.142, 0.015)); LI.ver = (LI.ver || 0) + 1; if (!was || LI.madeAt !== LI.made) write(LI);
   };
   // (the land's own light, on what looks down at it: its colour lit by the sun and the sky)
