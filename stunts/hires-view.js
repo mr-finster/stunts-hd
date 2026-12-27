@@ -270,7 +270,7 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
       for (const l of [this.sun, this.nearSun, ...(this.carSuns || [])]) if (l) { l.shadow.map = null; l.shadow.needsUpdate = true; l.userData.parked = false; }
       root.StuntsLight.lost(); this.shadowHw(!/[?&]shpack\b/.test(Q)); if (!/[?&]shevery\b/.test(Q)) this.shadowSkip();
       this.farAt = this.shHeld = this.reflRT = this.roadRT = this.readyFor = null; this.farDirty = true; REFL.on.value = 0; REFL.tex.value = null;
-      const P = this.prof; if (P) { P.q = null; P.pend.length = P.pool.length = 0; if (P.gpu) this.r.getContext().getExtension('EXT_disjoint_timer_query_webgl2'); }   // (the performance box's clocks too)
+      const P = this.prof; if (P) { P.q = null; P.pend.length = P.pool.length = P.lags.length = 0; if (P.gpu) this.r.getContext().getExtension('EXT_disjoint_timer_query_webgl2'); }   // (the performance box's clocks too)
     }
 
     // The Effects menu's switches (fx.js), live: the shadow maps on or off (every material compiled again: its shader
@@ -3197,8 +3197,8 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
     profInit() {
       if (this.prof) return this.prof;
       const r = this.r, gl = r.getContext(), ext = r.capabilities.isWebGL2 ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
-      const P = this.prof = { on: false, gpu: !!ext, fid: 0, last: 0, sum: {}, cpu: 0, n: 0, stats: null, cur: null, q: null, pend: [], pool: [], page: {}, mark: 0, split: false };
-      const end = () => { if (!P.q) return; gl.endQuery(ext.TIME_ELAPSED_EXT); P.pend.push([P.q, P.qOf, P.fid, performance.now()]); P.q = null; };
+      const P = this.prof = { on: false, gpu: !!ext, fid: 0, last: 0, sum: {}, cpu: 0, n: 0, stats: null, cur: null, q: null, pend: [], pool: [], page: {}, mark: 0, split: false, turn: 0, lags: [] };   // (turn: the pictures drawn, lags: how many of them later each timed one's answer came)
+      const end = () => { if (!P.q) return; gl.endQuery(ext.TIME_ELAPSED_EXT); P.pend.push([P.q, P.qOf, P.fid, performance.now(), P.turn]); P.q = null; };
       // (the page's own time goes by the same names, for the log (perflog.js): what is done between the parts is "getting ready")
       const page = () => { const t = performance.now(), k = P.cur || 'getting ready'; P.page[k] = (P.page[k] || 0) + t - P.mark; P.mark = t; };
       const begin = cat => { if (root.perfLog) page(); P.cur = cat; if (!ext) return; end(); if (!cat) return; P.qOf = cat; P.q = P.pool.pop() || gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, P.q); };
@@ -3239,24 +3239,30 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       const lightOf = L => L === this.sun ? this.farAt ? 'shadows, whole track' : 'shadows, far' : L === this.nearSun ? 'shadows, near' : 'shadows, car ' + ((this.carSuns || []).indexOf(L) + 1);
       P.lights = (go, draw, sc, cam) => { const was = P.cur, sm = r.shadowMap, nu = sm.needsUpdate; P.maps = true; for (const L of go) { begin(lightOf(L)); sm.needsUpdate = nu; draw([L], sc, cam); } P.maps = false; begin(was); };
       if (/[?&]shevery\b/.test(Q)) { const sm = r.shadowMap.render.bind(r.shadowMap); r.shadowMap.render = (...a) => { if (!P.on) return sm(...a); const was = P.cur; begin('shadows'); P.maps = true; sm(...a); P.maps = false; begin(was); }; }
+      // (the answers that have come: looked for at the end of every picture, timed or not, so that how long they took is known)
+      P.read = t1 => {
+        let lost = null;
+        while (P.pend.length && gl.getQueryParameter(P.pend[0][0], gl.QUERY_RESULT_AVAILABLE)) {
+          if (lost === null) lost = gl.getParameter(ext.GPU_DISJOINT_EXT);
+          const [q, cat, fid, at, turn] = P.pend.shift();
+          const ms = lost ? null : gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6, k = cat.split(',')[0]; if (!lost) P.sum[k] = (P.sum[k] || 0) + ms;
+          if (!lost && !(P.pend.length && P.pend[0][2] === fid)) P.lags.push(P.turn - turn);   // (the picture's last part: the whole of it is done)
+          if (root.perfLog) root.perfLog.gpuTime(fid, cat, ms, t1 - at);   // (null: the chip was called away, that picture's times are no good)
+          P.pool.push(q);
+        }
+        if (P.pend.length > 400) { P.pool.push(...P.pend.map(p => p[0])); P.pend.length = 0; }   // (results that never come: dropped)
+      };
       P.frame = (t0, t1) => {
         if (!P.on) return;
         P.cpu += t1 - t0; P.n++; P.last = t1 - t0;
         if (root.perfLog) { page(); root.perfLog.page(P.page); P.page = {}; }
-        if (ext) {
-          const lost = gl.getParameter(ext.GPU_DISJOINT_EXT);
-          while (P.pend.length && gl.getQueryParameter(P.pend[0][0], gl.QUERY_RESULT_AVAILABLE)) {
-            const [q, cat, fid, at] = P.pend.shift();
-            const ms = lost ? null : gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6, k = cat.split(',')[0]; if (!lost) P.sum[k] = (P.sum[k] || 0) + ms;
-            if (root.perfLog) root.perfLog.gpuTime(fid, cat, ms, t1 - at);   // (null: the chip was called away, that picture's times are no good)
-            P.pool.push(q);
-          }
-          if (P.pend.length > 400) { P.pool.push(...P.pend.map(p => p[0])); P.pend.length = 0; }   // (results that never come: dropped)
-        }
+        if (ext) P.read(t1);
         if (t1 - (P.at || 0) > 1000 && P.n) {
           const n = P.n, gpu = ext ? Object.entries(P.sum).map(([k, v]) => [k, v / n]).sort((x, y) => y[1] - x[1]) : null;
           P.stats = { cpu: P.cpu / n, gpu, gpuAll: gpu ? gpu.reduce((s, x) => s + x[1], 0) : null, px: r.getDrawingBufferSize(new T.Vector2()) };
-          P.sum = {}; P.cpu = 0; P.n = 0; P.at = t1;
+          // (for main.js sharpen: since when these count, the share of the answers there by the next picture, and the middle one's delay in pictures; fewer than three say nothing of it)
+          const l = P.lags.sort((a, b) => a - b); P.stats.from = P.at || 0; P.stats.soon = l.length ? l.filter(x => x < 2).length / l.length : 0; P.stats.lag = l.length > 2 ? l[l.length >> 1] : 0;
+          P.sum = {}; P.lags = []; P.cpu = 0; P.n = 0; P.at = t1;
         }
       };
       return P;
@@ -3266,8 +3272,10 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       // (one picture in 21 timed (odd: in turn each of the pictures the shadow maps and the mirrors take turns over), box or no box, where the graphics chip has a clock: how much room it has left, for a sharper picture
       // where the screen has more pixels than the view (main.js sharpen))
       const P = this.prof, some = this.timeSome && !(P && P.on) && (this.profN = (this.profN | 0) + 1) % 21 === 0; if (some) { this.profInit().on = true; try { return this.render(now, keep); } finally { this.prof.on = false; } }
-      if (this.prof && this.prof.on) { P.fid++; const t0 = P.mark = performance.now(); P.cur = null; P.split = !!root.perfLog && !root.perfLog.still && P.fid % 33 === 0; const ok = this.modern ? this.renderModern(now, keep) : this.renderClassic(now, keep); this.prof.frame(t0, performance.now()); return ok; }
-      return this.modern ? this.renderModern(now, keep) : this.renderClassic(now, keep);
+      if (P) P.turn++;
+      if (P && P.on) { P.fid++; const t0 = P.mark = performance.now(); P.cur = null; P.split = !!root.perfLog && !root.perfLog.still && P.fid % 33 === 0; const ok = this.modern ? this.renderModern(now, keep) : this.renderClassic(now, keep); P.frame(t0, performance.now()); return ok; }
+      const ok = this.modern ? this.renderModern(now, keep) : this.renderClassic(now, keep); if (P && P.pend.length) P.read(performance.now());
+      return ok;
     }
 
     renderClassic(now, keep) {

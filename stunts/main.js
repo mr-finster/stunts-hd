@@ -333,7 +333,7 @@ const WIDE = MODERN && !/[?&]narrow/.test(location.search);
 const fullRes = () => /[?&]full\b/.test(location.search) || !!(window.stuntsFx && stuntsFx.full);
 const res = { k: (() => { try { const v = +localStorage.getItem('stunts-res'); return v > 0.05 && v <= 4 ? v : 1; } catch (_) { return 1; } })(),
   disp: 16.7, rawAt: 0, n: 0, late: 0, since: 0, upAt: 0, slow: 0, bad: 0, hold: 30000, poor: 0, wait: 30000,
-  fast: (() => { try { return localStorage.getItem('stunts-fast') !== '0'; } catch (_) { return true; } })(), fastAt: 0, fastHold: 60000 };   // (fast: every refresh of a fast screen drawn, see resTick)   // (bad: the size last found too much, hold: how long until it is tried again, see resTick)
+  fast: (() => { try { return localStorage.getItem('stunts-fast') !== '0'; } catch (_) { return true; } })(), fastAt: 0, fastHold: 10000, from: 0, had: {}, oneAt: 0, top: 0, lag: 9 };   // (fast: every refresh of a fast screen drawn, see resTick)   // (from: when pictures count again, had: what has held for a while, see againIn, oneAt: since when the size has been 1 or more; top, lag: see sharpen)   // (bad: the size last found too much, hold: how long until it is tried again, see resTick)
 function fit() {
   const s = Math.min(innerWidth / 320, innerHeight / 240), gw = WIDE ? Math.max(320 * s, innerWidth) : 320 * s;   // (as wide as the window, 32:9 too)
   for (const c of [canvas, bgCanvas]) { c.style.width = 320 * s + 'px'; c.style.height = 240 * s + 'px'; }
@@ -351,8 +351,9 @@ function fit() {
   const cap = full ? dpr : Math.min(dpr, Math.sqrt((LITE ? 0.6e6 : 5.2e6) / px)), floor = Math.min(cap, Math.sqrt(0.5e6 / px));
   // (over 1: a screen with more pixels than that, and a chip with room to spare, see sharpen; never past the screen's own)
   res.kmin = Math.min(1, floor / cap); res.kmax = LITE || PHONE ? 1 : dpr / cap; res.k = Math.min(res.kmax, Math.max(res.k, res.kmin));
-  if (res.px !== px) { res.px = px; res.bad = 0; res.hold = res.wait = 30000; res.room = []; }   // (another window: nothing known of it yet)
+  if (res.px !== px) { res.px = px; res.bad = res.top = 0; res.hold = res.wait = 30000; res.had = {}; res.room = []; }   // (another window: nothing known of it yet)
   if (view) view.resize(Math.round(gw), Math.round(240 * s), full ? cap : Math.max(floor, cap * res.k), gw / (320 * s));
+  res.from = performance.now() + 400;   // (a new size: a long gap and what was still waiting for the chip; not held against it)
 }
 // The race display: small instruments in the corners of the picture (racehud.js draws them; drawHud, below, reads the numbers).
 // Its letters, and the page's menus', are the game's own (FONTDEF.FNT and others). The worker leaves the game's clock out
@@ -550,30 +551,52 @@ function pointerBox() {
 // was, with every picture on time. So it alone takes nothing away: pictures must have come late too, two or more in most of the five
 // seconds measured, and then no more than a fifth goes at a time. And where it leaves no room but nothing at all is late, a quarter more
 // is tried, if the sum stays near what that chip did on time; up to a size that came late before only once, and only if it had lasted)
+// (the true sign of room is how soon the chip's answers come: with some to spare they are there by the next picture, with none it takes
+// two, though every picture is still on time. So nothing is added unless seven in ten were there by the next one. A chip whose answers
+// never came that soon, the driver holding them back, goes by its sum alone. Three pictures or more behind, two more than its best, is
+// a queue: see resTick)
 function sharpen(t) {
   const p = view && view.prof && view.prof.stats; if (view) view.timeSome = res.kmax > 1.05 && !fullRes();
   if (!(res.kmax > 1.05) || !p || !p.gpu || p === res.seen || (window.stuntsFx && stuntsFx.auto === false)) return false;
-  res.seen = p; const sh = (p.gpu.find(x => x[0] === 'shadows') || [0, 0])[1], rest = p.gpuAll - sh; if (!(rest > 0.05)) return false;
-  (res.room = res.room || []).push([sh, rest / (res.k * res.k), res.late]); if (res.room.length < 5) return false;
-  const mid = i => res.room.map(x => x[i]).sort((a, b) => a - b)[res.room.length >> 1], s0 = mid(0), r1 = mid(1), some = mid(2), calm = !res.room.some(x => x[2]); res.room = [];
-  const gap = res.disp < 10 && !(res.fast || FPS120) ? 2 * res.disp : res.disp, up = Math.min(res.kmax, res.k * 1.25);
+  res.seen = p; if (p.from < res.from) return false;   // (measured in part before the 3D view was back, or at another size)
+  const sh = (p.gpu.find(x => x[0] === 'shadows') || [0, 0])[1], rest = p.gpuAll - sh; if (!(rest > 0.05)) return false;
+  (res.room = res.room || []).push([sh, rest / (res.k * res.k), res.late, p.soon]); if (res.room.length < 5) return false;
+  const mid = i => res.room.map(x => x[i]).sort((a, b) => a - b)[res.room.length >> 1], s0 = mid(0), r1 = mid(1), some = mid(2), calm = !res.room.some(x => x[2]), soon = res.room.reduce((a, x) => a + x[3], 0) >= res.room.length * 0.7; res.room = [];
+  const gap = res.disp < 10 && !(res.fast || FPS120) ? 2 * res.disp : res.disp, up = Math.min(res.kmax, res.top > res.k ? res.top : res.k * 1.25);   // (top: the size that had lasted before a bad spell, gone back to in one step)
   let to = Math.max(1, Math.min(res.kmax, res.bad > 1 ? t - res.upAt < res.wait ? res.bad * 0.9 : up : 9, Math.sqrt(Math.max(0, gap * 0.6 - s0) / r1)));
-  if (to < res.k * 1.15 && calm && gap === res.disp && t - res.upAt > 10000 && (!res.bad || up < res.bad * 0.97 || res.wait < 240000 && t - res.upAt > res.wait) && s0 + r1 * up * up < gap * 2.5) to = up;
+  if (to < res.k * 1.15 && calm && soon && gap === res.disp && t - res.upAt > 10000 && (!res.bad || up < res.bad * 0.97 || res.wait < 240000 && t - res.upAt > res.wait) && s0 + r1 * up * up < gap * 2.5) to = up;
   if (res.k < 1 || to === res.k || to > res.k * 0.8 && to < Math.min(res.k * 1.15, res.kmax * 0.99)) return false;
   if (to < res.k) { if (some > 1) less(t); return some > 1; }
-  res.k = to; res.upAt = t; return true;
+  if (!soon && res.lag < 2 || gap > res.disp && res.fastHold < 60000 && !(window.stuntsFx && stuntsFx.fast === false)) return false;   // (nor before every refresh is back, where that is near: it is worth more)
+  res.k = to; res.upAt = t; res.up = true; return true;
 }
+// (how long until what was given up is tried again: ten seconds the first time, if it had held for a while (20 s), or if it held for five
+// minutes: another program, a hot day, and it comes back. What fails when tried again waits two or three times as long each time, so a chip truly too slow is soon left alone)
+function againIn(what, held, longer) { if (held < (res.had[what] ? 300000 : 20000)) return longer; res.had[what] = true; return 10000; }
 // (a size over 1 given up: not gone back to for a minute, or for four when it had not lasted one; longer each time it is given up again)
-function less(t) { if (!res.bad || res.k >= res.bad * 0.97) res.wait = Math.min(960000, res.wait * (t - res.upAt < 60000 ? 8 : 2)); res.bad = res.k; res.k = Math.max(1, res.k * 0.8); res.room = []; res.upAt = t; }
+function less(t) {
+  const held = t - res.upAt;
+  if (!res.bad || res.k >= res.bad * 0.97) { res.wait = againIn('over', held, Math.min(960000, res.wait * (held < 60000 ? 8 : 2))); res.top = held < 20000 ? 0 : res.k; }
+  res.bad = res.k; res.k = Math.max(1, res.k * 0.8); res.room = []; res.upAt = t; res.up = false;
+}
 const keepRes = () => { try { localStorage.setItem('stunts-res', res.k.toFixed(3)); } catch (_) {} };
 function resTick(t, drew, racing) {
   const raw = t - res.rawAt; res.rawAt = t;
-  if (raw > 2 && raw < 40) res.disp = raw < res.disp ? res.disp * 0.8 + raw * 0.2 : res.disp + (res.poor >= 1 && res.k > 1.01 ? 0 : (raw - res.disp) * 0.002);   // (the screen's interval; not led up by late pictures while they are being counted, or they'd soon pass for on time)
-  if (!racing || res.still) { res.n = res.late = res.poor = 0; res.since = t; res.drawAt = 0; return; }   // (still: the speed test, perflog.js, holds everything as it is)
+  if (raw > 2 && raw < 40) res.disp = raw < res.disp ? res.disp * 0.8 + raw * 0.2 : res.disp + (res.poor >= 1 ? 0 : (raw - res.disp) * 0.002);   // (the screen's interval; not led up by late pictures while they are being counted, or they'd soon pass for on time)
+  if (!racing || res.still) { res.poor = 0; res.from = t + 400; }   // (still: the speed test, perflog.js, holds everything as it is)
+  if (t < res.from) { res.n = res.late = res.drawAt = 0; res.since = t; return; }
   if (!drew) return;   // (a refresh passed over: nothing to count. It began the second anew, so on a fast screen, every other one passed over, none ever ended, and nothing here was ever lowered)
-  if (!res.upAt) res.upAt = t;
+  if (!res.upAt) res.upAt = res.oneAt = t;
+  if (!res.fastAt) { res.fastAt = t; res.fastHold = 10000; res.had.fast = false; }   // (a new visit, or the switch in the Effects menu)
   const quick = res.disp < 10 && !FPS120, want = quick && !res.fast ? 2 * res.disp : res.disp, gap = t - (res.drawAt || t); res.drawAt = t;
   if (gap > 0 && gap < 2000) { res.n++; if (gap > want * 1.4) res.late++; }
+  // (a queue: for a whole second the chip's answers came three pictures late or more, and two more than at its best. The pictures still come on
+  // time, but old ones, which the hands feel in the steering, and a second or two later they come late too: the extra sharpness goes at once, no more than that)
+  const p = view && view.prof && view.prof.stats;
+  if (p && p !== res.lagOf) {
+    res.lagOf = p; if (p.lag && p.from >= res.from) res.lag = Math.min(res.lag, p.lag);
+    if (p.from >= res.from && p.lag >= Math.max(3, res.lag + 2) && res.k > 1.01 && !fullRes()) { less(t); fit(); keepRes(); return; }
+  }
   if (t - res.since < 1000) return;
   // (the extra sharpness goes first, once three seconds have been bad, or one more soon after a step: one alone, another program busy or a
   // notification, says nothing about the size. A good second takes a tenth of a bad one back)
@@ -581,17 +604,22 @@ function resTick(t, drew, racing) {
     if (++res.poor > 2) { less(t); res.poor = 1.5; fit(); keepRes(); }
     res.room = []; res.n = res.late = 0; res.since = t; return;
   }
-  res.poor = Math.max(0, res.poor - 0.1);
+  // (and what has held for a while (20 s), every refresh or a size of 1 or less, isn't given up for one bad second either: for the second of two.
+  // Every refresh at a size under 1 has to come clean, or every other one at 1 looks better: half as many late are too many)
+  const poor = !!res.n && res.late / res.n >= (quick && res.fast && res.k < 0.99 ? 0.04 : 0.08), held = t - Math.max(res.upAt, res.fastAt);
+  if (poor && held > 20000 && (res.poor += 1) < 1.5) { res.room = []; res.n = res.late = 0; res.since = t; return; }
+  res.poor = poor ? 0 : Math.max(0, res.poor - 0.1);
   // Every refresh of a fast screen, or every other: every one wherever the computer can. At 60 pictures a second a bend sweeps the
   // scene some 50 to 80 of a wide screen's pixels on from one picture to the next, which looks choppy however steady they come;
   // it was every other one for everybody, for the sake of chips that couldn't keep up. Those still get that: pictures late, and it is
-  // back to every other one, before anything is taken from the picture itself; tried again after a minute, twice as long each time
+  // back to every other one, before anything is taken from the picture itself (but a size under 1 just raised goes back first); tried again
+  // after a minute, twice as long each time, or after ten seconds where it had held (againIn), at a size of 0.7 already: it shows more than the last of the sharpness
   if (quick) {
     const may = !PHONE && !LITE && !(window.stuntsFx && stuntsFx.fast === false), was = res.fast;
     if (!may) res.fast = false;
-    else if (res.fast && res.late / res.n >= 0.08) { if (res.fastAt) res.fastHold = Math.min(960000, res.fastHold * 2); res.fast = false; res.fastAt = t; }
-    else if (!res.fast && !res.late && (res.k >= 1 || fullRes()) && t - res.fastAt > res.fastHold && t - res.upAt > 5000) { res.fast = true; res.fastAt = t; }
-    if (res.fast !== was) { try { localStorage.setItem('stunts-fast', res.fast ? '1' : '0'); } catch (_) {} res.n = res.late = 0; res.since = t; return; }
+    else if (res.fast && poor && !(res.up && res.k <= 1 && res.upAt > res.fastAt && t - res.upAt < 10000)) { res.fastHold = againIn('fast', t - res.fastAt, Math.min(960000, res.had.fast ? res.fastHold * 3 : Math.max(60000, res.fastHold * 2))); res.fast = false; res.fastAt = t; }
+    else if (!res.fast && !res.late && (res.k >= (res.had.fast ? 0.7 : 1) || fullRes()) && t - res.fastAt > res.fastHold && t - res.upAt > (res.had.fast ? 1500 : 5000)) { res.fast = true; res.fastAt = t; }
+    if (res.fast !== was) { try { localStorage.setItem('stunts-fast', res.fast ? '1' : '0'); } catch (_) {} res.n = res.late = 0; res.since = t; res.lag = 9; return; }   // (lag: counted in pictures, so another rate, another best)
   }
   if (fullRes()) { res.n = res.late = 0; res.since = t; return; }
   const k0 = res.k;
@@ -602,10 +630,14 @@ function resTick(t, drew, racing) {
     if (++res.slow >= 6 && fx && fx.auto !== false && (fx.low | 0) < 2) { fx.low = (fx.low | 0) + 1; res.slow = 0; try { localStorage.setItem('stunts-fx', JSON.stringify(fx)); } catch (_) {} if (view && view.applyFx) view.applyFx(); }
   } else res.slow = 0;
   // (the size that came late is remembered, and a step that would reach it again waits: half a minute, and twice as long each time it
-  // fails, up to five minutes. Tried every two seconds as before, a chip that runs a little short went up and down for ever, some
+  // fails, up to five minutes (ten seconds where size 1 had held: againIn). Once it has held as long, or a third of it where size 1
+  // had held, it is forgotten, and the rest of the way goes every two seconds. Tried every two seconds as before, a chip that runs a little short went up and down for ever, some
   // 30 steps a minute, each a new picture buffer and a visible hitch, worst on a wide screen)
-  if (slow) { if (res.bad && res.k >= res.bad * 0.97) res.hold = Math.min(300000, res.hold * 2); res.bad = res.k; res.k = Math.max(res.kmin || 0.05, res.k * 0.85); res.upAt = t; }
-  else if (!res.late && res.k < 1 && t - res.upAt > (res.bad && res.k * 1.15 >= res.bad * 0.97 ? res.hold : 2000)) { res.k = Math.min(1, res.k * 1.15); res.upAt = t; }
+  if (!slow && res.up && res.k >= res.bad * 0.97 && t - res.upAt > (res.bad > 1 ? res.wait : res.hold) / (res.had[res.bad > 1 ? 'over' : 'size'] ? 3 : 1)) res.bad = 0;
+  if (slow) {
+    const longer = res.up && t - res.upAt < 60000 || res.bad && res.k >= res.bad * 0.97 ? Math.min(300000, res.hold * (res.had.size ? 3 : 2)) : res.hold;
+    res.hold = res.k < 0.99 ? longer : againIn('size', t - res.oneAt, longer); res.bad = res.k; res.k = Math.max(res.kmin || 0.05, res.k * 0.85); res.upAt = t; res.up = false;
+  } else if (!res.late && res.k < 1 && t - res.upAt > (res.bad && res.k * 1.15 >= res.bad * 0.97 ? res.hold : 2000)) { res.k = Math.min(1, res.k * 1.15); res.upAt = t; res.up = true; if (res.k >= 0.99) res.oneAt = t; }
   if (!slow) sharpen(t);
   res.n = res.late = 0; res.since = t;
   if (res.k !== k0) { fit(); keepRes(); }
@@ -615,7 +647,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   // (by the screen's own interval, measured: a fixed 10 ms let a refresh that came a little early draw twice in a row)
   const all = FPS120 || res.fast && !PHONE && !LITE && !(window.stuntsFx && stuntsFx.fast === false), draw = all || res.disp >= 10 || t - (frame.at || 0) > res.disp * 1.5;
   if (view) view.everyRefresh = FPS120 || all && res.disp < 10;
-  resTick(t, draw, !!(view && view.raceView && t - (view.lastFrame || 0) < 1500));
+  resTick(t, draw, !!(view && view.raceView && !OG_MODE && t - (view.lastFrame || 0) < 1500));   // (OG mode: no 3D view in the picture, nothing to judge)
   const PL = window.perfLog, j0 = PL ? performance.now() : 0;   // (the performance log, while its box shows: perflog.js)
   if (!draw) { if (PL) PL.tick(t, false, 0); requestAnimationFrame(frame); return; }
   frame.at = t;
