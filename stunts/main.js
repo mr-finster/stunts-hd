@@ -647,7 +647,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   const rowKey = frame.rowKey || (frame.rowKey = new Uint16Array(200)); rowKey.fill(0);   // see-through pixels per row (a row mostly see-through goes wide too: the crash's cracked glass touches the edges)
   let marked = 0, shown = 0;
   // (the game draws some 20 pictures a second, the page as many as the screen shows: the same one as last time is not counted again)
-  const Z = frame.seen || (frame.seen = { S: new Uint32Array(scr.buffer), M: new Uint32Array(mk.buffer), s: new Uint32Array(16000), m: new Uint32Array(16000), rgb: new Uint32Array(256), edge: new Uint8Array(200), row: new Uint16Array(200), n: null, how: '' });
+  const Z = frame.seen || (frame.seen = { S: new Uint32Array(scr.buffer), M: new Uint32Array(mk.buffer), s: new Uint32Array(16000), m: new Uint32Array(16000), rgb: new Uint32Array(256), edge: new Uint8Array(200), row: new Uint16Array(200), n: null, how: '', any: true });
   const like = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }, again = !!Z.n && like(Z.S, Z.s) && like(Z.M, Z.m);
   if (again) { edge.set(Z.edge); rowKey.set(Z.row); [marked, shown, keyed, anyKey] = Z.n; }
   else if (view) for (let i = 0; i < 64000; i++) {
@@ -799,8 +799,10 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   const lift = live && !og && view.raceView ? window.stuntsFxUnder : null, liftAll = lift && !mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.dashb_toggle];
   // (nor worked out again from the same picture, colours and kind of view: in a race, but for the rarer things that change it: a hole, a lift, a still)
   const how = live && view.raceView && !lift && !ogStill && !holed && !view.stageShadow ? 'race' + og : ''; let pch = false;
-  if (!(again && how && how === Z.how && like(rgb, Z.rgb))) for (let i = 0; i < 64000; i++) { const c = lift && mk[i] && window.stuntsPaused ? lift[i] : scr[i], v = hole[i] && live && !og || lift && mk[i] && (liftAll || lift[i] === StuntsHires.KEY) ? 0 : c === StuntsHires.KEY && mk[i] ? (ogStill ? rgb[bgU8[192000 + i]] : live && !og ? 0 : rgb[c]) : rgb[c]; if (px[i] !== v) { px[i] = v; pch = true; } }
+  if (!(again && how && how === Z.how && like(rgb, Z.rgb))) { Z.any = false; for (let i = 0; i < 64000; i++) { const c = lift && mk[i] && window.stuntsPaused ? lift[i] : scr[i], v = hole[i] && live && !og || lift && mk[i] && (liftAll || lift[i] === StuntsHires.KEY) ? 0 : c === StuntsHires.KEY && mk[i] ? (ogStill ? rgb[bgU8[192000 + i]] : live && !og ? 0 : rgb[c]) : rgb[c]; if (v) Z.any = true; if (px[i] !== v) { px[i] = v; pch = true; } } }
   Z.how = how; Z.rgb.set(rgb);
+  // (a race without the dashboard: nothing of the game's own picture to see, and it need not be laid over the 3D view. Not hidden: see OG mode above)
+  if (!DEBUG) { const o = how && !Z.any ? '0' : ''; if (canvas.style.opacity !== o) canvas.style.opacity = o; }
   if (live && !og && view.stageShadow && !view.previewView && openStage(view.stageShadow)) bgG.putImageData(bgImg, 0, 0);
   if (pch) g.putImageData(img, 0, 0);
   // (and only while the 3D view shows through in this very frame, or in OG mode: leaving car select or a race for the
