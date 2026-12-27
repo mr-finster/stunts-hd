@@ -293,7 +293,7 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
       this.grass = null; this.applyFx();
       this.aoPass = !OG && root.StuntsAO && /[?&](ao|full)\b/.test(Q) ?   // (off unless ?ao or ?full: a pass over the whole picture each frame, for little to see, issue 37)
          new root.StuntsAO(r) : null;
-      this.seq = LEAN ? this.I[1] : -1; this.lastFrame = 0;   // (LEAN: no picture before the game has drawn one. An empty one stood first, and waited for every shader)
+      this.seq = LEAN ? this.I[1] : -1; this.lastFrame = 0; this.fx = { lag: 0, still: false, moved: -1e9 };   // (LEAN: no picture before the game has drawn one. An empty one stood first, and waited for every shader)
       r.domElement.addEventListener('webglcontextrestored', () => this.restored());
       this.prewarm(LEAN); if (LEAN) root.StuntsSurprise.load(this);
     }
@@ -369,7 +369,7 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
     trackMats() { return [this.matPair, depthNoSee()]; }
     trackAttrs(g) { for (const [k, n] of Object.entries({ position: 3, color: 3, normal: 3, rank: 1, pat: 1, lofs: 3, c2: 2, f0: 3, fn: 3, nocast: 1, spin: 1 })) g.setAttribute(k, new T.Float32BufferAttribute(new Float32Array(3 * n), n)); g.setAttribute('isec', new T.InstancedBufferAttribute(new Float32Array(1), 1)); }   // (as shapeGeo and the pieces' sectors have them)
     // (and what a race's first picture adds of its own: sparks, tyre marks, the cars' contact and tunnel shadows; not seen yet)
-    extras() { this.explosions(performance.now(), false, this.cam.matrixWorld); this.tyreMarks(false, []); this.contactShadows(false, []); this.tunnelShadows(false, []); }
+    extras() { this.explosions(this.fxNow || performance.now(), false, this.cam.matrixWorld); this.tyreMarks(false, []); this.contactShadows(false, []); this.tunnelShadows(false, []); }
 
     // (what the track's pieces are made with, but for the track itself: the detail, and the windows' numbers for the light by the hour)
     madeWith() { return (FX.detail ? 'detail' : '') + (LIT ? 'lit' : ''); }
@@ -1153,7 +1153,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // the framing eases towards the game's on every display frame (not in a step each game frame: that was
       // the TV camera's jerk, every third frame at 60 Hz)
       if (!A || A.mode !== mode || A.cam.distanceToSquared(gc) > 300 * 300) A = this.aim = { mode, cam: gc.clone(), d: dGame.clone(), t: dGame.clone(), f: cur };   // (a cut: no glide)
-      else { if (A.f !== cur) { A.f = cur; A.cam.copy(gc); A.t.copy(dGame); } A.d.lerp(A.t, 1 - Math.exp(-(this.camDt || 0.016) / 0.35)).normalize(); }
+      else { if (A.f !== cur) { A.f = cur; A.cam.copy(gc); A.t.copy(dGame); } if (!this.fx.stood) A.d.lerp(A.t, 1 - Math.exp(-(this.camDt || 0.016) / 0.35)).normalize(); }
       // the world direction to the eased car, turned so that it lands at A.d, no roll
       const w = car.sub(cp).normalize();
       const yaw = Math.atan2(-w.x, -w.z), pitch = Math.asin(Math.max(-1, Math.min(1, w.y)));
@@ -1185,7 +1185,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       }
     }
     followCam(now, cur, ease, q, cp) {
-      const dt = Math.min(0.1, Math.max(0, (now - (this.followT || now)) / 1000)); this.followT = now; this.camDt = dt;   // (aimCam eases with it too)
+      const dt = this.fx.stood ? 0 : Math.min(0.1, Math.max(0, (now - (this.followT || now)) / 1000)); this.followT = now; this.camDt = dt;   // (aimCam eases with it too; none while the race stands, see fxClock)
       // a new race, or a restart (the game's frame counter goes back): the camera and the wheels start where the game
       // puts them, not easing from where the last race left them
       const gfr = this.rw(this.S.state + GAME_FRAME);
@@ -1299,6 +1299,23 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       };
     }
 
+    // The clock of all that goes on by itself (dust, fire, spray, rain, lightning, moving water, clouds, the cameras' swing): the
+    // display's, but it stands while the race stands, paused (P), under a dialog, in a stopped replay, so each goes on from where it
+    // was. The race stands when the game's frame counter does, once the view has played up to its last frame. Not so the wait at the
+    // start line: the counter rests there too, but the game draws on. (lag: how long it has stood in all; stood: the cameras and the
+    // sky's colours as well, but for a second after a camera was moved by hand, or a jump, in a stopped replay)
+    fxClock(now, race, rt) {
+      const K = this.fx, h = this.hist, f = h[h.length - 1], gap = K.at == null ? 0 : now - K.at, paused = !!root.stuntsPaused, nu = f !== K.f; K.at = now; if (K.still && ((f.gf - K.gf) & 0xFFFF) > 8) K.moved = now;
+      if (!race || f.gf !== K.gf || nu && !paused && !this.mem[(this.D << 4) + this.S.game_replay_mode]) { K.go = now; K.still = false; }
+      else {
+        if (nu && (f.mode !== K.f.mode || f.who !== K.f.who || [0, 1, 2].some(i => f.cam[i] !== K.f.cam[i] || f.custom[i] !== K.f.custom[i]))) K.moved = now;
+        if (!K.still) K.still = paused ? rt >= f.t : now - K.go > 250;
+      }
+      K.f = f; K.gf = f.gf; K.stood = K.still && now - K.moved > 1000;
+      if (this.fxNow != null && (K.still || K.hid || gap > 1000)) K.lag = now - this.fxNow; else this.fxNow = now - K.lag;   // (hid: the race out of sight meanwhile)
+      K.hid = false; return this.fxNow;
+    }
+
     renderModern(now, keep) {
       const I = this.I, seq = I[1], Wd = this.W;
       // (shapes looked up once a frame of the game's: see shape. In a race, the same track and the same kind of pieces; else once a picture)
@@ -1355,7 +1372,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         } else { h.length = 0; this.playT = null; this.late = 0; this.clockOff = null; this.gaps = []; this.period = Pn; f.arr = now; h.push(f); }
       }
       const hist = this.hist;
-      if (!hist || !hist.length || (now - this.lastFrame > 400 && !keep)) return false;
+      if (!hist || !hist.length || (now - this.lastFrame > 400 && !keep)) { this.fx.hid = true; return false; }
       // the playback clock: runs with the display, PLAY_DELAY periods behind the frames' timestamps (shifted by
       // how late they come); the shift changes by at most CLOCK_SLEW of the elapsed time (a far-off one, after
       // a stall or at the start, at once); never backwards, except to resynchronise
@@ -1370,7 +1387,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       while (!this.ogHide && j > 0 && hist[j - 1].t > rt) j--;   // (OG mode: the newest frame, the one the original's picture shows, for the ghost on it)
       if (j === 0 && hist.length > 1) j = 1;
       const cur = this.cur = hist[j], prev = this.prev = j > 0 ? hist[j - 1] : null, race = this.raceView = !!cur.cam;
-      this.previewView = cur.preview;
+      this.previewView = cur.preview; const clk = this.fxClock(now, race, rt);
       if (race && this.madeFor !== this.madeWith() && this.wkey) this.buildWorld();   // (detailed models, or the light by the hour, switched in the Effects menu: the track's pieces made again, in a race only: elsewhere its shapes aren't in memory, and the next race builds them anyway)
       if (cur.preview) return this.renderPreview(now);
       this.pvT0 = null; this.stage.visible = true; if (this.pvFrame) this.pvFrame.visible = false;
@@ -1390,7 +1407,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         for (const po of list || []) { const d = (po.Wm[3] - o.Wm[3]) ** 2 + (po.Wm[7] - o.Wm[7]) ** 2 + (po.Wm[11] - o.Wm[11]) ** 2; if (d < bd) { bd = d; best = po; } }
         const mix = (p, q) => q.map((v, i) => p[i] + (v - p[i]) * a), raw = !best ? o.raw : o.raw && best.raw ? mix(best.raw, o.raw) : null;
         // (a car: the game's places eased, then set on the road where it is now: between two of them the road bends, the line doesn't)
-        r = raw ? this.onRoad(o, raw, best ? mix(best.ws.out, o.ws.out) : o.ws.out, best ? mix(best.ws.on, o.ws.on) : o.ws.on, this.ogHide ? null : now) : !best ? o.Wm : mix(best.Wm, o.Wm); eased.set(o, r); if (raw) o.at = raw; return r;
+        r = raw ? this.onRoad(o, raw, best ? mix(best.ws.out, o.ws.out) : o.ws.out, best ? mix(best.ws.on, o.ws.on) : o.ws.on, this.ogHide ? null : clk) : !best ? o.Wm : mix(best.Wm, o.Wm); eased.set(o, r); if (raw) o.at = raw; return r;
       };
       const [p5, p8, p9, p10] = cur.p;
       const k = this.ogHide ? 1 : this.wide || 1;   // widescreen: the 4:3 frame is the middle 1/k of the canvas (OG mode: the 4:3 frame alone)
@@ -1475,7 +1492,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       const carPtrs = new Set();
       // (front wheels: which shapes are which car, and their steering eased)
       { this.carIdx = new Map(); this.steerS = this.steerS || [0, 0, 0, 0]; this.steerRaw = this.steerRaw || [0, 0, 0, 0];
-        const dts = Math.min(0.1, Math.max(0, (now - (this.steerT || now)) / 1000)); this.steerT = now;
+        const dts = Math.min(0.1, Math.max(0, (clk - (this.steerT || clk)) / 1000)); this.steerT = clk;
         for (const ci of [2, 3]) {
           for (const f of [4, 6]) this.carIdx.set(this.rw(this.S.trkObjectList + ci * 14 + f), ci);
           const raw = this.s16(this.rw(this.S.state + 0x152 + (ci - 2) * this.O.car + this.O.cs(0x20))); this.steerRaw[ci] = raw;
@@ -1538,7 +1555,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       }
       this.dyn.fill(this, draw, ease, true);
       // (a crashed car crumples: see crumple(); its crash as the explosions keep it)
-      for (const o of cars) { const c = this.boomFx && this.boomFx.cars && this.boomFx.cars[this.carIdx && this.carIdx.get(o.ptr)]; const cr = c && race && FX.crumple ? { k: Math.min(1, (now - c.t0) / 250), seed: c.seed, dx: c.dx, dz: c.dz } : this.debugCrumple;
+      for (const o of cars) { const c = this.boomFx && this.boomFx.cars && this.boomFx.cars[this.carIdx && this.carIdx.get(o.ptr)]; const cr = c && race && FX.crumple ? { k: Math.min(1, (clk - c.t0) / 250), seed: c.seed, dx: c.dx, dz: c.dz } : this.debugCrumple;
         if (!cr) { o.crumple = null; continue; }
         const sh = this.shape(o.ptr, o.paint);
         if (sh.ext == null) { sh.ext = 1; for (const p of sh.prims) if (!p.wheel) for (let k = 0; k < p.tri.length; k += 3) sh.ext = Math.max(sh.ext, Math.abs(p.tri[k]), Math.abs(p.tri[k + 2])); sh.top = 0; for (const p of sh.prims) for (let k = 1; k < p.tri.length; k += 3) sh.top = Math.max(sh.top, p.tri[k]); }
@@ -1551,7 +1568,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // (in a race: clouds with depth, hires-clouds.js, for the game's flat ones, wherever it has any; off in the Effects menu: the game's)
       if (clouds.length) this.hasClouds = this.worldVer;
       const deep = race && FX.sky3d && root.StuntsClouds && this.hasClouds === this.worldVer; if (deep && !this.clouds3 && !/[?&]noclouds3d\b/.test(Q)) this.clouds3 = new root.StuntsClouds(this.scene);
-      if (this.clouds3) { this.clouds3.show(!!deep && this.cloudMat.visible); if (deep) this.clouds3.update(this.camPos, now / 1000, this.domeMat.uniforms.horizon.value, this.cam); }
+      if (this.clouds3) { this.clouds3.show(!!deep && this.cloudMat.visible); if (deep) this.clouds3.update(this.camPos, clk / 1000, this.domeMat.uniforms.horizon.value, this.cam); }
       this.cloudDyn.fill(this, race ? deep && this.clouds3 ? [] : this.cloudSky(clouds, cur) : clouds, ease, true);
 
       // ground, fog and sky from the original's sky picture (as drawn for the game frame's camera)
@@ -1613,8 +1630,9 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         this.skyTex.needsUpdate = true; };
         // a clear day's sky: deep blue overhead, pale near the horizon (warmer when the track's sky is)
         const sc0 = new T.Color(pal[sky * 3] / 63, pal[sky * 3 + 1] / 63, pal[sky * 3 + 2] / 63), warm = Math.max(0, sc0.r - sc0.b);
+        if (!OG || !this.domeEased || !this.fx.stood) {   // (a paused race drawn again keeps the sky it has: these are only eased from, below)
         this.domeMat.uniforms.zenith.value.setRGB(0.24 + warm * 0.3, 0.5, 0.88).convertSRGBToLinear();
-        this.domeMat.uniforms.horizon.value.setRGB(0.78 + warm * 0.2, 0.88, 0.97).convertSRGBToLinear();
+        this.domeMat.uniforms.horizon.value.setRGB(0.78 + warm * 0.2, 0.88, 0.97).convertSRGBToLinear(); }
         this.skyIdx = sky; this.skySc0 = sc0; }
         const sky = this.skyIdx, sc0 = this.skySc0;
         this.dome.position.copy(this.camPos); this.dome.visible = true;
@@ -1643,7 +1661,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         // ground and fog colours, eased (no flashing when the sampled rows change)
         const g = hy > Tt && hy < B - 2 ? px(B - 1) : null, f = px(Math.max(Tt + 1, hy - 3));
         if (!this.fogC) { this.fogC = f.clone(); this.groundC = (g || f).clone(); }
-        this.fogC.lerp(f, 0.08); if (g) this.groundC.lerp(g, 0.08);
+        if (!this.fx.stood) { this.fogC.lerp(f, 0.08); if (g) this.groundC.lerp(g, 0.08); }
         // aerial haze: distant land and buildings fade to the sky's horizon colour, the backdrop picture too
         // (three.js mixes fog in after the sRGB conversion: its colour is given in sRGB)
         this.scene.fog.color.copy(this.domeMat.uniforms.horizon.value).multiplyScalar(0.92).convertLinearToSRGB();
@@ -1664,7 +1682,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
             const hc = new T.Color(pal[sb * 3] / 63, pal[sb * 3 + 1] / 63, pal[sb * 3 + 2] / 63);
             // (overhead: the sky colour deepened towards blue, for a gradient)
             // (eased, as the fog is: a frame whose colours come out otherwise does not flash the sky)
-            const du = this.domeMat.uniforms, ez = this.domeEased ? 0.15 : 1; this.domeEased = true;
+            const du = this.domeMat.uniforms, ez = !this.domeEased ? 1 : this.fx.stood ? 0 : 0.15; this.domeEased = true;
             du.horizon.value.lerp(hc.clone().lerp(new T.Color(1, 1, 1), 0.5).convertSRGBToLinear(), ez);
             du.mid.value.lerp(sc0.clone().convertSRGBToLinear(), ez);
             du.zenith.value.lerp(sc0.clone().lerp(new T.Color(0.05, 0.22, 0.75), 0.85).convertSRGBToLinear(), ez); du.useMid.value = 1;   // (a strong gradient: deep blue overhead)
@@ -1706,7 +1724,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // (the baked light's mode: the sun lower, about 30 degrees up (?sunel=), its shadows near three times as long)
       const low = race && this.giOn && this.giAvail !== false, el = +((/[?&]sunel=([\d.]+)/.exec(root.location.search) || [])[1] || 30);
       const hr = race && LIT && LEAN && !low ? LIT : null; if (LIT) LIT.frame(this, !!hr); if (!hr && this.farAt) this.farFree();   // (the light by the hour, hires-light.js)
-      if (hr) root.StuntsWeather.frame(this, now);
+      if (hr) root.StuntsWeather.frame(this, clk, now);
       const sunDir = hr ? hr.dir.clone() : low ? new T.Vector3(-0.36, 0.538 * Math.tan(el * Math.PI / 180), 0.4).normalize() : race || !this.stageUp ? new T.Vector3(-0.36, 0.84, 0.4).normalize()
         : this.stageUp.clone().multiplyScalar(0.9).add(new T.Vector3(-0.38, 0, 0.22)).normalize();
       const ext = race ? 7000 : Math.ceil((this.stageR || 900) * 1.1), sc = this.sun.shadow.camera;
@@ -1748,8 +1766,8 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // done here before anything else and let go of at once. drop: what of the picture need not be kept)
       const gl = this.r.getContext(), drop = (...a) => { if (gl.invalidateFramebuffer) gl.invalidateFramebuffer(gl.FRAMEBUFFER, a); }; this.r.clear(); drop(gl.COLOR, gl.DEPTH, gl.STENCIL);
       if (this.carSuns && !this.ogHide) { this.carSunsAt(race, cars, ease, sunDir); if (turn === 1 || turn === 2) this.nearSunAt(race, fwd, sunDir); }
-      { LOOK.water.value = race && FX.waves ? 1 : 0; LOOK.t.value = now / 1000 % 3600; }
-      this.explosions(now, race, camWorld);
+      { LOOK.water.value = race && FX.waves ? 1 : 0; LOOK.t.value = clk / 1000 % 3600; }
+      this.explosions(clk, race, camWorld);
       this.tyreMarks(race, cars, ease);
       this.contactShadows(race, cars, ease);
       if (LIT && !this.ogHide) {
@@ -1758,7 +1776,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         LIT.lights(this, o ? ease(o) : null, race && !o && inCar && !this.debugCam, fwd, this.r.shadowMap.enabled ? turn === 2 || was || !REFL.on.value && (this.everyRefresh ? turn > 2 : turn === 0) : (this.headT = !this.headT)); LIT.sky(this);
       }
       this.ghostLap(race, cars, cur, prev, a);
-      if (this.grass) for (const g of this.grass) g.update(this, this.camPos, this.groundMat.color, this.sun, this.hemi, this.scene.fog, now, race);
+      if (this.grass) for (const g of this.grass) g.update(this, this.camPos, this.groundMat.color, this.sun, this.hemi, this.scene.fog, clk, race);
       const solidBg = race && LEAN && !this.ogHide;   // (a race's picture is solid from the start, and nothing in it writes otherwise: see opaque)
       // (the picture itself is wiped only as it is drawn, after the mirrors and the shadow maps, and then drawn in one go: a chip that works in
       // tiles puts all of it away, every dot four times over with its depth, each time it is left for another, and fetches it back after)
@@ -2025,8 +2043,8 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
           let n = (off ? Math.min(1, mph / 70) * 120 : 170) * dt; n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
           for (let i = 0; i < n && X.parts.length < X.N - 200; i++) {
             const back = -go * mph * (off ? rnd(0.5, 1.6) : rnd(0.1, 0.6)), side = rnd(-1, 1), p = new T.Vector3(w[k][0] + rnd(-6, 6), w[k][1] + rnd(1, 5), w[k][2] + rnd(-6, 6));
-            X.parts.push(off ? { p, v: new T.Vector3(fx / dir * back - fz / dir * side * 28, rnd(25, 60 + mph * 0.8), fz / dir * back + fx / dir * side * 28), g: 230, life: rnd(0.3, 0.75), age: 0, size: rnd(1.5, 4.8), rot: rnd(0, 6.3), spin: rnd(-9, 9), c: Math.random() < 0.6 ? soil : turf, keep: true }
-              : { p, v: new T.Vector3(fx / dir * back + rnd(-14, 14), rnd(10, 26), fz / dir * back + rnd(-14, 14)), g: -6, life: rnd(0.45, 1), age: 0, size: rnd(2.5, 6), puff: true, rot: rnd(0, 6.3), spin: rnd(-2, 2), c: SM[(Math.random() * 3) | 0], keep: true });
+            X.parts.push(off ? { p, v: new T.Vector3(fx / dir * back - fz / dir * side * 28, rnd(25, 60 + mph * 0.8), fz / dir * back + fx / dir * side * 28), g: 230, life: rnd(0.3, 0.75), age: 0, size: rnd(1.5, 4.8), rot: rnd(0, 6.3), spin: rnd(-9, 9), c: Math.random() < 0.6 ? soil : turf, keep: true, dust: true }
+              : { p, v: new T.Vector3(fx / dir * back + rnd(-14, 14), rnd(10, 26), fz / dir * back + rnd(-14, 14)), g: -6, life: rnd(0.45, 1), age: 0, size: rnd(2.5, 6), puff: true, rot: rnd(0, 6.3), spin: rnd(-2, 2), c: SM[(Math.random() * 3) | 0], keep: true, dust: true });
           }
         }
       }
@@ -2737,16 +2755,19 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       if (race && FX.dust && dt > 0) this.wheelDust(X, dt, rnd);
       if (!race) { X.cars = {}; X.splash = {}; }
       // move, age, drop the dead
-      X.parts = X.parts.filter(q => { q.age += dt; if (q.age < 0) return true; q.v.y -= q.g * dt; q.p.addScaledVector(q.v, dt); q.rot += q.spin * dt; return q.age < q.life; }).slice(-X.N);
+      if (dt > 0) X.parts = X.parts.filter(q => { q.age += dt; if (q.age < 0) return true; q.v.y -= q.g * dt; q.p.addScaledVector(q.v, dt); q.rot += q.spin * dt; return q.age < q.life; }).slice(-X.N);
       // triangles facing the camera
-      const e = camWorld.elements, R = new T.Vector3(e[0], e[1], e[2]), U = new T.Vector3(e[4], e[5], e[6]);
+      const e = camWorld.elements, dim = LIT && LIT.on ? LIT.P.dim : null, L = X.as;
+      // (the race stands and nothing else changed: as they lie in their buffers)
+      if (dt === 0 && L && L.parts === X.parts && L.k === X.parts.length && L.dim === dim && L.dust === FX.dust && L.e.every((v, i) => v === e[i])) { X.mesh.visible = L.n > 0 && FX.boom; return; }
+      const R = new T.Vector3(e[0], e[1], e[2]), U = new T.Vector3(e[4], e[5], e[6]);
       const P = X.g.attributes.position.array, C = X.g.attributes.color.array;
       let n = 0;
       for (const q of X.parts) {
-        if (q.age < 0) continue;
+        if (q.age < 0 || q.dust && !FX.dust) continue;   // (dust switched off while the race stands: gone at once)
         const f = q.age / q.life, s = q.size * (q.smoke ? 0.6 + f * 0.6 : q.puff ? (0.5 + f) * Math.min(1, (1 - f) * 3) : 1 - f * 0.75);
         const col = q.smoke ? SMOKE : q.flame ? FIRE[Math.min(3, (f * 4) | 0)] : q.keep || f <= 0.7 ? q.c : FIRE[3];   // (splash drops keep their colour)
-        const dm = LIT && LIT.on && LIT.P.dim && (q.smoke || q.keep) ? LIT.P.dim : null, cr = dm ? col[0] * dm[0] : col[0], cg = dm ? col[1] * dm[1] : col[1], cb = dm ? col[2] * dm[2] : col[2];   // (after sunset dust, spray and smoke in the dark; fire gives its own light)
+        const dm = dim && (q.smoke || q.keep) ? dim : null, cr = dm ? col[0] * dm[0] : col[0], cg = dm ? col[1] * dm[1] : col[1], cb = dm ? col[2] * dm[2] : col[2];   // (after sunset dust, spray and smoke in the dark; fire gives its own light)
         for (let k = 0; k < 3; k++) {
           const a = q.rot + k * 2.0944, cx = Math.cos(a) * s, sy = Math.sin(a) * s, o = n * 9 + k * 3;
           P[o] = q.p.x + R.x * cx + U.x * sy; P[o + 1] = q.p.y + R.y * cx + U.y * sy; P[o + 2] = q.p.z + R.z * cx + U.z * sy;
@@ -2755,6 +2776,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         n++;
       }
       X.g.setDrawRange(0, n * 3); if (n) for (const a of [X.g.attributes.position, X.g.attributes.color]) { a.updateRange.count = n * 9; a.needsUpdate = true; }   // (only those there are)
+      X.as = { parts: X.parts, k: X.parts.length, dim, dust: FX.dust, e: e.slice(0, 12), n };
       X.mesh.visible = n > 0 && FX.boom;   // (off in the Effects menu: still worked out, the car crumples as it keeps them; the original's own explosion drawn instead, hires-capture.js)
     }
 

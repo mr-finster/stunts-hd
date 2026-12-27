@@ -341,9 +341,9 @@ void main() {
     if (root.StuntsClouds && some(w => w.deck)) { out.push(() => layer(view)); for (const k of kinds) if (WX[k].deck) out.push(() => sheet(view, k)); } return out; };
   W.scenes = () => W.S && root.stuntsFx.road ? [[W.S.sc, W.S.cam, W.S.a], [W.S.sm, W.S.cam, W.S.b]] : [];
 
-  // Each picture of a race, after the light's own (hires-view.js)
+  // Each picture of a race, after the light's own (hires-view.js). now: the effects' clock, which stands while the race does; clock: the display's
   const v = new T.Vector3(), slip = new T.Vector3(), camV = new T.Vector3();
-  W.frame = (view, now) => {
+  W.frame = (view, now, clock) => {
     if (!W.on) return;
     const w = WX[W.name], cam = view.camPos;
     U.weT.value = now / 1000 % 3600; U.weEye.value.copy(cam);
@@ -357,19 +357,21 @@ void main() {
     if (W.deck) W.deck.show(!!w.deck);
     // what falls
     const dt = W.at == null ? 0 : Math.min(0.1, Math.max(0, now - W.at) / 1000); W.at = now;
+    // (how the camera moves, evened out over a few pictures; a jump to another place is not movement. In dry weather too: rain chosen in a
+    // paused race slants as the car was going)
+    if (!(clock - W.clock < 1000)) { W.cam = null; camV.set(0, 0, 0); } W.clock = clock;
+    if (W.cam && dt > 0) { v.copy(cam).sub(W.cam).divideScalar(dt); if (v.length() < 6000) camV.lerp(v, Math.min(1, dt * 8)); else camV.set(0, 0, 0); } (W.cam = W.cam || new T.Vector3()).copy(cam);
     if (w.fall) {
       drops(view);
       const u = W.fall.material.uniforms, rain = w.fall === 1, k = rain ? 620 : 62; v.set(k * w.wind, -k, k * w.wind * 0.6);
       slip.addScaledVector(v, dt); for (const a of ['x', 'y', 'z']) { slip[a] = (slip[a] / BOX[a] % 1) * BOX[a]; u.off.value[a] = ((slip[a] - cam[a]) / BOX[a] % 1 + 1) % 1; }
-      // (how the camera moves, evened out over a few pictures; a jump to another place is not movement)
-      if (W.cam && dt > 0) { const c = cam.clone().sub(W.cam).divideScalar(dt); if (c.length() < 6000) camV.lerp(c, Math.min(1, dt * 8)); else camV.set(0, 0, 0); } (W.cam = W.cam || new T.Vector3()).copy(cam);
       u.streak.value.copy(v).addScaledVector(camV, -0.45).multiplyScalar(1 / 26); u.kind.value = w.fall; u.px.value = 2 / (view.cam.projectionMatrix.elements[5] * Math.max(200, view.r.getContext().drawingBufferHeight));
     }
     if (W.fall) W.fall.visible = !!w.fall;
     // lightning: now and then, one soft flash that dies away (never a flicker)
     if (w.bolts) {
       flash(view, now);
-      if (!W.next || W.next > now + 30000 || !(now - W.seen < 1000)) W.next = now + 3500; W.seen = now;   // (seen: a storm begun, or gone on after a while in the menus, waits for its first one)
+      if (!W.next || W.next > now + 30000 || !(clock - W.seen < 1000)) W.next = now + 3500; W.seen = clock;   // (seen: a storm begun, or gone on after a while in the menus, waits for its first one)
       if (now > W.next) { W.strike(view, now); W.next = now + 7000 + Math.random() * 13000; }
       const t = (now - (W.hit == null ? -1e9 : W.hit)) / 1000, f = t < 0 || t > 1.2 ? 0 : t < 0.05 ? t / 0.05 : Math.exp(-(t - 0.05) * 5), P = W.hor, Z = W.zen;
       W.bolt.visible = f > 0.12 || W.warm > 0; W.warm = 0; W.bolt.material.uniforms.a.value = f > 0.12 ? Math.min(1, f * 1.6) : 0;
