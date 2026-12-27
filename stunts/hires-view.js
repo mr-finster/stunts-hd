@@ -25,7 +25,7 @@
   // with the same words again it gets the one made meanwhile, under the one it holds (own). take(f): the same, but only what is
   // made already, nothing new. done: all handed over are made
   function early(gl) {
-    const made = new Map(), was = {}, par = gl.getExtension('KHR_parallel_shader_compile'); let on = 0, at = 0;
+    const made = new Map(), was = {}, par = gl.getExtension('KHR_parallel_shader_compile'); let on = 0, at = 0, sync = null;
     for (const k of ['shaderSource', 'compileShader', 'attachShader', 'linkProgram', 'bindAttribLocation', 'deleteProgram']) was[k] = gl[k].bind(gl);
     for (const k of ['useProgram', 'getProgramParameter', 'getProgramInfoLog', 'getActiveUniform', 'getUniformLocation', 'getActiveAttrib', 'getAttribLocation']) { const f = gl[k]; gl[k] = (p, a) => f.call(gl, p && p.own || p, a); }
     gl.shaderSource = (s, t) => { s.words = t; }; gl.compileShader = () => {}; gl.attachShader = (p, s) => { (p.parts || (p.parts = [])).push(s); };
@@ -39,8 +39,9 @@
     };
     const by = (n, f) => { on = n; try { f(); } finally { on = 0; } };
     return { hand(f) { by(1, f); gl.flush(); }, take(f) { by(2, f); },
+      mark() { sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }, idle() { if (sync && gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED) { gl.deleteSync(sync); sync = null; } return !sync; },   // (the chip through with all up to the mark)
       done() { if (!par) return performance.now() - at > 1500; for (const p of made.values()) if (!gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR)) return false; return true; },   // (a browser that can't say: a while later)
-      lost() { made.clear(); gl.getExtension('KHR_parallel_shader_compile'); } };
+      lost() { made.clear(); sync = null; gl.getExtension('KHR_parallel_shader_compile'); } };
   }
 
   class HiresView {
@@ -344,9 +345,20 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
     }
     // (one thing's shader, for the material given)
     compile(sc, cam, o, m) { sc.traverse = f => f(Object.create(o, { material: { value: m } })); try { this.r.compile(sc, cam); } catch (_) {} finally { delete sc.traverse; } }
+    // (one thing drawn for the first time, its corners all in one place: nothing to see. A chip finishes a shader only as it is first drawn with, for that
+    // kind of picture and corners, half a second for a large one in software; a race's first picture waited for all of them. to: the picture; none: the screen)
+    first(sc, cam, o, m, to) {
+      const r = this.r, sm = r.shadowMap, P = this.prof, on = P && P.on, A = o.geometry.attributes, g = o.geometry.isInstancedBufferGeometry ? new T.InstancedBufferGeometry() : new T.BufferGeometry(), was = [r.getRenderTarget(), r.autoClear, sm.autoUpdate, sm.needsUpdate];
+      for (const k in A) g.setAttribute(k, new (A[k].isInstancedBufferAttribute ? T.InstancedBufferAttribute : T.BufferAttribute)(new A[k].array.constructor(3 * A[k].itemSize), A[k].itemSize, A[k].normalized));
+      const x = Object.create(o, { geometry: { value: g }, material: { value: m }, visible: { value: true }, frustumCulled: { value: false }, count: { value: 1 }, children: { value: [] } }), lights = sc.children.filter(l => l.isLight), bare = lights.filter(l => l.shadow && !l.shadow.map), d = root.StuntsLight.blank(r).d;
+      for (const l of bare) l.shadow.map = { texture: d };   // (no shadow map yet: an empty slot, and the chip refuses to draw)
+      r.autoClear = sm.autoUpdate = sm.needsUpdate = false; r.setRenderTarget(to || null); if (P) P.on = false;
+      try { r.render(Object.create(sc, { children: { value: lights.concat(x) } }), Object.create(cam)); } finally { if (P) P.on = on; for (const l of bare) l.shadow.map = null; r.setRenderTarget(was[0]); r.autoClear = was[1]; sm.autoUpdate = was[2]; sm.needsUpdate = was[3]; g.dispose(); }
+    }
 
     // (the materials a track will be drawn with, and the one for its shadows: hires-surprise.js makes their shaders before there is a track)
     trackMats() { return [this.matPair, depthNoSee()]; }
+    trackAttrs(g) { for (const [k, n] of Object.entries({ position: 3, color: 3, normal: 3, rank: 1, pat: 1, lofs: 3, c2: 2, f0: 3, fn: 3, nocast: 1, spin: 1 })) g.setAttribute(k, new T.Float32BufferAttribute(new Float32Array(3 * n), n)); g.setAttribute('isec', new T.InstancedBufferAttribute(new Float32Array(1), 1)); }   // (as shapeGeo and the pieces' sectors have them)
     // (and what a race's first picture adds of its own: sparks, tyre marks, the cars' contact and tunnel shadows; not seen yet)
     extras() { this.explosions(performance.now(), false, this.cam.matrixWorld); this.tyreMarks(false, []); this.contactShadows(false, []); this.tunnelShadows(false, []); }
 

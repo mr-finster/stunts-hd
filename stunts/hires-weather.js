@@ -181,7 +181,8 @@ vec3 liMatte( vec3 base, vec3 N, vec3 V, vec3 E, float nl, float lit ) {
     if (W.S) return W.S;
     const rt = (w, h, f, d) => new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, format: T.RGBAFormat, minFilter: f, magFilter: f, depthBuffer: d }), u = Object.assign({}, U, { eyeH: F(1) }), v = { t: F(null), axis: F(new T.Vector4()), up: F(new T.Vector3()) };
     const S = W.S = { a: rt(SW * 3, SH * 2, T.NearestFilter, true), b: rt(OW, OH, T.LinearFilter, false), cam: new T.Camera(), sc: new T.Scene(), sm: new T.Scene(), u, v };
-    S.mesh = new T.Mesh(new T.BufferGeometry(), new T.ShaderMaterial({ side: T.DoubleSide, uniforms: u,
+    const g = new T.BufferGeometry(); for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new T.Float32BufferAttribute(9, 3));   // (as standing's will be)
+    S.mesh = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: u,
       vertexShader: `attribute vec3 color; varying vec3 vC; varying float vY; ${LI.SKY}
 void main() {
   vec3 vWPos = position, N = normal; float dist = distance( position, cameraPosition ); vec4 e = vec4( cameraPosition.x, - cameraPosition.y, cameraPosition.z, 0.0 ); if ( dot( N, N ) < 0.5 ) N = normalize( vec3( normalize( e.xz - position.xz + 0.001 ) * 0.4, 0.9 ).xzy ); else if ( dot( N, e.xyz - position ) < 0.0 ) N = -N;   // (towards the eye itself, over the road; a floor as the slope before it)
@@ -332,7 +333,7 @@ void main() {
   W.learn = () => { if (!W.on) into(); };
   W.parts = (view, kinds) => { const l = kinds.map(k => WX[k]), some = f => l.some(f), out = []; if (some(w => w.fall)) out.push(() => drops(view)); if (some(w => w.bolts)) out.push(() => flash(view, 0)); out.push(smear);
     if (root.StuntsClouds && some(w => w.deck)) { out.push(() => layer(view)); for (const k of kinds) if (WX[k].deck) out.push(() => sheet(view, k)); } return out; };
-  W.scenes = () => W.S ? [[W.S.sc, W.S.cam, true], [W.S.sm, W.S.cam, true]] : [];
+  W.scenes = () => W.S ? [[W.S.sc, W.S.cam, W.S.a], [W.S.sm, W.S.cam, W.S.b]] : [];
 
   // Each picture of a race, after the light's own (hires-view.js)
   const v = new T.Vector3(), slip = new T.Vector3(), camV = new T.Vector3();
