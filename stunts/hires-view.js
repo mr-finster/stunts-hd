@@ -19,6 +19,31 @@
   // the other switches, back to none when one is changed in the Effects menu; FX.auto off: never. ?lite: from 1. Issue 18)
   const fxLow = root.stuntsFxLow = () => FX.full ? 0 : Math.max(/[?&]lite\b/.test(Q) ? 1 : 0, FX.auto !== false ? FX.low | 0 : 0);
 
+  // Shaders made ahead, the page not standing still for them. The browser makes them on threads of its own, many at once, as long as nobody
+  // asks for one; three.js asks for each as soon as it has handed it over (0.2 s each on a Mac, one after the other). So hand(f): what f
+  // compiles goes to the chip, and three.js is stopped there (an error thrown, which f catches: it has kept nothing yet). When it comes
+  // with the same words again it gets the one made meanwhile, under the one it holds (own). take(f): the same, but only what is
+  // made already, nothing new. done: all handed over are made
+  function early(gl) {
+    const made = new Map(), was = {}, par = gl.getExtension('KHR_parallel_shader_compile'); let on = 0, at = 0, sync = null;
+    for (const k of ['shaderSource', 'compileShader', 'attachShader', 'linkProgram', 'bindAttribLocation', 'deleteProgram']) was[k] = gl[k].bind(gl);
+    for (const k of ['useProgram', 'getProgramParameter', 'getProgramInfoLog', 'getActiveUniform', 'getUniformLocation', 'getActiveAttrib', 'getAttribLocation']) { const f = gl[k]; gl[k] = (p, a) => f.call(gl, p && p.own || p, a); }
+    gl.shaderSource = (s, t) => { s.words = t; }; gl.compileShader = () => {}; gl.attachShader = (p, s) => { (p.parts || (p.parts = [])).push(s); };
+    gl.bindAttribLocation = (p, i, n) => { p.first = i + n; was.bindAttribLocation(p, i, n); };
+    gl.deleteProgram = p => { if (p && p.own) was.deleteProgram(p.own); was.deleteProgram(p); };
+    gl.linkProgram = p => {
+      const l = p.parts, k = l.map(s => s.words).join('\n') + (p.first || ''), had = made.get(k); p.parts = null;
+      if (had && on !== 1) { made.delete(k); p.own = had; return; }
+      if (had || on === 2) was.deleteProgram(p); else { for (const s of l) { was.shaderSource(s, s.words); was.compileShader(s); was.attachShader(p, s); } was.linkProgram(p); if (on) { made.set(k, p); at = performance.now(); } }
+      if (on) { for (const s of l) gl.deleteShader(s); throw 0; }
+    };
+    const by = (n, f) => { on = n; try { f(); } finally { on = 0; } };
+    return { hand(f) { by(1, f); gl.flush(); }, take(f) { by(2, f); },
+      mark() { sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }, idle() { if (sync && gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED) { gl.deleteSync(sync); sync = null; } return !sync; },   // (the chip through with all up to the mark)
+      done() { if (!par) return performance.now() - at > 1500; for (const p of made.values()) if (!gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR)) return false; return true; },   // (a browser that can't say: a while later)
+      lost() { made.clear(); sync = null; gl.getExtension('KHR_parallel_shader_compile'); } };
+  }
+
   class HiresView {
     constructor(canvas, mem, pal, scene, D, S, opts = {}) {
       this.mem = mem; this.pal = pal; this.I = new Int32Array(scene); this.D = D; this.S = S;
@@ -48,6 +73,7 @@
     // the worker's whole-track walk, come from the static track meshes.
     initModern(opts) {
       const r = this.r; this.phone = !!opts.phone || !!opts.lite; this.lite = !!opts.lite;   // (lite: an older graphics chip, as a phone and lighter still, issue 37)
+      this.early = early(r.getContext());
       r.setClearColor(0x000000, 0);
       r.outputEncoding = T.sRGBEncoding;
       r.clippingPlanes = [CLIP];
@@ -65,7 +91,7 @@
       // (the original look's own shader, hires-material.js leanShader; not with what only the old one draws: the realistic look, the
       // baked light, the old depth and shadow maps)
       LEAN = OG && ZSLICE > 0 && SH_HW && !/[?&](fullshader|light|carsh)\b/.test(Q);
-      if (LEAN) r.clippingPlanes = [];   // (its reflections' materials cut themselves at the water)
+      if (LEAN) { r.clippingPlanes = []; r.render(new T.Scene(), new T.Camera()); }   // (its reflections' materials cut themselves at the water. An empty picture: the renderer counts its planes anew only as it draws, and made a dozen shaders twice)
       if (!/[?&]shevery\b/.test(Q)) this.shadowSkip();   // (?shevery: every map drawn every picture, as before)
       this.W = new Int32Array(opts.world); this.bgU8 = new Uint8Array(opts.bg); this.worldVer = -1;
       this.cache = new Map(); this.geoCache = new Map();
@@ -258,9 +284,9 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
       this.grass = null; this.applyFx();
       this.aoPass = !OG && root.StuntsAO && /[?&](ao|full)\b/.test(Q) ?   // (off unless ?ao or ?full: a pass over the whole picture each frame, for little to see, issue 37)
          new root.StuntsAO(r) : null;
-      this.seq = -1; this.lastFrame = 0;
+      this.seq = LEAN ? this.I[1] : -1; this.lastFrame = 0;   // (LEAN: no picture before the game has drawn one. An empty one stood first, and waited for every shader)
       r.domElement.addEventListener('webglcontextrestored', () => this.restored());
-      this.prewarm();
+      this.prewarm(LEAN); if (LEAN) root.StuntsSurprise.load(this);
     }
 
     // The graphics chip taken away and given back (a phone back from another app, its driver started anew): three.js makes its own things
@@ -268,7 +294,7 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
     // forgotten, not freed (they went with the old chip), and made as they are next wanted. With the dead ones every draw was refused
     restored() {
       for (const l of [this.sun, this.nearSun, ...(this.carSuns || [])]) if (l) { l.shadow.map = null; l.shadow.needsUpdate = true; l.userData.parked = false; }
-      root.StuntsLight.lost(); this.shadowHw(!/[?&]shpack\b/.test(Q)); if (!/[?&]shevery\b/.test(Q)) this.shadowSkip();
+      this.early.lost(); root.StuntsLight.lost(); root.StuntsSurprise.lost(); this.shadowHw(!/[?&]shpack\b/.test(Q)); if (!/[?&]shevery\b/.test(Q)) this.shadowSkip();
       this.farAt = this.shHeld = this.reflRT = this.roadRT = this.readyFor = null; this.farDirty = true; REFL.on.value = 0; REFL.tex.value = null;
       const P = this.prof; if (P) { P.q = null; P.pend.length = P.pool.length = P.lags.length = 0; if (P.gpu) this.r.getContext().getExtension('EXT_disjoint_timer_query_webgl2'); }   // (the performance box's clocks too)
     }
@@ -296,16 +322,17 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
       const L = root.StuntsLight, W = root.StuntsWeather, S = root.StuntsSurprise, g = LEAN && S.wants(FX), w = g ? g.weather : 'clear'; let h = g ? g.hour : 'original'; if (h === 'original' && w !== 'clear') h = 'day';
       if (L.name === h && W.name === w) return;
       const was = L.writes; W.set(w); L.set(h);
-      if (was !== L.writes && this.seq != null) this.prewarm();   // (at once, under the menu: not in the middle of a race)
+      if (was !== L.writes && this.seq != null) this.prewarm(!S.racing());   // (at once, under the menu: not in the middle of a race)
     }
 
     // Every shader compiled up front, while the game loads, and again once a track's shapes are in: compiled at
     // first use instead, each new kind of thing on screen (a menu's car, a track) stalled a frame, a long one on
     // slower GPUs (the Steam Deck), and a palette fade caught in the stall showed a frame of wrong colours
-    prewarm() {
-      const t0 = performance.now();
-      for (const [sc, cam] of [[this.scene, this.cam], [this.domeScene, this.cam], [this.skyScene, this.skyCam], [this.bandScene, this.skyCam], [this.stripScene, this.skyCam]])
-        if (sc && cam) try { this.r.compile(sc, cam); } catch (_) {}
+    // (all handed over first, then asked for; ahead: nothing is drawn with them yet, the asking left to whoever does)
+    prewarm(ahead) {
+      const t0 = performance.now(), l = [[this.scene, this.cam], [this.domeScene, this.cam], [this.skyScene, this.skyCam], [this.bandScene, this.skyCam], [this.stripScene, this.skyCam]].filter(x => x[0] && x[1]), seen = new Set();
+      for (const [sc, cam] of l) sc.traverse(o => { for (const m of [].concat(o.material || [])) { const k = m.uuid + !!o.isInstancedMesh; if (!seen.has(k)) { seen.add(k); this.early.hand(() => this.compile(sc, cam, o, m)); } } });
+      if (!ahead) for (const [sc, cam] of l) try { this.r.compile(sc, cam); } catch (_) {}
       this.prewarmMs = (this.prewarmMs || 0) + Math.round(performance.now() - t0);
     }
 
@@ -314,11 +341,26 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
     // k: which picture; os: [thing, its material there]; made anew when they are written anew, or shadows go on or off
     ready(k, sc, cam, os) {
       const R = this.readyFor || (this.readyFor = {}), key = root.StuntsLight.writes + ':' + this.r.shadowMap.enabled; if (R[k] === key) return; R[k] = key;
-      sc.traverse = f => os.forEach(([o, m]) => { if (o) f(Object.create(o, { material: { value: m || o.material } })); }); try { this.r.compile(sc, cam); } catch (_) {} finally { delete sc.traverse; }
+      for (const [o, m] of os) if (o) this.compile(sc, cam, o, m || o.material);
+    }
+    // (one thing's shader, for the material given)
+    compile(sc, cam, o, m) { sc.traverse = f => f(Object.create(o, { material: { value: m } })); try { this.r.compile(sc, cam); } catch (_) {} finally { delete sc.traverse; } }
+    // (one thing drawn for the first time, its corners all in one place: nothing to see. A chip finishes a shader only as it is first drawn with, for that
+    // kind of picture and corners, half a second for a large one in software; a race's first picture waited for all of them. to: the picture; none: the screen)
+    first(sc, cam, o, m, to) {
+      const r = this.r, sm = r.shadowMap, P = this.prof, on = P && P.on, A = o.geometry.attributes, g = o.geometry.isInstancedBufferGeometry ? new T.InstancedBufferGeometry() : new T.BufferGeometry(), was = [r.getRenderTarget(), r.autoClear, sm.autoUpdate, sm.needsUpdate];
+      for (const k in A) g.setAttribute(k, new (A[k].isInstancedBufferAttribute ? T.InstancedBufferAttribute : T.BufferAttribute)(new A[k].array.constructor(3 * A[k].itemSize), A[k].itemSize, A[k].normalized));
+      const x = Object.create(o, { geometry: { value: g }, material: { value: m }, visible: { value: true }, frustumCulled: { value: false }, count: { value: 1 }, children: { value: [] } }), lights = sc.children.filter(l => l.isLight), bare = lights.filter(l => l.shadow && !l.shadow.map), d = root.StuntsLight.blank(r).d;
+      for (const l of bare) l.shadow.map = { texture: d };   // (no shadow map yet: an empty slot, and the chip refuses to draw)
+      r.autoClear = sm.autoUpdate = sm.needsUpdate = false; r.setRenderTarget(to || null); if (P) P.on = false;
+      try { r.render(Object.create(sc, { children: { value: lights.concat(x) } }), Object.create(cam)); } finally { if (P) P.on = on; for (const l of bare) l.shadow.map = null; r.setRenderTarget(was[0]); r.autoClear = was[1]; sm.autoUpdate = was[2]; sm.needsUpdate = was[3]; g.dispose(); }
     }
 
     // (the materials a track will be drawn with, and the one for its shadows: hires-surprise.js makes their shaders before there is a track)
     trackMats() { return [this.matPair, depthNoSee()]; }
+    trackAttrs(g) { for (const [k, n] of Object.entries({ position: 3, color: 3, normal: 3, rank: 1, pat: 1, lofs: 3, c2: 2, f0: 3, fn: 3, nocast: 1, spin: 1 })) g.setAttribute(k, new T.Float32BufferAttribute(new Float32Array(3 * n), n)); g.setAttribute('isec', new T.InstancedBufferAttribute(new Float32Array(1), 1)); }   // (as shapeGeo and the pieces' sectors have them)
+    // (and what a race's first picture adds of its own: sparks, tyre marks, the cars' contact and tunnel shadows; not seen yet)
+    extras() { this.explosions(performance.now(), false, this.cam.matrixWorld); this.tyreMarks(false, []); this.contactShadows(false, []); this.tunnelShadows(false, []); }
 
     // (what the track's pieces are made with, but for the track itself: the detail, and the windows' numbers for the light by the hour)
     madeWith() { return (FX.detail ? 'detail' : '') + (LIT ? 'lit' : ''); }

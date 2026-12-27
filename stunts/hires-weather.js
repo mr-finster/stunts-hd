@@ -181,7 +181,8 @@ vec3 liMatte( vec3 base, vec3 N, vec3 V, vec3 E, float nl, float lit ) {
     if (W.S) return W.S;
     const rt = (w, h, f, d, C = T.WebGLRenderTarget) => new C(w, h, { type: T.HalfFloatType, format: T.RGBAFormat, minFilter: f, magFilter: f, depthBuffer: d }), u = Object.assign({}, U, { eyeH: F(1) }), v = { t: F(null), axis: F(new T.Vector4()), up: F(new T.Vector3()), K: F([]) };
     const S = W.S = { a: rt(SW * 1.5, SH, T.LinearFilter, true, T.WebGLMultisampleRenderTarget), b: rt(OW, OH, T.LinearFilter, false), cam: new T.Camera(), sc: new T.Scene(), sm: new T.Scene(), u, v };
-    S.mesh = new T.Mesh(new T.BufferGeometry(), new T.ShaderMaterial({ side: T.DoubleSide, uniforms: u,
+    const g = new T.BufferGeometry(); for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new T.Float32BufferAttribute(9, 3));   // (as standing's will be)
+    S.mesh = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: u,
       vertexShader: `attribute vec3 color; centroid varying vec3 vC; centroid varying float vY; ${LI.SKY}
 void main() {
   vec3 vWPos = position, N = normal; float dist = distance( position, cameraPosition ); vec4 e = vec4( cameraPosition.x, - cameraPosition.y, cameraPosition.z, 0.0 ); if ( dot( N, N ) < 0.5 ) N = normalize( vec3( normalize( e.xz - position.xz + 0.001 ) * 0.4, 0.9 ).xzy ); else if ( dot( N, e.xyz - position ) < 0.0 ) N = -N;   // (towards the eye itself, over the road; a floor as the slope before it)
@@ -268,7 +269,8 @@ void main() {
     const run = (x, y, end, w, dx, fork) => { while (y > end) { const ny = Math.max(end, y - 380 - R() * 620), nx = x + (R() - 0.5) * 900 + dx, nw = Math.max(24, w * 0.92); quad(x, y, nx, ny, w, nw); if (fork && R() < 0.28) run(nx, ny, ny - 900 - R() * 1500, nw * 0.45, dx + (R() < 0.5 ? -330 : 330), false); x = nx; y = ny; w = nw; } };
     run(0, 6000, 0, 95, (R() - 0.5) * 200, true);
     W.bolt.geometry.dispose(); W.bolt.geometry = new T.BufferGeometry(); W.bolt.geometry.setAttribute('position', new T.Float32BufferAttribute(out, 3));
-    W.bolt.position.set(view.camPos.x + Math.sin(h) * D, 0, view.camPos.z - Math.cos(h) * D); W.hit = now;
+    const c = view.camPos || f; W.bolt.position.set(c.x + Math.sin(h) * D, 0, c.z - Math.cos(h) * D);   // (no camera yet: the page loads, hires-surprise.js)
+    W.hit = now;
   };
 
   // What is under cover, one small picture of the whole track from straight above (30 units a dot, made as a track is built): how high
@@ -335,9 +337,9 @@ void main() {
   const flash = (view, now) => { if (!W.bolt) { view.scene.add(W.bolt = bolt()); W.strike(view, now); W.hit = null; W.warm = 1; } };   // (seen through on its first picture: its shader made then, not as it strikes)
   // (made and compiled ahead, one piece at a time, while the menus are up: hires-surprise.js; kinds: the weathers that may come)
   W.learn = () => { if (!W.on) into(); };
-  W.parts = (view, kinds) => { const l = kinds.map(k => WX[k]), some = f => l.some(f), out = []; if (some(w => w.fall)) out.push(() => drops(view)); if (some(w => w.bolts)) out.push(() => { if (view.camPos) flash(view, 0); }); out.push(smear);
+  W.parts = (view, kinds) => { const l = kinds.map(k => WX[k]), some = f => l.some(f), out = []; if (some(w => w.fall)) out.push(() => drops(view)); if (some(w => w.bolts)) out.push(() => flash(view, 0)); out.push(smear);
     if (root.StuntsClouds && some(w => w.deck)) { out.push(() => layer(view)); for (const k of kinds) if (WX[k].deck) out.push(() => sheet(view, k)); } return out; };
-  W.scenes = () => W.S ? [[W.S.sc, W.S.cam, true], [W.S.sm, W.S.cam, true]] : [];
+  W.scenes = () => W.S ? [[W.S.sc, W.S.cam, W.S.a], [W.S.sm, W.S.cam, W.S.b]] : [];
 
   // Each picture of a race, after the light's own (hires-view.js)
   const v = new T.Vector3(), slip = new T.Vector3(), camV = new T.Vector3();

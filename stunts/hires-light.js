@@ -252,6 +252,7 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, vec4 rf ) {
   // (both shadow slots always filled, whatever is on screen: the chip refuses every draw of a shader that names an empty one. The track's
   // screen after a race showed no track and no land)
   const slots = r => { if (!none) none = depths(r, 1, 1, true); if (!U.tThin.value) U.tThin.value = none.d; if (!LI.headRT) { LI.headRT = headMap(r); U.tHead.value = LI.headRT.depthTexture; } };
+  LI.blank = r => { if (LI.P) slots(r); else if (!none) none = depths(r, 1, 1, true); return none; };   // (something for a shadow map's slot before there is one, and to draw one into: hires-view.js first)
   function quad() {
     if (tq) return; const m = tq = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: true, depthWrite: true, depthFunc: T.AlwaysDepth, extensions: { fragDepth: true }, uniforms: { a: { value: null }, b: { value: null }, pl: V(), st: { value: new T.Vector3() } },
       vertexShader: 'varying vec2 q; void main() { q = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
@@ -301,7 +302,7 @@ void main() { float v;
     if (LI.moonM.visible) { const p = view.dome.position; LI.moonM.position.copy(U.liDir.value).multiplyScalar(1e5).add(p); } };
   // (made and compiled ahead, one piece at a time, while the menus are up: hires-surprise.js)
   LI.parts = view => [() => { if (!LI.starM) LI.stars(view); }, quad];
-  LI.scenes = () => [[tq.sc, tq.cam, true]];   // (true: drawn into a picture of its own, not on the screen: another shader to the renderer)
+  LI.scenes = r => [[tq.sc, tq.cam, LI.blank(r).t]];   // (true: drawn into a picture of its own, not on the screen: another shader to the renderer)
   LI.heads = hMat;
   root.StuntsLight = LI;
 })(typeof window !== 'undefined' ? window : globalThis);
