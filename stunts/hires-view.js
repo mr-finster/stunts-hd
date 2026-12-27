@@ -1705,9 +1705,11 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       this.ghostLap(race, cars, cur, prev, a);
       if (this.grass) for (const g of this.grass) g.update(this, this.camPos, this.groundMat.color, this.sun, this.hemi, this.scene.fog, now, race);
       const solidBg = race && LEAN && !this.ogHide;   // (a race's picture is solid from the start, and nothing in it writes otherwise: see opaque)
-      this.r.autoClear = false; if (solidBg) this.r.setClearColor(0x000000, 1); this.r.clear(); if (solidBg) this.r.setClearColor(0x000000, 0);
+      // (the picture itself is wiped only as it is drawn, after the mirrors and the shadow maps, and then drawn in one go: a chip that works in
+      // tiles puts all of it away, every dot four times over with its depth, each time it is left for another, and fetches it back after)
+      const wipe = () => { const b = this.r.state.buffers; b.color.setMask(true); b.depth.setMask(true); this.r.setClearColor(0x000000, solidBg ? 1 : 0); this.r.clear(); this.r.setClearColor(0x000000, 0); }; this.r.autoClear = false;
       this.ogGhost = null;
-      if (this.ogHide) { this.ogGhostDraw(); return true; }   // (OG mode in a race: the 3D layers are invisible, so nothing is drawn: no shadows, reflections or passes; the ghost alone, for the page)
+      if (this.ogHide) { wipe(); this.ogGhostDraw(); return true; }   // (OG mode in a race: the 3D layers are invisible, so nothing is drawn: no shadows, reflections or passes; the ghost alone, for the page)
       // (the water's reflection, the whole scene drawn again: every other frame, the last one standing between)
       // (the sun's map is made in the picture itself, after this: with none yet, the first picture after an hour is chosen or left, no mirror)
       if (race && REFL_ON && FX.refl && fxLow() < 1 && (!this.r.shadowMap.enabled || this.sun.shadow.map) && this.waterInView()) { if ((this.reflN = (this.reflN || 0) + 1) % 2 || !REFL.on.value || this.reflFor !== 'race') { this.reflect(); this.reflFor = 'race'; } } else REFL.on.value = 0;
@@ -1746,8 +1748,10 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
         if (this.stripOn) this.r.render(this.stripScene, this.skyCam);
         if (cut > -1) this.r.setScissorTest(false);
       };
-      if (st) { this.giFrame(); this.stereo(st, () => { sky(); this.r.render(this.scene, this.cam); }); }
-      else { sky(); this.giFrame(); this.r.render(this.scene, this.cam); }
+      this.giFrame();
+      if (st) { wipe(); this.stereo(st, () => { sky(); this.r.render(this.scene, this.cam); }); }
+      // (three.js makes the shadow maps that are due once it has begun the scene: the sky right after them, not before)
+      else { const sm = this.r.shadowMap, maps = sm.render; sm.render = (...a) => { sm.render = maps; maps(...a); wipe(); sky(); }; try { this.r.render(this.scene, this.cam); } finally { sm.render = maps; } }
       // (the baked light's fine detail, while it is on: the screen's own ambient occlusion over it, for what the volume is
       // too coarse to see: a tree's foot, a kerb, the eaves of a roof)
       const giAO = GI_U.giOn.value > 0.5 && root.StuntsAO ? this.giAO || (this.giAO = new root.StuntsAO(this.r, { radius: +((/[?&]aor=([\d.]+)/.exec(root.location.search) || [])[1] || 16), strength: 0.55 })) : null;
@@ -3232,7 +3236,7 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
         const was = P.cur, cat = catOf(sc, cam);
         if (!P.split || cat !== 'scene' && cat !== 'sky') { begin(cat); rr(sc, cam); begin(was); return; }
         const d = r.renderBufferDirect, rest = cat === 'scene' ? 'scene, land and track' : 'sky, itself'; names(); begin(null);
-        r.renderBufferDirect = (c, s, g, m, o, gr) => { if (!P.maps) { const k = o.userData.part || rest; if (k !== P.cur) begin(k); } d.call(r, c, s, g, m, o, gr); };
+        r.renderBufferDirect = (c, s, g, m, o, gr) => { if (!P.maps && s === sc) { const k = o.userData.part || rest; if (k !== P.cur) begin(k); } d.call(r, c, s, g, m, o, gr); };
         try { rr(sc, cam); } finally { r.renderBufferDirect = d; begin(was); }
       };
       // (each shadow map by itself, from shadowSkip, which knows the ones really drawn)
