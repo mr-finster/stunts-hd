@@ -341,6 +341,11 @@ void main() {
   W.parts = (view, kinds) => { const l = kinds.map(k => WX[k]), some = f => l.some(f), out = []; if (some(w => w.fall)) out.push(() => drops(view)); if (some(w => w.bolts)) out.push(() => flash(view, 0)); if (root.stuntsFx.road) out.push(smear);
     if (root.StuntsClouds && some(w => w.deck)) { out.push(() => layer(view)); for (const k of kinds) if (WX[k].deck) out.push(() => sheet(view, k)); } return out; };
   W.scenes = () => W.S && root.stuntsFx.road ? [[W.S.sc, W.S.cam, W.S.a], [W.S.sm, W.S.cam, W.S.b]] : [];
+  // What of a weather lies on the land, for a race and for the track screen (which has this alone: nothing falls or flashes there)
+  W.land = view => {
+    if (W.coverOf !== view.wkey) { W.coverOf = view.wkey; whole(view, W.cover); }
+    const f = U.weFog.value, u = -Math.max(view.camPos.y, 1) / f.y; U.weFoot.value = f.x ? f.w * (1 - Math.exp(-f.x * 40000 * Math.exp(u) * (1 - Math.exp(-u)) / u)) : 0;   // (as much fog as lies over the land's far edge)
+  };
 
   // Each picture of a race, after the light's own (hires-view.js). now: the effects' clock, which stands while the race does; clock: the display's
   const v = new T.Vector3(), slip = new T.Vector3(), camV = new T.Vector3();
@@ -348,8 +353,7 @@ void main() {
     if (!W.on) return;
     const w = WX[W.name], cam = view.camPos;
     U.weT.value = now / 1000 % 3600; U.weEye.value.copy(cam);
-    if (W.coverOf !== view.wkey) { W.coverOf = view.wkey; whole(view, W.cover); }
-    { const f = U.weFog.value, u = -Math.max(cam.y, 1) / f.y; U.weFoot.value = f.x ? f.w * (1 - Math.exp(-f.x * 40000 * Math.exp(u) * (1 - Math.exp(-u)) / u)) : 0; }   // (as much fog as lies over the land's far edge)
+    W.land(view);
     // the clouds' second layer: larger, flatter, closer together
     if (w.deck && root.StuntsClouds) {
       const of = W.name + !!view.clouds3; if (W.deckOf !== of) { W.deckOf = of; const l = sheet(view, W.name); W.deck.list = l; }

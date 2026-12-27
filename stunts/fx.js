@@ -35,7 +35,7 @@
         ['sunset', 'Sunset', 'A low sun, long shadows, a pink sky.'],
         ['dusk', 'Dusk', 'The sun just gone, a last glow in the sky.'],
         ['night', 'Night', 'Moonlight, stars and lit windows.']] },
-      { label: 'Weather', k: 'weather', url: /[?&]weather=(\w+)/, note: () => !view.hourCan() ? NOHOUR : L.small ? 'Looks only: drives the same.' : 'Looks only: the car drives the same.', of: [
+      { label: 'Weather', k: 'weather', url: /[?&]weather=(\w+)/, note: () => !view.hourCan() ? NOHOUR : view.previewView && StuntsWeather.WX[StuntsWeather.want(FX)].fall ? L.small ? 'Here its light. It falls in races.' : 'On this screen its light alone: it falls in the race.' : L.small ? 'Looks only: drives the same.' : 'Looks only: the car drives the same.', of: [
         ['clear', 'Clear', 'A dry road under an open sky.'],
         ['cloudy', 'Cloudy', 'The sky closed over, soft shade.'],
         ['rain', 'Rain', 'Falling rain and a wet road.'],
