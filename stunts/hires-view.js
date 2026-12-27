@@ -272,14 +272,18 @@ void main() {
         uniforms: { zenith: { value: new T.Color() }, horizon: { value: new T.Color() }, mid: { value: new T.Color() }, useMid: { value: 0 }, sunDir: { value: new T.Vector3(0, 1, 0) }, glow: { value: OG ? 0 : 1 }, ...root.StuntsLight.U },
         vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       });
-      root.StuntsLight.use(LIT => { this.domeMat.needsUpdate = true;   // (by the hour, or as the original's light has it: hires-light.js)
-        this.domeMat.fragmentShader = `uniform vec3 zenith; uniform vec3 horizon; uniform vec3 mid; uniform float useMid; uniform vec3 sunDir; uniform float glow; varying vec3 vDir;${LIT ? LIT.SKY : ''}
-void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4( liTone( skyAt( normalize( vDir ) ) ), 1.0 ) ); return; }' : ''}
-  vec3 d = normalize(vDir); float h = max(d.y, 0.0);
+      // (its colour in a direction, also for the clouds far off: hires-clouds.js)
+      const DOME = root.StuntsLight.dome = { U: this.domeMat.uniforms, AT: `uniform vec3 zenith; uniform vec3 horizon; uniform vec3 mid; uniform float useMid; uniform vec3 sunDir; uniform float glow;
+vec3 domeAt( vec3 d ) {
+  float h = max(d.y, 0.0);
   vec3 c = useMid > 0.5 ? (h < 0.18 ? mix(horizon, mid, smoothstep(0.0, 0.18, h)) : mix(mid, zenith, smoothstep(0.18, 0.9, h))) : mix(horizon, zenith, 1.0 - exp(-h * 4.5));   // (the original look: pale at the horizon, the game's sky colour, deep overhead)
   float s = max(dot(d, sunDir), 0.0);
-  c += glow * vec3(1.0, 0.92, 0.78) * (pow(s, 6.0) * 0.18 + pow(s, 120.0) * 0.6 + pow(s, 3000.0) * 6.0);
-  gl_FragColor = vec4(c, 1.0);
+  return c + glow * vec3(1.0, 0.92, 0.78) * (pow(s, 6.0) * 0.18 + pow(s, 120.0) * 0.6 + pow(s, 3000.0) * 6.0);
+}` };
+      root.StuntsLight.use(LIT => { this.domeMat.needsUpdate = true;   // (by the hour, or as the original's light has it: hires-light.js)
+        this.domeMat.fragmentShader = `${DOME.AT} varying vec3 vDir;${LIT ? LIT.SKY : ''}
+void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4( liTone( skyAt( normalize( vDir ) ) ), 1.0 ) ); return; }' : ''}
+  gl_FragColor = vec4(domeAt(normalize(vDir)), 1.0);
   if (${GAPVIZ ? 1 : 0} > 0) gl_FragColor = vec4(1.0, 0.0, 1.0, 1.0);
   #include <encodings_fragment>
 }`; });
