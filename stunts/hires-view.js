@@ -1251,7 +1251,8 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
 
     renderModern(now, keep) {
       const I = this.I, seq = I[1], Wd = this.W;
-      (this.shapeMemo || (this.shapeMemo = new Map())).clear();   // (shapes looked up once a frame: see shape)
+      // (shapes looked up once a frame of the game's: see shape. In a race, the same track and the same kind of pieces; else once a picture)
+      if (!this.shapeMemo || seq !== this.seq || !this.raceView || Wd[0] !== this.worldVer || Atomics.load(Wd, 2) !== Atomics.load(Wd, 3) || this.madeFor !== this.madeWith()) this.shapeMemo = new Map();
       // the track menu asks for its overview to be built now (its shapes and horizon are freed right after)
       if (Atomics.load(Wd, 2) !== Atomics.load(Wd, 3)) {
         this.worldVer = Wd[0]; this.buildWorld();   // (always: the shapes in memory are this track's now)
