@@ -2,7 +2,8 @@
 // drawn with the page's kit (ui.js) as the game's own instruments: grey stone round a black display, teal LED figures,
 // yellow for what is chosen. The clock and the record bottom left, the speed, the revs and the gear bottom right, the
 // track's name top right, the keys and what they are set to top left. main.js reads the numbers from the game's memory and
-// hands them over (drawHud); here they are only drawn, into its canvas #hud.
+// hands them over (drawHud); here they are only drawn, each plate a small canvas of its own in #hud, which lies over the whole
+// picture (one canvas that size was up to 18 million dots, nearly all see-through, laid over every picture and new at each figure).
 //
 // Drawn sparingly, it changes nearly every picture: each plate is painted once in a small canvas, a pixel to a dot, and laid
 // down larger; the figures come from a strip painted once too, and only a figure that is another one now is laid down
@@ -41,32 +42,33 @@ const StuntsRace = (() => {
   let CLOCK = null, SPEED = null;
 
   // ---- a plate: painted when its key changes, laid down at a corner
-  function plate(c, name, key, w, h, x, y, paint) {
+  function plate(hc, name, key, w, h, x, y, paint) {
     const old = plates[name]; if (old && old.key === key) return;
-    if (old) c.clearRect(old.x, old.y, old.w * q, old.h * q);
-    if (!w) { delete plates[name]; return; }
-    const p = UI.sheet(); p.size(w, h, 1); paint(p); c.drawImage(p.cv, 0, 0, w, h, x, y, w * q, h * q);
-    plates[name] = { key, x, y, w, h, now: {} };
+    if (!w) { old.cv.remove(); delete plates[name]; return; }
+    const p = UI.sheet(), cv = old ? old.cv : hc.appendChild(document.createElement('canvas')), c = cv.getContext('2d'); p.size(w, h, 1); paint(p);
+    cv.width = w * q + 4; cv.height = h * q + 4; cv.style.cssText = `left: 0; top: 0; transform-origin: 0 0; transform: scale(${1 / dpr}) translate(${x - 2}px, ${y - 2}px); image-rendering: auto; z-index: 2`;   // (by a transform: a place and a size are rounded to the page's own px, two of the screen's dots)
+    c.imageSmoothingEnabled = false; c.setTransform(1, 0, 0, 1, 2 - x, 2 - y); c.drawImage(p.cv, 0, 0, w, h, x, y, w * q, h * q);   // (drawn in the whole picture's dots; two empty ones round it, so its edges look the same where it is drawn smaller, 3D side by side)
+    plates[name] = { key, x, y, w, h, cv, c, now: {} };
   }
-  const away = (c, name) => plates[name] && plate(c, name, null, 0);
+  const away = name => plates[name] && plate(null, name, null, 0);
   // figures in a plate, x, y in its dots: only those that changed
-  function figures(c, name, id, led, str, x, y) {
-    const P = plates[name], was = P.now[id] || ''; if (was === str) return; P.now[id] = str; let X = P.x + x * q; const Y = P.y + y * q;
+  function figures(name, id, led, str, x, y) {
+    const P = plates[name], c = P.c, was = P.now[id] || ''; if (was === str) return; P.now[id] = str; let X = P.x + x * q; const Y = P.y + y * q;
     for (let i = 0; i < str.length; i++) { const [sx, w] = led.place[str[i]]; if (was[i] !== str[i] || was.length !== str.length) c.drawImage(led.cv, sx, 0, w, led.h, X, Y, w * q, led.h * q); X += w * q; }
   }
   const frame = (p, w, h) => { p.button(0, 0, w, h); p.display({ x: 3, y: 3, w: w - 6, h: h - 6 }); };   // (stone, as a raised button, thin enough for a small plate, and its display)
 
   // ---- the keys: a line each, the key as a little button, its name, what it is set to
   const line = (k, f) => 14 + UI.long(k[2], f) + (k[3] ? 7 + UI.long(k[3], f) : 0);
-  function keys(c, list, x, y) {
+  function keys(hc, list, x, y) {
     const f = UI.slim();
     if (finger) {   // (a finger's: buttons with a picture and a word, as the menu's pages; a race has its own in the page, qol.js)
       const h = Math.max(31, Math.ceil(42 * dpr / q)), ws = list.map(k => Math.max(h, UI.long(k[4], f) + 10)), w = ws.reduce((a, b) => a + b + 6, -6);
-      plate(c, 'keys', JSON.stringify([list, down, x, y]), w, h, x, y, p => { let X = 0; list.forEach((k, i) => { face(p, X, ws[i], h, k[5], k[4], k[3] === 'On', down === k[0]); X += ws[i] + 6; }); });
+      plate(hc, 'keys', JSON.stringify([list, down, x, y]), w, h, x, y, p => { let X = 0; list.forEach((k, i) => { face(p, X, ws[i], h, k[5], k[4], k[3] === 'On', down === k[0]); X += ws[i] + 6; }); });
       let X = 0; hits(list.map((k, i) => { const b = [x + X * q, y, ws[i] * q, h * q, k]; X += ws[i] + 6; return b; })); return;
     }
     const w = Math.max(...list.map(k => line(k, f))) + 14, h = list.length * 13 + 9;
-    plate(c, 'keys', JSON.stringify([list, hot, down, x, y]), w, h, x, y, p => {
+    plate(hc, 'keys', JSON.stringify([list, hot, down, x, y]), w, h, x, y, p => {
       frame(p, w, h);
       list.forEach((k, i) => {
         const Y = 5 + i * 13, me = hot === k[0], dn = down === k[0]; if (me) p.box(4, Y - 1, w - 8, 13, COL.focus);
@@ -122,18 +124,18 @@ const StuntsRace = (() => {
   const pointer = on => { if (on !== arrow) { arrow = on; document.body.style.cursor = on ? 'default' : ''; } };
 
   function start(hc, kind, d) {   // the picture's size, the dot's, a finger or not: another one, all of it afresh
-    const T = window.qolTouch, f = !!(T && T.used()), k = [kind, hc.width, hc.height, devicePixelRatio, f, T && T.top].join(), c = hc.getContext('2d');
-    if (k === at && hud.drawn) return c; at = k;
+    const T = window.qolTouch, f = !!(T && T.used()), k = [kind, hc.width, hc.height, devicePixelRatio, f, T && T.top].join();
+    if (k === at && hud.drawn) return; at = k;
     hc.hidden = false; dpr = devicePixelRatio || 1; W = hc.width; H = hc.height; q = dot(hc); m = Math.round(H * (f ? .03 : .032)); finger = f; small = f && H / dpr < 560 || H / q < 215; plates = {}; boxAt = '';
-    hud.drawn = null; c.clearRect(0, 0, W, H); c.imageSmoothingEnabled = false;   // (drawn: null, or the same numbers would leave it empty, as while the row along a phone's top took its place at the start)
-    CLOCK = CLOCK || strip(8, 13, 2); SPEED = SPEED || strip(10, 17, 3); return c;
+    hud.drawn = null; hc.textContent = '';   // (drawn: null, or the same numbers would leave it empty, as while the row along a phone's top took its place at the start)
+    CLOCK = CLOCK || strip(8, 13, 2); SPEED = SPEED || strip(10, 17, 3);
   }
 
   const speedW = (d, sl) => CLOCK.long('888') + UI.long('mph', sl) + 25 + Math.max(1, d.gears | 0) * 9;   // (the speed's plate, the low one)
   R.race = (hc, d) => {
     const ks = JSON.stringify(d.keys); if (ks !== lastKeys) { if (lastKeys) until = d.t + KEEP; lastKeys = ks; }
     const mouse = until > d.t, up = mouse || d.secs < FIRST || !!down, lit = d.t % 800 < 500, T = window.qolTouch;
-    const c = start(hc, 'race'), sig = [d.time, d.rec, d.mph, d.gear, d.gears, d.revs == null ? '' : Math.ceil(d.revs * 24), d.top, d.track, d.wrong && lit, d.wrong, d.back, ks, up, mouse, hot, down].join('|');
+    start(hc, 'race'); const sig = [d.time, d.rec, d.mph, d.gear, d.gears, d.revs == null ? '' : Math.ceil(d.revs * 24), d.top, d.track, d.wrong && lit, d.wrong, d.back, ks, up, mouse, hot, down].join('|');
     if (hud.drawn === sig) return; hud.drawn = sig;   // (the same picture: most of them, on a fast screen)
     const sl = UI.slim(), wd = UI.wide(), low = H - m;
     // (a finger's buttons stand along the top, in the page: what is up there goes below them where they lie over the picture)
@@ -143,21 +145,21 @@ const StuntsRace = (() => {
     // (on a phone upright there is no room beside the speed for both of them: the seconds rewound then, not the record)
     const ex = rw ? UI.long('Rewound', sl) + 13 : 0, tight = small && rw && tl + 27 + Math.max(rl, best) + ex > (W - 2 * m) / q - speedW(d, sl) - 4;
     { const w = small ? tl + (tight ? 14 : 27 + Math.max(rl, best)) + ex : Math.max(tl, rl + 8 + best, wl) + 16, h = small ? 27 : rw ? 50 : 39, x = w - 8;
-      if (plate(c, 'time', [tl, d.rec, rw, rb, w, tight].join(), w, h, m, low - h * q, p => {
+      plate(hc, 'time', [tl, d.rec, rw, rb, w, tight].join(), w, h, m, low - h * q, p => {
         frame(p, w, h);
         if (small) for (const [X, a, b, col] of [...(tight ? [] : [[tl + 19, 'Record', d.rec, COL.teal]]), ...(rw ? [[w - ex + 5, rw, rb, COL.yellow]] : [])]) { p.box(X - 6, 6, 1, h - 12, DIM); p.text(a, X, 5, col, sl); p.text(b, X, 14, COL.yellow, sl); }
         else { p.text('Record', 8, 25, COL.teal, sl); p.text(d.rec, x, 25, COL.yellow, sl, 0, 'right'); if (rw) { p.box(7, 35, w - 14, 1, DIM); p.text(rw, 8, 38, COL.yellow, sl); p.text(rb, x, 38, COL.yellow, sl, 0, 'right'); } }
-      }));
-      figures(c, 'time', 't', CLOCK, d.time, small ? 8 : ((w - tl) >> 1), 7); }
+      });
+      figures('time', 't', CLOCK, d.time, small ? 8 : ((w - tl) >> 1), 7); }
     // the speed, the revs as a row of lights (red from where the game's own automatic gearbox would change up), the gears, the one in lit
     const SP = small ? CLOCK : SPEED, sw = SP.long('888'), mp = UI.long('mph', sl), gn = Math.max(1, d.gears | 0), revs = d.revs != null;
     { const gw = 9, gl = gn * gw, N = Math.ceil((Math.max(sw + mp + 20, UI.long('Gear', sl) + gl + 21) - 15) / 4), w = small ? speedW(d, sl) : N * 4 + 15, h = small ? 27 : revs ? 48 : 40, red = Math.floor(N * d.top), x = W - m - w * q, gx = w - 7 - gl, gy = small ? 9 : h - 16;
-      plate(c, 'speed', [gn, revs, red].join(), w, h, x, low - h * q, p => {
+      plate(hc, 'speed', [gn, revs, red].join(), w, h, x, low - h * q, p => {
         frame(p, w, h); p.text('mph', small ? sw + 10 : sw + 12, small ? 11 : 15, COL.teal, sl); if (!small) p.text('Gear', 7, gy + 1, COL.teal, sl); else p.box(gx - 4, 6, 1, h - 12, DIM);
         for (let i = 1; i <= gn; i++) p.text('' + i, gx + (i - .5) * gw - 1, gy + 1, COL.tealDim, sl, 0, 'center');
       });
-      figures(c, 'speed', 'v', SP, String(Math.min(999, d.mph)).padStart(3), 8, 7);
-      const P = plates.speed, now = P.now;
+      figures('speed', 'v', SP, String(Math.min(999, d.mph)).padStart(3), 8, 7);
+      const P = plates.speed, now = P.now, c = P.c;
       if (now.g !== d.gear) {   // (the gear left, dark again; the one now in, on green)
         for (const [g, on] of [[now.g, 0], [d.gear, 1]]) if (g >= 1 && g <= gn) { const s = gearOf(g, on, gw); c.drawImage(s, 0, 0, gw, 10, P.x + (gx + (g - 1) * gw) * q, P.y + gy * q, gw * q, 10 * q); }
         now.g = d.gear;
@@ -167,25 +169,25 @@ const StuntsRace = (() => {
         for (let i = o == null ? 0 : Math.min(o, n); i < (o == null ? N : Math.max(o, n)); i++) { c.fillStyle = i < n ? i >= red ? COL.red : i >= red - 3 ? COL.yellow : COL.green : '#1c1c1c'; c.fillRect(P.x + (s + i * 4) * q, P.y + 27 * q, 3 * q, 3 * q); }
       } }
     // the track's name, a small title bar
-    if (d.track) { const w = Math.max(34, UI.long(d.track, wd) + 18); plate(c, 'track', d.track + top, w, 17, W - m - w * q, top, p => { p.button(0, 0, w, 17); p.sunk({ x: 2, y: 2, w: w - 4, h: 13 }, COL.blue); p.text(d.track, w / 2, 5, COL.white, wd, COL.black, 'center'); }); } else away(c, 'track');
+    if (d.track) { const w = Math.max(34, UI.long(d.track, wd) + 18); plate(hc, 'track', d.track + top, w, 17, W - m - w * q, top, p => { p.button(0, 0, w, 17); p.sunk({ x: 2, y: 2, w: w - 4, h: 13 }, COL.blue); p.text(d.track, w / 2, 5, COL.white, wd, COL.black, 'center'); }); } else away('track');
     // the wrong way: a sign at the top in the middle, over the sky and not the road, its letters lit and dark
     if (d.wrong) {
       // (its letters twice as large, but not in a small window, where it would lie over the keys and the track's name)
       const z = !finger && W / q < 380 ? 1 : 2, l = UI.long('Wrong way', wd), w = z * l + 24, h = z * 8 + 14, x = (W - w * q) >> 1, y = Math.max(d.track && (W + w * q) / 2 > W - m - (UI.long(d.track, wd) + 22) * q ? top + 19 * q : top, Math.round(H * .1));   // (on a phone upright below the track's name)
-      plate(c, 'wrong', 'w' + lit, w, h, x, y, p => { frame(p, w, h); if (lit) p.mark({ x: 4, y: 4, w: w - 8, h: h - 8 }); p.c.setTransform(z, 0, 0, z, 0, 0); p.text('Wrong way', w / 2 / z - l / 2, z === 2 ? 4 : 7, lit ? '#ff3030' : '#500000', wd); });
-    } else away(c, 'wrong');
+      plate(hc, 'wrong', 'w' + lit, w, h, x, y, p => { frame(p, w, h); if (lit) p.mark({ x: 4, y: 4, w: w - 8, h: h - 8 }); p.c.setTransform(z, 0, 0, z, 0, 0); p.text('Wrong way', w / 2 / z - l / 2, z === 2 ? 4 : 7, lit ? '#ff3030' : '#500000', wd); });
+    } else away('wrong');
     // the keys, for the race's first seconds; back when one of them changes something or the mouse moves (a finger's: in the page)
     pointer(mouse && !finger);
-    if (!finger && up) keys(c, d.keys, m, top); else { away(c, 'keys'); hits([]); }
+    if (!finger && up) keys(hc, d.keys, m, top); else { away('keys'); hits([]); }
     R.low = (innerHeight - H / dpr) / 2 > 40 ? 0 : (m + Math.max(plates.time.h, plates.speed.h) * q) / dpr;
   };
   const gears = {};
   function gearOf(g, on, w) { const k = g + '|' + on; if (gears[k] && UI.ready()) return gears[k]; const p = UI.sheet(); p.size(w, 10, 1); p.box(0, 0, w, 10, COL.black); if (on) p.round(0, 0, w, 10, COL.green, 1); p.text('' + g, w / 2 - 1, 1, on ? COL.white : COL.tealDim, UI.slim(), on ? COL.greenDark : 0, 'center'); return gears[k] = p.cv; }
 
   R.menu = (hc, d) => {   // (the version bottom left, as words: nothing there but the menus)
-    const c = start(hc, 'menu'), sl = UI.slim(); hud.drawn = 'menu'; pointer(false); lastKeys = '';
-    if (d.keys.length) keys(c, d.keys, m, m); else { away(c, 'keys'); hits([]); }
-    const w = UI.long(d.ver, sl) + 2; if (d.ver) plate(c, 'ver', d.ver, w, 10, m, H - m - 10 * q, p => p.text(d.ver, 0, 0, COL.light, sl, COL.black));
+    start(hc, 'menu'); const sl = UI.slim(); hud.drawn = 'menu'; pointer(false); lastKeys = '';
+    if (d.keys.length) keys(hc, d.keys, m, m); else { away('keys'); hits([]); }
+    const w = UI.long(d.ver, sl) + 2; if (d.ver) plate(hc, 'ver', d.ver, w, 10, m, H - m - 10 * q, p => p.text(d.ver, 0, 0, COL.light, sl, COL.black));
   };
   R.hide = hc => { if (!hc.hidden) hc.hidden = true; hud.drawn = null; pointer(false); hits([]); };
   R.dot = dot; R.px = () => { const p = devicePixelRatio || 1; return dot({ height: document.getElementById('screen').getBoundingClientRect().height * p }) / p; };

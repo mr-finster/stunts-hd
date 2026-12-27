@@ -344,8 +344,7 @@ function fit() {
   sidesCanvas.style.width = gw + 'px'; sidesCanvas.style.height = 240 * s + 'px';
   const hc = document.getElementById('hud'), dpr = devicePixelRatio || 1;
   hc.style.width = gw + 'px'; hc.style.height = 240 * s + 'px';
-  // (made anew only for another size: set again to the same one it is emptied and made over too, up to 11 million pixels on a wide
-  // screen, each time the 3D view's resolution alone moved a step)
+  // (its size in the screen's own pixels, kept on it; the plates in it, racehud.js, made anew only for another one)
   { const w = Math.round(gw * dpr), h = Math.round(240 * s * dpr); if (hc.width !== w || hc.height !== h) { hc.width = w; hc.height = h; hud.drawn = null; } }
   // (the 3D view at most about 5.2 million pixels (2880x1800's worth), times the share the graphics chip keeps up with (res.k,
   // below: lowered while pictures come late, raised again when they're on time), never under about half a million; the menus
@@ -811,7 +810,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   // (3D side by side, V: what lies over the 3D view (the dashboard and the game's own picture, the side fills, the race
   // display) once in each half, squeezed as the 3D picture is, on a canvas of its own laid over them; they are hidden
   // meanwhile. A 3D screen stretches each half back to full width)
-  { const over = ['sides', 'screen', 'hud'].map(id => document.getElementById(id)); let h2 = document.getElementById('hud2');
+  { const over = [sidesCanvas, canvas, ...document.querySelectorAll('#hud canvas')]; let h2 = document.getElementById('hud2');
     const sbs = window.stuntsStereo === 2 && !OG_MODE && live && view.raceView;
     if (sbs) {
       const g = glCanvas.getBoundingClientRect(), dpr = devicePixelRatio || 1, W = Math.round(g.width * dpr), H = Math.round(g.height * dpr);
@@ -820,7 +819,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
       h2.style.width = g.width + 'px'; h2.style.height = g.height + 'px'; h2.hidden = false;
       const c2 = h2.getContext('2d'); c2.clearRect(0, 0, W, H);
       for (const el of over) {
-        if (el.hidden || !el.width || !el.height || getComputedStyle(el).display === 'none') continue;
+        if (el.hidden || el.parentNode.hidden || !el.width || !el.height || getComputedStyle(el).display === 'none') continue;
         el.style.visibility = 'visible';   // (measured as it lies)
         const r = el.getBoundingClientRect(), x = (r.left - g.left) * dpr, y = (r.top - g.top) * dpr, w = r.width * dpr, h = r.height * dpr;
         c2.imageSmoothingEnabled = getComputedStyle(el).imageRendering !== 'pixelated';
@@ -839,7 +838,7 @@ function screenshot() {
   const out = document.createElement('canvas'); out.width = W; out.height = H;
   const c = out.getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
   // (in the order they show: the 3D view's over the picture in OG mode, where it holds only the ghost)
-  const layers = [...document.querySelectorAll('canvas#bg, canvas#gl, canvas#sides, canvas#screen, canvas#hud, canvas#hud2')].sort((a, b) => (+getComputedStyle(a).zIndex || 0) - (+getComputedStyle(b).zIndex || 0));
+  const layers = [...document.querySelectorAll('canvas#bg, canvas#gl, canvas#sides, canvas#screen, #hud:not([hidden]) canvas, canvas#hud2')].sort((a, b) => (+getComputedStyle(a).zIndex || 0) - (+getComputedStyle(b).zIndex || 0));
   for (const el of layers) {
     const st = getComputedStyle(el);
     if (el.hidden || st.display === 'none' || st.visibility === 'hidden' || +st.opacity === 0 || !el.width || !el.height) continue;

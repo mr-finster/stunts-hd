@@ -32,7 +32,7 @@
 <canvas id="gl"></canvas>
 <canvas id="sides" hidden></canvas>
 <canvas id="screen" width="320" height="200"></canvas>
-<canvas id="hud" hidden style="image-rendering: auto; pointer-events: none; z-index: 2"></canvas>
+<div id="hud" hidden style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 2"></div>
 <div id="err" hidden></div>
 <div id="tod" hidden style="position:fixed;inset:0;pointer-events:none;z-index:1"></div>
 <script>try{var r=document.referrer||"";if(!r||new URL(r).hostname!==location.hostname)fetch("/_refhit?r="+encodeURIComponent(r),{cache:"no-store",keepalive:true}).catch(function(){})}catch(e){}</script>
