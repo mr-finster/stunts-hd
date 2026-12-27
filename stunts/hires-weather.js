@@ -262,7 +262,8 @@ void main() {
     const run = (x, y, end, w, dx, fork) => { while (y > end) { const ny = Math.max(end, y - 380 - R() * 620), nx = x + (R() - 0.5) * 900 + dx, nw = Math.max(24, w * 0.92); quad(x, y, nx, ny, w, nw); if (fork && R() < 0.28) run(nx, ny, ny - 900 - R() * 1500, nw * 0.45, dx + (R() < 0.5 ? -330 : 330), false); x = nx; y = ny; w = nw; } };
     run(0, 6000, 0, 95, (R() - 0.5) * 200, true);
     W.bolt.geometry.dispose(); W.bolt.geometry = new T.BufferGeometry(); W.bolt.geometry.setAttribute('position', new T.Float32BufferAttribute(out, 3));
-    W.bolt.position.set(view.camPos.x + Math.sin(h) * D, 0, view.camPos.z - Math.cos(h) * D); W.hit = now;
+    const c = view.camPos || f; W.bolt.position.set(c.x + Math.sin(h) * D, 0, c.z - Math.cos(h) * D);   // (no camera yet: the page loads, hires-surprise.js)
+    W.hit = now;
   };
 
   // What is under cover, one small picture of the whole track from straight above (30 units a dot, made as a track is built): how high
@@ -329,7 +330,7 @@ void main() {
   const flash = (view, now) => { if (!W.bolt) { view.scene.add(W.bolt = bolt()); W.strike(view, now); W.hit = null; W.warm = 1; } };   // (seen through on its first picture: its shader made then, not as it strikes)
   // (made and compiled ahead, one piece at a time, while the menus are up: hires-surprise.js; kinds: the weathers that may come)
   W.learn = () => { if (!W.on) into(); };
-  W.parts = (view, kinds) => { const l = kinds.map(k => WX[k]), some = f => l.some(f), out = []; if (some(w => w.fall)) out.push(() => drops(view)); if (some(w => w.bolts)) out.push(() => { if (view.camPos) flash(view, 0); }); out.push(smear);
+  W.parts = (view, kinds) => { const l = kinds.map(k => WX[k]), some = f => l.some(f), out = []; if (some(w => w.fall)) out.push(() => drops(view)); if (some(w => w.bolts)) out.push(() => flash(view, 0)); out.push(smear);
     if (root.StuntsClouds && some(w => w.deck)) { out.push(() => layer(view)); for (const k of kinds) if (WX[k].deck) out.push(() => sheet(view, k)); } return out; };
   W.scenes = () => W.S ? [[W.S.sc, W.S.cam, true], [W.S.sm, W.S.cam, true]] : [];
 
