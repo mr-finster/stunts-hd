@@ -332,7 +332,7 @@ const WIDE = MODERN && !/[?&]narrow/.test(location.search);
 // (?full, or Full resolution in the Effects menu, fx.js)
 const fullRes = () => /[?&]full\b/.test(location.search) || !!(window.stuntsFx && stuntsFx.full);
 const res = { k: (() => { try { const v = +localStorage.getItem('stunts-res'); return v > 0.05 && v <= 4 ? v : 1; } catch (_) { return 1; } })(),
-  disp: 16.7, rawAt: 0, n: 0, late: 0, since: 0, upAt: 0, slow: 0, bad: 0, hold: 0, poor: 0, wait: 0,
+  disp: 16.7, rawAt: 0, n: 0, late: 0, since: 0, upAt: 0, slow: 0, bad: 0, hold: 0, poor: 0, wait: 0, even: 0, raw: 40,
   fast: (() => { try { return localStorage.getItem('stunts-fast') !== '0'; } catch (_) { return true; } })(), fastAt: 0, fastHold: 0, from: 0, sizeAt: 0, overAt: 0, top: 0, lag: 9 };   // (fast: every refresh of a fast screen drawn, see resTick)   // (from: when pictures count again; hold, wait, fastHold: how long until a size, a size over 1 and every refresh are tried again, see again; sizeAt, overAt: when the size was last raised, up to 1 and over it, 0 once it is given up; bad: the size over 1 last found too much; top, lag: see sharpen)
 function fit() {
   const s = Math.min(innerWidth / 320, innerHeight / 240), gw = WIDE ? Math.max(320 * s, innerWidth) : 320 * s;   // (as wide as the window, 32:9 too)
@@ -572,8 +572,9 @@ function sharpen(t) {
 }
 // (how long until what came late is tried again, be it every refresh, a size or a size over 1: ten seconds, if it had held for a while (20 s) and
 // nothing went wrong before, or if it had held for five minutes: another program, a hot day, and it comes back. Else three times as long as the time
-// before, and three times as long as it had held: a heavy place in every lap, however long the lap, is soon left alone, and so is a chip truly too slow)
-const again = (last, held, least, most) => held > 300000 || !last && held > 20000 ? 10000 : Math.min(most, Math.max(least, last * 3, held * 3));
+// before, and three times as long as it had held (but no more than nine times the wait before: two spells in one evening are not a lap): a heavy
+// place in every lap, however long the lap, is soon left alone, and so is a chip truly too slow)
+const again = (last, held, least, most) => held > 300000 || !last && held > 20000 ? 10000 : Math.min(most, Math.max(least, last * 3, Math.min(held * 3, last * 9)));
 // (a size over 1 given up, in one step or several; what had not lasted, or fails again, is not gone back to for four minutes or more)
 function less(t) {
   const held = t - res.upAt;
@@ -586,9 +587,10 @@ const keepRes = () => { try { localStorage.setItem('stunts-res', res.k.toFixed(3
 function resTick(t, drew, racing) {
   const raw = t - res.rawAt; res.rawAt = t;
   // (the screen's interval, leaning to the short gaps: late pictures must not pass for a slower screen. A gap half as long again or more is
-  // believed when 240 in a row are alike, the window moved to another screen; none while late pictures are being counted)
-  res.even = Math.abs(raw - res.raw) < 2 ? res.even + 1 : 0; res.raw = raw;
-  if (raw > 2 && raw < 40) res.disp = raw < res.disp ? res.disp * 0.8 + raw * 0.2 : res.poor >= 1 ? res.disp : raw < res.disp * 1.4 ? res.disp + (raw - res.disp) * 0.002 : res.even > 240 ? raw : res.disp;
+  // believed when 480 have come without a shorter one, the window moved to another screen, and the shortest of them is; none while late pictures
+  // are being counted)
+  if (raw < res.disp * 1.4) { res.even = 0; res.raw = 40; } else if (raw < 40) { res.even++; res.raw = Math.min(res.raw, raw); }
+  if (raw > 2 && raw < 40) res.disp = raw < res.disp ? res.disp * 0.8 + raw * 0.2 : res.poor >= 1 ? res.disp : raw < res.disp * 1.4 ? res.disp + (raw - res.disp) * 0.002 : res.even > 480 ? res.raw : res.disp;
   if (!racing || res.still) { res.poor = 0; res.from = t + 400; }   // (still: the speed test, perflog.js, holds everything as it is)
   if (t < res.from) { res.n = res.late = res.drawAt = 0; res.since = t; return; }
   if (!drew) return;   // (a refresh passed over: nothing to count. It began the second anew, so on a fast screen, every other one passed over, none ever ended, and nothing here was ever lowered)
