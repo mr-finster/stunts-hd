@@ -1317,6 +1317,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         if (nu && (f.mode !== K.f.mode || f.who !== K.f.who || [0, 1, 2].some(i => f.cam[i] !== K.f.cam[i] || f.custom[i] !== K.f.custom[i]))) K.moved = now;
         if (!K.still) K.still = paused ? rt >= f.t : now - K.go > 250;
       }
+      if (f.gf + 20 < K.gf) root.StuntsWeather.hit = null;   // (a restart, or a new race: no flash left over from the last one, which stood with its race)
       K.f = f; K.gf = f.gf; K.stood = K.still && now - K.moved > 1000;
       if (this.fxNow != null && (K.still || K.hid || gap > 1000)) K.lag = now - this.fxNow; else this.fxNow = now - K.lag;   // (hid: the race out of sight meanwhile)
       K.hid = false; return this.fxNow;
@@ -1394,7 +1395,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       if (j === 0 && hist.length > 1) j = 1;
       const cur = this.cur = hist[j], prev = this.prev = j > 0 ? hist[j - 1] : null, race = this.raceView = !!cur.cam;
       this.previewView = cur.preview; const clk = this.fxClock(now, race, rt);
-      if (race && this.madeFor !== this.madeWith() && this.wkey) this.buildWorld();   // (detailed models, or the light by the hour, switched in the Effects menu: the track's pieces made again, in a race only: elsewhere its shapes aren't in memory, and the next race builds them anyway)
+      if (race && this.madeFor !== this.madeWith() && this.wkey) { const e = this.domeEased; this.buildWorld(); this.domeEased = e; }   // (the sky's colours stay: put straight to where they ease to, a paused race's horizon turned green till it went on. Detailed models, or the light by the hour, switched in the Effects menu: the track's pieces made again, in a race only: elsewhere its shapes aren't in memory, and the next race builds them anyway)
       if (cur.preview) return this.renderPreview(now);
       this.pvT0 = null; this.stage.visible = true; if (this.pvFrame) this.pvFrame.visible = false;
       // (OG mode: nothing eased, the original's own frame, for the ghost laid on its picture: ogGhostDraw)
@@ -1773,9 +1774,10 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       const gl = this.r.getContext(), drop = (...a) => { if (gl.invalidateFramebuffer) gl.invalidateFramebuffer(gl.FRAMEBUFFER, a); }; this.r.clear(); drop(gl.COLOR, gl.DEPTH, gl.STENCIL);
       if (this.carSuns && !this.ogHide) { this.carSunsAt(race, cars, ease, sunDir); if (turn === 1 || turn === 2) this.nearSunAt(race, fwd, sunDir); }
       { LOOK.water.value = race && FX.waves ? 1 : 0; LOOK.t.value = clk / 1000 % 3600;
-        // (how far the camera went since the last picture, evened out; none at a cut, kept while it stands still, so a paused race stays as it is)
+        // (how far the camera went since the last picture, evened out; none at a cut, kept in a paused race, gone once the car has come to rest)
         const c = this.camPos, w = this.panWas || (this.panWas = c.clone()), x = Math.abs(c.x - w.x), z = Math.abs(c.z - w.z), p = LOOK.pan.value; w.copy(c);
-        if (x + z > 100) p.set(0, 0); else if (x + z > 0) { p.x += (x - p.x) * 0.25; p.y += (z - p.y) * 0.25; } }
+        this.panStill = x + z > 0 || this.fx.still ? 0 : (this.panStill || 0) + 1;
+        if (x + z > 100) p.set(0, 0); else if (x + z > 0 || this.panStill > 12) { p.x += (x - p.x) * 0.25; p.y += (z - p.y) * 0.25; } }
       this.explosions(clk, race, camWorld);
       this.tyreMarks(race, cars, ease);
       this.contactShadows(race, cars, ease);
@@ -2728,6 +2730,14 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         mesh.frustumCulled = false; this.scene.add(mesh);
         return { N, g, mesh, parts: [], cars: {}, t: now };
       })());
+      // (a crash or a splash come upon in a replay that stands, or jumped into: as it was some time after, the car crumpled, the fire over it; its
+      // first moment would stand there else, all of it in one place)
+      if (race && !X.late) {
+        const at = o => this.mem[((this.D << 4) + ((this.S.state + o) & 0xFFFF))], g = this.rw(this.S.state + GAME_FRAME);
+        if (this.mem[(this.D << 4) + this.S.game_replay_mode] && (this.fx.still || ((g - (X.gf || 0)) & 0xFFFF) > 8) && [2, 3].some(ci => { const f = at(0x152 + (ci - 2) * this.O.car + this.O.cs(0xC9)); return f === 1 && !X.cars[ci] || f === 2 && !(X.splash && X.splash[ci]); })) {
+          X.late = true; X.t = now - 2000; for (let i = 39; i >= 0; i--) this.explosions(now - i * 50, race, camWorld); X.late = false; return;
+        }
+      }
       const dt = Math.min(0.1, Math.max(0, (now - X.t) / 1000)); X.t = now;
       // (a restart, or a new race: the game's frame counter goes back; nothing of the last one's crash stays)
       const gfr = this.rw(this.S.state + GAME_FRAME);
@@ -2779,7 +2789,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
             life: rnd(0.25, 0.6), age: 0, size: rnd(3, 8), flame: true, rot: rnd(0, 6.3), spin: rnd(-5, 5) });
         }
       }
-      if (race && FX.dust && dt > 0) this.wheelDust(X, dt, rnd);
+      if (race && FX.dust && dt > 0 && !X.late) this.wheelDust(X, dt, rnd);
       if (!race) { X.cars = {}; X.splash = {}; }
       // move, age, drop the dead
       if (dt > 0) X.parts = X.parts.filter(q => { q.age += dt; if (q.age < 0) return true; q.v.y -= q.g * dt; q.p.addScaledVector(q.v, dt); q.rot += q.spin * dt; return q.age < q.life; }).slice(-X.N);
@@ -2833,6 +2843,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       ROOF.u.value.set(1, 1, 0, 0);
       if (this.carSuns) this.carSunsAt(false, [], null, SUN_DIR.value);   // (nor the cars' shadows)
       LOOK.pan.value.set(0, 0);   // (nor its speed in the fence's netting)
+      LOOK.water.value = 0;   // (nor its waves, standing as they were: the water smooth, as before any race)
       root.StuntsWeather.still(); for (const v of [...CAR_P.value, ...root.StuntsLight.U.liCarH.value]) v.w = 0;   // (nor its weather, nor the dark under its cars)
       this.domeEased = false;   // (its own sky colours: the next race's are put straight in, not eased from these)
       if (this.marks) { const X = this.marks; X.n = 0; X.head = 0; X.last.clear(); X.g.setDrawRange(0, 0); X.mesh.visible = false; }   // (no tyre marks from the last race)

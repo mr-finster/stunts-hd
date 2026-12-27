@@ -355,7 +355,11 @@ float net( float u, float v, float fu, float fv, bool arms ) {
     else if ( pm > 65535.5 ) {
       float fd = distance( vWPos, cameraPosition ), a = pm - ${FENCE}.0;
       if ( a > 1.5 && a < 2.5 ) vCov = 1.0 - sqrt( max( 0.0, 1.0 - mix( 1.0, 0.4, smoothstep( 1500.0, 12000.0, fd ) ) / fnP.x ) );   // (its near and its far side both show)
-      else { vCov = 2.0 + min( a, 2.0 ) + ( fenAx ? 0.5 : 0.0 ); if ( a > 2.5 ) { ${refl ? 'gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );' : `vec4 p4 = vec4( fnP, 1.0 );
+      else { vCov = 2.0 + min( a, 2.0 ) + ( fenAx ? 0.5 : 0.0 ); if ( a > 2.5 ) { ${refl ? 'gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );' : `
+        #ifndef USE_SHADOWMAP
+        gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );   // (shadows off: nor the fence's)
+        #endif
+        vec4 p4 = vec4( fnP, 1.0 );
         #ifdef USE_INSTANCING
         p4 = instanceMatrix * p4;
         #endif

@@ -367,7 +367,7 @@ void main() {
     const dt = W.at == null ? 0 : Math.min(0.1, Math.max(0, now - W.at) / 1000); W.at = now;
     // (how the camera moves, evened out over a few pictures; a jump to another place is not movement. In dry weather too: rain chosen in a
     // paused race slants as the car was going)
-    if (!(clock - W.clock < 1000)) { W.cam = null; camV.set(0, 0, 0); } W.clock = clock;
+    if (!(clock - W.clock < 1000 || W.cam && W.cam.equals(cam))) { W.cam = null; camV.set(0, 0, 0); } W.clock = clock;   // (a long gap forgets it; not one in a pause, the page hidden or shaders made: the camera stands, and so does the drops' slant)
     if (W.cam && dt > 0) { v.copy(cam).sub(W.cam).divideScalar(dt); if (v.length() < 6000) camV.lerp(v, Math.min(1, dt * 8)); else camV.set(0, 0, 0); } (W.cam = W.cam || new T.Vector3()).copy(cam);
     if (w.fall) {
       drops(view);
