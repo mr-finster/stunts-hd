@@ -24,7 +24,7 @@ Some notes on reading the tables:
 | `classic` | none | Draws the original's look in high resolution: its drawing order, flat colours and view distance. Not widescreen, and no Effects menu. | main.js |
 | `lowres` | none | Turns the high-resolution 3D view off altogether: the game's own 320x200 picture, as in 1990. | main.js |
 | `realistic` | none | The "realistic" look in place of the default original colours: lighting, textures, glossy cars and haze. | hires-view.js |
-| `narrow` | none | Keeps the 3D view at 4:3 instead of as wide as the window. | main.js |
+| `narrow` | none | Keeps the 3D view, the score screens and the opponents' page at 4:3 instead of as wide as the window. | main.js |
 | `dash` | `curve` (default), `flat` | How the dashboard is carried out to the sides in widescreen. `curve` bends it down and off the screen; `flat` is the older flat colours. | main.js |
 | `full` | none | Draws the 3D view at every pixel of the screen, always, with no automatic lowering when the computer falls behind. Same as Full resolution in the Effects menu, which it locks on. With `realistic` it also turns on the `ao` pass. | main.js, fx.js, hires-view.js |
 | `lite` | none | For slow graphics chips: the 3D view is held to about 0.6 million pixels (normally up to about 5.2 million), with no reflections, in water or on roads. | main.js, hires-view.js |

@@ -186,6 +186,58 @@ function drawCurve(dashRow, solidUp) {
   }
   sidesG.putImageData(sidesCanvas.img, 0, 0);
 }
+// The score screens (two raised grey panels, one above the other) and the page an opponent is chosen on (a dark red folder on
+// a desk) in widescreen: carried out to the window's sides, on a canvas of their own behind the game's picture (#ends; the
+// dashboard's stays as a race left it). The panels reach out, their edges at their new ends, and a band of the main menu's
+// yellow and black stripes at each end of the window; the folder's red goes on to both sides. Nothing of the game's art is
+// kept for it: a few plain colours in rows and columns, and the stripes by a rule (stripeAt)
+const endsCanvas = document.getElementById('ends'), endsG = endsCanvas.getContext('2d');
+const BAND = 5, GREY = 0xFFAAAAAA, SHADE = 0xFF555555, WHITE = 0xFFFFFFFF, BLACK = 0xFF000000, FOLDER = 0xFF000040, RIM = 0xFF000085, YELLOW = 0xFF00C2CE, OLIVE = 0xFF008D9D, COAL = 0xFF383838;
+// (a dot of the two panels, rows 0 to 99 and 101 to 199, l dots from their left end and r from their right: three of white
+// above and to the left, two of shade below and to the right, cut at the corners)
+function panelAt(l, r, y) {
+  const t = y > 100 ? y - 101 : y, b = (y > 100 ? 98 : 99) - t;
+  return y === 100 || b < 2 && l > b || r < 2 && t > r ? SHADE : l < 3 || t < 3 ? WHITE : GREY;
+}
+// (a dot of the stripes, x dots in from the window's left or right end: 11 rows of each, slanting down to the right, the two
+// inner columns in the shadow, the corners cut as where the menu's four bands meet)
+function stripeAt(x, y, right) {
+  const e = Math.min(x, y, 199 - y), dark = y < x ? false : 199 - y < x || (y + (right ? x + 21 : 7 - x)) % 22 < 11;
+  return e < 3 && e === x && (x === y || x === 199 - y) ? BLACK : e < 3 ? dark ? COAL : YELLOW : dark ? BLACK : OLIVE;
+}
+// Which of the two is on the game's screen: 1 the panels, 2 the folder, 0 neither; by its edges, dot by dot, all but a few (the
+// mouse pointer may lie on them, there or half put back), and by what no pointer can hide at both ends: the line between the
+// panels, the black under the folder. drop: the panels' old ends, left out of the picture so that what goes on behind them
+// shows, but not where the pointer covers them
+const PANEL_X = [0, 1, 2, 3, 317, 318, 319], ends = { at: 0, drop: [], drawn: '' };
+function findEnds() {
+  const at = (x, y) => rgb[scr[y * 320 + x]], all = (x0, x1, y0, y1, is) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (at(x, y) !== is(x, y)) return false; return true; };
+  const most = (xs, is) => { let off = 0; for (const x of xs) for (let y = 0; y < 200; y++) if (at(x, y) !== is(x, y) && ++off > 100) return false; return true; };
+  const panel = (x, y) => panelAt(x, 319 - x, y), fold = (x, y) => y < 182 ? FOLDER : BLACK;
+  ends.at = 0; ends.drop.length = 0;
+  if ((all(0, 2, 97, 103, panel) || all(317, 319, 97, 103, panel)) && most(PANEL_X, panel)) {
+    ends.at = 1; const p = pointerBox();
+    for (const x of PANEL_X) if (x < 3 || x > 317) for (let y = 0; y < 200; y++)
+      if (at(x, y) === panel(x, y) && !(p && x >= p[0] && x < p[2] && y >= p[1] && y < p[3] && mem[p[4] + (y - p[1]) * (p[2] - p[0]) + x - p[0]] !== 255)) ends.drop.push(y * 320 + x);
+  } else if ((all(0, 2, 178, 199, fold) || all(317, 319, 182, 199, fold)) && most([0, 1, 2], fold)) {
+    let wood = 0; for (let y = 0; y < 182; y++) { const c = at(319, y); if (c !== FOLDER && c !== BLACK) wood++; }
+    if (wood > 150) ends.at = 2;
+  }
+}
+// (in the screen's own pixels across, its rows the game's 200 like the picture's in front, whose edges it goes on under: no
+// seam at any size. Drawn once, and again only for another window. Where there is no room for the bands, the panels alone)
+function drawEnds(kind) {
+  const dpr = devicePixelRatio || 1, W = Math.round(fit.wide * dpr), u = fit.dot * dpr, b = fit.out / fit.dot >= BAND ? BAND : 0, sig = [kind, W, u].join();
+  if (ends.drawn === sig) return; ends.drawn = sig;
+  endsCanvas.width = W; endsCanvas.height = 200;
+  const X = x => Math.round(x * u), fill = (c, x0, x1, y0, y1) => { endsG.fillStyle = 'rgb(' + [c & 255, c >> 8 & 255, c >> 16 & 255] + ')'; endsG.fillRect(x0, y0, x1 - x0, y1 - y0); };
+  if (kind === 2) { fill(BLACK, 0, W, 0, 200); fill(FOLDER, 0, W, 0, 182); fill(RIM, W >> 1, Math.round(W / 2 + 161 * u), 0, 182); return; }   // (one dot of its lit edge where the wood ends)
+  for (let y = 0; y < 200; y++) {
+    fill(panelAt(99, 99, y), 0, W, y, y + 1);
+    for (let x = 0; x < 3; x++) { fill(panelAt(x, 99, y), X(b + x), X(b + x + 1), y, y + 1); if (x < 2) fill(panelAt(99, x, y), W - X(b + x + 1), W - X(b + x), y, y + 1); }
+    for (let x = 0; x < b; x++) { fill(stripeAt(x, y), X(x), X(x + 1), y, y + 1); fill(stripeAt(x, y, true), W - X(x + 1), W - X(x), y, y + 1); }
+  }
+}
 const DASH_COLS = { ANSX: { l: 5, r: 243 }, AUDI: { l: 33, r: 317 }, COUN: { l: 46, r: 314 }, FGTO: { l: 10, r: 301 }, JAGU: { l: 68, r: 294 },
   LANC: { l: 32, r: 269 }, LM02: { l: 7, r: 316 }, P962: { l: 1, r: 318 }, PC04: { l: 0, r: 244 }, PMIN: { l: 0, r: 310 }, VETT: { l: 42, r: 318 } };
 // H: HD mode or OG mode, the original's own pictures (the worker reads the shared flag; kept for next time)
@@ -341,7 +393,8 @@ function fit() {
   const s = Math.min(innerWidth / 320, innerHeight / 240), gw = WIDE ? Math.max(320 * s, innerWidth) : 320 * s;   // (as wide as the window, 32:9 too)
   for (const c of [canvas, bgCanvas]) { c.style.width = 320 * s + 'px'; c.style.height = 240 * s + 'px'; }
   glCanvas.style.width = gw + 'px'; glCanvas.style.height = 240 * s + 'px';
-  sidesCanvas.style.width = gw + 'px'; sidesCanvas.style.height = 240 * s + 'px';
+  for (const c of [sidesCanvas, endsCanvas]) { c.style.width = gw + 'px'; c.style.height = 240 * s + 'px'; }
+  fit.dot = s; fit.wide = gw; fit.out = (gw - 320 * s) / 2;   // (a dot of the game's, the window's width and the room beside the picture, for drawEnds)
   const hc = document.getElementById('hud'), dpr = devicePixelRatio || 1;
   hc.style.width = gw + 'px'; hc.style.height = 240 * s + 'px';
   // (its size in the screen's own pixels, kept on it; the plates in it, racehud.js, made anew only for another one)
@@ -412,7 +465,8 @@ function drawHud(t, race, shown) {
     // (not where it would lie on the replay's panel: a phone upright)
     const ver = window.StuntsSetup && StuntsSetup.version && !(view.raceView && mem[D + Sy.game_replay_mode] && hc.width < hc.height * 1.6) ? 'V' + StuntsSetup.version + (/^[0-9a-f]+$/.test(self.stuntsBuild) ? ' ' + self.stuntsBuild.slice(0, 6).toUpperCase() : '') : '';
     const back = OG_MODE && view.raceView && (mem[D + Sy.game_replay_mode] || window.stuntsPaused) && window.qolTouch && qolTouch.used();   // (the original's look over a stopped replay or a paused race: a finger has no H to come back with)
-    StuntsRace.menu(hc, { ver, keys: shown ? [HD, LI, FX].filter(Boolean) : back ? [HD] : [] });
+    const grey = !endsCanvas.hidden && ends.at === 1, clear = grey && fit.out > 30 * fit.dot ? Math.round((BAND + 5) * fit.dot * (devicePixelRatio || 1)) : 0;   // (over the panel carried out: clear of its edge, where there is room beside the picture)
+    StuntsRace.menu(hc, { ver, grey, clear, keys: shown ? [HD, LI, FX].filter(Boolean) : back ? [HD] : [] });
     return;
   }
   const rw = a => mem[a] | mem[a + 1] << 8;
@@ -485,7 +539,7 @@ function dissolving(a, b) {   // the pixels changed since the last look: many, a
 // it next looks, which in the editor is a while, so it trailed the mouse in steps. While the game's own is on, it is
 // taken off the copy first, with the screen under it as the game saved it to put back (mouseunkspriteptr).
 let pointerOffSince = 0, pointerAt = null;   // (pointerAt: where a pointer is on the copy after pointerOver, or null)
-const drivingNow = () => !!(view && view.raceView) && !mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.game_replay_mode];   // (a replay is a race view too, but with the pointer in use)
+const drivingNow = () => !!(view && view.raceView) && !ends.at && !mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.game_replay_mode];   // (a replay is a race view too, but with the pointer in use; so are the score screens after a race)
 // where int 33h function 3 would put the pointer now, as mouse_get_state scales it, from the range and offset the
 // worker publishes (mouseI[4..9]); null before the game has set the mouse up
 function pointerLive() {
@@ -531,7 +585,7 @@ function pointerOver(px, t) {
   }
   pointerAt = live;
 }
-// where the pointer is on the copy (its mask's box), or null: kept see-through at the picture's left and right edges
+// where the pointer is on the copy (its mask's box, and that mask's place in memory), or null: kept see-through at the picture's left and right edges
 // below, so a pointer there (in a replay, where it moves over the 3D view) doesn't make its rows narrow
 function pointerBox() {
   if (!pointerAt) return null;
@@ -540,7 +594,7 @@ function pointerBox() {
   const b = far(far(D + S.mmouspriteptr)), w = w16(b), h = w16(b + 2);
   if (!w || !h || w > 64 || h > 64) return null;
   const [x, y] = pointerAt;
-  return [x, y, x + w, y + h];
+  return [x, y, x + w, y + h, b + 16];
 }
 // The 3D view's resolution, to what the graphics chip keeps up with: in a race, the pictures that came late (over 1.4 times the
 // screen's interval apart) counted each second; a tenth or more late, 15% fewer pixels' worth; none late for 2 seconds, 15% more,
@@ -661,7 +715,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   // and two layers built from different moments leave holes where pixels turned see-through in between
   rawNow.set(mem.subarray(0xA0000, 0xA0000 + 64000));
   pointerOver(rawNow, t);
-  const hold = !OG_MODE && !(view && view.raceView) && dissolving(rawNow, rawPrev);
+  const hold = !OG_MODE && (!(view && view.raceView) || ends.at) && dissolving(rawNow, rawPrev);   // (and from the score screens, though a race was the last 3D picture: what they reach out to goes with them)
   rawPrev.set(rawNow);
   if (hold && !dissolveSince) dissolveSince = t;
   if (!hold || t - dissolveSince > 500) { dissolveSince = 0; scr.set(rawNow); } mk.set(bgU8.subarray(128000, 192000)); ogView.set(bgU8.subarray(256000, 320000));
@@ -691,6 +745,12 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
     if (scr[i] === StuntsHires.KEY) { anyKey = true; if (m_) { shown++; keyed = true; const x = i % 320, y = (i / 320) | 0; rowKey[y]++; if (x === 0 || x === 319) edge[y]++; } }
   }
   if (!again) { Z.s.set(Z.S); Z.m.set(Z.M); Z.edge.set(edge); Z.row.set(rowKey); Z.n = [marked, shown, keyed, anyKey]; }
+  // (the score screens and the opponents' page out to the sides: looked for only in a new picture, or in new colours while neither
+  // shows, and never where the 3D view shows; the original look stays 4:3)
+  if (!WIDE || !view || keyed) ends.at = 0; else if (!again || !ends.at && !like(rgb, Z.rgb)) findEnds();
+  const out = !OG_MODE && fit.out * (devicePixelRatio || 1) >= 1 ? ends.at : 0;
+  if (endsCanvas.hidden !== !out) endsCanvas.hidden = !out;
+  if (out) drawEnds(out);
   // (an edge pixel made see-through that the game's pointer now covers still counts as see-through: issue 9 / PR 6)
   const pb = view && pointerBox();
   if (pb) for (let y = Math.max(0, pb[1]); y < Math.min(200, pb[3]); y++) for (const x of [0, 319]) {
@@ -833,8 +893,8 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   // a message of the game's stood already ("Fasten your Seatbelt!"), the message as it was: else the box showed through its letters)
   const lift = live && !og && view.raceView ? window.stuntsFxUnder : null, liftAll = lift && !mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.dashb_toggle];
   // (nor worked out again from the same picture, colours and kind of view: in a race, but for the rarer things that change it: a hole, a lift, a still)
-  const how = live && view.raceView && !lift && !ogStill && !holed && !view.stageShadow ? 'race' + og : ''; let pch = false;
-  if (!(again && how && how === Z.how && like(rgb, Z.rgb))) { Z.any = false; for (let i = 0; i < 64000; i++) { const c = lift && mk[i] && window.stuntsPaused ? lift[i] : scr[i], v = hole[i] && live && !og || lift && mk[i] && (liftAll || lift[i] === StuntsHires.KEY) ? 0 : c === StuntsHires.KEY && mk[i] ? (ogStill ? rgb[bgU8[192000 + i]] : live && !og ? 0 : rgb[c]) : rgb[c]; if (v) Z.any = true; if (px[i] !== v) { px[i] = v; pch = true; } } }
+  const how = out ? 'ends' + out : live && view.raceView && !lift && !ogStill && !holed && !view.stageShadow ? 'race' + og : ''; let pch = false;
+  if (!(again && how && how === Z.how && like(rgb, Z.rgb))) { Z.any = false; for (let i = 0; i < 64000; i++) { const c = lift && mk[i] && window.stuntsPaused ? lift[i] : scr[i], v = hole[i] && live && !og || lift && mk[i] && (liftAll || lift[i] === StuntsHires.KEY) ? 0 : c === StuntsHires.KEY && mk[i] ? (ogStill ? rgb[bgU8[192000 + i]] : live && !og ? 0 : rgb[c]) : rgb[c]; if (v) Z.any = true; if (px[i] !== v) { px[i] = v; pch = true; } } if (out === 1) for (const i of ends.drop) px[i] = 0; }
   Z.how = how; Z.rgb.set(rgb);
   // (a race without the dashboard: nothing of the game's own picture to see, and it need not be laid over the 3D view. Not hidden: see OG mode above)
   if (!DEBUG) { const o = how && !Z.any ? '0' : ''; if (canvas.style.opacity !== o) canvas.style.opacity = o; }
@@ -874,7 +934,7 @@ function screenshot() {
   const out = document.createElement('canvas'); out.width = W; out.height = H;
   const c = out.getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
   // (in the order they show: the 3D view's over the picture in OG mode, where it holds only the ghost)
-  const layers = [...document.querySelectorAll('canvas#bg, canvas#gl, canvas#sides, canvas#screen, #hud:not([hidden]) canvas, canvas#hud2')].sort((a, b) => (+getComputedStyle(a).zIndex || 0) - (+getComputedStyle(b).zIndex || 0));
+  const layers = [...document.querySelectorAll('canvas#bg, canvas#gl, canvas#sides, canvas#ends, canvas#screen, #hud:not([hidden]) canvas, canvas#hud2')].sort((a, b) => (+getComputedStyle(a).zIndex || 0) - (+getComputedStyle(b).zIndex || 0));
   for (const el of layers) {
     const st = getComputedStyle(el);
     if (el.hidden || st.display === 'none' || st.visibility === 'hidden' || +st.opacity === 0 || !el.width || !el.height) continue;

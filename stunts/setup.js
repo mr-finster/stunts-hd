@@ -454,6 +454,7 @@
             <li>Detailed models: more to see on the track's buildings and pieces (offices, barns, gas stations, bridges, loops and more), in the game's own flat colours. Detailed models in the Effects menu switches them off, for the game's plain ones.</li>
             <li>Clouds with depth in races: solid ones at places of their own, near ones sliding past far ones as you drive (Effects menu: Clouds with depth, off for the game's flat ones).</li>
             <li>Large and Retina screens: a sharper picture where the graphics chip has room for it.</li>
+            <li>Wide windows: the score screens and the page where you choose an opponent reach out to the sides too, where they had black bars.</li>
             <li>Windows, signs and road lines far off no longer flicker through what they lie on.</li>
             <li>New in the Effects menu, off until you choose them: dust and tyre smoke, moving water.</li>
             <li>Fast screens (120 Hz and up): every refresh is drawn where the computer keeps up, for smoother motion; it was every other one. Full refresh rate in the Effects menu switches it off, to save power.</li>

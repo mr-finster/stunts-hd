@@ -26,11 +26,13 @@
   canvas[hidden] { display: none !important; }
   body { cursor: none; }   /* (the game draws its own pointer) */
   canvas { position: absolute; display: block; left: 50%; top: 50%; transform: translate(-50%, -50%); image-rendering: pixelated; }
+  #ends { left: 0; transform: translate(0, -50%); }   /* (as wide as the window, from its left edge: in the middle of an odd number of pixels its outermost ones were half black) */
   #err { position: fixed; left: 12px; bottom: 12px; color: #f66; font: 12px ui-monospace, monospace; white-space: pre-wrap; }
 </style>
 <canvas id="bg" width="320" height="200"></canvas>
 <canvas id="gl"></canvas>
 <canvas id="sides" hidden></canvas>
+<canvas id="ends" hidden></canvas>
 <canvas id="screen" width="320" height="200"></canvas>
 <div id="hud" hidden style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 2"></div>
 <div id="err" hidden></div>
