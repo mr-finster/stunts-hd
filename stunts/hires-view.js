@@ -1760,6 +1760,7 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       const giAO = GI_U.giOn.value > 0.5 && root.StuntsAO ? this.giAO || (this.giAO = new root.StuntsAO(this.r, { radius: +((/[?&]aor=([\d.]+)/.exec(root.location.search) || [])[1] || 16), strength: 0.55 })) : null;
       if (race && !st && (this.aoPass || giAO)) (this.aoPass || giAO).render(this.scene, this.cam, [this.dynShadow.mesh, this.dynCar.mesh, this.cloudDyn.mesh, this.bgDyn.mesh, this.stage].concat(this.grass ? this.grass.map(g => g.mesh) : [], this.blobs || []));
       if (race && !solidBg) this.opaque();
+      drop(gl.DEPTH, gl.STENCIL);   // (its depths, four a dot, were kept for nothing)
       return true;
     }
 
