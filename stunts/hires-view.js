@@ -2734,7 +2734,8 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // first moment would stand there else, all of it in one place)
       if (race && !X.late) {
         const at = o => this.mem[((this.D << 4) + ((this.S.state + o) & 0xFFFF))], g = this.rw(this.S.state + GAME_FRAME);
-        if (this.mem[(this.D << 4) + this.S.game_replay_mode] && (this.fx.still || ((g - (X.gf || 0)) & 0xFFFF) > 8) && [2, 3].some(ci => { const f = at(0x152 + (ci - 2) * this.O.car + this.O.cs(0xC9)); return f === 1 && !X.cars[ci] || f === 2 && !(X.splash && X.splash[ci]); })) {
+        const back = g + 20 < (X.gf || 0);   // (gone back within the same crash: what there is of it is dropped below, so it is come upon anew)
+        if (this.mem[(this.D << 4) + this.S.game_replay_mode] && (this.fx.still || ((g - (X.gf || 0)) & 0xFFFF) > 8) && [2, 3].some(ci => { const f = at(0x152 + (ci - 2) * this.O.car + this.O.cs(0xC9)); return f === 1 && (back || !X.cars[ci]) || f === 2 && (back || !(X.splash && X.splash[ci])); })) {
           X.late = true; X.t = now - 2000; for (let i = 39; i >= 0; i--) this.explosions(now - i * 50, race, camWorld); X.late = false; return;
         }
       }

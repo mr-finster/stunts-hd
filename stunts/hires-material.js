@@ -465,7 +465,7 @@ void main() {
       lit = mix( sN, sS, w ); shade = 1.0 - K * ( 1.0 - lit );${carS(1, 'shRawC0')}${carS(2, 'shRawC1')}
     }
 #endif
-    ${solid ? '' : 'sunIn = lit;\n    '}${LIT ? `if ( liOn > 0.5 ) {
+    ${solid ? '' : 'sunIn = lit;\n    if ( vCov <= 3.5 ) {   // (the fence\'s shadow needs no colour of its own, only the sun\'s share)\n    '}${LIT ? `if ( liOn > 0.5 ) {
       ${car ? LIT.CAR : `if ( wat ) ${LIT.WATER} else col = liMatte( base, vNw, ( cameraPosition - vWPos ) / dist, vSky * liUnder( vWPos ), vFace.x, lit );`}
     } else {
     ` : ''}col = base * shade * vFace.y;
@@ -474,9 +474,9 @@ void main() {
       vec3 L = vWPos - headP.xyz; float hd = length( L ); vec3 Ln = L / max( hd, 1.0 );
       col += base * vec3( 1.0, 0.95, 0.8 ) * smoothstep( 0.86, 0.95, dot( Ln, headD ) ) * ( 1.0 - smoothstep( 500.0, 4200.0, hd ) ) * step( 60.0, hd ) * 2.6;
     }
-    ${LIT && haze ? 'if ( liOn > 0.5 ) { ' + LIT.HAZE + ' } else ' : ''}${haze ? 'if ( dist > depthNear ) col = mix( col, depthC, depthAmt * smoothstep( depthNear, depthFar, dist ) );' : ''}
+    ${LIT && haze ? 'if ( liOn > 0.5 ) { ' + LIT.HAZE + ' } else ' : ''}${haze ? 'if ( dist > depthNear ) col = mix( col, depthC, depthAmt * smoothstep( depthNear, depthFar, dist ) );' : ''}${solid ? '' : '\n    }'}
   }
-  ${LIT ? 'if ( liOn > 0.5 ) { if ( liLamps > 0.0 || vWin > 3.5 ) col = liNight( col, base, vWPos, rf ); col = liTone( col ); }\n  ' : ''}${solid ? '' : `if ( vCov > 3.5 ) {   // (the fence's shadow: as dark as the sun's share of the light on the grass)
+  ${LIT ? 'if ( liOn > 0.5' + (solid ? '' : ' && vCov <= 3.5') + ' ) { if ( liLamps > 0.0 || vWin > 3.5 ) col = liNight( col, base, vWPos, rf ); col = liTone( col ); }\n  ' : ''}${solid ? '' : `if ( vCov > 3.5 ) {   // (the fence's shadow: as dark as the sun's share of the light on the grass)
     col = vec3( 0.0 ); float s = ${OG_SHADOW.toFixed(3)};${LIT ? ' if ( liOn > 0.5 ) { vec3 d = liSun * liDir.y; s = dot( d, vec3( 0.3, 0.6, 0.1 ) ) / dot( d + skyLight( vec3( 0.0, 1.0, 0.0 ) ), vec3( 0.3, 0.6, 0.1 ) ); }' : ''}
     cov = 1.0 - pow( max( 0.0, 1.0 - s * sunIn * cov ), 0.4545 ); }
   `}gl_FragColor = linearToOutputTexel( vec4( col, opacity * ${solid ? 'vCov' : 'cov'} ) );${refl && LIT && LIT.MIRROR ? LIT.MIRROR(solid, car) : ''}
