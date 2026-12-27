@@ -44,15 +44,18 @@
       for (let i = 0; i < per * KINDS; i++) { const h = r(); this.list.push({ x: ((i % side) + 0.15 + 0.7 * r()) / side * SPAN, z: ((Math.floor(i / side)) + 0.15 + 0.7 * r()) / side * SPAN, y: 4500 + h * 5200, s: 1400 + h * 1400 + r() * 1100, w: 0.75 + r() * 0.5, turn: r() * 6.283 }); }
     }
     show(on) { for (const m of this.meshes) m.visible = on; }
-    update(cam, t, horizon) {
+    // (eye: the camera. Only what it, or its image in the water, can see is drawn: not those behind you, nor those of no size at the field's edge)
+    update(cam, t, horizon, eye) {
       this.mat.uniforms.haze.value.copy(horizon);
-      const M = this.m || (this.m = new T.Matrix4()), wrap = (v, c) => { const d = v - c; return c + d - Math.floor(d / SPAN + 0.5) * SPAN; };
+      const M = this.m || (this.m = new T.Matrix4()), F = this.f || (this.f = new T.Frustum()), B = this.b || (this.b = new T.Sphere()), n = this.meshes.map(() => 0), wrap = (v, c) => { const d = v - c; return c + d - Math.floor(d / SPAN + 0.5) * SPAN; };
+      F.setFromProjectionMatrix(M.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse));
       this.list.forEach((c, i) => {
         const x = wrap(c.x + t * 55, cam.x), z = wrap(c.z + t * 18, cam.z), d = Math.hypot(x - cam.x, z - cam.z);
         const k = Math.max(0, Math.min(1, (FAR_ - d) / 7000)), s = c.s * k * k * (3 - 2 * k), a = c.turn, C = Math.cos(a) * s, S = Math.sin(a) * s;   // (at the field's edge it grows from nothing)
-        M.set(C, 0, S, x, 0, s * c.w, 0, c.y, -S, 0, C, z, 0, 0, 0, 1); this.meshes[i % KINDS].setMatrixAt(Math.floor(i / KINDS), M);
+        if (!s) return; B.center.set(x, c.y + 0.4 * s * c.w, z); B.radius = 1.6 * s + 0.02 * d; if (!F.intersectsSphere(B)) { B.center.y = 1 - B.center.y; if (!F.intersectsSphere(B)) return; }   // (a shape and some room, more far off for the two eyes of the 3D glasses; 1 - y: in the water, at 0.5)
+        M.set(C, 0, S, x, 0, s * c.w, 0, c.y, -S, 0, C, z, 0, 0, 0, 1); this.meshes[i % KINDS].setMatrixAt(n[i % KINDS]++, M);
       });
-      for (const m of this.meshes) m.instanceMatrix.needsUpdate = true;
+      this.meshes.forEach((m, k) => { m.count = n[k]; m.instanceMatrix.needsUpdate = true; });
     }
   }
   root.StuntsClouds = Clouds;

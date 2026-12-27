@@ -156,6 +156,7 @@
       // these (drawn into them on their own, see carSunsAt), and the cars' own lights add no light
       if (this.carShadow === 'crisp') {
         this.dynCarSh = new DynBuf(new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: T.DoubleSide }), 20000); this.dynCarSh.mesh.castShadow = true; this.dynCarSh.noSee = true; this.dynCarSh.posOnly = true; this.dynCarSh.mesh.layers.set(5);
+        { const a = this.dynShadow.mesh, m = this.dynCarSh.mesh; m.onBeforeRender = a.onBeforeRender; m.onAfterRender = a.onAfterRender; }   // (nor this one into the view: it opened the screen's own picture once more, before all else, to write nothing)
         this.scene.add(this.dynCarSh.mesh);
         this.carSuns = [0, 1].map(i => {
           const l = new T.DirectionalLight(0xffffff, 0); l.castShadow = true; l.shadow.mapSize.set(CAR_SH_N, CAR_SH_N); l.shadow.autoUpdate = false; l.shadow.radius = 3 + i; l.layers.enable(5);
@@ -803,7 +804,7 @@ void main() {
   vec4 t = texture2D(map, vUv);
   float w = fwidth(t.a) * 0.7 + 0.02;
   float a = mode < 0.5 ? t.a : mode < 1.5 ? smoothstep(0.08, 0.2, distance(t.rgb, key)) : mode < 2.5 ? 1.0 - smoothstep(0.45, 0.92, vUv.y) : smoothstep(0.5 - w, 0.5 + w, t.a);
-${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - hazeAmt) * (1.0 - smoothstep(0.0, 0.2, vUv.y))), a);   // hazier at its foot (as the land there)
+${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky between and over them: nothing to work out)\n' + LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - hazeAmt) * (1.0 - smoothstep(0.0, 0.2, vUv.y))), a);   // hazier at its foot (as the land there)
 }`; }, mat);
       const geo = new T.CylinderGeometry(R, R, h, 256, 1, true).translate(0, h / 2, 0);
       const m = new T.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = 1;
@@ -1292,7 +1293,8 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
 
     renderModern(now, keep) {
       const I = this.I, seq = I[1], Wd = this.W;
-      (this.shapeMemo || (this.shapeMemo = new Map())).clear();   // (shapes looked up once a frame: see shape)
+      // (shapes looked up once a frame of the game's: see shape. In a race, the same track and the same kind of pieces; else once a picture)
+      if (!this.shapeMemo || seq !== this.seq || !this.raceView || Wd[0] !== this.worldVer || Atomics.load(Wd, 2) !== Atomics.load(Wd, 3) || this.madeFor !== this.madeWith()) this.shapeMemo = new Map();
       // the track menu asks for its overview to be built now (its shapes and horizon are freed right after)
       if (Atomics.load(Wd, 2) !== Atomics.load(Wd, 3)) {
         this.worldVer = Wd[0]; this.buildWorld();   // (always: the shapes in memory are this track's now)
@@ -1541,7 +1543,7 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       // (in a race: clouds with depth, hires-clouds.js, for the game's flat ones, wherever it has any; off in the Effects menu: the game's)
       if (clouds.length) this.hasClouds = this.worldVer;
       const deep = race && FX.sky3d && root.StuntsClouds && this.hasClouds === this.worldVer; if (deep && !this.clouds3 && !/[?&]noclouds3d\b/.test(Q)) this.clouds3 = new root.StuntsClouds(this.scene);
-      if (this.clouds3) { this.clouds3.show(!!deep && this.cloudMat.visible); if (deep) this.clouds3.update(this.camPos, now / 1000, this.domeMat.uniforms.horizon.value); }
+      if (this.clouds3) { this.clouds3.show(!!deep && this.cloudMat.visible); if (deep) this.clouds3.update(this.camPos, now / 1000, this.domeMat.uniforms.horizon.value, this.cam); }
       this.cloudDyn.fill(this, race ? deep && this.clouds3 ? [] : this.cloudSky(clouds, cur) : clouds, ease, true);
 
       // ground, fog and sky from the original's sky picture (as drawn for the game frame's camera)
@@ -1734,6 +1736,9 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       // heavy, and the motion lurched; at 2048 the steady cost is the smoother one, issue 37)
       const sh = this.sun.shadow; sh.autoUpdate = !hr && turn === 2; if (!hr && turn !== 2) sh.needsUpdate = turn === 0;
       this.slot = true;   // (one timed redraw a frame: the car's reflections, see takeSlot)
+      // (the browser wipes the shown picture by itself at the first thing drawn for the next, in the middle of whatever that is, and puts it away:
+      // done here before anything else and let go of at once. drop: what of the picture need not be kept)
+      const gl = this.r.getContext(), drop = (...a) => { if (gl.invalidateFramebuffer) gl.invalidateFramebuffer(gl.FRAMEBUFFER, a); }; this.r.clear(); drop(gl.COLOR, gl.DEPTH, gl.STENCIL);
       if (this.carSuns && !this.ogHide) { this.carSunsAt(race, cars, ease, sunDir); if (turn === 1 || turn === 2) this.nearSunAt(race, fwd, sunDir); }
       { LOOK.water.value = race && FX.waves ? 1 : 0; LOOK.t.value = now / 1000 % 3600; }
       this.explosions(now, race, camWorld);
@@ -1747,9 +1752,11 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       this.ghostLap(race, cars, cur, prev, a);
       if (this.grass) for (const g of this.grass) g.update(this, this.camPos, this.groundMat.color, this.sun, this.hemi, this.scene.fog, now, race);
       const solidBg = race && LEAN && !this.ogHide;   // (a race's picture is solid from the start, and nothing in it writes otherwise: see opaque)
-      this.r.autoClear = false; if (solidBg) this.r.setClearColor(0x000000, 1); this.r.clear(); if (solidBg) this.r.setClearColor(0x000000, 0);
+      // (the picture itself is wiped only as it is drawn, after the mirrors and the shadow maps, and then drawn in one go: a chip that works in
+      // tiles puts all of it away, every dot four times over with its depth, each time it is left for another, and fetches it back after)
+      const wipe = () => { const b = this.r.state.buffers; b.color.setMask(true); b.depth.setMask(true); this.r.setClearColor(0x000000, solidBg ? 1 : 0); this.r.clear(); this.r.setClearColor(0x000000, 0); }; this.r.autoClear = false;
       this.ogGhost = null;
-      if (this.ogHide) { this.ogGhostDraw(); return true; }   // (OG mode in a race: the 3D layers are invisible, so nothing is drawn: no shadows, reflections or passes; the ghost alone, for the page)
+      if (this.ogHide) { wipe(); this.ogGhostDraw(); return true; }   // (OG mode in a race: the 3D layers are invisible, so nothing is drawn: no shadows, reflections or passes; the ghost alone, for the page)
       // (the water's reflection, the whole scene drawn again: every other frame, the last one standing between)
       // (the sun's map is made in the picture itself, after this: with none yet, the first picture after an hour is chosen or left, no mirror)
       if (race && REFL_ON && FX.refl && fxLow() < 1 && (!this.r.shadowMap.enabled || this.sun.shadow.map) && this.waterInView()) { if ((this.reflN = (this.reflN || 0) + 1) % 2 || !REFL.on.value || this.reflFor !== 'race') { this.reflect(); this.reflFor = 'race'; } } else REFL.on.value = 0;
@@ -1779,22 +1786,26 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       if (this.skyQuad.visible && this.skyPaint) { this.skyPaint(); this.skyPaint = null; }
       // (the sky, only as far down as it can be seen: below the land's far edge the ground covers all of it, and half a picture of sky
       // was painted for nothing, three layers deep)
-      const st = race ? root.stuntsStereo | 0 : 0, cut = race && LEAN && !st ? this.skyBottom() : -1;   // (V: 3D for glasses, in a race: 1 red and cyan, 2 side by side; main.js)
+      const st = race ? root.stuntsStereo | 0 : 0;   // (V: 3D for glasses, in a race: 1 red and cyan, 2 side by side; main.js)
       const sky = () => {
-        if (cut > -1) { const z = this.r.getSize(new T.Vector2()), y = Math.max(0, Math.floor((cut + 1) / 2 * z.y) - 2); this.r.setScissor(0, y, z.x + 2, z.y - y + 2); this.r.setScissorTest(true); }   // (past the edges: scaled and rounded down, it stopped a row short of the top)
+        const cut = race && LEAN ? this.skyBottom() : -1, half = this.r.getScissorTest() && this.r.getScissor(new T.Vector4());   // (half: an eye's, side by side)
+        if (cut > -1) { const z = this.r.getSize(new T.Vector2()), y = Math.max(0, Math.floor((cut + 1) / 2 * z.y) - 2); this.r.setScissor(half ? half.x : 0, y, half ? half.z : z.x + 2, z.y - y + 2); this.r.setScissorTest(true); }   // (past the edges: scaled and rounded down, it stopped a row short of the top)
         if (this.dome.visible) this.r.render(this.domeScene, this.cam);
         if (this.skyQuad.visible) this.r.render(this.skyScene, this.skyCam);
         if (this.bandOn) this.r.render(this.bandScene, this.skyCam);
         if (this.stripOn) this.r.render(this.stripScene, this.skyCam);
-        if (cut > -1) this.r.setScissorTest(false);
+        if (half) this.r.setScissor(half); else if (cut > -1) this.r.setScissorTest(false);
       };
-      if (st) { this.giFrame(); this.stereo(st, () => { sky(); this.r.render(this.scene, this.cam); }); }
-      else { sky(); this.giFrame(); this.r.render(this.scene, this.cam); }
+      this.giFrame();
+      if (st) { wipe(); this.stereo(st, () => { sky(); this.r.render(this.scene, this.cam); }); }
+      // (three.js makes the shadow maps that are due once it has begun the scene: the sky right after them, not before)
+      else { const sm = this.r.shadowMap, maps = sm.render; sm.render = (...a) => { sm.render = maps; maps(...a); wipe(); sky(); }; try { this.r.render(this.scene, this.cam); } finally { sm.render = maps; } }
       // (the baked light's fine detail, while it is on: the screen's own ambient occlusion over it, for what the volume is
       // too coarse to see: a tree's foot, a kerb, the eaves of a roof)
       const giAO = GI_U.giOn.value > 0.5 && root.StuntsAO ? this.giAO || (this.giAO = new root.StuntsAO(this.r, { radius: +((/[?&]aor=([\d.]+)/.exec(root.location.search) || [])[1] || 16), strength: 0.55 })) : null;
       if (race && !st && (this.aoPass || giAO)) (this.aoPass || giAO).render(this.scene, this.cam, [this.dynShadow.mesh, this.dynCar.mesh, this.cloudDyn.mesh, this.bgDyn.mesh, this.stage].concat(this.grass ? this.grass.map(g => g.mesh) : [], this.blobs || []));
       if (race && !solidBg) this.opaque();
+      drop(gl.DEPTH, gl.STENCIL);   // (its depths, four a dot, were kept for nothing)
       return true;
     }
 
@@ -2075,7 +2086,7 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
         const ra = hit.object.geometry.getAttribute('rank'), r0 = ra && hit.face ? ra.getX(hit.face.a) : 0, rank = r0 < 0 ? r0 + RANKS : r0 + 1;
         return { p: hit.point.clone().addScaledVector(n, 0.2), s: side.clone().addScaledVector(n, -side.dot(n)), rank };
       };
-      let added = false;
+      const first = X.head; let added = false;
       const kerb = [-1, -1, -1, -1], kerbFront = [1, 1, 0, 0], kerbSurf = [-1, -1, -1, -1];
       this.markFoot.footOn.value = 0;
       // (each car's wheels from its full shape, wherever it is: far off the game draws a car's low-detail shape, which has
@@ -2131,7 +2142,9 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
           if (ok) X.last.set(key, pv); else X.last.delete(key);
         }
       }
-      if (added) { X.g.attributes.position.needsUpdate = true; X.g.attributes.rank.needsUpdate = true; if (ZSLICE) X.g.attributes.normal.needsUpdate = true; X.g.setDrawRange(0, X.n * 6); X.mesh.visible = true; }
+      // (only the new ones sent, with what was not sent yet, and all of it as the ring begins again: not the 6000 there is room for)
+      const send = a => { const n = 6 * a.itemSize, R = a.updateRange, all = X.head <= first, was = R.count >= 0, from = all ? 0 : first * n, to = all ? a.array.length : X.head * n, end = was ? Math.max(to, R.offset + R.count) : to; R.offset = was ? Math.min(from, R.offset) : from; R.count = end - R.offset; a.needsUpdate = true; };
+      if (added) { send(X.g.attributes.position); send(X.g.attributes.rank); if (ZSLICE) send(X.g.attributes.normal); X.g.setDrawRange(0, X.n * 6); X.mesh.visible = true; }
       this.wheelMat = kerb; this.wheelFront = kerbFront; this.wheelSurf = kerbSurf; this.wheelMatAt = performance.now();
     }
 
@@ -2352,14 +2365,14 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
     // four round the point and weighs them the same way (a comparing sampler, filtered). The renderer knows no such maps,
     // so each light's is made here before it would make its own: the depth picture stands as the map's picture (what the
     // shaders are handed), comparing switched on behind the renderer's back. The near map and the sun's: no colour picture
-    // at all; a car's (the height it flies at, getShadow) and the sun's in the baked light's mode (its soft shadows) keep
-    // theirs, packed depths as before, for those plain reads (SH_RAW). Not on WebGL1, nor where the chip's answer to a
+    // at all; a car's (the height it flies at, getShadow; by the hour nothing reads it, and there is none) and the sun's in the baked
+    // light's mode (its soft shadows) keep theirs, packed depths as before, for those plain reads (SH_RAW). Not on WebGL1, nor where the chip's answer to a
     // small test isn't the weighed one (shProbe), nor with ?shpack: the maps as before.
     shadowHw(want) {
       const r = this.r, gl = r.getContext(), sm = r.shadowMap, P = r.properties, draw = sm.render.bind(sm);
       SH_HW = (r.capabilities.isWebGL2 && this.shProbe()) && !!want;
       const raw = L => L === this.sun ? SH_RAW.sun : !this.carSuns ? null : L === this.carSuns[0] ? SH_RAW.c0 : L === this.carSuns[1] ? SH_RAW.c1 : null;
-      const col = L => L === this.sun ? GI_U.giSoft.value > 0.5 : L !== this.nearSun;
+      const col = L => L === this.sun ? GI_U.giSoft.value > 0.5 : L !== this.nearSun && !this.farAt;
       const make = L => {
         const max = r.capabilities.maxTextureSize, w = Math.min(L.shadow.mapSize.x, max), h = Math.min(L.shadow.mapSize.y, max), prev = r.getRenderTarget(), face = r.getActiveCubeFace(), lev = r.getActiveMipmapLevel();
         const dt = new T.DepthTexture(w, h, this.farAt && L === this.sun ? T.UnsignedShortType : T.FloatType, undefined, undefined, undefined, T.LinearFilter, T.LinearFilter);   // (32-bit floats: compared as they are, no rounding of what is compared to them)
@@ -2733,7 +2746,7 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
         }
         n++;
       }
-      X.g.setDrawRange(0, n * 3); X.g.attributes.position.needsUpdate = true; X.g.attributes.color.needsUpdate = true;
+      X.g.setDrawRange(0, n * 3); if (n) for (const a of [X.g.attributes.position, X.g.attributes.color]) { a.updateRange.count = n * 9; a.needsUpdate = true; }   // (only those there are)
       X.mesh.visible = n > 0 && FX.boom;   // (off in the Effects menu: still worked out, the car crumples as it keeps them; the original's own explosion drawn instead, hires-capture.js)
     }
 
@@ -3274,7 +3287,7 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
         const was = P.cur, cat = catOf(sc, cam);
         if (!P.split || cat !== 'scene' && cat !== 'sky') { begin(cat); rr(sc, cam); begin(was); return; }
         const d = r.renderBufferDirect, rest = cat === 'scene' ? 'scene, land and track' : 'sky, itself'; names(); begin(null);
-        r.renderBufferDirect = (c, s, g, m, o, gr) => { if (!P.maps) { const k = o.userData.part || rest; if (k !== P.cur) begin(k); } d.call(r, c, s, g, m, o, gr); };
+        r.renderBufferDirect = (c, s, g, m, o, gr) => { if (!P.maps && s === sc) { const k = o.userData.part || rest; if (k !== P.cur) begin(k); } d.call(r, c, s, g, m, o, gr); };
         try { rr(sc, cam); } finally { r.renderBufferDirect = d; begin(was); }
       };
       // (each shadow map by itself, from shadowSkip, which knows the ones really drawn)

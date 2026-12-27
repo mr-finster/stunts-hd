@@ -151,8 +151,7 @@ function drawCurve(dashRow, solidUp) {
   // (drawn at SS times the game's resolution: the curve's edge smooth, not a staircase of the game's pixels)
   const SS = 4, cw = Math.max(320, Math.round(320 * (view.wide || 1))), m = (cw - 320) >> 1, W = cw * SS, H = 200 * SS;
   if (sidesCanvas.width !== W) { sidesCanvas.width = W; sidesCanvas.height = H; sidesCanvas.img = sidesG.createImageData(W, H); sidesCanvas.px = new Uint32Array(sidesCanvas.img.data.buffer); }
-  const sp = sidesCanvas.px; sp.fill(0);
-  const D = StuntsCode.DSEG << 4, G = StuntsCode.SYM.gameconfig, code = String.fromCharCode(...mem.subarray(D + G, D + G + 4));
+  const sp = sidesCanvas.px, D = StuntsCode.DSEG << 4, G = StuntsCode.SYM.gameconfig, code = String.fromCharCode(...mem.subarray(D + G, D + G + 4));
   const cols = DASH_COLS[code] || { l: 0, r: 318 }, K = StuntsHires.KEY;
   // (the dashboard: the block of rows at the bottom, bending down off the screen; the roof strip at the top, if the car has
   // one, bending up off it the opposite way: both on the same gentle curve, so the cockpit wraps round the view)
@@ -171,8 +170,12 @@ function drawCurve(dashRow, solidUp) {
   top = C.top; roof = C.roof;
   const A = (200 - top) * 0.35;   // (the drop at the window's edge: about a third of the dash's height)
   let waterC = 0; if (solidUp) for (let y = top - 1; y >= 0; y--) if (solidUp[y]) { waterC = rgb[scr[y * 320]]; break; }
+  // (painted only when something in it is another than last time, nearly two million dots: the game's own colours, so a change of palette too)
+  const solid = Array.from({ length: 200 }, (_, y) => solidUp && y < top && solidUp[y] ? rgb[scr[y * 320]] : 0), P = drawCurve.was;
+  if (P && P.sp === sp && same(P.C, C) && P.waterC === waterC && P.solid.every((c, y) => c === solid[y])) return;
+  drawCurve.was = { sp, C, waterC, solid }; sp.fill(0);
   const put = (X, Y, c) => { sp[Y * W + X] = c; sp[Y * W + W - 1 - X] = c; };
-  if (solidUp) for (let y = 0; y < top; y++) if (solidUp[y]) { const c = rgb[scr[y * 320]]; for (let Y = y * SS; Y < (y + 1) * SS; Y++) for (let X = 0; X < (m + 3) * SS; X++) put(X, Y, c); }
+  for (let y = 0; y < top; y++) if (solid[y]) { const c = solid[y]; for (let Y = y * SS; Y < (y + 1) * SS; Y++) for (let X = 0; X < (m + 3) * SS; X++) put(X, Y, c); }
   for (let X = 0; X < (m + 3) * SS; X++) {
     const x = X / SS, d = (m + 2 - x) / 220, sh = A * d * d * SS,   // (in the game's pixels from the picture's edge: the same curve at any width, a narrower window showing less of it)
     k = Math.floor(m + 2 - x) % 2, Lc = k ? C.l1 : C.l0, Rc = k ? C.r1 : C.r0, T0 = Math.round(top * SS + sh), R0 = Math.round(roof * SS - sh);
@@ -341,8 +344,7 @@ function fit() {
   sidesCanvas.style.width = gw + 'px'; sidesCanvas.style.height = 240 * s + 'px';
   const hc = document.getElementById('hud'), dpr = devicePixelRatio || 1;
   hc.style.width = gw + 'px'; hc.style.height = 240 * s + 'px';
-  // (made anew only for another size: set again to the same one it is emptied and made over too, up to 11 million pixels on a wide
-  // screen, each time the 3D view's resolution alone moved a step)
+  // (its size in the screen's own pixels, kept on it; the plates in it, racehud.js, made anew only for another one)
   { const w = Math.round(gw * dpr), h = Math.round(240 * s * dpr); if (hc.width !== w || hc.height !== h) { hc.width = w; hc.height = h; hud.drawn = null; } }
   // (the 3D view at most about 5.2 million pixels (2880x1800's worth), times the share the graphics chip keeps up with (res.k,
   // below: lowered while pictures come late, raised again when they're on time), never under about half a million; the menus
@@ -679,11 +681,16 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   const edge = frame.edge || (frame.edge = new Uint8Array(200)); edge.fill(0);   // rows whose both ends are see-through (the 3D view may go past the frame there)
   const rowKey = frame.rowKey || (frame.rowKey = new Uint16Array(200)); rowKey.fill(0);   // see-through pixels per row (a row mostly see-through goes wide too: the crash's cracked glass touches the edges)
   let marked = 0, shown = 0;
-  if (view) for (let i = 0; i < 64000; i++) {
+  // (the game draws some 20 pictures a second, the page as many as the screen shows: the same one as last time is not counted again)
+  const Z = frame.seen || (frame.seen = { S: new Uint32Array(scr.buffer), M: new Uint32Array(mk.buffer), s: new Uint32Array(16000), m: new Uint32Array(16000), rgb: new Uint32Array(256), edge: new Uint8Array(200), row: new Uint16Array(200), n: null, how: '', any: true });
+  const like = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }, again = !!Z.n && like(Z.S, Z.s) && like(Z.M, Z.m);
+  if (again) { edge.set(Z.edge); rowKey.set(Z.row); [marked, shown, keyed, anyKey] = Z.n; }
+  else if (view) for (let i = 0; i < 64000; i++) {
     const m_ = mk[i];
     if (m_) marked++;
     if (scr[i] === StuntsHires.KEY) { anyKey = true; if (m_) { shown++; keyed = true; const x = i % 320, y = (i / 320) | 0; rowKey[y]++; if (x === 0 || x === 319) edge[y]++; } }
   }
+  if (!again) { Z.s.set(Z.S); Z.m.set(Z.M); Z.edge.set(edge); Z.row.set(rowKey); Z.n = [marked, shown, keyed, anyKey]; }
   // (an edge pixel made see-through that the game's pointer now covers still counts as see-through: issue 9 / PR 6)
   const pb = view && pointerBox();
   if (pb) for (let y = Math.max(0, pb[1]); y < Math.min(200, pb[3]); y++) for (const x of [0, 319]) {
@@ -697,7 +704,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   if (view && view.previewView && (keyed ? (view.previewShown = true, false) : view.previewShown && !anyKey)) view.previewView = false;   // (left the menu)
   // the replay and pause panel: the black the game paints round it, below the 3D window, shows the 3D view instead (the
   // black reached from the screen's edges only, so the panel's own black, its clocks, stays), out to the wide edges too
-  const hole = frame.hole || (frame.hole = new Uint8Array(64000)); hole.fill(0);
+  const hole = frame.hole || (frame.hole = new Uint8Array(64000)); hole.fill(0); let holed = false;
   if (view && view.raceView && !OG_MODE && keyed && !mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.dashb_toggle]) {
     let yk = -1; for (let y = 199; y >= 0; y--) if (rowKey[y] > 0) { yk = y; break; }
     if (yk >= 100 && yk < 196) {
@@ -707,7 +714,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
       for (let x = 0; x < 320; x++) push(199 * 320 + x);
       while (st.length) { const i = st.pop(), x = i % 320, y = (i / 320) | 0;
         if (x > 0) push(i - 1); if (x < 319) push(i + 1); if (y > yk + 1) push(i - 320); if (y < 199) push(i + 320); }
-      if (hole.some(Boolean)) for (let y = yk + 1; y < 200; y++) edge[y] = 2;   // (all of it wide: the panel itself is the game's picture, over the view)
+      if ((holed = hole.some(Boolean))) for (let y = yk + 1; y < 200; y++) edge[y] = 2;   // (all of it wide: the panel itself is the game's picture, over the view)
     }
   }
   let live = false;
@@ -825,8 +832,12 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   // (the Effects menu up, fx.js: what the game put over the 3D view since, its PAUSE box, left out; without the dashboard, all of it. And where
   // a message of the game's stood already ("Fasten your Seatbelt!"), the message as it was: else the box showed through its letters)
   const lift = live && !og && view.raceView ? window.stuntsFxUnder : null, liftAll = lift && !mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.dashb_toggle];
-  let pch = false;
-  for (let i = 0; i < 64000; i++) { const c = lift && mk[i] && window.stuntsPaused ? lift[i] : scr[i], v = hole[i] && live && !og || lift && mk[i] && (liftAll || lift[i] === StuntsHires.KEY) ? 0 : c === StuntsHires.KEY && mk[i] ? (ogStill ? rgb[bgU8[192000 + i]] : live && !og ? 0 : rgb[c]) : rgb[c]; if (px[i] !== v) { px[i] = v; pch = true; } }
+  // (nor worked out again from the same picture, colours and kind of view: in a race, but for the rarer things that change it: a hole, a lift, a still)
+  const how = live && view.raceView && !lift && !ogStill && !holed && !view.stageShadow ? 'race' + og : ''; let pch = false;
+  if (!(again && how && how === Z.how && like(rgb, Z.rgb))) { Z.any = false; for (let i = 0; i < 64000; i++) { const c = lift && mk[i] && window.stuntsPaused ? lift[i] : scr[i], v = hole[i] && live && !og || lift && mk[i] && (liftAll || lift[i] === StuntsHires.KEY) ? 0 : c === StuntsHires.KEY && mk[i] ? (ogStill ? rgb[bgU8[192000 + i]] : live && !og ? 0 : rgb[c]) : rgb[c]; if (v) Z.any = true; if (px[i] !== v) { px[i] = v; pch = true; } } }
+  Z.how = how; Z.rgb.set(rgb);
+  // (a race without the dashboard: nothing of the game's own picture to see, and it need not be laid over the 3D view. Not hidden: see OG mode above)
+  if (!DEBUG) { const o = how && !Z.any ? '0' : ''; if (canvas.style.opacity !== o) canvas.style.opacity = o; }
   if (live && !og && view.stageShadow && !view.previewView && openStage(view.stageShadow)) bgG.putImageData(bgImg, 0, 0);
   if (pch) g.putImageData(img, 0, 0);
   // (and only while the 3D view shows through in this very frame, or in OG mode: leaving car select or a race for the
@@ -835,7 +846,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   // (3D side by side, V: what lies over the 3D view (the dashboard and the game's own picture, the side fills, the race
   // display) once in each half, squeezed as the 3D picture is, on a canvas of its own laid over them; they are hidden
   // meanwhile. A 3D screen stretches each half back to full width)
-  { const over = ['sides', 'screen', 'hud'].map(id => document.getElementById(id)); let h2 = document.getElementById('hud2');
+  { const over = [sidesCanvas, canvas, ...document.querySelectorAll('#hud canvas')]; let h2 = document.getElementById('hud2');
     const sbs = window.stuntsStereo === 2 && !OG_MODE && live && view.raceView;
     if (sbs) {
       const g = glCanvas.getBoundingClientRect(), dpr = devicePixelRatio || 1, W = Math.round(g.width * dpr), H = Math.round(g.height * dpr);
@@ -844,7 +855,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
       h2.style.width = g.width + 'px'; h2.style.height = g.height + 'px'; h2.hidden = false;
       const c2 = h2.getContext('2d'); c2.clearRect(0, 0, W, H);
       for (const el of over) {
-        if (el.hidden || !el.width || !el.height || getComputedStyle(el).display === 'none') continue;
+        if (el.hidden || el.parentNode.hidden || !el.width || !el.height || getComputedStyle(el).display === 'none') continue;
         el.style.visibility = 'visible';   // (measured as it lies)
         const r = el.getBoundingClientRect(), x = (r.left - g.left) * dpr, y = (r.top - g.top) * dpr, w = r.width * dpr, h = r.height * dpr;
         c2.imageSmoothingEnabled = getComputedStyle(el).imageRendering !== 'pixelated';
@@ -863,7 +874,7 @@ function screenshot() {
   const out = document.createElement('canvas'); out.width = W; out.height = H;
   const c = out.getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
   // (in the order they show: the 3D view's over the picture in OG mode, where it holds only the ghost)
-  const layers = [...document.querySelectorAll('canvas#bg, canvas#gl, canvas#sides, canvas#screen, canvas#hud, canvas#hud2')].sort((a, b) => (+getComputedStyle(a).zIndex || 0) - (+getComputedStyle(b).zIndex || 0));
+  const layers = [...document.querySelectorAll('canvas#bg, canvas#gl, canvas#sides, canvas#screen, #hud:not([hidden]) canvas, canvas#hud2')].sort((a, b) => (+getComputedStyle(a).zIndex || 0) - (+getComputedStyle(b).zIndex || 0));
   for (const el of layers) {
     const st = getComputedStyle(el);
     if (el.hidden || st.display === 'none' || st.visibility === 'hidden' || +st.opacity === 0 || !el.width || !el.height) continue;
