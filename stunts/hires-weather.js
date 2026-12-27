@@ -166,7 +166,7 @@ vec3 liMatte( vec3 base, vec3 N, vec3 V, vec3 E, float nl, float lit ) {
       for (let i = 0; i + 2 < k; i += 3) { const q = at(i); if (pat && pat.getX(q) < 0.5) continue; a.fromBufferAttribute(P, q).applyMatrix4(M); b.fromBufferAttribute(P, at(i + 1)).applyMatrix4(M); c.fromBufferAttribute(P, at(i + 2)).applyMatrix4(M);
         n.subVectors(b, a).cross(e.subVectors(c, a)); const s = n.length() / 2; if (s < 1) continue; f(n.divideScalar(s * 2), s, C, q); } };
     for (const im of view.statics.children) {
-      const u = im.userData, g = im.geometry; if (u.hi == null || g.userData.flat) continue; if (!g.boundingBox) g.computeBoundingBox(); if (g.boundingBox.max.y < 40) continue;
+      const u = im.userData, g = im.geometry; if (u.hi == null || g.userData.flat || g.userData.fence) continue; if (!g.boundingBox) g.computeBoundingBox(); if (g.boundingBox.max.y < 40) continue;
       const land = view.isTerrain(u.hi) || view.isHillRoad(u.hi), key = land ? 'land' : u.hi + ':' + u.paint; let m = mean.get(key);
       if (!m) {   // (the mean of all that slopes, not of its sides alone: their red rails made a bank blush)
         mean.set(key, m = [0, 0, 0, 1e-6]); for (const o of land ? view.statics.children : [im]) each(o, -1, (n, s, C, q) => { if (Math.abs(n.y) < 0.95 && (!land || view.isTerrain(o.userData.hi))) { m[0] += C.getX(q) * s; m[1] += C.getY(q) * s; m[2] += C.getZ(q) * s; m[3] += s; } }); }

@@ -259,7 +259,7 @@ float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
     #else
     if (pm < 0.5) discard;   // (no dot pattern: the far-off and sky shapes drawn solid)
     #endif
-  }`)
+  } else if (pm > 65538.5) discard; else if (pm > 65535.5 && pm < 65537.5) cov = 0.2;   // (the fence at the map's edge: see leanShader)`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
   if ( ${OG ? 'false' : 'giOn > 0.5'} ) {
     // (the face's own normal, turned to the camera: flat shading's, from the screen; the volume read a little out from
@@ -294,7 +294,7 @@ float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
 #include <tonemapping_fragment>`)
         .replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.a *= cov < 1.0 ? min(1.0, cov * 1.1) : 1.0;')   // (as see-through as the share of dots, a little more, at every distance: it was solid up close); solid close by: the deck you drive on is not a window)
         .replace('#include <logdepthbuf_fragment>', `#include <logdepthbuf_fragment>\n#if defined( USE_LOGDEPTHBUF ) && defined( USE_LOGDEPTHBUF_EXT )\n{ float d0 = gl_FragDepthEXT, rk = floor((vRank + 0.5) / ${RANKS}.0), ti = vRank - rk * ${RANKS}.0; gl_FragDepthEXT = vSpin > 0.5 ? d0 : d0 - rk * (0.6 * min(fwidth(d0), 1e-4) + 1e-5) - ti * ${TIE_D}; }\n#endif`);   // (decals over their base by the surface's own depth slope: nothing farther off shows through what is in front)
-      if (lean) { sh.uniforms.lookWater = LOOK.water; sh.uniforms.lookT = LOOK.t; Object.assign(sh.uniforms, root.StuntsLight.U); leanShader(sh, car, refl, o); }
+      if (lean) { sh.uniforms.lookWater = LOOK.water; sh.uniforms.lookT = LOOK.t; sh.uniforms.lookPan = LOOK.pan; Object.assign(sh.uniforms, root.StuntsLight.U); leanShader(sh, car, refl, o); }
     };
     if (lean) root.StuntsLight.use(() => { m.needsUpdate = true; }, m);   // (its values are there either way: three.js keeps the shader of before, but one set of values for both)
     if (lean && !refl) m.userData.refl = modernMaterial(Object.assign({}, o, { refl: true }), grain, patch, car);   // (the same, cut at the water's level: only for its mirror image, see reflect)
@@ -312,6 +312,32 @@ float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
   // (LIT: the light by the hour, hires-light.js, there only while an hour is chosen. Its parts stand beside the old ones, liOn telling
   // which counts (none of it in the menus' pictures); without it every text here is as it was)
   let LIT = null; root.StuntsLight.use(l => { LIT = l; });
+  // The fence at the map's edge (its faces known by their pattern, FENCE + 0 the netting, 1 its darker top leaning in, 2 a post,
+  // 3 its shadow: hires-view.js, fence()). Netting, as the original's dots have it: wires crossing, each pixel as see-through as the
+  // share of it they leave open, worked out exactly (no dots, no picture of it, nothing to flicker), so close by they are wires and
+  // further off an even veil, thinner still with the distance (the original draws no fence beyond some three tiles). Its shadow: the
+  // same netting laid down on the grass along the sun's way, as dark as the sun's share of the light there
+  const FENCE = 65536, NET_V = `
+  vec3 fnP = transformed;
+  if ( pat > ${FENCE + 2}.5 ) { vec3 s = sunDirW;
+    #ifdef USE_INSTANCING
+    s = s * mat3( instanceMatrix );
+    #endif
+    transformed -= s * ( ( transformed.y - 0.6 ) / max( s.y, 0.02 ) ); }
+  else if ( pat > ${FENCE + 1}.5 ) { vec4 c4 = vec4( position - lofs, 1.0 );   // (a post: never under a pixel wide, fainter instead)
+    #ifdef USE_INSTANCING
+    c4 = instanceMatrix * c4;
+    #endif
+    fnP.x = max( 1.0, - ( modelViewMatrix * c4 ).z / ( zVp.y * projectionMatrix[ 1 ][ 1 ] ) / lw ); transformed = position + lofs * ( fnP.x - 1.0 ); }
+  #include <project_vertex>`, NET_F = `
+uniform vec2 lookPan;
+float netHalf( float t, float w ) { return floor( t ) * w + min( fract( t ), w ); }
+float netWire( float x, float w, float f ) { f = max( f, 0.004 ); return mix( clamp( ( netHalf( x + 0.5 * f, w ) - netHalf( x - 0.5 * f, w ) ) / f, 0.0, 1.0 ), w, smoothstep( 0.45, 0.9, f ) ); }
+// (u along the fence, v up it, fu and fv a pixel's share of each: the netting between its two edge wires, three wires on the arms above (arms))
+float net( float u, float v, float fu, float fv, bool arms ) {
+  if ( arms ) return netWire( ( v - 52.0 ) / 5.0, 0.2, fv / 3.0 );
+  vec2 q = vec2( u + v, u - v ) / 11.0; float f = ( fu + fv ) / 11.0;
+  return 1.0 - ( 1.0 - netWire( q.x, 0.1, f ) ) * ( 1.0 - netWire( q.y, 0.1, f ) ) * ( 1.0 - netWire( v / 47.0, 0.0213, fv / 47.0 ) ); }`;
   function leanShader(sh, car, refl, o) {
     const solid = !(o.alphaToCoverage || o.transparent), haze = o.fog !== false;
     let v = sh.vertexShader;
@@ -323,8 +349,18 @@ float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
     vec3 fW = inverseTransformDirection( fN, viewMatrix ), sW = normalize( sunDirW );
     vFace = vec3( dot( fN, ( viewMatrix * vec4( sW, 0.0 ) ).xyz ), 1.0, abs( fW.y ) );
     if ( spin < -0.5 ) { if ( fW.y < 0.0 ) fW = -fW; vFace.y = clamp( 1.0 + ${SLOPE_K.toFixed(2)} * ( dot( fW, sW ) - sW.y ), 0.5, 1.35 ); }   // (a hill's slopes: lighter turned towards the sun, darker turned away)
-    ${LIT ? LIT.VMAIN(car) + '\n    ' : ''}float pm = floor( pat + 0.5 ); vCov = 1.0;
-    ${solid ? 'if ( pm < 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );' : `if ( pm < 65535.0 ) { float n = 0.0; for ( int i = 0; i < 16; i ++ ) n += mod( floor( pm / exp2( float( i ) ) ), 2.0 ); n /= 16.0; if ( n <= 0.0 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); vCov = n < 1.0 ? min( 1.0, n * 1.1 ) : 1.0; }   // (the stipple mask: as see-through as the share of its dots)`}
+    ${solid ? '' : `bool fenAx = abs( fW.x ) > abs( fW.z ); if ( pat > ${FENCE + 2}.5 ) { fN = ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz; vFace = vec3( sW.y, 1.0, 1.0 ); }
+    `}${LIT ? LIT.VMAIN(car) + '\n    ' : ''}float pm = floor( pat + 0.5 ); vCov = 1.0;
+    ${solid ? 'if ( pm < 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );' : `if ( pm < 65535.0 ) { float n = 0.0; for ( int i = 0; i < 16; i ++ ) n += mod( floor( pm / exp2( float( i ) ) ), 2.0 ); n /= 16.0; if ( n <= 0.0 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); vCov = n < 1.0 ? min( 1.0, n * 1.1 ) : 1.0; }   // (the stipple mask: as see-through as the share of its dots)
+    else if ( pm > 65535.5 ) {
+      float fd = distance( vWPos, cameraPosition ), a = pm - ${FENCE}.0;
+      if ( a > 1.5 && a < 2.5 ) vCov = 1.0 - sqrt( max( 0.0, 1.0 - mix( 1.0, 0.4, smoothstep( 1500.0, 12000.0, fd ) ) / fnP.x ) );   // (its near and its far side both show)
+      else { vCov = 2.0 + min( a, 2.0 ) + ( fenAx ? 0.5 : 0.0 ); if ( a > 2.5 ) { ${refl ? 'gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );' : `vec4 p4 = vec4( fnP, 1.0 );
+        #ifdef USE_INSTANCING
+        p4 = instanceMatrix * p4;
+        #endif
+        vWPos = ( modelMatrix * p4 ).xyz;`} } }
+    }`}
   }${car ? '' : `
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 2
   // (a car's shadow on anything but a car: looked up right where the point is. The offsets that keep a face from shading itself
@@ -332,6 +368,7 @@ float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
   // 2.6 units over it, a strip of light between each wheel and its shadow, and the car seemed to float)
   vDirectionalShadowCoord[ 1 ] = directionalShadowMatrix[ 1 ] * worldPosition; vDirectionalShadowCoord[ 2 ] = directionalShadowMatrix[ 2 ] * worldPosition;
 #endif`}`);
+    if (!solid) v = v.replace('#include <project_vertex>', NET_V);
     sh.vertexShader = v;
     if (o.colorWrite === false) { sh.fragmentShader = `varying vec3 vWPos; uniform float waterY;\nvoid main() {${refl ? ' if ( vWPos.y < waterY ) discard;' : ''} gl_FragColor = vec4( 1.0 ); }`; return; }
     const hard = (i, c, b = ` + directionalLightShadows[ ${i} ].shadowBias`, map = `directionalShadowMap[ ${i} ]`, k = i === 0 ? 'kF' : i === 3 ? 'kN' : 'kC') => `smoothstep( ${LIT ? `0.5 - ${k}, 0.5 + ${k}` : '0.42, 0.58'}, ${`( ${c}.z${b} > 1.0 ? 1.0 : textureLod( ${map}, vec3( ${c}.xy, ${c}.z${b} ), 0.0 ) )`} )`;
@@ -370,14 +407,22 @@ uniform sampler2D tRefl; uniform float reflOn; uniform vec3 waterC; uniform vec2
 uniform vec3 depthC; uniform float depthNear; uniform float depthFar; uniform float depthAmt;
 uniform vec4 roofU; uniform vec4 roofA[ ${NROOF} ]; uniform float roofLo[ ${NROOF} ]; uniform vec4 headP; uniform vec3 headD; uniform vec3 sunDirW;
 uniform float lookWater; uniform float lookT;${LIT ? LIT.FRAG + (refl && LIT.MIRRORU || '') : ''}
-${car ? 'varying vec3 vNormal; varying vec3 vViewPosition;' : ''}
+${car ? 'varying vec3 vNormal; varying vec3 vViewPosition;' : ''}${solid ? '' : NET_F}
 void main() {
   ${refl ? 'if ( vWPos.y < waterY ) discard;   // (the water\'s mirror image: nothing from under it)' : ''}
   vec3 base = diffuse;
 #ifdef USE_COLOR
   base *= vColor;
 #endif
-  float dist = distance( vWPos, cameraPosition );${LIT ? '\n  bool wat = false; vec4 rf = vec4( 0.0 ); vec3 watC = base; vec2 watUv = vec2( 0.0 ), watN = vec2( 0.0 );' : ''}
+  float dist = distance( vWPos, cameraPosition );${solid ? '' : `
+  float cov = vCov;
+  { float k = floor( vCov ), u = vCov - k > 0.25 ? vWPos.z : vWPos.x, y = vWPos.y, fu = fwidth( u ), fv = fwidth( y );
+    if ( k > 1.5 ) {   // (the fence. soft: its shadow's edges, softer the further from what casts it. lookPan: driving along it the wires run into a veil, as they do for the eye, and don't seem to stand still or go backwards)
+      float soft = k > 3.5 ? 0.012 * y / max( sunDirW.y, 0.02 ) : 0.0; fu += soft + 0.7 * ( vCov - k > 0.25 ? lookPan.y : lookPan.x ); fv += soft;
+      cov = net( u, y < 48.0 ? y : 48.0 + ( y - 48.0 ) * 1.667, fu, fv, k > 3.5 ? y > 48.0 : k > 2.5 ) * mix( 1.0, 0.4, smoothstep( 1500.0, 12000.0, dist ) );
+      if ( k > 3.5 ) cov = max( cov, netWire( ( u + 129.25 ) / 256.0, 0.0098, fu / 256.0 ) ) * smoothstep( 0.0, max( soft, 1.0 ), 57.0 - y );   // (the posts' too)
+      if ( cov < 0.004 ) discard;   // (between the wires: nothing to light)
+    } }`}${LIT ? '\n  bool wat = false; vec4 rf = vec4( 0.0 ); vec3 watC = base; vec2 watUv = vec2( 0.0 ), watN = vec2( 0.0 );' : ''}
   ${car ? '' : `${LIT ? 'bool mir = reflOn > 0.5 && abs( vWPos.y - waterY ) < 6.0; if ( ( mir || liOn > 0.5 && distance( base, waterC ) < 0.02 )' : 'if ( reflOn > 0.5 && abs( vWPos.y - waterY ) < 6.0'} && vFace.z > 0.97 && ( distance( base, waterC ) < 0.02 || ( base.b > base.r + 0.25 && base.b > base.g + 0.05 ) ) ) {   // (the water colour, or another clear blue lying flat at its level)
     float up = ( cameraPosition.y - vWPos.y ) / dist, fres = reflOn > 1.5 ? 1.0 : 0.05 + 0.13 * pow( 1.0 - clamp( up, 0.0, 1.0 ), 3.0 ), rip = 0.0;
     vec2 ruv = mod( gl_FragCoord.xy, reflRes ) / reflRes${LIT ? ', ruv0 = ruv' : ''};   // (mod: in 3D side by side the right eye's half as the left one's)
@@ -398,7 +443,7 @@ void main() {
   bool roof = false;
   if ( vWPos.x > roofU.x && vWPos.x < roofU.z && vWPos.z > roofU.y && vWPos.z < roofU.w )
     for ( int i = 0; i < ${NROOF}; i ++ ) { vec4 a = roofA[ i ]; if ( vWPos.x > a.x && vWPos.x < a.z && vWPos.z > a.y && vWPos.z < a.w && vWPos.y < roofLo[ i ] ) { roof = true; ${LIT ? 'rf = a; ' : ''}break; } }
-  vec3 col;
+  vec3 col;${solid ? '' : ' float sunIn = 1.0;'}
   if ( roof ) col = base * ${LIT ? '( liOn > 0.5 ? ' + LIT.ROOF + ' : vec3( 0.55 ) )' : '0.55'};
   else {
     float shade = 1.0, lit = 1.0;
@@ -416,7 +461,7 @@ void main() {
       lit = mix( sN, sS, w ); shade = 1.0 - K * ( 1.0 - lit );${carS(1, 'shRawC0')}${carS(2, 'shRawC1')}
     }
 #endif
-    ${LIT ? `if ( liOn > 0.5 ) {
+    ${solid ? '' : 'sunIn = lit;\n    '}${LIT ? `if ( liOn > 0.5 ) {
       ${car ? LIT.CAR : `if ( wat ) ${LIT.WATER} else col = liMatte( base, vNw, ( cameraPosition - vWPos ) / dist, vSky * liUnder( vWPos ), vFace.x, lit );`}
     } else {
     ` : ''}col = base * shade * vFace.y;
@@ -427,7 +472,10 @@ void main() {
     }
     ${LIT && haze ? 'if ( liOn > 0.5 ) { ' + LIT.HAZE + ' } else ' : ''}${haze ? 'if ( dist > depthNear ) col = mix( col, depthC, depthAmt * smoothstep( depthNear, depthFar, dist ) );' : ''}
   }
-  ${LIT ? 'if ( liOn > 0.5 ) { if ( liLamps > 0.0 || vWin > 3.5 ) col = liNight( col, base, vWPos, rf ); col = liTone( col ); }\n  ' : ''}gl_FragColor = linearToOutputTexel( vec4( col, opacity * vCov ) );${refl && LIT && LIT.MIRROR ? LIT.MIRROR(solid, car) : ''}
+  ${LIT ? 'if ( liOn > 0.5 ) { if ( liLamps > 0.0 || vWin > 3.5 ) col = liNight( col, base, vWPos, rf ); col = liTone( col ); }\n  ' : ''}${solid ? '' : `if ( vCov > 3.5 ) {   // (the fence's shadow: as dark as the sun's share of the light on the grass)
+    col = vec3( 0.0 ); float s = ${OG_SHADOW.toFixed(3)};${LIT ? ' if ( liOn > 0.5 ) { vec3 d = liSun * liDir.y; s = dot( d, vec3( 0.3, 0.6, 0.1 ) ) / dot( d + skyLight( vec3( 0.0, 1.0, 0.0 ) ), vec3( 0.3, 0.6, 0.1 ) ); }' : ''}
+    cov = 1.0 - pow( max( 0.0, 1.0 - s * sunIn * cov ), 0.4545 ); }
+  `}gl_FragColor = linearToOutputTexel( vec4( col, opacity * ${solid ? 'vCov' : 'cov'} ) );${refl && LIT && LIT.MIRROR ? LIT.MIRROR(solid, car) : ''}
 }`;
   }
   // cars: lit by the sun, the sky and a cool rim light, but only ever by scaling the palette colour as a whole (its hue stays

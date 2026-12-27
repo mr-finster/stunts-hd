@@ -490,7 +490,8 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
         gr.inst = gr.list.map(o => [W[o + 3], W[o + 4], -W[o + 5], -W[o + 6] * Math.PI * 2 / 1024]);
         gr.unk = geo.boundingBox || (geo.computeBoundingBox(), geo.boundingBox);
         gr.unk = Math.max(-gr.unk.min.x, gr.unk.max.x, -gr.unk.min.z, gr.unk.max.z) > 0x280 ? 0x800 : 0x400;
-        im.castShadow = !geo.userData.flat; im.receiveShadow = true; im.frustumCulled = true; im.customDepthMaterial = depthNoSee();
+        im.castShadow = !geo.userData.flat && !geo.userData.fence; if (geo.userData.fence) { im.renderOrder = 1; gr.sphere.radius += 700; }   // (the edge fence: after what is seen through it; its shadow, long at sunset, its own)
+        im.receiveShadow = true; im.frustumCulled = true; im.customDepthMaterial = depthNoSee();
         im.userData = gr; if (!gr.layer || geo.userData.flat || this.isHillRoad(gr.hi)) im.layers.enable(1);   // (a road up a hill too: its verges are the hill's grass)
         // (its shadow is its own, from the shape drawn: the game's low-detail shapes for the distance, cast instead to save
         // triangles, left out whole parts (a windmill's sails and most of its body, a barn's roof, ramps entirely))
@@ -501,7 +502,7 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
           // (the same colour meeting, so the overlap itself does not show)
           // (track pieces too: road meets road at their edges, and a hairline of grass showed between them)
           const nl = noLap.get((o - H_.WHDR) / H_.WENT);
-          if (slope) {}   // (a hill's slopes (and a road up one): their edges meet their neighbours' exactly; grown, a slope's edge stands off the next one's, sky showing between)
+          if (slope || geo.userData.fence) {}   // (a hill's slopes (and a road up one): their edges meet their neighbours' exactly; grown, a slope's edge stands off the next one's, sky showing between. The edge fence too: two layers of netting at each joint showed as a dark stripe)
           else if (!nl) { const dk = geo.userData.deck; M.multiply(new T.Matrix4().makeScale(dk ? dk[0] : 1.006, 1, geo.userData.roofed || dk && dk[1] === 1 ? 1 : 1.006)); }   // (a tunnel's see-through roof not along its length: two layers of it at each joint showed as a dark, flickering outline)
           else {   // (a crest on one side or both: that edge kept exactly on the boundary, the overlap all on the other side)
             const c = [W[o + 3], -W[o + 5]], sc = [1.006, 1.006], sh = [0, 0];
@@ -750,7 +751,7 @@ void main() {
           pos[v * 3] = t[i]; pos[v * 3 + 1] = t[i + 1]; pos[v * 3 + 2] = -t[i + 2];
           col[v * 3] = c[0]; col[v * 3 + 1] = c[1]; col[v * 3 + 2] = c[2]; rank[v] = (p.rank + layer) * RANKS + p.idx; pat[v] = p.pat; smat[v] = p.mat;
           if (p.lofs) { lo[v * 3] = p.lofs[i]; lo[v * 3 + 1] = p.lofs[i + 1]; lo[v * 3 + 2] = -p.lofs[i + 2]; }
-          one[v] = p.one; spin[v] = p.slope ? -1 : p.lamp || (p.glass ? 0.25 : 0); c2[v * 2] = p.cull2 & 0xFFFF; c2[v * 2 + 1] = p.cull2 >>> 16; nocast[v] = p.canopy ? 1 : p.ribbon || seeThrough(p.pat) && p.plane && p.plane.n[1] > 0.85 ? 2 : LIT && p.lofs ? 3 : 0;   // (3: a line, a cable: thinner than a step of the whole track's map, only the near one takes it. 2: see-through, casts all the same: decided here, from the face's own plane, as the moving pieces' shadows decide it (DynBuf.fill); the normals three.js makes point the other way)
+          one[v] = p.one; spin[v] = p.slope ? -1 : p.lamp || (p.glass ? 0.25 : 0); c2[v * 2] = p.cull2 & 0xFFFF; c2[v * 2 + 1] = p.cull2 >>> 16; nocast[v] = p.canopy || p.pat > 0xFFFF ? 1 : p.ribbon || seeThrough(p.pat) && p.plane && p.plane.n[1] > 0.85 ? 2 : LIT && p.lofs ? 3 : 0;   // (3: a line, a cable: thinner than a step of the whole track's map, only the near one takes it. 2: see-through, casts all the same: decided here, from the face's own plane, as the moving pieces' shadows decide it (DynBuf.fill); the normals three.js makes point the other way)
           if (p.f3 && p.one) { f0.set(p.f3[0], v * 3); fn.set(p.f3[1], v * 3); }
         }
       }
@@ -762,9 +763,9 @@ void main() {
       g.setAttribute('smat', new T.BufferAttribute(smat, 1));   // (each face's game material: what a wheel stands on, for the kerb rumble (kerbProbe))
       // (only the parts there are: most pieces have no see-through face, and each was sent to be drawn three times, twice with
       // nothing in it and its settings changed each time: two draws in three of a race's picture)
-      if (nSolid) g.addGroup(0, nSolid, 0); if (nv > nSolid) { g.addGroup(nSolid, nv - nSolid, 2); g.addGroup(nSolid, nv - nSolid, 1); }
+      if (nSolid) g.addGroup(0, nSolid, 0); if (nv > nSolid) { if (!sh.fence) g.addGroup(nSolid, nv - nSolid, 2); g.addGroup(nSolid, nv - nSolid, 1); }   // (the edge fence hides nothing behind it: no depth of its own)
       g.computeVertexNormals();   // face normals (non-indexed); three.js's shadow lookup needs a normal
-      g.userData.flat = sh.flat; g.userData.key = sh.key; g.userData.roofed = sh.prims.some(p => p.roof);
+      g.userData.flat = sh.flat; g.userData.fence = sh.fence; g.userData.key = sh.key; g.userData.roofed = sh.prims.some(p => p.roof);
       { // (a see-through deck, a bridge's: along its length, no overlap with the next piece (two layers of it at the joint
         // flickered as a dark line across the road), as a tunnel's roof; x0, z0 the deck faces' extent across and along)
         let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -1514,7 +1515,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
           let hit = null, bd = 64;
           for (const c of this.wkey.get(o.ptr) || []) { const d = (c.x - o.wp[0]) ** 2 + (c.y - o.wp[1]) ** 2 + (c.z - o.wp[2]) ** 2; if (d < bd) { bd = d; hit = c; } }
           if (hit && hit.lo) continue;
-          if (hit && (this.isTerrain(o.ptr) || this.isHillRoad(o.ptr))) continue;   // (the land, hills and slopes, and roads up them: always the static one; the captured one's points, worked out here, meet its static neighbours' a hair off, and the sky showed between)
+          if (hit && (this.isTerrain(o.ptr) || this.isHillRoad(o.ptr) || this.isFence(o.ptr))) continue;   // (the land, hills and slopes, and roads up them: always the static one; the captured one's points, worked out here, meet its static neighbours' a hair off, and the sky showed between)
           if (hit && hit.im.userData.sailQ != null) continue;   // (a windmill: its static instance turns its sails smoothly, the original's own drawing would step them)
           if (hit) {
             hit.im.setMatrixAt(hit.j, zero); hit.im.instanceMatrix.needsUpdate = true; this.hidden.push(hit);
@@ -1771,7 +1772,10 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // done here before anything else and let go of at once. drop: what of the picture need not be kept)
       const gl = this.r.getContext(), drop = (...a) => { if (gl.invalidateFramebuffer) gl.invalidateFramebuffer(gl.FRAMEBUFFER, a); }; this.r.clear(); drop(gl.COLOR, gl.DEPTH, gl.STENCIL);
       if (this.carSuns && !this.ogHide) { this.carSunsAt(race, cars, ease, sunDir); if (turn === 1 || turn === 2) this.nearSunAt(race, fwd, sunDir); }
-      { LOOK.water.value = race && FX.waves ? 1 : 0; LOOK.t.value = clk / 1000 % 3600; }
+      { LOOK.water.value = race && FX.waves ? 1 : 0; LOOK.t.value = clk / 1000 % 3600;
+        // (how far the camera went since the last picture, evened out; none at a cut, kept while it stands still, so a paused race stays as it is)
+        const c = this.camPos, w = this.panWas || (this.panWas = c.clone()), x = Math.abs(c.x - w.x), z = Math.abs(c.z - w.z), p = LOOK.pan.value; w.copy(c);
+        if (x + z > 100) p.set(0, 0); else if (x + z > 0) { p.x += (x - p.x) * 0.25; p.y += (z - p.y) * 0.25; } }
       this.explosions(clk, race, camWorld);
       this.tyreMarks(race, cars, ease);
       this.contactShadows(race, cars, ease);
@@ -2828,6 +2832,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       for (let i = 0; i < NROOF; i++) ROOF.a.value[i].set(1, 1, 0, 0);   // (no tunnel shade from the last race on this overview)
       ROOF.u.value.set(1, 1, 0, 0);
       if (this.carSuns) this.carSunsAt(false, [], null, SUN_DIR.value);   // (nor the cars' shadows)
+      LOOK.pan.value.set(0, 0);   // (nor its speed in the fence's netting)
       root.StuntsWeather.still(); for (const v of [...CAR_P.value, ...root.StuntsLight.U.liCarH.value]) v.w = 0;   // (nor its weather, nor the dark under its cars)
       this.domeEased = false;   // (its own sky colours: the next race's are put straight in, not eased from these)
       if (this.marks) { const X = this.marks; X.n = 0; X.head = 0; X.last.clear(); X.g.setDrawRange(0, 0); X.mesh.visible = false; }   // (no tyre marks from the last race)
@@ -3041,6 +3046,10 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       if (!this._scenery) { this._scenery = new Set(); for (let e = 0x97; e <= 0xB5; e++) for (const k of [4, 6]) this._scenery.add(this.rw(this.S.trkObjectList + e * 14 + k)); }
       return this._scenery.has(ptr);
     }
+    isFence(ptr) {   // (the fence round the map: trkObjectList by fence_TrkObjCodes, near and far shapes)
+      if (!this._fence) { this._fence = new Set(); for (let i = 0; i < 8; i++) for (const k of [4, 6]) this._fence.add(this.rw(this.S.trkObjectList + this.mem[(this.D << 4) + this.S.fence_TrkObjCodes + i] * 14 + k)); }
+      return this._fence.has(ptr);
+    }
     shape(ptr, paint) {
       // (the same shapes are asked for some 200 times a frame, each time hashing their vertices for the key: within one
       // frame, the first answer stands)
@@ -3106,7 +3115,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       const winY = vlo + (vhi - vlo) * 0.62;
       { for (let i = 0, q = pa; i < np && !wheels; i++) { if (m[q] === 12) wheels = true; q += 2 + npaint + (VCOUNT[m[q]] || 0); }
         if (!wheels) for (const v of V) for (const k of [0, 2]) { const a = Math.abs(v[k]); if (a > 504 && a < 520 && a !== 512) v[k] = Math.sign(v[k]) * 512; else if (a > 1016 && a < 1032 && a !== 1024) v[k] = Math.sign(v[k]) * 1024; } }
-      const prims = [];
+      const prims = [], fen = !wheels && this.isFence(ptr);
       let ext = 0; for (const v of V) ext = Math.max(ext, Math.abs(v[0]), Math.abs(v[1]), Math.abs(v[2]));
       // the vertices polygon faces use: one lying along another face's edge (a T-junction) is added to that face, so
       // neighbours share the same points and no hairline crack opens between them (see weld())
@@ -3129,9 +3138,10 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         const P = idx.map(i => V[i]);
         if (!P.some(p => !p)) {
           if ((type >= 3 && type <= 10) || type === 13) { const Pw = weld(P, faceVerts); for (let k = 1; k < Pw.length - 1; k++) tri.push(Pw[0], Pw[k], Pw[k + 1]); }
-          else if (type === 2 && !(!wheels && [0, 2].some(k => P.every(p => { const a = Math.abs(p[k]), e = Math.round(a / 512) * 512; return e >= 512 && Math.abs(a - e) <= 6; })))) line(tri, P[0], P[1], lofs, Math.min(2.5, Math.max(LINE_W, ext * 0.008)));
+          else if (type === 2 && !(!wheels && !fen && [0, 2].some(k => P.every(p => { const a = Math.abs(p[k]), e = Math.round(a / 512) * 512; return e >= 512 && Math.abs(a - e) <= 6; })))) line(tri, P[0], P[1], lofs, Math.min(2.5, Math.max(LINE_W, ext * 0.008)));
           // (a track piece's line along the very edge of its tile, as a wall's end: the piece beside it ends there too, the wall
-          // runs on unbroken, and the line, widened to its least width on screen, stood as a dark seam down every joint, issue 37)
+          // runs on unbroken, and the line, widened to its least width on screen, stood as a dark seam down every joint, issue 37.
+          // Not the map's edge fence: those lines are its posts)
           else if (type === 11) sphere(tri, P[0], dist(P[0], P[1]) / 2);   // (the distance is the sphere's width: the original draws it about half that each way, preRender_sphere)
           else if (type === 12) { wheel = []; wheelPart = []; wheelPart.front = idx.every(j => j >= 8 && j < 20); wheelR = dist(P[0], P[1]); cylinder(tri, P[0], P[3], wheelR, wheel, P[1], P[2], wheelPart); }   // (vertices 8..19: the front wheels the game steers, sub_204AE)
           else if (type === 1) line(tri, P[0], P[0], lofs, Math.min(2.5, Math.max(LINE_W, ext * 0.008)));
@@ -3247,6 +3257,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         const alone = trees.length && prims.every(p => !p.tri.length || tree.has(p));
         if (!alone) for (const p of tree) p.onPiece = true;   // (a tree on another piece, a traffic island's: it casts too, canopy and trunk, as one alone)
       }
+      if (fen) fence(prims);
       closeDecalGaps(prims);
       // a car's see-through faces (the original's dotted glass: windscreens, side windows) solid, dark glass: drawn
       // half see-through they showed the body's inside and a wheel through them (the model has no inside to show)
@@ -3282,7 +3293,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       if (det) root.StuntsDetail.run(det, { prims, bb, paint, color: m => this.color(m), pal: this.pal });   // (last: the game's own faces stay as worked out without it)
       if (!LIT && !wheels) for (const p of prims) if (!p.slope && p.tri.length) p.lamp = root.StuntsLight.win(p);   // (a building's windows known in any light: an hour may be chosen on the track screen, and the track cannot be made again there)
       if (LIT) for (const p of prims) if (!p.wheel && !p.slope && p.tri.length) p.lamp = wheels ? LIT.carLamp(p.mat) : LIT.win(p);   // (a car's lamps, a building's windows, the detail's too, lit after sunset)
-      sh = { prims, key, flat: y1 - y0 < 4, bb, atRest: rest };   // flat shapes (roads, flat land) lie on the ground: no shadow
+      sh = { prims, key, flat: y1 - y0 < 4, bb, atRest: rest, fence: fen };   // flat shapes (roads, flat land) lie on the ground: no shadow
       if (this.cache.size > 3000) this.cache.clear();
       this.cache.set(key, sh);
       return sh;
@@ -3515,7 +3526,7 @@ vec4 giTap( vec3 p ) {
   let SH_HW = false;
   let LEAN = false;
   let LIT = null; root.StuntsLight.use(l => { LIT = l; });   // (the light by the hour, while one is chosen: hires-light.js)
-  const LOOK = { water: { value: 0 }, t: { value: 0 } };   // (the water moving, 0 or 1, and the time: hires-material.js)
+  const LOOK = { water: { value: 0 }, t: { value: 0 }, pan: { value: new T.Vector2() } };   // (the water moving, 0 or 1, and the time; the camera's way from picture to picture, for the edge fence: hires-material.js)
   const SH_RAW = { sun: { value: null }, c0: { value: null }, c1: { value: null } };
   const shHw = s => !SH_HW ? s : 'precision highp sampler2DShadow;\n' + s.replace('uniform sampler2D directionalShadowMap[', 'uniform sampler2DShadow directionalShadowMap[').split('sampler2D shadowMap').join('sampler2DShadow shadowMap').split('sampler2D depths').join('sampler2DShadow depths')
     .replace('return step( compare, unpackRGBAToDepth( texture2D( depths, uv ) ) );', 'return texture( depths, vec3( uv, compare ) );');   // (the renderer's own filter, the car select's stage: each texel compared at its middle)
@@ -3592,7 +3603,7 @@ vec4 giTap( vec3 p ) {
   const SKY_NARROW = 1;   // the horizon's width shrunk by this, its height kept (1: the original's pixel proportions)   // times the horizon panorama goes round (1: the original's 1024 columns a turn, larger)
   const USE_STRIP = !!(root.location && /[?&]skystrip/.test(root.location.search));   // the horizon as a screen strip, as the original draws it
   // (the geometry helpers: hires-geom.js; the ghosts' store: hires-ghost.js)
-  const { crumple, flatPanels, smoothNormals, dist, dot, planeOf, overlap, LINE_W, weld, line, sphere, cylinder, facePlane, backShows, cross3, SPHERE, viewSector, seeThrough, popcount16, triArea, growInside, snapCorners, closeDecalGaps, scale2x } = root.StuntsGeom, { ghostGet, ghostSet } = root.StuntsGhostDb;
+  const { crumple, flatPanels, smoothNormals, dist, dot, planeOf, overlap, LINE_W, weld, line, sphere, cylinder, facePlane, backShows, cross3, SPHERE, viewSector, seeThrough, fence, popcount16, triArea, growInside, snapCorners, closeDecalGaps, scale2x } = root.StuntsGeom, { ghostGet, ghostSet } = root.StuntsGhostDb;
   // the sun's shadow map for static pieces: their see-through (stippled) faces standing up cast no shadow (a fence's shadow is
   // its posts), as up close (dynShadow.noSee); lying flat facing up (a bridge's deck) they do, and a loop's all do (its ring
   // of road, connected): nocast 2, set per face in shapeGeo, the same rule as the pieces near the camera (DynBuf.fill)

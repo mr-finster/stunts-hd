@@ -63,6 +63,18 @@
   // the original's 4x4 stipple masks (loops, ramps, grates, glass): flat colour, as see-through as the share of
   // their dots, blended after the solid faces (and writing depth: what is behind them stays behind)
   const seeThrough = pat => pat !== 0xFFFF && pat !== 0;
+  // The fence at the map's edge, made to be drawn as netting (hires-material.js, FENCE): its faces' and posts' patterns numbers of
+  // its own, and to each length of it a face more, standing where it stands, that the shader lays down as its shadow
+  function fence(prims) {
+    const F = 65536, up = [];
+    for (const p of prims) {
+      if (p.lofs) { p.pat = F + 2; continue; }
+      if (!p.poly || !seeThrough(p.pat)) continue;
+      const foot = Math.min(p.tri[1], p.tri[4], p.tri[7]) < 1; p.pat = foot ? F : F + 1;
+      if (foot) up.push(Object.assign({}, p, { pat: F + 3, rank: 4, idx: prims.length + up.length, tri: p.tri.map((v, k) => k % 3 === 1 && v > 1 ? 57 : v) }));
+    }
+    prims.push(...up);
+  }
   function popcount16(v) { let n = 0; for (; v; v &= v - 1) n++; return n; }
   // Decals of one colour that make one marking (a sign's arrow: shaft, bend, head) sometimes leave a
   // unit or two between them in the game's data, closed by its low resolution: a corner that close to
@@ -298,5 +310,5 @@
       }
     }
   }
-  root.StuntsGeom = { crumple, flatPanels, smoothNormals, dist, dot, planeOf, overlap, LINE_W, weld, line, sphere, cylinder, facePlane, backShows, cross3, SPHERE, viewSector, seeThrough, popcount16, triArea, growInside, snapCorners, closeDecalGaps, scale2x };
+  root.StuntsGeom = { crumple, flatPanels, smoothNormals, dist, dot, planeOf, overlap, LINE_W, weld, line, sphere, cylinder, facePlane, backShows, cross3, SPHERE, viewSector, seeThrough, fence, popcount16, triArea, growInside, snapCorners, closeDecalGaps, scale2x };
 })(window);
