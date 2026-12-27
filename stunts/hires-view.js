@@ -761,7 +761,7 @@ void main() {
   vec4 t = texture2D(map, vUv);
   float w = fwidth(t.a) * 0.7 + 0.02;
   float a = mode < 0.5 ? t.a : mode < 1.5 ? smoothstep(0.08, 0.2, distance(t.rgb, key)) : mode < 2.5 ? 1.0 - smoothstep(0.45, 0.92, vUv.y) : smoothstep(0.5 - w, 0.5 + w, t.a);
-${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - hazeAmt) * (1.0 - smoothstep(0.0, 0.2, vUv.y))), a);   // hazier at its foot (as the land there)
+${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky between and over them: nothing to work out)\n' + LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - hazeAmt) * (1.0 - smoothstep(0.0, 0.2, vUv.y))), a);   // hazier at its foot (as the land there)
 }`; }, mat);
       const geo = new T.CylinderGeometry(R, R, h, 256, 1, true).translate(0, h / 2, 0);
       const m = new T.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = 1;
