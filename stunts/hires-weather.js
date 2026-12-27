@@ -347,6 +347,9 @@ void main() {
     const f = U.weFog.value, u = -Math.max(view.camPos.y, 1) / f.y; U.weFoot.value = f.x ? f.w * (1 - Math.exp(-f.x * 40000 * Math.exp(u) * (1 - Math.exp(-u)) / u)) : 0;   // (as much fog as lies over the land's far edge)
   };
 
+  // (and nothing left standing there from the last race: its drops, its bolt, its clouds, a flash cut short)
+  W.still = () => { for (const m of [W.fall, W.bolt]) if (m) m.visible = false; if (W.deck) W.deck.show(false); if (W.hor && LI.P) { U.liHor.value.copy(W.hor); U.liZen.value.copy(W.zen); } };
+
   // Each picture of a race, after the light's own (hires-view.js). now: the effects' clock, which stands while the race does; clock: the display's
   const v = new T.Vector3(), slip = new T.Vector3(), camV = new T.Vector3();
   W.frame = (view, now, clock) => {

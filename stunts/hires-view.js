@@ -2828,6 +2828,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       for (let i = 0; i < NROOF; i++) ROOF.a.value[i].set(1, 1, 0, 0);   // (no tunnel shade from the last race on this overview)
       ROOF.u.value.set(1, 1, 0, 0);
       if (this.carSuns) this.carSunsAt(false, [], null, SUN_DIR.value);   // (nor the cars' shadows)
+      root.StuntsWeather.still(); for (const v of [...CAR_P.value, ...root.StuntsLight.U.liCarH.value]) v.w = 0;   // (nor its weather, nor the dark under its cars)
       this.domeEased = false;   // (its own sky colours: the next race's are put straight in, not eased from these)
       if (this.marks) { const X = this.marks; X.n = 0; X.head = 0; X.last.clear(); X.g.setDrawRange(0, 0); X.mesh.visible = false; }   // (no tyre marks from the last race)
       if (this.pvT0 == null) { this.pvT0 = this.pvLast = now; this.pvAuto = 0; this.pvZoom = this.pvZoomTo = 1; this.pvHov = this.pvHovTo = 0; this.pvEl = this.pvElTo = null; this.pvDragAt = null; this.pvDragT = 0; }
