@@ -1692,6 +1692,9 @@ ${LIT ? LIT.HILLS : ''}  gl_FragColor = vec4(mix(t.rgb, haze, hazeAmt + (foot - 
       // heavy, and the motion lurched; at 2048 the steady cost is the smoother one, issue 37)
       const sh = this.sun.shadow; sh.autoUpdate = !hr && turn === 2; if (!hr && turn !== 2) sh.needsUpdate = turn === 0;
       this.slot = true;   // (one timed redraw a frame: the car's reflections, see takeSlot)
+      // (the browser wipes the shown picture by itself at the first thing drawn for the next, in the middle of whatever that is, and puts it away:
+      // done here before anything else and let go of at once. drop: what of the picture need not be kept)
+      const gl = this.r.getContext(), drop = (...a) => { if (gl.invalidateFramebuffer) gl.invalidateFramebuffer(gl.FRAMEBUFFER, a); }; this.r.clear(); drop(gl.COLOR, gl.DEPTH, gl.STENCIL);
       if (this.carSuns && !this.ogHide) { this.carSunsAt(race, cars, ease, sunDir); if (turn === 1 || turn === 2) this.nearSunAt(race, fwd, sunDir); }
       { LOOK.water.value = race && FX.waves ? 1 : 0; LOOK.t.value = now / 1000 % 3600; }
       this.explosions(now, race, camWorld);
