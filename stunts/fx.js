@@ -34,7 +34,7 @@
         ['day', 'Midday', 'A high sun, a soft blue sky, cool shade.'],
         ['sunset', 'Sunset', 'A low sun, long shadows, a pink sky.'],
         ['dusk', 'Dusk', 'The sun just gone, a last glow in the sky.'],
-        ['night', 'Night', 'Moonlight, stars and lit windows.']] },
+        ['night', 'Night', 'Stars, lit windows and headlights.']] },
       { label: 'Weather', k: 'weather', url: /[?&]weather=(\w+)/, note: () => !view.hourCan() ? NOHOUR : view.previewView && StuntsWeather.WX[StuntsWeather.want(FX)].fall ? L.small ? 'Here its light. It falls in races.' : 'On this screen its light alone: it falls in the race.' : L.small ? 'Looks only: drives the same.' : 'Looks only: the car drives the same.', of: [
         ['clear', 'Clear', 'A dry road under an open sky.'],
         ['cloudy', 'Cloudy', 'The sky closed over, soft shade.'],
@@ -111,7 +111,7 @@
     day: { sky: ['#4a78dc', '#7ea4f0', '#c0d4fa'], hill: '#6fae58', land: '#3c8a34', road: '#5a5a6c', sun: ['#fffbd0', .74, .2, 3] },
     sunset: { sky: ['#5c4c9c', '#a868a8', '#f08070', '#ffb860'], hill: '#5c3c68', land: '#6c6420', road: '#54405c', sun: ['#fff0a0', .66, .52, 4] },
     dusk: { sky: ['#181848', '#442a70', '#94406c', '#dc6c48'], hill: '#281a40', land: '#1c3428', road: '#2c2846' },
-    night: { sky: ['#02041a', '#081038', '#142860'], hill: '#101a38', land: '#0c2c28', road: '#242a4c', moon: 1 },
+    night: { sky: ['#02041a', '#081038', '#142860'], hill: '#101a38', land: '#0c2c28', road: '#242a4c', stars: 1 },
     clear: { sky: ['#4a86e8', '#8cbcff'], hill: '#75bf62', land: '#2f7c2a', road: '#545460', sun: ['#fff8b0', .74, .24, 3] },
     cloudy: { sky: ['#8a94a4', '#b4bcc8'], hill: '#64905c', land: '#34682f', road: '#50525a', over: 1 },
     rain: { sky: ['#38404e', '#5c6878'], hill: '#40604c', land: '#234c2c', road: '#4c5870', rain: 1 },
@@ -123,7 +123,7 @@
     const p = PIC[name], hz = Math.round(h * .6), n = p.sky.length - 1, dot = (x, y, col) => { if (x >= 0 && y >= 0 && x < w && y < h) box(X + x, Y + y, 1, 1, col); };
     for (let y = 0; y < hz; y++) { const f = y / (hz - 1) * n; for (let x = 0; x < w; x++) dot(x, y, p.sky[Math.min(n, Math.floor(f + [.125, .625, .875, .375][(x & 1) + 2 * (y & 1)]))]); }
     const disc = (cx, cy, r, col) => { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + 1) dot(cx + x, cy + y, col); };
-    if (p.moon) { const mx = Math.round(w * .74), my = Math.round(h * .22); disc(mx, my, 3, '#f0f0d0'); disc(mx - 2, my - 1, 2, p.sky[0]); for (const [x, y] of [[.1, .12], [.24, .34], [.36, .1], [.5, .26], [.62, .42], [.92, .4], [.9, .08], [.14, .46]]) dot(Math.round(w * x), Math.round(h * y), '#dfe6ff'); }
+    if (p.stars) { for (const [x, y] of [[.1, .12], [.24, .34], [.36, .1], [.5, .26], [.62, .42], [.92, .4], [.9, .08], [.14, .46]]) dot(Math.round(w * x), Math.round(h * y), '#dfe6ff'); }
     if (p.sun) disc(Math.round(w * p.sun[1]), Math.round(h * p.sun[2]), p.sun[3], p.sun[0]);
     const puff = (x, y, l, col) => { box(X + x, Y + y, Math.min(l, w - x), 2, col); box(X + x + 2, Y + y - 1, Math.max(0, Math.min(l - 4, w - x - 2)), 1, col); };
     if (name === 'original') { puff(3, 4, 11, WH); puff(w - 13, 7, 9, WH); }
