@@ -6,7 +6,8 @@
 'use strict';
 (function (root) {
   let map = null, made = null;
-  const get = f => fetch(f + '?v=__BUILD__').then(r => { if (!r.ok) throw new Error(f + ': ' + r.status); return r.json(); });
+  // (503: the desktop app's own word that the map could not be fetched, no internet at the first start: said as it is)
+  const get = f => fetch(f + '?v=__BUILD__').then(async r => { if (r.status === 503 && root.stuntsHost) throw Object.assign(new Error(await r.text()), { offline: true }); if (!r.ok) throw new Error(f + ': ' + r.status); return r.json(); });
   const getMap = () => map || (map = get('map.json'));
   // (issue 10, other versions of the game: maps.json lists the other programs this site has a map for, by the program's
   // checksum (tools/vermaps.js: { checksum: { file, name } }); a copy whose program is listed is translated with that

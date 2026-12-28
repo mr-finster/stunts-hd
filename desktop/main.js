@@ -11,14 +11,16 @@ const path = require('path'), fs = require('fs');
 
 const SITE = app.isPackaged ? path.join(process.resourcesPath, 'site') : path.join(__dirname, '..', 'dist');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png',
-  '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.ttf': 'font/ttf' };
+  '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.ttf': 'font/ttf',
+  '.wasm': 'application/wasm', '.txt': 'text/plain', '.webmanifest': 'application/manifest+json' };
 const ISOLATED = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp', 'Cross-Origin-Resource-Policy': 'same-origin' };
 
 // Steam's Game Mode (gamescope, on the Steam Deck): the window never showed, only Steam's loading logo. What Electron apps
-// there commonly need: X11 (gamescope's Xwayland), and no Chromium sandbox (an AppImage can't set up its helper there).
-// Only there: desktop mode and other systems keep the sandbox.
+// there commonly need: X11 (gamescope's Xwayland). Not no-sandbox from in here: the helper that starts the pages is in its
+// sandbox by then, and a page told that it has none cannot reach the shared memory: it crashed at once, and no window came.
+// (The AppImage's own start script gives --no-sandbox where the system can't sandbox.)
 const GAMESCOPE = process.platform === 'linux' && !!(process.env.GAMESCOPE_WAYLAND_DISPLAY || process.env.SteamDeck === '1' || process.env.SteamGameId);
-if (GAMESCOPE) { app.commandLine.appendSwitch('no-sandbox'); app.commandLine.appendSwitch('disable-gpu-sandbox'); app.commandLine.appendSwitch('ozone-platform', 'x11'); }
+if (GAMESCOPE) { app.commandLine.appendSwitch('disable-gpu-sandbox'); app.commandLine.appendSwitch('ozone-platform', 'x11'); }
 // (Linux: a long frame mustn't get the GPU process killed, which froze gamescope; as an NW.js game does that runs there)
 if (process.platform === 'linux') { app.commandLine.appendSwitch('disable-gpu-watchdog'); app.commandLine.appendSwitch('disable-gpu-process-crash-limit'); }
 
@@ -68,11 +70,11 @@ const MAP_URL = 'https://stunts-recomp.pages.dev/stunts/';
 // (name: map.json, or, issue 10, maps.json, the list of the other versions' maps, and one of those, map-<id>.json)
 async function mapJson(name) {
   const keep = path.join(app.getPath('userData'), name.replace(/\.json$/, '') + '-' + app.getVersion() + '.json');
-  if (fs.existsSync(keep)) return fs.readFileSync(keep);
+  if (fs.existsSync(keep) && fs.statSync(keep).size > 4) return fs.readFileSync(keep);   // (an empty list, {}, is asked for again)
   const r = await fetch(MAP_URL + name);
   if (!r.ok) throw new Error(name + ': ' + r.status);
   const b = Buffer.from(await r.arrayBuffer());
-  try { fs.writeFileSync(keep, b); } catch (_) {}
+  if (b.length > 4) try { fs.writeFileSync(keep, b); } catch (_) {}
   return b;
 }
 
@@ -171,7 +173,7 @@ async function runSelftest(win) {
     for (let i = 0; i < 60 && !await js('document.getElementById("setup").classList.contains("armed")'); i++) await sleep(500);
     log('status', await js('document.getElementById("su-status").innerText'));
     await sleep(500); await shot('ready');
-    const about = 'document.querySelector("#setup nav.more .info:last-child > button")';   // the About panel, open for a picture, then closed
+    const about = 'document.querySelector("#setup nav.more .info:nth-last-child(2) > button")';   // the About panel (the last button is Quit), open for a picture, then closed
     await js(about + '.click()'); await sleep(1200); await shot('about'); await js(about + '.click()'); await sleep(300);
     if (!await js('document.getElementById("setup").classList.contains("armed")')) return fail('the game was not taken');
     await js('document.getElementById("su-start").click()');
