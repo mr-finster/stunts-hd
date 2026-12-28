@@ -439,7 +439,7 @@
     const root = document.createElement('div'); root.id = 'touch';
     const css = document.createElement('style');
     css.textContent = `
-      #touch { position: fixed; inset: 0; z-index: 9; pointer-events: none; display: none; touch-action: none; user-select: none; -webkit-user-select: none; }
+      #touch { position: fixed; inset: 0; padding-bottom: max(14px, env(safe-area-inset-bottom)); z-index: 9; pointer-events: none; display: none; touch-action: none; user-select: none; -webkit-user-select: none; }
       #touch.on { display: block; }
       #touch button { pointer-events: auto; touch-action: none; border: 0; padding: 0; background: none; -webkit-tap-highlight-color: transparent; opacity: .88; }
       #touch > button { position: absolute; }
@@ -450,10 +450,11 @@
       #touch .top div { display: flex; gap: 6px; } #touch .top div:last-child { margin-left: auto; }
       #touch.auto .gear, #touch .none { display: none; }`;
     document.head.appendChild(css);
-    // (where each driving button sits: from the screen's edges, past a phone's notch and home bar, above the race display's
-    // plates in the bottom corners (--low). --big: their size, set in paint, whole dots)
-    const E = 'max(12px, env(safe-area-inset-left))', R = 'max(12px, env(safe-area-inset-right))', B = 'max(14px, env(safe-area-inset-bottom))';
-    const BIG = 'var(--big)', GAP = 'clamp(10px, 3vmin, 22px)', BB = `max(${B}, var(--low))`;
+    // (where each driving button sits: from the screen's edges, past a phone's notch and home bar (at the bottom #touch's padding),
+    // above the race display's plates in the bottom corners, on an upright screen below the picture (--low). --big: their size,
+    // whole dots, as large as there is room for two of them and the --gap, one above the other. All three set in paint)
+    const E = 'max(12px, env(safe-area-inset-left))', R = 'max(12px, env(safe-area-inset-right))';
+    const BIG = 'var(--big)', GAP = 'var(--gap)', BB = 'var(--low)';
     const cam = () => r8(S.cameramode) & 3, og = () => typeof OG_MODE !== 'undefined' && OG_MODE;
     // [key, picture, word, class, css place, green, shown]: the last ones, functions where they change
     const DRIVE = [
@@ -480,8 +481,13 @@
     function arrow(p, d, x, y, col) { const n = 11; for (let i = 0; i < n; i++) { const a = d === '<' || d === '^' ? i : n - 1 - i; if (d === '<' || d === '>') p.box(x + i, y + n - 1 - a, 1, 2 * a + 1, col); else p.box(x + n - 1 - a, y + i, 2 * a + 1, 1, col); } }
     function paint() {   // (each drawn again only when it shows something else)
       if (!StuntsUI.ready()) return;
-      const dpr = devicePixelRatio || 1, u = StuntsRace.dot(document.getElementById('hud')) / dpr, vm = Math.min(innerWidth, innerHeight), dots = px => Math.ceil(px / u - 1e-6), big = dots(Math.max(64, Math.min(104, vm * .17))), sm = dots(Math.max(42, Math.min(56, vm * .1)));
-      root.style.setProperty('--big', big * u + 'px'); root.style.setProperty('--low', (StuntsRace.low ? StuntsRace.low + 5 : Math.max(48, Math.min(66, 14 + vm * .1))) + 'px');
+      const dpr = devicePixelRatio || 1, u = StuntsRace.dot(document.getElementById('hud')) / dpr, vm = Math.min(innerWidth, innerHeight), dots = px => Math.ceil(px / u - 1e-6), sm = dots(Math.max(42, Math.min(56, vm * .1)));
+      const foot = parseFloat(getComputedStyle(root).paddingBottom), under = innerHeight - document.getElementById('screen').getBoundingClientRect().bottom, gap = Math.max(6, Math.min(22, vm * .03)), below = under > 40 && foot + 2 * dots(44) * u + gap <= under + .03 * (innerHeight - 2 * under);   // (under: the black below the picture)
+      // (the room: from the home bar to the picture, or from the plates to the track's name, which hangs 20 dots below the row along the top)
+      let low = Math.max(foot, StuntsRace.low && !below ? StuntsRace.low + under + 5 : Math.max(48, Math.min(66, 14 + vm * .1)));
+      const room = below ? under - 5 - foot : innerHeight - low - api.top - 20 * u, big = dots(Math.max(44, Math.min(104, Math.max(64, vm * .17), (room - gap) / 2 - u)));
+      if (below) low = Math.max(foot, Math.min(low, foot + room - 2 * big * u - gap));
+      for (const [k, v] of [['big', big * u], ['low', low], ['gap', gap]]) root.style.setProperty('--' + k, v + 'px');
       for (const o of all) {
         const [code, icon, word, cls, , green, shown] = o.b, off = shown ? !shown() : false, ic = val(icon), w = val(word) || '', on = !!val(green), dn = o.el.classList.contains('down'), k = [u, big, sm, off, ic, w, on, dn].join();
         if (o.k === k) continue; o.k = k; o.el.classList.toggle('none', off); if (off) continue;
@@ -489,7 +495,7 @@
         if (cls === 'big') { p.button(0, 0, wd, h, on, dn, 3); const side = ic === '<' || ic === '>', x = ((wd - (side ? 11 : 21)) >> 1), y = ((h - (side ? 21 : 11)) >> 1) + (dn ? 1 : 0); arrow(p, ic, x + 1, y + 1, on ? StuntsUI.COL.greenDark : StuntsUI.COL.black); arrow(p, ic, x, y, StuntsUI.COL.white); }
         else StuntsRace.face(p, 0, wd, h, ic, w, on, dn);
       }
-      const t = top.getBoundingClientRect(); if (t.height) api.top = t.bottom;   // (where the race display's own plates start, racehud.js)
+      const t = top.getBoundingClientRect(); if (t.height && api.top !== t.bottom) { api.top = t.bottom; paint(); }   // (where the race display's own plates start, racehud.js; and the room for the large buttons)
     }
     const top = document.createElement('div'); top.className = 'top'; const groups = [document.createElement('div'), document.createElement('div')]; top.append(...groups); root.appendChild(top);
     const add = (def, to) => {

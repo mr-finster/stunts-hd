@@ -43,6 +43,8 @@ function pointer(e) {
   // (a replay playing is a race view too, but its panel is worked with the mouse: the pointer stays the game's there)
   const driving = typeof view !== 'undefined' && view && view.raceView && performance.now() - (view.lastFrame || 0) < 300
     && !mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.game_replay_mode];
+  // (paused, a finger beside the picture, on the 3D view: any press goes on, as one on the picture; not a button of the page's, nor a menu)
+  if (!over && e.type === 'pointerdown' && e.pointerType === 'touch' && window.stuntsPaused && (e.target === glCanvas || e.target === sidesCanvas)) Atomics.store(mouseI, 3, 1);
   if (!over || driving) return;
   Atomics.store(mouseI, 1, Math.max(0, Math.min(65535, Math.round((e.clientX - r.left) / r.width * 65535))));
   Atomics.store(mouseI, 2, Math.max(0, Math.min(65535, Math.round((e.clientY - r.top) / r.height * 65535))));
@@ -480,7 +482,9 @@ function drawHud(t, race, shown) {
     const ver = window.StuntsSetup && StuntsSetup.version && !(view.raceView && mem[D + Sy.game_replay_mode] && hc.width < hc.height * 1.6) ? 'V' + StuntsSetup.version + (/^[0-9a-f]+$/.test(self.stuntsBuild) ? ' ' + self.stuntsBuild.slice(0, 6).toUpperCase() : '') : '';
     const back = OG_MODE && view.raceView && (mem[D + Sy.game_replay_mode] || window.stuntsPaused) && window.qolTouch && qolTouch.used();   // (the original's look over a stopped replay or a paused race: a finger has no H to come back with)
     const grey = !endsCanvas.hidden && ends.at === 1, dot = fit.dot * (devicePixelRatio || 1), clear = grey ? Math.round(((fit.out >= BAND * fit.dot ? BAND : 0) + 5) * dot) : 0, room = grey ? fit.out * (devicePixelRatio || 1) + 4 * dot : 0;   // (over the panel carried out: clear of its edge; and how far across it can go before the first button)
-    StuntsRace.menu(hc, { ver, grey, clear, room, keys: shown ? [HD, LI, FX].filter(Boolean) : back ? [HD] : [] });
+    // (nor where it would reach the game's left-hand button, 16 dots in at the least: a 4:3 or an upright window. The main menu, known by its striped edge, has none there. A space, not nothing: the words of the screen before go)
+    const far = !grey && hc.height * .032 + StuntsUI.long(ver, StuntsUI.slim()) * StuntsRace.dot(hc) > fit.out * (devicePixelRatio || 1) + 16 * dot && [20, 60, 100, 140, 180].filter(y => rgb[scr[y * 320]] === stripeAt(0, y)).length < 4;
+    StuntsRace.menu(hc, { ver: far ? ' ' : ver, grey, clear, room, keys: shown ? [HD, LI, FX].filter(Boolean) : back ? [HD] : [] });
     return;
   }
   const rw = a => mem[a] | mem[a + 1] << 8;

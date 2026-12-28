@@ -179,7 +179,7 @@ const StuntsRace = (() => {
     // the keys, for the race's first seconds; back when one of them changes something or the mouse moves (a finger's: in the page)
     pointer(mouse && !finger);
     if (!finger && up) keys(hc, d.keys, m, top); else { away('keys'); hits([]); }
-    R.low = (innerHeight - H / dpr) / 2 > 40 ? 0 : (m + Math.max(plates.time.h, plates.speed.h) * q) / dpr;
+    R.low = (m + Math.max(plates.time.h, plates.speed.h) * q) / dpr;
   };
   const gears = {};
   function gearOf(g, on, w) { const k = g + '|' + on; if (gears[k] && UI.ready()) return gears[k]; const p = UI.sheet(); p.size(w, 10, 1); p.box(0, 0, w, 10, COL.black); if (on) p.round(0, 0, w, 10, COL.green, 1); p.text('' + g, w / 2 - 1, 1, on ? COL.white : COL.tealDim, UI.slim(), on ? COL.greenDark : 0, 'center'); return gears[k] = p.cv; }
