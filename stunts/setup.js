@@ -369,7 +369,7 @@
             <li><b>Locked chase cam,</b> now the default.</li>
             <li><b>Cars in HD 3D,</b> crumpling when they crash, and 3D explosions.</li>
             <li><b>Unlimited draw distance,</b> car shadows, tyre marks, water reflections and ripples.</li>
-            <li><b>Ray tracing and weather</b> of your choice: sunset, night, rain, snow and more, in the Effects menu (<kbd>E</kbd>).</li>
+            <li><b>Light and weather</b> of your choice: sunset, night, rain, snow and more, in the Effects menu (<kbd>E</kbd>).</li>
             <li><b>Ghost car:</b> race your best lap, kept for every track.</li>
             <li><b>Share tracks:</b> Import/Export in the track menu, as a short code or a <code>.TRK</code> file.</li>
             <li><b>3D track preview:</b> drag to turn it, scroll to zoom.</li>
@@ -434,36 +434,37 @@
           <h2>Changelog</h2>
           <p><b>v1.5.25</b> &middot; Dec 11 2026</p>
           <ul>
-            <li>Walls: the last faint dashed seams down the joints of long elevated-road walls are gone.</li>
-            <li>Other versions of the game run too: Stunts 1.0 (October 1990) and 4D Sports Driving, the European release (December 1990 and February 1991). A first version, so tell me what goes wrong. Open the folder or zip as you would Stunts 1.1's. Each plays as its original did, quirks included.</li>
-            <li>3D for glasses, a first version: press V in a race for red and cyan, again for side by side (3D televisions and headsets), again for off.</li>
-            <li>Grass is gone from the Effects menu.</li>
-            <li>Tyre marks on the grass start at the wheels again: they were hidden near the car, and at speed on a slow computer they stopped behind it.</li>
-            <li>Roland MT-32 music, a first version (thanks, vrbandwagon!): drop your own two MT-32 ROM files (MT32_CONTROL.ROM, MT32_PCM.ROM) on the game once, then turn on MT-32 music in the Effects menu (E) and reload. The ROMs stay in your browser. The game's own MT-32 driver plays, through the Munt emulator.</li>
-            <li>Much faster, the same picture: the 3D view's colours are worked out once a face instead of again for every pixel, shadows and sky only where they show, and nothing empty is sent to the graphics chip. And the game rests between its frames: it kept a processor core fully busy through every race.</li>
-            <li>The chase camera holds steady: the car no longer slides from side to side at each touch of the wheel, and in a loop the camera swings smoothly round with it.</li>
-            <li>Cars stand on the road: they hung a little over it, more after each landing, and their shadows began short of the tyres.</li>
-            <li>The Effects menu (E, or the right stick pressed in) made anew, in the style of the game's replay panel: pages, real switches, little pictures to choose by, and a line on what each does and costs. It stands beside the race, so every change shows at once, and fits a phone.</li>
-            <li>Ray tracing in races, by the time of day: midday, sunset, dusk or night, chosen in the Effects menu and seen at once. Long shadows and a pink sky at sunset; stars, lit windows and headlights at night. The roads catch a little of the sky and of what stands on them. Off, the plain HD look, is what you start with. Road reflections and Water reflections are two switches in the Effects menu. The track screen shows the hour and the weather too, with fine, clean shadows when you zoom in.</li>
-            <li>Weather in races: cloudy, rain, fog, snow or storm, at any hour, chosen beside Ray tracing. Wet roads that shine, drops and flakes that fall, lightning in a storm. Looks only: the car drives the same.</li>
-            <li>Each race its own: with Each race in the Effects menu every race can have another hour and other weather, or a day passes, from midday to night, an hour on with each.</li>
-            <li>The race display made anew: small instruments in the corners for the clock, the speed, the revs and the gear, easy to read over anything. Its keys can be clicked, and on a phone each is a button.</li>
-            <li>Import / Export made anew: a map shows the track before you add it, and it works with a finger, the keys or a gamepad (I or Y in the track menu).</li>
-            <li>The wheel's settings, your files (F6, or Files on a phone's Options screen), the messages and the performance box made anew in the same style, and large enough for a finger. A wheel's setup can be stopped with a tap.</li>
+            <li>Light by the time of day: midday, sunset, dusk or night, under Ray tracing in the Effects menu (E), seen at once. Long shadows and a pink sky at sunset; stars, lit windows and headlights at night. It is worked out by formula, made after ray traced pictures, so no special graphics chip is needed. Off, the plain HD look, is what you start with.</li>
+            <li>Weather: cloudy, rain, fog, snow or storm, at any hour, chosen beside it. Wet roads that shine, drops and flakes that fall, lightning in a storm. Looks only: the car drives the same.</li>
+            <li>Roads catch a little of the sky and of what stands on them, wet ones the most, when an hour or a weather is chosen. Road reflections and Water reflections are two switches.</li>
+            <li>Each race its own: with Each race in the Effects menu every race can have another hour and other weather, or a day passes, from midday to night, an hour on with each. The track screen shows the light of the hour and the weather too, with fine, clean shadows when you zoom in.</li>
             <li>A new sound card: the game's own notes, engines and crashes, played by fuller instruments made in code, nothing to download. The AdLib's sound of 1990 is one choice away in the Effects menu, at once.</li>
+            <li>Roland MT-32 music, a first version (thanks, vrbandwagon!): drop your own two MT-32 ROM files (MT32_CONTROL.ROM, MT32_PCM.ROM) on the game once and reload. MT-32 music is then a switch on the Effects menu's Sound page, and plays after one more reload. The ROMs stay in your browser. The game's own MT-32 driver plays, through the Munt emulator.</li>
+            <li>The Effects menu (E, or the right stick pressed in) made anew, in the style of the game's replay panel: pages, real switches, little pictures to choose by, and a line on what each does and costs. It stands beside the race, so nearly every change shows at once, and fits a phone. Grass is gone from it.</li>
+            <li>The race display made anew: small instruments in the corners for the clock, the speed, the revs and the gear, easy to read over anything. Its keys can be clicked, and on a phone each is a button.</li>
             <li>Detailed models: more to see on the track's buildings and pieces (offices, barns, gas stations, bridges, loops and more), in the game's own flat colours. Detailed models in the Effects menu switches them off, for the game's plain ones.</li>
             <li>Clouds with depth in races: solid ones at places of their own, near ones sliding past far ones as you drive (Effects menu: Clouds with depth, off for the game's flat ones).</li>
-            <li>Large and Retina screens: a sharper picture where the graphics chip has room for it.</li>
-            <li>Wide windows: the score screens and the page where you choose an opponent reach out to the sides too, where they had black bars.</li>
-            <li>Windows, signs and road lines far off no longer flicker through what they lie on.</li>
-            <li>New in the Effects menu, on from the start: dust and tyre smoke, moving water.</li>
-            <li>Fast screens (120 Hz and up): every refresh is drawn where the computer keeps up, for smoother motion; it was every other one. Full refresh rate in the Effects menu switches it off, to save power.</li>
-            <li>Slower graphics chips: the 3D view's resolution settles where it can be held, instead of stepping up and down every few seconds, a hitch each time; and it is lowered on fast screens too, where that never worked.</li>
-            <li>The performance box (the key left of 1) counts pictures, not the screen's refreshes; Shift and that key save a log of the last minute, to send with a report; Alt and that key, in a race, measure what each setting costs.</li>
-            <li>Track pieces: a wall or a road's end that was missing from some angles is back.</li>
+            <li>Dust and tyre smoke, and moving water: new in the Effects menu, on from the start.</li>
             <li>The fence round the map is wire netting you can see through, with its posts, lit by the hour like all the rest; it was a dark band.</li>
-            <li>Paused means paused: dust, smoke, fire, rain, water and clouds stand still with the race, and go on from there.</li>
-            <li>Slow computers: when pictures still come late at the lowest resolution, effects switch off by themselves (reflections first, then shadows). The Effects menu shows it, takes it back, and has a switch for it ("Lower when slow").</li>
+            <li>Faster, with the same picture (thanks for the reports, dukenukem-king!): the 3D view's colours are worked out once a face instead of again for every pixel, shadows and sky only where they show, and nothing empty is sent to the graphics chip. And the game rests between its frames: it kept a processor core fully busy through every race.</li>
+            <li>Fast screens (120 Hz and up): every refresh is drawn where the computer keeps up, for smoother motion; it was every other one. Full refresh rate in the Effects menu switches it off, to save power.</li>
+            <li>Large and Retina screens: a sharper picture where the graphics chip has room for it.</li>
+            <li>Slower graphics chips: the 3D view's resolution settles where it can be held, instead of stepping up and down every few seconds, a hitch each time; and it is lowered on fast screens too, where that never worked.</li>
+            <li>Slow computers: when pictures still come late at the lowest resolution, effects switch off by themselves (reflections first, then shadows). The Effects menu shows it, takes it back, and has a switch for it (Lower when slow).</li>
+            <li>The first race starts with less of a wait: what the 3D view needs for it is made ready in the menus.</li>
+            <li>The chase camera holds steady: the car no longer slides from side to side at each touch of the wheel, and in a loop the camera swings smoothly round with it. After a crash against a ramp it no longer stands inside the ramp.</li>
+            <li>Cars stand on the road: they hung a little over it, more after each landing, and their shadows began short of the tyres.</li>
+            <li>Other versions of the game run too (thanks, brummilab!): Stunts 1.0 (October 1990) and 4D Sports Driving, the European release (December 1990 and February 1991). A first version, so tell me what goes wrong. Open the folder or zip as you would Stunts 1.1's. Each plays as its original did, quirks included.</li>
+            <li>3D for glasses, a first version: press V in a race for red and cyan, again for side by side (3D televisions and headsets), again for off.</li>
+            <li>Import / Export made anew: a map shows the track before you add it, and it works with a finger, the keys or a gamepad (I or Y in the track menu). A track file the game could not drive on is refused.</li>
+            <li>Wide windows: the score screens and the page where you choose an opponent reach out to the sides too, where they had black bars.</li>
+            <li>The wheel's settings, your files (F6, or Files on a phone's Options screen), the messages and the performance box made anew in the same style, and large enough for a finger. A wheel's setup can be stopped with a tap.</li>
+            <li>The performance box (the key left of 1) counts pictures, not the screen's refreshes; Shift and that key save a log of the last minute, to send with a report; Alt and that key, in a race, measure what each setting costs.</li>
+            <li>Paused means paused: dust, smoke, fire, rain, water and clouds stand still with the race, and go on from there. Leaving the window pauses a race once; it could set it going again.</li>
+            <li>Cleaner picture: windows, signs and road lines far off no longer flicker through what they lie on, a wall or a road's end that was missing from some angles is back, and the last faint dashed seams down the joints of long elevated-road walls are gone.</li>
+            <li>Tyre marks on the grass start at the wheels again: they were hidden near the car, and at speed on a slow computer they stopped behind it.</li>
+            <li>The ghost car: a race you rewound or continued is no longer kept as your best.</li>
+            <li>The game starts even when the browser's storage is blocked or one of your saved files can't be read.</li>
           </ul>
           <details><summary>v1.5.24 &middot; Dec 11 2026</summary><ul>
             <li>Walls: no more thin dark vertical seams where one track piece meets the next (thanks, dukenukem-king!).</li>
@@ -679,7 +680,7 @@
         + '<p>Built on the Restunts project\'s reverse engineering. three.js (MIT). Made with the help of AI coding tools.</p></div>';
       el.querySelector('nav.more').appendChild(ab);
       const qt = document.createElement('span'); qt.className = 'info keep'; qt.innerHTML = `<button class="lnk">${SIGN.quit}Quit</button>`;
-      qt.firstChild.onclick = () => host.quit(); el.querySelector('nav.more').appendChild(qt);
+      qt.firstChild.addEventListener('click', () => host.quit()); el.querySelector('nav.more').appendChild(qt);
       host.version().then(v => { const e = el.querySelector('#su-version'); if (e) e.textContent = v; }).catch(() => {});
     }
     // (your copy in a line: its tracks, and the cars it adds to the game's eleven)
@@ -726,7 +727,7 @@
         let ok = false;
         // (issue 10: a copy of a version that does run here with a file missing is told which file, as a 1.1 copy is,
         // not that its version does not run: the program alone says whether this site has its map)
-        if (check && (files['GAME.EXE'] || PROGRAM.every(n => files[n]))) { say('Building the game from your copy…'); try { await check(files); ok = true; } catch (_) {} if (me !== latest) return; }
+        if (check && (files['GAME.EXE'] || PROGRAM.every(n => files[n]))) { say('Building the game from your copy…'); let off = null; try { await check(files); ok = true; } catch (err) { if (err && err.offline) off = err; } if (me !== latest) return; if (off) { say(`<span class="bad">${off.message}</span>`); return; } }
         // (and one with a part of its program missing, which cannot be built to see: told what is missing when this
         // site has that version on offer, StuntsBoot.others)
         let offered = false;
@@ -739,7 +740,7 @@
       }
       if (check) {
         say('Building the game from your copy…');
-        try { await check(files); } catch (err) { if (me === latest) say(`<span class="bad">${err.message || err}</span>${which(files)}`); return; }
+        try { await check(files); } catch (err) { if (me === latest) say(`<span class="bad">${err.message || err}</span>${err.offline ? '' : which(files)}`); return; }
         if (me !== latest) return;
       }
       try { await store(files); } catch (_) {}

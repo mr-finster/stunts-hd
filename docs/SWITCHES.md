@@ -135,5 +135,5 @@ check whether a new picture or speed problem comes from one of those changes:
   around lines 630 to 670, where `DM` is compared), but no comment says what they are meant to
   look like. Only `curve` and `flat` are described in the source.
 - `full` on a phone: a comment in main.js (around line 133) says it also lifts a phone's lower
-  drawing limits. The phone flag it clears is likewise stored in hires-view.js and never read, so
-  that part appears to do nothing now.
+  drawing limits. It does: pictures sharper than the phone's normal size, every refresh drawn, and
+  the larger shadow map for the track.
