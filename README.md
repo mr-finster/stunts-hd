@@ -21,7 +21,7 @@ smooth at any refresh rate, the original game's own code and physics underneath.
   <a href="https://github.com/mr-finster/stunts-hd/issues">Report a bug</a>
 </p>
 
-<p align="center"><a href="https://stunts-recomp.pages.dev/stunts/media/readme/montage.jpg"><img src="https://stunts-recomp.pages.dev/stunts/media/readme/montage.jpg" alt="Stunts HD: bridges over the bay, water reflections, draw distance, the 3D track view and car select" width="100%"></a></p>
+<p align="center"><a href="https://stunts-recomp.pages.dev/stunts/media/readme/montage-2.jpg"><img src="https://stunts-recomp.pages.dev/stunts/media/readme/montage-2.jpg" alt="Stunts HD v1.5.25: the game in HD, in the light and the weather of this update" width="100%"></a></p>
 
 > [!IMPORTANT]
 > No game files are included or hosted. You need your own copy of Stunts 1.1 (the game's folder, or a zip of it).
@@ -31,7 +31,8 @@ smooth at any refresh rate, the original game's own code and physics underneath.
 
 Stunts HD runs the original DOS game's own code, translated from your copy, and redraws what it draws in HD: real 3D
 at your display's resolution, widescreen, interpolated between the game's frames. The handling, opponents, replays
-and crashes are the original's, because it is the original's code.
+and crashes are the original's, because it is the original's code. Light by the time of day, weather, detailed models and a new
+sound card each have their own switch in the Effects menu (<kbd>E</kbd>), and the 1990 look is one key away (<kbd>H</kbd>).
 
 ## Status
 
@@ -39,11 +40,17 @@ and crashes are the original's, because it is the original's code.
 | --- | --- |
 | Racing, opponents, replays, crashes | Working: the original's own code |
 | HD 3D view, widescreen, any refresh rate | Working |
+| Light by the time of day (Ray tracing in the Effects menu): midday, sunset, dusk, night | Working: worked out by formula, off as it comes |
+| Weather: clear, cloudy, rain, fog, snow, storm | Working: looks only, the car drives the same |
+| Detailed models, reflections, moving water, clouds with depth | Working |
+| Sound | Working: a new sound card, or the AdLib of 1990; Roland MT-32 with your own ROMs, a first version |
+| 3D for glasses (red and cyan, side by side) | Working, a first version |
 | OG mode (the 1990 look, <kbd>H</kbd>) | Working |
 | Track editor, More Tracks, custom `.TRK` tracks | Working |
 | Add-on cars (e.g. the ZakStunts pack) | Working |
 | Ghost car, track sharing (Import/Export) | Working |
 | Keyboard, gamepad, touch (phones and tablets) | Working |
+| Logitech wheels with force feedback | Working in Chrome and Edge |
 | Desktop app: macOS, Windows, Linux | Working |
 | Other versions of the game | Working, a first version: Stunts 1.0 (Oct 1990), 4D Sports Driving (Dec 1990, Feb 1991) |
 | Steam Deck Game Mode | Not working: desktop mode only |
@@ -86,6 +93,7 @@ rewritten by hand. So the handling, the opponents, the crashes and the scoring a
 Known differences from DOS:
 
 - The HD view is a new renderer, so what you see differs on purpose. It never changes what the game does.
+- The new sound card plays the game's own notes with other instruments. The AdLib's sound is one switch away in the Effects menu.
 - The other DOS versions (Stunts 1.0, 4D Sports Driving of December 1990 and February 1991) are a first version, less tested than Stunts 1.1.
 
 ## Other Stunts projects
@@ -120,7 +128,8 @@ Stunts has a lively community, and other projects take different routes. All but
 | <kbd>Esc</kbd> | Race menu: replays, restart, quit |
 | <kbd>F</kbd> | Fullscreen |
 | <kbd>F10</kbd> | Screenshot: a PNG at your display's resolution |
-| <kbd>^</kbd> / <kbd>`</kbd> | How it runs: frames a second, the slowest frame, the game's own frames (the key left of 1) |
+| <kbd>F6</kbd> | Your saved tracks and replays, to save a copy |
+| <kbd>^</kbd> / <kbd>`</kbd> | How it runs: frames a second, the slowest frame, the game's own frames (the key left of 1); with Shift a log of the last minute, with Alt a speed test |
 
 The keys show at the race's start and fold away after a few seconds; they come back when one of them changes something, or
 when the mouse moves, and can be clicked.
@@ -138,8 +147,8 @@ address: [stunts-recomp.pages.dev/stunts/?perf](https://stunts-recomp.pages.dev/
 
 The original DOS executable from your own copy is translated, instruction by instruction, into JavaScript and run
 unmodified on a small emulated PC: DOS file and memory services, BIOS, VGA mode 13h, the PIT timer, the keyboard
-controller and an AdLib (OPL2) synth. A renderer then picks up what the game draws each frame and paints it again
-with WebGL at display resolution, interpolated between the game's own frames.
+controller, an AdLib (OPL2) synth and a sound card of its own. A renderer then picks up what the game draws each frame
+and paints it again with WebGL at display resolution, interpolated between the game's own frames.
 
 ## Repository layout
 
@@ -151,10 +160,11 @@ with WebGL at display resolution, interpolated between the game's own frames.
 | `stunts/tools/asm2js.py` | the same translation, offline, for development |
 | `stunts/cpu.js`, `dos.js`, `drv86.js`, `worker.js` | the emulated PC; the game runs in a worker |
 | `stunts/card-worklet.js`, `scorefeed.js` | the sound card: the game's own score, taken from its sequencer, played by instruments made in code |
+| `stunts/mt32-worklet.js`, `vendor/mt32emu/` | the Roland MT-32, played by the Munt emulator with your own ROMs |
 | `stunts/opl-worklet.js` | OPL2 FM synthesis in an AudioWorklet: the AdLib's sound (`?adlib`, or New sound card off in the Effects menu) |
 | `stunts/hires-capture.js` | records, each game frame, what the original renderer would draw |
 | `stunts/hires-view.js` | redraws it in HD (three.js): shadows, interpolation, widescreen |
-| `stunts/hires-light.js` | the light by the hour (midday, sunset, dusk, night): sky, sun or moon, lit windows, headlights |
+| `stunts/hires-light.js` | the light by the hour (midday, sunset, dusk, night): sky, sun, stars, lit windows, headlights |
 | `stunts/hires-weather.js` | the weather (cloudy, rain, fog, snow, storm): clouds, wet roads, what falls, lightning |
 | `stunts/hires-surprise.js` | an hour and weather of its own for each race |
 | `stunts/hires-detail.js`, `hires-detail-a.js` to `-d.js` | more parts on the track's models (windows, sills, a tower's ladder), added to the game's own shapes by their names |
@@ -162,7 +172,9 @@ with WebGL at display resolution, interpolated between the game's own frames.
 | `stunts/ui.js`, `fx.js` | the look of the page's own menus and panels (the drawing kit), the Effects menu |
 | `stunts/racehud.js` | the race display: the clock, the speed, revs and gear, the keys |
 | `stunts/perflog.js` | the performance log and the speed test (`tools/perflog.mjs` reads their files) |
+| `stunts/lgffb.js` | Logitech wheels with force feedback |
 | `desktop/` | the same game as a desktop app (Electron) |
+| `docs/` | how it was made, the address switches, release notes (`releases/`) |
 | `stunts/tools/` | headless test runner (`qa.mjs`), replay check against DOS (`repcheck.js`), geometry gap checker (`gaps.*`), site build (`site.py`) |
 
 ## Run it yourself
@@ -192,7 +204,7 @@ More in [How it was made](docs/HOW-IT-WAS-MADE.md).
 
 The reverse engineering this stands on is the Restunts project's disassembly of Stunts. Stunts / 4D Sports
 Driving was made by Distinctive Software and published by Broderbund / Mindscape; it is not affiliated with
-this project. three.js (MIT).
+this project. three.js (MIT). The MT-32 emulator is mt32emu from the [Munt](https://github.com/munt/munt) project (LGPL 2.1 or later).
 
 ## Licence
 
