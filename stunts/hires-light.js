@@ -13,10 +13,11 @@
   // what the eye sees of it), mir: of it mirrored (the same but at night); exp: the exposure; haze: the most of the sky's colour the
   // far land takes. After sunset: stars: how bright; lamps: headlights, lit windows, tunnels' lamps; rod: a tint and how far the
   // colours fade towards it, as an eye sees by moonlight (in lamplight they come back); moon: its light is the moon's (?moon); halo: the glow round it so much stronger to the
-  // eye than in the light it gives, so that a night sky is shaded as a day's is; dim:
+  // eye than in the light it gives, so that a night sky is shaded as a day's is; eye: the sky as it is seen, overhead and at the horizon, so much of
+  // the colours its light on the land is worked out from (a clear midday's: an arcade's blue, the land as it was); dim:
   // what dust, spray and smoke keep of their colours
   const HOURS = {
-    day: { el: 32, az: 132, hor: [0.62, 0.8, 1], zen: [0.12, 0.35, 0.95], glow: [1, 0.95, 0.85], sunC: [1, 0.9, 0.75], sun: 2.2, sky: 0.5, exp: 1.8, haze: 0.07 },
+    day: { el: 32, az: 132, hor: [0.62, 0.8, 1], zen: [0.12, 0.35, 0.95], eye: [[0, 0.25, 0.45], [0.366, 0.765, 0.833]], glow: [1, 0.95, 0.85], sunC: [1, 0.9, 0.75], sun: 2.2, sky: 0.5, exp: 1.8, haze: 0.07 },
     // (the pictures' own sunset had sky: 0.55, sun: 3.2: its road was darker than the night's; the sky as it was, more of its light on the land)
     sunset: { el: 5, az: 132, hor: [1, 0.5, 0.25], zen: [0.12, 0.17, 0.45], glow: [1, 0.55, 0.2], sunC: [1, 0.55, 0.25], sun: 4.4, sky: 1.55, mir: 0.55, exp: 1.9, haze: 0.06 },
     // (the pictures' page had a dusk nobody was shown: its hues kept, its land lifted out of the black, by the sky's light, so night is no brighter)
@@ -29,12 +30,12 @@
 
   // ---- the sky, and the light it gives, once here and once below for the shaders ----
   const V = c => ({ value: new T.Vector3(...(c || [0, 0, 0])) }), F = v => ({ value: v }), V4 = () => ({ value: new T.Vector4() });
-  const U = { liOn: F(0), liHor: V(), liZen: V(), liGlow: V(), liSkyI: F(1), liSun: V(), liDir: V([0, 1, 0]), liG: V4(), liGd: V([0, 1, 0]), liLand: V(), liExp: F(1), liHaze: V(), liMir: F(1), liRod: V4(), liLamps: F(0), liPx: F(0.002), liShT: { value: new T.Vector4(5, 0.6, 12, 26) }, tThin: { value: null }, liThin: F(0), liGround: V(), liHead: V4(), liHeadL: { value: new T.Matrix4() }, liHeadM: { value: new T.Matrix4() }, tHead: { value: null }, liLamp: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, liLampD: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, liF0: V4(), liF3: V4(),
+  const U = { liOn: F(0), liHor: V(), liZen: V(), liEye: { value: [new T.Vector3(1, 1, 1), new T.Vector3(1, 1, 1)] }, liGlow: V(), liSkyI: F(1), liSun: V(), liDir: V([0, 1, 0]), liG: V4(), liGd: V([0, 1, 0]), liLand: V(), liExp: F(1), liHaze: V(), liMir: F(1), liRod: V4(), liLamps: F(0), liPx: F(0.002), liShT: { value: new T.Vector4(5, 0.6, 12, 26) }, tThin: { value: null }, liThin: F(0), liGround: V(), liHead: V4(), liHeadL: { value: new T.Matrix4() }, liHeadM: { value: new T.Matrix4() }, tHead: { value: null }, liLamp: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, liLampD: { value: [0, 1, 2, 3].map(() => new T.Vector4()) }, liF0: V4(), liF3: V4(),
     liCar: { value: [new T.Matrix4(), new T.Matrix4()] }, liCarH: { value: [new T.Vector4(), new T.Vector4()] } };
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   // what the eye sees looking along d (a unit vector): pale at the horizon, deeper overhead, a glow round the sun
   function skyAt(d) {
-    const h = Math.max(d.y, 0), m = Math.exp(-4 * h), s = Math.max(d.dot(U.liDir.value), 0), s8 = Math.pow(s, 8), g = s8 * 0.6 + Math.pow(s8, 8) * 2, a = U.liHor.value, z = U.liZen.value, l = U.liGlow.value;
+    const h = Math.max(d.y, 0), m = Math.exp(-4 * h), s = Math.max(d.dot(U.liDir.value), 0), s8 = Math.pow(s, 8), g = s8 * 0.6 + Math.pow(s8, 8) * 2, [ez, eh] = U.liEye.value, a = U.liHor.value.clone().multiply(eh), z = U.liZen.value.clone().multiply(ez), l = U.liGlow.value;
     return new T.Vector3(z.x + (a.x - z.x) * m + l.x * g, z.y + (a.y - z.y) * m + l.y * g, z.z + (a.z - z.z) * m + l.z * g);
   }
   // The light a face turned to n gets from all of the sky it sees and the land below it (over pi, so times the palette's colour is
@@ -50,8 +51,8 @@
   const GLOW = [[1.5, 0.0977, 0.2141, 0.1431, 0.0167], [5, 0.1159, 0.235, 0.1418, 0.0181], [10, 0.1357, 0.2797, 0.143, 0.0207], [20, 0.1562, 0.4034, 0.1498, 0.0266], [32, 0.166, 0.578, 0.1583, 0.0328], [45, 0.1689, 0.789, 0.164, 0.0362], [60, 0.1693, 1.0473, 0.1658, 0.0369]];
 
   const SKY = `
-uniform float liOn; uniform vec3 liHor; uniform vec3 liZen; uniform vec3 liGlow; uniform float liSkyI; uniform vec3 liSun; uniform vec3 liDir; uniform vec4 liG; uniform vec3 liGd; uniform vec3 liLand; uniform float liExp; uniform vec3 liHaze; uniform float liMir; uniform vec4 liRod; uniform float liLamps;
-vec3 skyAt( vec3 d ) { float h = max( d.y, 0.0 ), s = max( dot( d, liDir ), 0.0 ); s *= s; s *= s; s *= s; float g = s * 0.6; s *= s; s *= s; s *= s; return mix( liZen, liHor, exp( -4.0 * h ) ) + liGlow * ( g + s * 2.0 ); }
+uniform float liOn; uniform vec3 liHor; uniform vec3 liZen; uniform vec3 liEye[ 2 ]; uniform vec3 liGlow; uniform float liSkyI; uniform vec3 liSun; uniform vec3 liDir; uniform vec4 liG; uniform vec3 liGd; uniform vec3 liLand; uniform float liExp; uniform vec3 liHaze; uniform float liMir; uniform vec4 liRod; uniform float liLamps;
+vec3 skyAt( vec3 d ) { float h = max( d.y, 0.0 ), s = max( dot( d, liDir ), 0.0 ); s *= s; s *= s; s *= s; float g = s * 0.6; s *= s; s *= s; s *= s; return mix( liZen * liEye[ 0 ], liHor * liEye[ 1 ], exp( -4.0 * h ) ) + liGlow * ( g + s * 2.0 ); }
 vec3 skyLight( vec3 n ) {
   float y = n.y, A = ( ( ( ( ( -0.04015 * y + 0.00056 ) * y + 0.02146 ) * y - 0.00064 ) * y - 0.07127 ) * y + 0.05692 ) * y + 0.14791, t = dot( n, liGd ) + liG.z;
   return liSkyI * ( liHor * A + liZen * ( 0.5 + 0.5 * y - A ) + liGlow * ( liG.x * ( t + sqrt( t * t + liG.y ) ) ) ) + liLand * ( 0.5 - 0.5 * y ); }
@@ -170,6 +171,7 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, vec4 rf ) {
     const P = LI.P = Object.assign({}, HOURS[name], o), e = P.el * Math.PI / 180, a = P.az * Math.PI / 180; LI.name = name;
     U.liDir.value.set(Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a));
     for (const [k, v] of [['liHor', 'hor'], ['liZen', 'zen'], ['liGlow', 'glow']]) U[k].value.set(...P[v]);
+    for (const i of [0, 1]) U.liEye.value[i].set(...(P.eye ? P.eye[i] : [1, 1, 1]));
     const k = P.moon ? MOON[LI.moon - 1] : 1, ks = Math.pow(k, 0.35); for (const u of [U.liHor, U.liZen, U.liGlow]) u.value.multiplyScalar(ks);   // (a stronger moon: the land by all of it, the sky by less)
     const ho = P.halo || 1; U.liGlow.value.multiplyScalar(ho);
     U.liSun.value.set(...P.sunC).multiplyScalar(P.sun * k / Math.PI); U.liSkyI.value = P.sky * k / ks; U.liMir.value = P.mir == null ? P.sky : P.mir; U.liLamps.value = P.lamps || 0; U.liRod.value.set(...(P.rod || [1, 1, 1, 0])); U.liExp.value = P.exp; U.liHaze.value.set(4000, 34000, P.haze);

@@ -63,11 +63,11 @@ vec3 skyAt(`);
 uniform float weWet; uniform vec4 weRef; uniform float weDim; uniform float weRain; uniform float weT; uniform vec3 weG; uniform sampler2D tRoad; uniform float weRoad; uniform mat4 weRoadM; uniform sampler2D tSoft; uniform float weSoft; flat varying float weBase;
 ${COV}
 float weHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
-// (rings where drops fall: one to a square of the ground at a time, elsewhere in it each time; small, thin and soon gone, none right by the eye, none under a roof or a deck)
+// (rings where drops fall, square ones on their corners, as the flakes of snow are: one to a square of the ground at a time, elsewhere in it each time; small, thin and soon gone, none right by the eye, none under a roof or a deck)
 float weRing( vec2 p, float dist, float open ) {
   if ( weRain < 0.5 || dist > 600.0 || dist < 40.0 || open <= 0.0 ) return 0.0;
   vec2 q = p / 13.0, id = floor( q ); float t = weT * 2.4 + weHash( id ) * 7.0, n = floor( t ); t -= n;
-  float h = weHash( id + n * 0.37 ), d = abs( length( fract( q ) - 0.5 - ( vec2( h, fract( h * 57.3 ) ) - 0.5 ) * 0.5 ) - t * 0.22 ) * 13.0, w = 0.22 + dist * 0.0014;
+  float h = weHash( id + n * 0.37 ), d = abs( dot( abs( fract( q ) - 0.5 - ( vec2( h, fract( h * 57.3 ) ) - 0.5 ) * 0.5 ), vec2( 0.7071 ) ) - t * 0.2 ) * 13.0, w = 0.22 + dist * 0.0014;
   return open * ( 1.0 - smoothstep( w * 0.4, w, d ) ) * ( 1.0 - t ) * smoothstep( 40.0, 130.0, dist ) * ( 1.0 - smoothstep( 250.0, 600.0, dist ) ); }
 vec3 liMatte( vec3 base, vec3 N, vec3 V, vec3 E, float nl, float lit ) {
   float mx = max( base.r, max( base.g, base.b ) ); bool paved = mx - min( base.r, min( base.g, base.b ) ) < 0.22 * mx + 0.004;
@@ -138,7 +138,7 @@ vec3 liMatte( vec3 base, vec3 N, vec3 V, vec3 E, float nl, float lit ) {
     const w = WX[W.name], h = LI.HOURS[name]; if (!h) { for (const m of [W.fall, W.bolt]) if (m) m.visible = false; if (W.deck) W.deck.show(false); W.wet = false; W.at = null; return set0(name); }
     U.weSnow.value = w.snow || 0; { const k = w.sheen || (w.wet ? WETS : DRY); U.weWet.value = 1; U.weRef.value.set(k[0], k[1], k[2], k[3]); U.weDim.value = k[4]; } U.weRain.value = w.fall === 1 ? 1 : 0; U.weFar.value.set(w.far || 0, w.low || 0.55); U.weFog.value.set(...(w.fog || [0, 1, 0, 0])); U.weCl.value.set(...(w.cloud || [1, 1, 1, 0])); if (name === 'night' && w.late) U.weCl.value.x *= w.veil ? 0.35 : 0.7;   // (no moon on the clouds' tops from under a closed sky)
     U.weSky.value.set(-(w.k || 4), W.name === 'clear' ? 2 : 0.5, W.name === 'clear' ? 10 : 0.85);
-    set0(name, Object.assign({}, W.name === 'clear' ? null : w[name] || other(h, w, name === 'night' ? 1 : 0), o)); W.wet = true; W.P = LI.P; W.hor = U.liHor.value.clone(); W.zen = U.liZen.value.clone();   // (hor, zen: the sky between two flashes, by the moon's strength)
+    set0(name, Object.assign({}, W.name === 'clear' ? null : Object.assign({ eye: null }, w[name] || other(h, w, name === 'night' ? 1 : 0)), o)); W.wet = true; W.P = LI.P; W.hor = U.liHor.value.clone(); W.zen = U.liZen.value.clone();   // (hor, zen: the sky between two flashes, by the moon's strength)
   };
   };
   // the weather wanted: the address's, whatever is chosen; else the menu's
