@@ -147,45 +147,31 @@ const LITE = /[?&]lite\b/.test(location.search);
 const view = HIRES ? new HiresView(glCanvas, mem, pal, scene, StuntsCode.DSEG, StuntsCode.SYM, MODERN ? { world, bg, phone: PHONE, lite: LITE } : {}) : null;
 const NOHUD = /[?&]nohud/.test(location.search);
 const DASHM = ((/[?&]dash=(\w+)/.exec(location.search) || [])[1] || 'curve');   // (the widescreen dashboard: curve, the default; ?dash=flat the old flat colours)
-// (?dash=curve: the dashboard carried out to the sides bending down: each column further out drawn lower, on a curve that
-// takes it off the bottom of the screen; above it the 3D view. Its pixels: the car's plain column (DASH_COLS), as tex)
-function drawCurve(dashRow, solidUp) {
-  // (drawn at SS times the game's resolution: the curve's edge smooth, not a staircase of the game's pixels)
-  const SS = 4, cw = Math.max(320, Math.round(320 * (view.wide || 1))), m = (cw - 320) >> 1, W = cw * SS, H = 200 * SS;
-  if (sidesCanvas.width !== W) { sidesCanvas.width = W; sidesCanvas.height = H; sidesCanvas.img = sidesG.createImageData(W, H); sidesCanvas.px = new Uint32Array(sidesCanvas.img.data.buffer); }
-  const sp = sidesCanvas.px, D = StuntsCode.DSEG << 4, G = StuntsCode.SYM.gameconfig, code = String.fromCharCode(...mem.subarray(D + G, D + G + 4));
-  const cols = DASH_COLS[code] || { l: 0, r: 318 }, K = StuntsHires.KEY;
-  // (the dashboard: the block of rows at the bottom, bending down off the screen; the roof strip at the top, if the car has
-  // one, bending up off it the opposite way: both on the same gentle curve, so the cockpit wraps round the view)
-  let top = 200; while (top > 0 && dashRow[top - 1]) top--;
-  let roof = 0; while (roof < top && dashRow[roof]) roof++;
-  // (the two columns copied, remembered per car the first time they stand unchanged a second, outside a replay: whatever the
-  // game draws over the dash meanwhile (the replay panel, the gear change's pop-up) is never carried out to the sides)
-  const colOf = c => { const a = new Uint32Array(200); for (let y = 0; y < 200; y++) { const v = scr[y * 320 + c]; a[y] = v === K ? 0 : rgb[v]; } return a; };
-  const now = { code, top, roof, l0: colOf(cols.l), l1: colOf(cols.l + 1), r0: colOf(cols.r), r1: colOf(cols.r - 1), e0: colOf(0), e1: colOf(1), f0: colOf(319), f1: colOf(318) };
-  const D2 = (StuntsCode.DSEG << 4), replay = !!mem[D2 + StuntsCode.SYM.game_replay_mode];
-  const same = (p, q) => p && p.code === q.code && p.top === q.top && p.roof === q.roof && ['l0', 'l1', 'r0', 'r1', 'e0', 'e1', 'f0', 'f1'].every(k => p[k].every((v, i) => v === q[k][i]));
-  if (!replay) { drawCurve.run = same(drawCurve.last, now) ? (drawCurve.run || 0) + 1 : 0; drawCurve.last = now;
-    const keep = drawCurve.keep || (drawCurve.keep = {});
-    if (drawCurve.run >= 60 && !keep[code] && now.top < 190 && now.top > 60) keep[code] = now; }   // (only a real dash: the remembered setting turns it on before the game has drawn it, and "no dash" was learned)   // (the first steady view only, on the start line: never replaced, a pop-up held up as long can't creep in)
-  const C = drawCurve.keep && drawCurve.keep[code] || now;
-  top = C.top; roof = C.roof;
-  const A = (200 - top) * 0.35;   // (the drop at the window's edge: about a third of the dash's height)
-  let waterC = 0; if (solidUp) for (let y = top - 1; y >= 0; y--) if (solidUp[y]) { waterC = rgb[scr[y * 320]]; break; }
-  // (painted only when something in it is another than last time, nearly two million dots: the game's own colours, so a change of palette too)
-  const solid = Array.from({ length: 200 }, (_, y) => solidUp && y < top && solidUp[y] ? rgb[scr[y * 320]] : 0), P = drawCurve.was;
-  if (P && P.sp === sp && same(P.C, C) && P.waterC === waterC && P.solid.every((c, y) => c === solid[y])) return;
-  drawCurve.was = { sp, C, waterC, solid }; sp.fill(0);
-  const put = (X, Y, c) => { sp[Y * W + X] = c; sp[Y * W + W - 1 - X] = c; };
-  for (let y = 0; y < top; y++) if (solid[y]) { const c = solid[y]; for (let Y = y * SS; Y < (y + 1) * SS; Y++) for (let X = 0; X < (m + 3) * SS; X++) put(X, Y, c); }
-  for (let X = 0; X < (m + 3) * SS; X++) {
-    const x = X / SS, d = (m + 2 - x) / 220, sh = A * d * d * SS,   // (in the game's pixels from the picture's edge: the same curve at any width, a narrower window showing less of it)
-    k = Math.floor(m + 2 - x) % 2, Lc = k ? C.l1 : C.l0, Rc = k ? C.r1 : C.r0, T0 = Math.round(top * SS + sh), R0 = Math.round(roof * SS - sh);
-    if (waterC) for (let Y = top * SS; Y < T0; Y++) put(X, Y, waterC);   // (drowning: the water down to the curve, no gap above it)
-    for (let Y = T0; Y < H; Y++) { const ys = Math.min(199, Math.floor((Y - sh) / SS)); sp[Y * W + X] = Lc[ys]; sp[Y * W + W - 1 - X] = Rc[ys]; }
-    const Le = k ? C.e1 : C.e0, Re = k ? C.f1 : C.f0;   // (the roof strip from its own outer edge: the dash's column can fall on another part of it)
-    for (let Y = 0; Y < R0; Y++) { const ys = Math.max(0, Math.floor((Y + sh) / SS)); sp[Y * W + X] = Le[ys]; sp[Y * W + W - 1 - X] = Re[ys]; }
-  }
+// (?dash=curve: the cockpit goes on beside the game's picture in its own dots, cockpit.js: painted only when something in it is
+// another than last time, a car, a window's width, the colours, the water)
+let kept = null;   // (this car's dashboard as the game holds it in memory, or, where it can't be read there, as it first stood on the screen)
+function cockpit(keyed) {
+  const D = StuntsCode.DSEG << 4, G = D + StuntsCode.SYM.gameconfig, code = String.fromCharCode(mem[G], mem[G + 1], mem[G + 2], mem[G + 3]);
+  const c = !keyed && kept && kept.code === code ? kept : StuntsCockpit.read(mem, StuntsCode.DSEG, StuntsCode.SYM, code, keyed); if (c) return kept = c;
+  if (kept && kept.code === code) return kept;
+  if (mem[D + StuntsCode.SYM.game_replay_mode]) return null;
+  const now = StuntsCockpit.made(Int16Array.from(scr, v => v === StuntsHires.KEY ? -1 : v), '', code);
+  return now.top < 190 && now.top > 60 ? kept = now : null;
+}
+// (is that dashboard on the screen? Its ends are looked at, over the rows no panel covers, and one is enough, the gear change's picture may stand over the other: in some replays the game leaves it out although it is switched on)
+function dashSeen(C) { return C.top >= 150 || [0, 318].some(x0 => { let n = 0, ok = 0; for (let y = C.top; y < Math.min(150, C.top + 14); y++) for (let x = x0; x < x0 + 2; x++) { const c = C.pic[y * 320 + x]; if (c >= 0) { n++; if (scr[y * 320 + x] === c) ok++; } } return n > 0 && ok * 4 >= n * 3; }); }
+function drawSides(C, solidUp) {
+  const m = sidesCanvas.side, W = 320 + 2 * m, was = drawSides.was || {};
+  if (sidesCanvas.width !== W || sidesCanvas.height !== 200 || !sidesCanvas.px) { sidesCanvas.width = W; sidesCanvas.height = 200; sidesCanvas.img = sidesG.createImageData(W, 200); sidesCanvas.px = new Uint32Array(sidesCanvas.img.data.buffer); was.C = null; }
+  if (!C) { if (was.C !== 0) { sidesG.clearRect(0, 0, W, 200); drawSides.was = { C: 0 }; } return; }
+  // (drowning: the water, a row for a row beside the picture, down to the door's ledge, and at the top up to the roof strip)
+  let water = 0; const solid = new Uint32Array(200); for (let y = 0; y < C.top; y++) if (solidUp[y]) water = solid[y] = rgb[scr[y * 320]]; for (let y = C.top; y < 200; y++) solid[y] = water; for (let y = 0, w = solid[C.roof + 2]; y < C.roof + 2; y++) solid[y] = w;
+  if (was.C === C && rgb.every((c, i) => c === was.rgb[i]) && solid.every((c, y) => c === was.solid[y])) return;
+  drawSides.was = { C, solid, rgb: rgb.slice() };
+  const sp = sidesCanvas.px, L = StuntsCockpit.side(C, rgb, false, m), R = StuntsCockpit.side(C, rgb, true, m); sp.fill(0);
+  for (let y = 0; y < 200; y++) { const o = y * W;
+    for (let u = 0; u < m; u++) { const l = L[u * 200 + y], r = R[u * 200 + y]; sp[o + m - 1 - u] = l < 0 ? solid[y] : rgb[l]; sp[o + m + 320 + u] = r < 0 ? solid[y] : rgb[r]; }
+    for (let x = 0; x < 3; x++) { const l = C.pic[y * 320 + x], r = C.pic[y * 320 + 319 - x]; sp[o + m + x] = l < 0 ? solid[y] : rgb[l]; sp[o + m + 319 - x] = r < 0 ? solid[y] : rgb[r]; } }   // (on a little under the picture: no gap where they meet)
   sidesG.putImageData(sidesCanvas.img, 0, 0);
 }
 // The score screens (two raised grey panels, one above the other) and the page an opponent is chosen on (a dark red folder on
@@ -409,7 +395,8 @@ function fit() {
   const s = Math.min(innerWidth / 320, innerHeight / 240), gw = WIDE ? Math.max(320 * s, innerWidth) : 320 * s;   // (as wide as the window, 32:9 too)
   for (const c of [canvas, bgCanvas]) { c.style.width = 320 * s + 'px'; c.style.height = 240 * s + 'px'; }
   glCanvas.style.width = gw + 'px'; glCanvas.style.height = 240 * s + 'px';
-  for (const c of [sidesCanvas, endsCanvas]) { c.style.width = gw + 'px'; c.style.height = 240 * s + 'px'; }
+  sidesCanvas.side = Math.ceil((gw / s - 320) / 2 - 1e-6);   // (the whole dots beside the picture: the dashboard's sides on the picture's own grid, the last dot cut by the window)
+  endsCanvas.style.width = gw + 'px'; sidesCanvas.style.width = (DASHM === 'curve' ? (320 + 2 * sidesCanvas.side) * s : gw) + 'px'; endsCanvas.style.height = sidesCanvas.style.height = 240 * s + 'px';
   fit.dot = s; fit.wide = gw; fit.out = (gw - 320 * s) / 2;   // (a dot of the game's, the window's width and the room beside the picture, for drawEnds)
   const hc = document.getElementById('hud'), dpr = devicePixelRatio || 1;
   hc.style.width = gw + 'px'; hc.style.height = 240 * s + 'px';
@@ -479,9 +466,11 @@ function drawHud(t, race, shown) {
     hc.hidden = false;
     // (the version, bottom left: the newest in the changelog, and the site's build)
     // (not where it would lie on the replay's panel: a phone upright)
-    const ver = window.StuntsSetup && StuntsSetup.version && !(view.raceView && mem[D + Sy.game_replay_mode] && hc.width < hc.height * 1.6) ? 'V' + StuntsSetup.version + (/^[0-9a-f]+$/.test(self.stuntsBuild) ? ' ' + self.stuntsBuild.slice(0, 6).toUpperCase() : '') : '';
+    let ver = window.StuntsSetup && StuntsSetup.version && !(view.raceView && mem[D + Sy.game_replay_mode] && hc.width < hc.height * 1.6) ? 'V' + StuntsSetup.version + (/^[0-9a-f]+$/.test(self.stuntsBuild) ? ' ' + self.stuntsBuild.slice(0, 6).toUpperCase() : '') : '';
     const back = OG_MODE && view.raceView && (mem[D + Sy.game_replay_mode] || window.stuntsPaused) && window.qolTouch && qolTouch.used();   // (the original's look over a stopped replay or a paused race: a finger has no H to come back with)
     const grey = !endsCanvas.hidden && ends.at === 1, dot = fit.dot * (devicePixelRatio || 1), clear = grey ? Math.round(((fit.out >= BAND * fit.dot ? BAND : 0) + 5) * dot) : 0, room = grey ? fit.out * (devicePixelRatio || 1) + 4 * dot : 0;   // (over the panel carried out: clear of its edge; and how far across it can go before the first button)
+    // (the build left out where all of it does not fit beside the picture: a 16:10 window)
+    if (!grey && ver && hc.height * .032 + StuntsUI.long(ver, StuntsUI.slim()) * StuntsRace.dot(hc) > fit.out * (devicePixelRatio || 1)) ver = ver.split(' ')[0];
     // (nor where it would reach the game's left-hand button, 16 dots in at the least: a 4:3 or an upright window. The main menu, known by its striped edge, has none there. A space, not nothing: the words of the screen before go)
     const far = !grey && hc.height * .032 + StuntsUI.long(ver, StuntsUI.slim()) * StuntsRace.dot(hc) > fit.out * (devicePixelRatio || 1) + 16 * dot && [20, 60, 100, 140, 180].filter(y => rgb[scr[y * 320]] === stripeAt(0, y)).length < 4;
     StuntsRace.menu(hc, { ver: far ? ' ' : ver, grey, clear, room, keys: shown ? [HD, LI, FX].filter(Boolean) : back ? [HD] : [] });
@@ -781,10 +770,11 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   // shows again when it closes
   if (idle && shown < marked * 0.4) for (let i = 0; i < 64000; i++) if (scr[i] !== StuntsHires.KEY) { bgU8[128000 + i] = 0; mk[i] = 0; }
   if (view && view.previewView && (keyed ? (view.previewShown = true, false) : view.previewShown && !anyKey)) view.previewView = false;   // (left the menu)
+  let CP = null; const dashOn = !!(view && view.raceView && !OG_MODE) && !!mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.dashb_toggle] && (DASHM !== 'curve' || !(CP = cockpit(keyed)) || dashSeen(CP));
   // the replay and pause panel: the black the game paints round it, below the 3D window, shows the 3D view instead (the
   // black reached from the screen's edges only, so the panel's own black, its clocks, stays), out to the wide edges too
   const hole = frame.hole || (frame.hole = new Uint8Array(64000)); hole.fill(0); let holed = false;
-  if (view && view.raceView && !OG_MODE && keyed && !mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.dashb_toggle]) {
+  if (view && view.raceView && !OG_MODE && keyed && !dashOn) {
     let yk = -1; for (let y = 199; y >= 0; y--) if (rowKey[y] > 0) { yk = y; break; }
     if (yk >= 100 && yk < 196) {
       const blk = i => rgb[scr[i]] === rgb[0] && (rgb[0] & 0xFFFFFF) === 0, st = [];
@@ -823,25 +813,29 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
     frame.clockWas = inRace ? clock : null;
     frame.wasRace = inRace; frame.dashWas = inRace ? mem[a] : null; }
   if (WIDE && view) {
-    const dash = live && keyed && view.raceView && !og && !!mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.dashb_toggle];   // (keyed: only while the 3D view shows this very frame: leaving for a menu, the sides went with the picture, not a few frames later)
+    // (under water, once it has covered the whole view: nothing see-through any more, but the race is still on: from the roof strip
+    // down to the dashboard, or to the bottom, one colour at both edges, and the dashboard's own left end below it; a replay's panel
+    // may stand over the rows from 151 on, the gear change's picture at the right. Only inside the game's race routine: the Options
+    // screen is one plain blue too)
+    const sunk = !keyed && !!view.raceView && !OG_MODE && !!window.StuntsSurprise && StuntsSurprise.racing() && (() => { const P = dashOn ? CP : { top: 200, roof: 0 }, c = scr[(P ? P.roof : 0) * 320 + 6400]; if (!P || rgb[c] === rgb[0]) return false;
+      for (let y = P.roof, n = mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.game_replay_mode] ? 151 : 200; y < n; y++) for (const x of y < P.top ? [0, 1, 2, 317, 318, 319] : [0, 1, 2]) if (scr[y * 320 + x] !== (y < P.top ? c : P.pic[y * 320 + x])) return false; return true; })();
+    const dash = (live && keyed || sunk) && view.raceView && !og && dashOn;   // (keyed: only while the 3D view shows this very frame: leaving for a menu, the sides went with the picture, not a few frames later)
     const race = live && (view.raceView || view.previewView), side = (1 - 1 / (view.wide || 1)) / 2 * 100;
     const pts = [];
     let wideRows = 0;
     // (?dash=open|tex|both|hood: widescreen dashboard mockups. open: the windscreen rows (any see-through) wide, the 3D view out
     // to the sides; tex: the dash body carried out in its own pattern, mirrored; hood: the 3D view across all of it)
-    const DM = dash ? DASHM : '', dashRow = new Uint8Array(200);
-    // (curve: a row above the dash (its height as remembered for this car) that the game paints one solid colour edge to
+    const DM = dash ? DASHM : '';
+    // (curve: a row above the dash that the game paints one solid colour edge to
     // edge (drowning's blue): left closed, and carried out to the sides as it is; the dash's own rows never count)
     const solidUp = new Uint8Array(200);
-    if (DM === 'curve') { const D0 = StuntsCode.DSEG << 4, G0 = StuntsCode.SYM.gameconfig, code0 = String.fromCharCode(...mem.subarray(D0 + G0, D0 + G0 + 4));
-      const kt = drawCurve.keep && drawCurve.keep[code0] ? drawCurve.keep[code0].top : 0;
+    if (DM === 'curve' && CP) { const kt = CP.top;
       for (let y = 0; y < kt; y++) { const o = y * 320, c = scr[o]; if (c === StuntsHires.KEY) continue; let ok = true;
         for (let x = 0; x < 6 && ok; x++) if (scr[o + x] !== c || scr[o + 314 + x] !== c) ok = false; solidUp[y] = ok ? 1 : 0; }
       // (water only when there's a lot of it: 15 rows or more of the one colour; a dash's own top line, solid edge to edge
       // just above it, filled the gap over the curve with brown)
       { const n = new Map(); for (let y = 0; y < kt; y++) if (solidUp[y]) { const c = scr[y * 320]; n.set(c, (n.get(c) || 0) + 1); }
         for (let y = 0; y < kt; y++) if (solidUp[y] && n.get(scr[y * 320]) < 15) solidUp[y] = 0; } }
-    if (DM === 'curve') for (let y = 0; y < 200; y++) dashRow[y] = edge[y] !== 2 && rowKey[y] <= 12 ? 1 : 0;
     for (let y = 0; y < 200; y++) if (race && (edge[y] === 2 || DM === 'curve' && !solidUp[y] || rowKey[y] > 240 || DM === 'hood' || (DM === 'open' || DM === 'both') && rowKey[y] > 12)) { edge[y] = 2; wideRows++; }
     // (a gap of a few rows between wide ones, the 3D view showing above and below: wide too. A crack of the crash's glass meeting
     // the picture's edge on a row the Calculating Opponent Time box also crosses was neither see-through at its ends nor mostly,
@@ -866,11 +860,11 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
     const KEYC = StuntsHires.KEY, solidRow = y => { const o = y * 320, c = scr[o]; if (c === KEYC) return false;
       for (let x = 0; x < 6; x++) if (scr[o + x] !== c || scr[o + 314 + x] !== c) return false; return true; };
     let solidAny = false;
-    if (!dash && !og && keyed && race && view.raceView) for (let y = 0; y < 200; y++) if (edge[y] !== 2 && solidRow(y)) { solidAny = true; break; }
+    if (!dash && !og && (keyed && race || sunk) && view.raceView) for (let y = 0; y < 200; y++) if (edge[y] !== 2 && solidRow(y)) { solidAny = true; break; }
     { const sh = (!dash || DM === 'hood') && !solidAny; if (sidesCanvas.hidden !== sh) sidesCanvas.hidden = sh; }
     const curve = DM === 'curve';
     if (dash && DM !== 'hood' || solidAny) {
-      if (curve) { drawCurve(dashRow, solidUp); } else {
+      if (curve) { drawSides(CP, solidUp); } else { drawSides.was = null;
       const cw = Math.max(320, Math.round(320 * (view.wide || 1))), m = (cw - 320) >> 1;
       if (sidesCanvas.width !== cw) { sidesCanvas.width = cw; sidesCanvas.height = 200; sidesCanvas.img = sidesG.createImageData(cw, 200); sidesCanvas.px = new Uint32Array(sidesCanvas.img.data.buffer); }
       const sp = sidesCanvas.px; sp.fill(0);
@@ -938,7 +932,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
         el.style.visibility = 'visible';   // (measured as it lies)
         const r = el.getBoundingClientRect(), x = (r.left - g.left) * dpr, y = (r.top - g.top) * dpr, w = r.width * dpr, h = r.height * dpr;
         c2.imageSmoothingEnabled = getComputedStyle(el).imageRendering !== 'pixelated';
-        for (const half of [0, W / 2]) c2.drawImage(el, half + x / 2, y, w / 2, h);
+        for (const half of [0, W / 2]) { c2.save(); c2.beginPath(); c2.rect(half, 0, W / 2, H); c2.clip(); c2.drawImage(el, half + x / 2, y, w / 2, h); c2.restore(); }   // (the dashboard's sides reach a little past the window: not into the other half)
         el.style.visibility = 'hidden';
       }
     } else { if (h2 && !h2.hidden) { h2.hidden = true; for (const el of over) el.style.visibility = ''; } } }

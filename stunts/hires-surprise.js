@@ -28,8 +28,8 @@
   SU.wants = fx => { if (!SU.ahead()) return { hour: LI.want(fx), weather: W.want(fx) }; if (EACH() === 'surprise') W.learn(); return SU.next || (SU.next = pick()); };
   SU.racing = () => racing;
   // (the graphics chip lost and given back: all shaders went with it, made again)
-  const stop = () => { if (going) going.return(); going = null; };
-  SU.lost = () => { stop(); rest = []; ready = ''; if (view && due()) SU.begin(view); };
+  const stop = () => { if (going) going.return(); going = null; rest = []; };
+  SU.lost = () => { going = null; rest = []; ready = ''; if (view && due()) SU.begin(view); };
   SU.begin = v => { view = v; if (!going) { going = steps(v); requestAnimationFrame(go); } };
   // (the page loads: what was chosen last time is known, and its shaders have the title and the menus to be made in: hires-view.js)
   SU.load = v => { if (due()) SU.begin(v); };
@@ -61,7 +61,7 @@
   const go = () => {
     if (!going) return; if (document.hidden) { requestAnimationFrame(go); return; }
     const t = performance.now(); let r; do { const t1 = performance.now(); r = going.next(); SU.longest = Math.max(SU.longest, performance.now() - t1); } while (!r.done && !r.value && performance.now() - t < 4);
-    if (r.done) { going = null; SU.readyAt = performance.now(); } else requestAnimationFrame(go);
+    if (r.done) { going = null; } else requestAnimationFrame(go);
   };
   function* steps(v) {
     const p = SU.wants(FX()); yield; if (lit() && (!LI.P || LI.madeAt !== LI.made)) { W.set(p.weather); LI.set(p.hour); } yield;   // (only for the shaders' words: the light itself changes as the race begins)

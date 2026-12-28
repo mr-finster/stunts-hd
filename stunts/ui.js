@@ -230,14 +230,22 @@ const StuntsUI = (() => {
   function opener(id, word, ic, tip) {
     const b = button(word, { id, icon: ic, tip }), el = b.el; el.style.position = 'fixed'; el.style.zIndex = 5; el.style.display = 'none'; document.body.appendChild(el);
     let put = '';
-    function place(on, y, n = 0, least = 0) {
+    function place(on, y, n = 0, least = 0, low = false) {
       const d = on ? 'block' : 'none'; if (el.style.display !== d) { el.style.display = d; b.off(); }
       if (!on || !ready()) return;
       const r = document.getElementById('screen').getBoundingClientRect(), hr = document.getElementById('gl').getBoundingClientRect(), g = hr.width ? hr : r, mg = g.height * 0.04;
-      const u = whole(Math.max(1.6, r.height / 285)), h = Math.max(18, coarse.matches ? Math.ceil(40 / u) : 0), w = Math.max(least, b.need);
-      let top = Math.round(g.top + mg * 0.6 + y * r.height / 200 + n * (h + 4) * u), right = Math.round(innerWidth - g.right + mg); const side = innerWidth - g.right;
+      const w = Math.max(least, b.need), side = innerWidth - g.right, dpr = devicePixelRatio || 1; let u = whole(Math.max(1.6, r.height / 285));
+      // (a little smaller where that lets it stand in the black beside the picture)
+      if (side < w * u + 1) { const v = Math.floor((side - 2) / w * dpr) / dpr; if (v >= Math.max(1.6, u * 0.6)) u = v; }
+      // (low, the track editor's: no room beside the picture or over it, its title is up there: under the pieces instead, in the empty end of its lowest line, 9 dots of 200)
+      const under = low && !coarse.matches && side < w * u + 1 && g.top < 18 * u + 8; if (under) u = Math.max(1, Math.floor(r.height * 0.045 / 18 * dpr) / dpr);
+      // (over the picture on the Options screen, a 16:10 or a 4:3 window: smaller, clear of the game's box)
+      if (least && !coarse.matches && side < w * u + 1 && g.top < 18 * u + 8) u = Math.max(1, Math.floor(u * 0.7 * dpr) / dpr);
+      const h = Math.max(18, coarse.matches ? Math.ceil(40 / u) : 0);
+      let top = Math.round(g.top + mg * 0.6 + y * r.height / 200 + n * (h + 4) * u), right = Math.round(side + mg);
       // (black beside the picture or over it, a phone's: there, clear of what the game shows; over it side by side)
-      if (side >= w * u + 1) right = Math.round((side - w * u) / 2); else if (g.top >= h * u + 8) { top = Math.round(g.top - h * u - 6); const per = Math.max(1, Math.floor((g.width - mg) / ((w + 4) * u))); top -= Math.floor(n / per) * Math.round((h + 4) * u); right += Math.round(n % per * (w + 4) * u); }
+      if (under) { top = Math.round(r.bottom - h * u); right = Math.round(innerWidth - r.right + r.width * 12 / 320); }
+      else if (side >= w * u + 1) right = Math.round((side - w * u) / 2); else if (g.top >= h * u + 8) { top = Math.round(g.top - h * u - 6); const per = Math.max(1, Math.floor((g.width - mg) / ((w + 4) * u))); top -= Math.floor(n / per) * Math.round((h + 4) * u); right += Math.round(n % per * (w + 4) * u); }
       b.at(w, h, u);   // (drawn only when something changed)
       const k = top + ',' + right; if (k === put) return; put = k;
       el.style.top = `max(${top}px, env(safe-area-inset-top))`; el.style.right = `max(${right}px, env(safe-area-inset-right))`;

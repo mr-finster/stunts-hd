@@ -296,7 +296,7 @@
   @media (hover: hover) { #setup .ports .info:hover .pop { transform: none; } #setup .ports .info:hover .chev { transform: rotate(180deg); } }
   /* a phone: the links' panels as on the VF1 page, across the screen 16px in from each side and centred top to bottom
      (above its link, a panel off to one side ran off the screen's edge); the More ports menu still drops from its corner */
-  @media (max-width: 640px) {
+  @media (max-width: 1000px) {
     #setup .more .pop, #setup .more .pop.wide { position: fixed; left: 16px; right: 16px; width: auto; top: 50%; bottom: auto; max-height: 80vh; transform: translateY(calc(-50% + 6px)); }
     #setup .more .info.open .pop { transform: translateY(-50%); }
     /* (with a mouse too, only a click opens one: a panel opened by hovering covered the links, and took the click) */
@@ -432,7 +432,7 @@
       <span class="info"><button class="lnk" aria-expanded="false">${SIGN.log}Changelog</button>
         <div class="pop">
           <h2>Changelog</h2>
-          <p><b>v1.5.25</b> &middot; Dec 11 2026</p>
+          <p><b>v1.5.25</b> &middot; Dec 29 2026</p>
           <ul>
             <li>Light by the time of day: midday, sunset, dusk or night, under Ray tracing in the Effects menu (E), seen at once. Long shadows and a pink sky at sunset; stars, lit windows and headlights at night. It is worked out by formula, made after ray traced pictures, so no special graphics chip is needed. Off, the plain HD look, is what you start with.</li>
             <li>Weather: cloudy, rain, fog, snow or storm, at any hour, chosen beside it. Wet roads that shine, drops and flakes that fall, lightning in a storm. Looks only: the car drives the same.</li>
@@ -447,7 +447,7 @@
             <li>Clouds with depth in races: solid ones at places of their own, near ones sliding past far ones as you drive (Effects menu: Clouds with depth, off for the game's flat ones).</li>
             <li>Dust and tyre smoke, and moving water: new in the Effects menu, on from the start.</li>
             <li>The fence round the map is wire netting you can see through, with its posts, lit by the hour like all the rest; it was a dark band.</li>
-            <li>Faster, with the same picture (thanks for the reports, dukenukem-king!): the 3D view's colours are worked out once a face instead of again for every pixel, shadows and sky only where they show, and nothing empty is sent to the graphics chip. And the game rests between its frames: it kept a processor core fully busy through every race.</li>
+            <li>Faster, with the same picture (thanks for the reports, dukenukem-king!): the 3D view's colours are worked out once a face instead of again for every pixel, shadows and sky only where they show, and nothing empty is sent to the graphics chip. Tracks full of buildings, bridges and loops gain the most. And the game rests between its frames: it kept a processor core fully busy through every race.</li>
             <li>Fast screens (120 Hz and up): every refresh is drawn where the computer keeps up, for smoother motion; it was every other one. Full refresh rate in the Effects menu switches it off, to save power.</li>
             <li>Large and Retina screens: a sharper picture where the graphics chip has room for it.</li>
             <li>Slower graphics chips: the 3D view's resolution settles where it can be held, instead of stepping up and down every few seconds, a hitch each time; and it is lowered on fast screens too, where that never worked.</li>
@@ -458,6 +458,7 @@
             <li>Other versions of the game run too (thanks, brummilab!): Stunts 1.0 (October 1990) and 4D Sports Driving, the European release (December 1990 and February 1991). A first version, so tell me what goes wrong. Open the folder or zip as you would Stunts 1.1's. Each plays as its original did, quirks included.</li>
             <li>3D for glasses, a first version: press V in a race for red and cyan, again for side by side (3D televisions and headsets), again for off.</li>
             <li>Import / Export made anew: a map shows the track before you add it, and it works with a finger, the keys or a gamepad (I or Y in the track menu). A track file the game could not drive on is refused.</li>
+            <li>Wide windows, dashboard on: the cockpit goes on to the sides in the game's own dots. A dial or a vent that the picture's edge cuts is finished, the dash ends, and where there is room a door follows (the Indy car keeps its open nose). The sides were stretched, bent bands of a few colours.</li>
             <li>Wide windows: the score screens and the page where you choose an opponent reach out to the sides too, where they had black bars.</li>
             <li>The wheel's settings, your files (F6, or Files on a phone's Options screen), the messages and the performance box made anew in the same style, and large enough for a finger. A wheel's setup can be stopped with a tap.</li>
             <li>The performance box (the key left of 1) counts pictures, not the screen's refreshes; Shift and that key save a log of the last minute, to send with a report; Alt and that key, in a race, measure what each setting costs.</li>
@@ -627,7 +628,7 @@
     // (issue 10: the other versions this site has a map for, boot.js: named where the page says which copies run)
     if (root.StuntsBoot && StuntsBoot.others) StuntsBoot.others().then(names => {
       if (!names.length) return;
-      const v = el.querySelectorAll('.su-vers'), list = names.join(', ');
+      const v = el.querySelectorAll('.su-vers'), list = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
       if (v[0]) v[0].textContent = `${list} run${names.length === 1 ? 's' : ''} too, newly: tell me what goes wrong. Other versions don't run yet.`;
       if (v[1]) v[1].innerHTML = `<b>Stunts 1.1</b> and, newly, ${list} run: other versions are turned away for now.`;
     }).catch(() => {});

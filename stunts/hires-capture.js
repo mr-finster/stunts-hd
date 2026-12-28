@@ -272,7 +272,7 @@
         for (let i = 0; i < 3; i++) I[o + 11 + i] = s16(pc.rw(r.ss, (bp + F_VEC + i * 2) & 0xFFFF));   // var_vec
       }
       I[o + 14] = pc.rb(D, (tsp + 18) & 0xFFFF);                 // ts_flags
-      I[o + 15] = pc.rb(D, S.select_rect_param);                  // vertices halved when set
+      I[o + 15] = s16(pc.rw(D, S.select_rect_param));                  // vertices halved when set
       // view-direction masks for the per-primitive cull tables: var_45C (cull1) and var_A (cull2)
       I[o + 16] = pc.rd(r.ss, (bp + F_CULL1) & 0xFFFF) | 0;
       I[o + 17] = pc.rd(r.ss, (bp + F_CULL2) & 0xFFFF) | 0;
@@ -374,9 +374,9 @@
       I[16 + buf * BUF + 14] = 1;   // a preview frame
       publish();
       const req = W[2] + 1; Atomics.store(W, 2, req);
-      // (up to 3 s: a big track takes the page a while on a slow phone, and its shapes freed while it still read them were
+      // (up to 20 s: a big track takes the page a while on a slow phone, and its shapes freed while it still read them were
       // drawn as giant slabs and spikes, kept in its cache for the tracks after; the page answers as soon as it is done)
-      for (let t = 0; t < 60 && Atomics.load(W, 3) !== req; t++) Atomics.wait(W, 3, Atomics.load(W, 3), 50);
+      for (let t = 0; t < 400 && Atomics.load(W, 3) !== req; t++) Atomics.wait(W, 3, Atomics.load(W, 3), 50);
     };
 
     // a crash's explosion: in the modern view the page draws its own (hires-view.js, explosions); the

@@ -7,13 +7,13 @@
 (function (root) {
   let map = null, made = null;
   // (503: the desktop app's own word that the map could not be fetched, no internet at the first start: said as it is)
-  const get = f => fetch(f + '?v=__BUILD__').then(async r => { if (r.status === 503 && root.stuntsHost) throw Object.assign(new Error(await r.text()), { offline: true }); if (!r.ok) throw new Error(f + ': ' + r.status); return r.json(); });
-  const getMap = () => map || (map = get('map.json'));
+  const get = f => fetch(f + '?v=__BUILD__').catch(() => { throw Object.assign(new Error('The page could not be reached to build the game: check your internet connection, then pick your copy again.'), { offline: true }); }).then(async r => { if (r.status === 503 && root.stuntsHost) throw Object.assign(new Error(await r.text()), { offline: true }); if (!r.ok) throw new Error(f + ': ' + r.status); return r.json(); });
+  const getMap = () => map || (map = get('map.json').catch(e => { map = null; throw e; }));   // (one that failed is asked for again)
   // (issue 10, other versions of the game: maps.json lists the other programs this site has a map for, by the program's
   // checksum (tools/vermaps.js: { checksum: { file, name } }); a copy whose program is listed is translated with that
   // map, checked against that map's own checksum as 1.1 is. No list, or the program not in it: map.json, as before)
   let others = null; const maps = {};
-  const getOthers = () => others || (others = get('maps.json').catch(() => ({})));
+  const getOthers = () => others || (others = get('maps.json').catch(() => { others = null; return {}; }));
   const hex = b => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
   async function sha256(text) {
     const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
@@ -24,7 +24,7 @@
     const prog = StuntsExe.fromFiles(exe ? { 'GAME.EXE': exe } : files);
     if (!prog) throw new Error("The game's program is missing: the zip needs GAME.EXE, or EGA.CMN and the MCGA files (MCGA.HDR, MCGA.DIF, MCGA.COD).");
     const other = (await getOthers())[hex(await crypto.subtle.digest('SHA-256', prog.img))] || null;
-    const m = await (other ? maps[other.file] || (maps[other.file] = get(other.file)) : getMap()), t0 = performance.now();
+    const m = await (other ? maps[other.file] || (maps[other.file] = get(other.file).catch(e => { maps[other.file] = null; throw e; })) : getMap()), t0 = performance.now();
     let out;
     try { out = StuntsTranslate(prog, m); } catch (_) { out = null; }
     if (!out || await sha256(out.source) !== m.sum)

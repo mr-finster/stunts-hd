@@ -3,9 +3,8 @@
 // plus a few sums in the same shaders: wet roads, snow on what looks up, fog lying on the land. One text serves every weather and
 // all of it hangs on uniforms, so a change of weather recompiles nothing. What falls is one instanced draw, worked out where it is
 // drawn. LOOKS ONLY: the car is the original's, and drives on a wet or snowed road as it does on a dry one.
-// Clear, till a weather is chosen (Weather in the Effects menu, stuntsFx.weather, or the address): nothing is done here, and every shader
-// is the text it was. The first weather adds to the light's texts (into, below), once, and whoever writes a shader by them writes it anew
-// (StuntsLight.use). With the game's own light (hour 'original') a weather brings midday's (hires-view.js, setHour)
+// With Clear only the roads' faint mirror is left of it. Its words are added to the light's texts (into, below) once, as the page loads, and
+// whoever writes a shader by them writes it with them (StuntsLight.use). With the game's own light (hour 'original') a weather brings midday's (hires-view.js, setHour)
 'use strict';
 (function (root) {
   const T = root.THREE, LI = root.StuntsLight, ASKED = (/[?&]weather=(clear|cloudy|rain|fog|snow|storm)\b/.exec(root.location ? root.location.search : '') || [])[1];
@@ -42,7 +41,7 @@
 
   const WIDE = '0.86';   // (the smeared picture reaches a little past the screen: what is smeared in from there)
 
-  // ---- the shaders: the light's own texts, added to, when the first weather is chosen ----
+  // ---- the shaders: the light's own texts, added to, once, as the page loads ----
   // (the lie of the land under cover: how high the highest roof or deck over a place is, and how far into a covered tunnel it lies)
   const COV = `uniform sampler2D tCov; vec2 weCov( vec2 p ) { return textureLod( tCov, vec2( p.x, -p.y ) / 30720.0, 0.0 ).xy * vec2( 2040.0, 1.0 ); }`;
   // (swap: every one of these words must be there, once: a light whose text has changed would lose a part of the weather without a word)
@@ -58,7 +57,7 @@ vec3 skyAt(`);
   // near by on it from a mirror picture of its own (hires-view.js reflect: the cars, and the feet of what stands close), and what stands further off from a smeared one (soft, below). Every road
   // mirrors as if it lay level, a slope or a bank only less of it and the sky higher up, by how steep it is (s: coming on from its foot
   // up, no edge where it begins): each flat face of a bank mirroring by its own turn showed as a wedge, light or dark. The picture thins out as the road leaves the level it was drawn for: no edge to either)
-  swap('FRAG', was, SKY, 'vec3 liMatte(', 'vec3 liDry(', 'col += base * c * liLamps;', 'float fo = 1.0 - weFogAt( p ); col += base * c * ( liLamps * fo ); vec3 dim = col;', 'return col; }', 'return mix( dim, col, fo ); }');   // (after sunset: lamps and lit windows fade in the fog as the land does)
+  swap('FRAG', was, SKY, 'vec3 liMatte(', 'vec3 weB = vec3( -1.0 );\nvec3 liDry(', 'vec3 c = vec3( 0.0 ), N = vNw; col = liDark( col );', 'if ( weB.x >= 0.0 ) base = weB; vec3 c = vec3( 0.0 ), N = vNw; col = liDark( col );', 'col += base * c * liLamps;', 'float fo = 1.0 - weFogAt( p ); col += base * c * ( liLamps * fo ); vec3 dim = col;', 'return col; }', 'return mix( dim, col, fo ); }');   // (after sunset: lamps and lit windows fade in the fog as the land does)
   LI.FRAG += `
 uniform float weWet; uniform vec4 weRef; uniform float weDim; uniform float weRain; uniform float weT; uniform vec3 weG; uniform sampler2D tRoad; uniform float weRoad; uniform mat4 weRoadM; uniform sampler2D tSoft; uniform float weSoft; flat varying float weBase;
 ${COV}
@@ -71,13 +70,13 @@ float weRing( vec2 p, float dist, float open ) {
   return open * ( 1.0 - smoothstep( w * 0.4, w, d ) ) * ( 1.0 - t ) * smoothstep( 40.0, 130.0, dist ) * ( 1.0 - smoothstep( 250.0, 600.0, dist ) ); }
 vec3 liMatte( vec3 base, vec3 N, vec3 V, vec3 E, float nl, float lit ) {
   float mx = max( base.r, max( base.g, base.b ) ); bool paved = mx - min( base.r, min( base.g, base.b ) ) < 0.22 * mx + 0.004;
-  if ( weSnow > 0.0 ) {
+  if ( weSnow > 0.0 ) { vec3 b0 = base;
     bool line = base.g > base.r * 0.7 && base.b < base.g * 0.5 && base.r > 0.5, land = ! line && ( distance( base, weG ) < 0.02 || ! paved && vSpin < -0.5 || ( base.g > base.r * 1.15 && base.g > base.b * 1.15 ) );   // (line: a road's yellow one, swept with the road, up a hill as on the level)
     if ( ! land && N.y < 0.5 ) { float k = weCov( vWPos.xz ).y; E = max( E - liLand * ( 0.5 - 0.5 * N.y ) * 0.93 * min( 3.0 * k, 0.5 + 0.5 * k ), 0.0 ); }   // (in a covered tunnel no snow lies: its light left out, or the red roof glows)
     // (a tree: white on the upper part of each tier and dark green below, a clean line between, a little ragged (the game's own tree is one steep cone; two-tiered firs are a little flatter). Its steep faces half mixed with white were mint)
     bool tree = land && ! paved && vSpin > -0.5 && N.y < 0.45 && distance( base, weG ) > 0.02; float white = 0.0;
     if ( tree ) { base *= vec3( 0.32, 0.28, 0.45 ); if ( N.y > 0.1 ) { float h = vWPos.y - weBase, u = dot( vWPos.xz, normalize( vec2( -N.z, N.x ) ) ) / 21.0; h += 22.0 * abs( fract( u ) - 0.5 ) - ( N.y < 0.315 ? 210.0 : h < 180.0 ? 142.0 : 232.0 ); u = fwidth( vWPos.y ) * 0.7 + 0.01; white = smoothstep( -u, u, h ); } }
-    base = mix( base, vec3( 0.8, 0.83, 0.87 ), weSnow * ( tree ? white : land ? smoothstep( 0.1, 0.4, N.y ) : ! paved && N.y > 0.4 && vWPos.y > 40.0 && ! ( base.g > base.r * 0.7 && base.b < base.g * 0.5 ) ? 1.0 : paved && N.y > 0.7 ? 0.05 : 0.0 ) );
+    base = mix( base, vec3( 0.8, 0.83, 0.87 ), weSnow * ( tree ? white : land ? smoothstep( 0.1, 0.4, N.y ) : ! paved && N.y > 0.4 && vWPos.y - weBase > 40.0 && ! ( base.g > base.r * 0.7 && base.b < base.g * 0.5 ) ? 1.0 : paved && N.y > 0.7 ? 0.05 : 0.0 ) ); weB = base * mix( 1.0, 0.35, min( 3.0 * distance( base, b0 ), 1.0 ) );
   }
   if ( weWet < 0.01 || N.y < ( paved ? 0.4 : 0.7 ) || paved && mx > 0.4 ) return liDry( base, N, V, E, nl, lit );
   if ( ! paved ) return liDry( base * ( weRain > 0.5 ? 0.88 : 1.0 ), N, V, E, nl, lit );

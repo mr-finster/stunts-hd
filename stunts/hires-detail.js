@@ -1,4 +1,4 @@
-// More parts on the track's models (the Effects menu's "Detailed models"): windows, sills, a chimney, in the game's own
+// More parts on the track's models (the Effects menu's "Detailed models"): windows, doors, a chimney, in the game's own
 // flat facets and colours, added to the game's shape as the HD view reads it from memory (hires-view.js, shapeOnce). They go
 // into the shape's own geometry, so into its shadows, its mirror in the water and its place in the track, with no draw more.
 // Looks only: the game never sees them. Recipes are kept by the shape's four-letter name in the game's shape files, in

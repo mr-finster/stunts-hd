@@ -15,8 +15,9 @@
   }
   // (the check in tools/gaps.mjs, for one face: rays from points on it out of its back; one that gets out to open air
   // (or down to the ground well away) meeting no face drawn as seen from there means a camera there sees its back.
-  // They start just in front of it: a face back to back with it, drawn the other way, stops them)
-  function backShows(prims, f) {
+  // They start just in front of it: a face back to back with it, drawn the other way, stops them). All such faces' places in prims.
+  // (most of the time a track takes to be made ready: so without a new list for every ray, and the view's sector, one for each way, known beforehand)
+  function backShows(prims) {
     const F = [];
     let ground = Infinity;
     for (const p of prims) {
@@ -28,31 +29,36 @@
         ground = Math.min(ground, a[1], t[k + 4], t[k + 7]);
       }
     }
-    const drawn = (q, d) => !q.one || dot(q.fn, d) < 0 || (-d[1] <= 0 && ((q.p.cull2 >>> (31 - viewSector(-d[0], -d[1], d[2]))) & 1));
+    const drawn = (q, d, i) => !q.one || dot(q.fn, d) < 0 || (-d[1] <= 0 && ((q.p.cull2 >>> (31 - SECTOR[i])) & 1));
+    // (how far along the ray from o the way d it meets the face q; -1: it doesn't)
     const hit = (o, d, q) => {
-      const pv = cross3(d, q.e2), det = dot(q.e1, pv); if (Math.abs(det) < 1e-9) return -1;
-      const tv = [o[0] - q.a[0], o[1] - q.a[1], o[2] - q.a[2]], u = dot(tv, pv) / det; if (u < -1e-4 || u > 1 + 1e-4) return -1;
-      const qv = cross3(tv, q.e1), v = dot(d, qv) / det; if (v < -1e-4 || u + v > 1 + 1e-4) return -1;
-      const t = dot(q.e2, qv) / det; return t > 1e-3 ? t : -1;
+      const [d0, d1, d2] = d, { a, e1, e2 } = q, p0 = d1 * e2[2] - d2 * e2[1], p1 = d2 * e2[0] - d0 * e2[2], p2 = d0 * e2[1] - d1 * e2[0], det = e1[0] * p0 + e1[1] * p1 + e1[2] * p2; if (Math.abs(det) < 1e-9) return -1;
+      const t0 = o[0] - a[0], t1 = o[1] - a[1], t2 = o[2] - a[2], u = (t0 * p0 + t1 * p1 + t2 * p2) / det; if (u < -1e-4 || u > 1 + 1e-4) return -1;
+      const q0 = t1 * e1[2] - t2 * e1[1], q1 = t2 * e1[0] - t0 * e1[2], q2 = t0 * e1[1] - t1 * e1[0], v = (d0 * q0 + d1 * q1 + d2 * q2) / det; if (v < -1e-4 || u + v > 1 + 1e-4) return -1;
+      const t = (e2[0] * q0 + e2[1] * q1 + e2[2] * q2) / det; return t > 1e-3 ? t : -1;
     };
-    let n = 0;
-    for (const q of F) {
-      if (q.p !== f) continue;
-      for (const [u, v] of [[1 / 3, 1 / 3], [0.1, 0.1], [0.8, 0.1], [0.1, 0.8]]) {
-        const p = [0, 1, 2].map(k => q.a[k] + q.e1[k] * u + q.e2[k] * v - q.fn[k] * 0.05);
-        if (p[1] < ground + 1) continue;
-        for (const d of SPHERE) {
-          if (dot(d, q.fn) <= 0.05 || drawn(q, d)) continue;
-          const tg = d[1] < 0 ? (p[1] - ground) / -d[1] : Infinity;
-          if (tg < 40) continue;
-          if (!F.some(r => r.p !== f && drawn(r, d) && (t => t > 0 && t < tg)(hit(p, d, r)))) n++;
+    const stopped = (f, p, d, i, tg) => { for (const r of F) if (r.p !== f) { const t = hit(p, d, r); if (t > 0 && t < tg && drawn(r, d, i)) return true; } return false; };
+    const shows = f => {
+      let n = 0;
+      for (const q of F) {
+        if (q.p !== f) continue;
+        for (const [u, v] of [[1 / 3, 1 / 3], [0.1, 0.1], [0.8, 0.1], [0.1, 0.8]]) {
+          const p = [0, 1, 2].map(k => q.a[k] + q.e1[k] * u + q.e2[k] * v - q.fn[k] * 0.05);
+          if (p[1] < ground + 1) continue;
+          for (let i = 0; i < SPHERE.length; i++) {
+            const d = SPHERE[i]; if (dot(d, q.fn) <= 0.05 || drawn(q, d, i)) continue;
+            const tg = d[1] < 0 ? (p[1] - ground) / -d[1] : Infinity;
+            if (tg >= 40 && !stopped(f, p, d, i, tg) && ++n >= 3) return true;
+          }
         }
       }
-    }
-    return n >= 3;
+      return false;
+    };
+    return prims.flatMap((p, i) => p.one && p.f3 && shows(p) ? i : []);
   }
   const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const SPHERE = (() => { const n = 96, out = []; for (let i = 0; i < n; i++) { const y = 1 - 2 * (i + 0.5) / n, r = Math.sqrt(1 - y * y), f = i * Math.PI * (3 - Math.sqrt(5)); out.push([r * Math.cos(f), y, r * Math.sin(f)]); } return out; })();
+  const SECTOR = SPHERE.map(d => viewSector(-d[0], -d[1], d[2]));   // (each one's view sector, looked at against it)
   function viewSector(x, y, z) {
     const h = Math.hypot(x, z);
     if (h < Math.abs(y)) return y < 0 ? 30 : 31;
@@ -120,8 +126,10 @@
     };
     for (const A of ds) for (const B of ds) {
       if (A === B || A.c[0] !== B.c[0] || A.c[1] !== B.c[1] || A.c[2] !== B.c[2]) continue;
-      const ta = A.tri, tb = B.tri;
+      const ta = A.tri, tb = B.tri, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+      for (let k = 0; k < tb.length; k++) { const c = k % 3; if (tb[k] < lo[c]) lo[c] = tb[k]; if (tb[k] > hi[c]) hi[c] = tb[k]; }
       for (let i = 0; i < ta.length; i += 3) {
+        if (ta[i] < lo[0] - 3 || ta[i] > hi[0] + 3 || ta[i + 1] < lo[1] - 3 || ta[i + 1] > hi[1] + 3 || ta[i + 2] < lo[2] - 3 || ta[i + 2] > hi[2] + 3) continue;   // (nowhere near it)
         let best = null, bd = 2.6;
         for (let j = 0; j < tb.length; j += 9) for (let e = 0; e < 3; e++) {
           const a = j + e * 3, b = j + ((e + 1) % 3) * 3;
@@ -182,7 +190,7 @@
     }
   }
   function smoothNormals(prims, cosA) {
-    const at = new Map(), key = (t, i) => Math.round(t[i] * 8) + ',' + Math.round(t[i + 1] * 8) + ',' + Math.round(t[i + 2] * 8);
+    const at = new Map(), key = (t, i) => ((Math.round(t[i] * 8) + 65536) * 131072 + Math.round(t[i + 1] * 8) + 65536) * 131072 + Math.round(t[i + 2] * 8);   // (one number for a place: a car's reach no further than 8192. In words it took most of the time, and a car whose springs are out far is made again at each picture of the game's)
     const faces = [];
     for (const p of prims) {
       const t = p.tri;

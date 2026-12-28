@@ -54,7 +54,7 @@
     r.moon = lit && L.P && L.P.moon ? L.moon : 0; r.lamps = !!(lit && L.P && L.P.lamps);
     r.weather = lit && W ? W.name : 'clear'; r.models = v.detailOn || /detail/.test(v.madeFor) ? 'detailed' : 'original';   // (what the track's pieces were really made with)
     r.eachRace = SU ? SU.each() || 'same' : 'same'; r.shadows = !!v.r.shadowMap.enabled;
-    r.waterReflections = !!FX.refl && low() < 1 && !has(/[?&]norefl\b/); r.waves = !!FX.waves && r.waterReflections; r.crumpling = !!FX.crumple; r.dust = !!FX.dust; r.explosions = FX.boom ? 'HD' : 'original'; r.grass = !!v.grass;
+    r.waterReflections = !!FX.refl && low() < 1 && !has(/[?&]norefl\b/); r.waves = !!FX.waves && (r.waterReflections || !!lit); r.crumpling = !!FX.crumple; r.dust = !!FX.dust; r.explosions = FX.boom ? 'HD' : 'original'; r.grass = !!v.grass;
     r.clouds = v.clouds3 && v.clouds3.meshes[0].visible ? 'solid' : 'flat'; if (W && W.deck && W.deck.meshes[0].visible) r.clouds += ' and a deck';
     // (the roads' own mirror picture, and the two small passes that smear what stands far off into it)
     r.roadReflections = !!(W && W.U && W.U.weRoad.value > 0); r.farOnRoad = !!(W && W.U && W.U.weSoft.value > 0);

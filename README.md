@@ -24,7 +24,7 @@ smooth at any refresh rate, the original game's own code and physics underneath.
 <p align="center"><a href="https://stunts-recomp.pages.dev/stunts/media/readme/montage-2.jpg"><img src="https://stunts-recomp.pages.dev/stunts/media/readme/montage-2.jpg" alt="Stunts HD v1.5.25: the game in HD, in the light and the weather of this update" width="100%"></a></p>
 
 > [!IMPORTANT]
-> No game files are included or hosted. You need your own copy of Stunts 1.1 (the game's folder, or a zip of it).
+> No game files are included or hosted. You need your own copy of the game, best Stunts 1.1 (its folder, or a zip of it). Three other versions run too: see Status.
 > It is read on your computer and never uploaded.
 
 ## About
@@ -164,14 +164,15 @@ and paints it again with WebGL at display resolution, interpolated between the g
 | `stunts/opl-worklet.js` | OPL2 FM synthesis in an AudioWorklet: the AdLib's sound (`?adlib`, or New sound card off in the Effects menu) |
 | `stunts/hires-capture.js` | records, each game frame, what the original renderer would draw |
 | `stunts/hires-view.js` | redraws it in HD (three.js): shadows, interpolation, widescreen |
-| `stunts/hires-light.js` | the light by the hour (midday, sunset, dusk, night): sky, sun, stars, lit windows, headlights |
+| `stunts/hires-light.js` | the light by the hour (midday, sunset, dusk, night): sky, sunlight, stars, lit windows, headlights |
 | `stunts/hires-weather.js` | the weather (cloudy, rain, fog, snow, storm): clouds, wet roads, what falls, lightning |
 | `stunts/hires-surprise.js` | an hour and weather of its own for each race |
-| `stunts/hires-detail.js`, `hires-detail-a.js` to `-d.js` | more parts on the track's models (windows, sills, a tower's ladder), added to the game's own shapes by their names |
+| `stunts/hires-detail.js`, `hires-detail-a.js` to `-d.js` | more parts on the track's models (windows, doors, a bridge's masts, a barn's boards), added to the game's own shapes by their names |
 | `stunts/hires-edge.js` | the pale painted line along both edges of the roads |
 | `stunts/qol.js`, `setup.js` | ghosts, track sharing, settings, the welcome screen |
 | `stunts/ui.js`, `fx.js` | the look of the page's own menus and panels (the drawing kit), the Effects menu |
 | `stunts/racehud.js` | the race display: the clock, the speed, revs and gear, the keys |
+| `stunts/cockpit.js` | the dashboard in widescreen: the cockpit painted on beside the game's picture |
 | `stunts/perflog.js` | the performance log and the speed test (`tools/perflog.mjs` reads their files) |
 | `stunts/lgffb.js` | Logitech wheels with force feedback |
 | `desktop/` | the same game as a desktop app (Electron) |

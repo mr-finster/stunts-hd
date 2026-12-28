@@ -26,6 +26,7 @@
   // ---- keys into the game, as the keyboard sends them
   const ASCII = { Enter: 13, Escape: 27, Backspace: 8, Space: 32 };
   const held = new Set();
+  let touched = false;   // (what was last used was a finger: see the Restart question below)
   function send(code, down) {
     const sc = SCAN[code];
     if (sc == null) return;
@@ -154,6 +155,7 @@
     setInterval(() => {
       if (!racing()) { on = false; return; }
       const f = r16(S.state + 320), now = performance.now();
+      if (!f) rw.secs = 0;   // (on the line: a new race, or one started again from the Replay Menu)
       if (!on || f < lastF - 5) { on = true; applyUntil = now + 1200; }   // (a new race, or one started again)
       lastF = f;
       const cur = r8(S.cameramode), want = parseInt(load('stunts-cam'), 10);
@@ -313,7 +315,7 @@
     });
     roll.addEventListener('scroll', scrolled, { passive: true });
     for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click', 'wheel']) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });   // (not the game's mouse)
-    const api = { show(yes = !on) { if (yes && !UI.ready()) return; on = yes; told = null; box.style.display = on ? 'block' : 'none'; if (on) { roll.scrollTop = 0; api.list(); } },
+    const api = { get up() { return on; }, show(yes = !on) { if (yes && !UI.ready()) return; on = yes; told = null; box.style.display = on ? 'block' : 'none'; if (on) { roll.scrollTop = 0; api.list(); } },
       list() { if (!on) return; names = []; try { for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (key.startsWith('stunts:')) names.push(key.slice(7)); } } catch (_) {} names.sort(); hot = down = -1; fitList(); } };
     shut.el.addEventListener('click', () => { shut.el.blur(); api.show(false); });
     addEventListener('resize', () => { if (on) fitList(); });
@@ -351,6 +353,7 @@
       else if (down && !e.repeat) { rewindStop(); rewindOnce(); rwHeld = setInterval(rewindOnce, 300); } else if (!down) rewindStop();
       mine = true;
     }
+    else if (e.code === 'Escape' && files.up) { if (down) files.show(false); mine = true; }
     else if (e.code === 'F6') { if (down) files.show(); mine = true; }
     if (mine) { e.preventDefault(); if (down) swallowed.add(e.code); return true; }
     if (down) held.add(e.code); else held.delete(e.code);
@@ -376,7 +379,7 @@
   // ---- gamepad (standard mapping)
   const pad = {
     down: new Map(),   // code -> pressed by the pad
-    set(code, on) { if (!!this.down.get(code) === on) return; this.down.set(code, on); send(code, on); if (on) startAudio(); },
+    set(code, on) { if (!!this.down.get(code) === on) return; this.down.set(code, on); send(code, on); if (on) { touched = false; startAudio(); } },
     release() { for (const [c, on] of this.down) if (on) send(c, false); this.down.clear(); },
   };
   let padMode = null, hatAxis = -1;
@@ -396,7 +399,7 @@
   function pollPad(now) {
     const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null;
     if (!gp || (window.stuntsWheel && stuntsWheel.active)) { if (pad.down.size) pad.release(); k[1032] = 0; hatAxis = -1; return; }   // (a wheel on WebHID drives instead: lgffb.js)
-    if (document.querySelector('#fxmenu[open], #trkio[open], #whlmenu[open], #rsask.on')) { if (pad.down.size) pad.release(); return; }   // (the Effects menu, the track box, the Wheel menu or a question up: the pad works it, fx.js, below and lgffb.js; none of its presses reach the game)
+    if (document.querySelector('#fxmenu[open], #trkio[open], #whlmenu[open], #rsask.on')) { if (pad.down.size) pad.release(); return; }   // (the Effects menu, the track box, the Wheel menu the pad works it, fx.js, below and lgffb.js; or a question, answered by a finger, the mouse or the keys; none of its presses reach the game)
     const dp = dpad(gp);
     // (also the game's own joystick, on its game port: for its Joystick option and calibration, k[1032..1035]; a pad
     // without a stick, its d-pad)
@@ -605,7 +608,7 @@
   // waits meanwhile (worker.js, show_dialog). (Enter cancels too: it is what picked it by mistake)
   (() => {
     if (typeof ogI === 'undefined' || ogI.length < 8) return;
-    let asked = 0, touched = false;   // (picked by touch: with a keyboard or mouse, and in the desktop app, as the original)
+    let asked = 0;   // (picked by touch: with a keyboard or mouse, and in the desktop app, as the original)
     addEventListener('pointerdown', e => { touched = e.pointerType === 'touch'; }, true);
     addEventListener('keydown', () => { touched = false; }, true);
     setInterval(async () => {
@@ -626,7 +629,7 @@
       b.el.blur(); const k_ = (code, down) => key({ code, key: code === 'F1' ? 'F1' : 'Shift', repeat: false, preventDefault() {} }, down);
       k_('ShiftLeft', true); await sleep(60); k_('F1', true); await sleep(90); k_('F1', false); await sleep(60); k_('ShiftLeft', false);
     });
-    const loop = () => { requestAnimationFrame(loop); const no = !!document.getElementById('setup'); a.place(!!window.stuntsOptions && !no && fingers(), 24, 'hid' in navigator ? 2 : 0, 74); b.place(!!window.stuntsEditor && !no, 0); }; requestAnimationFrame(loop);
+    const loop = () => { requestAnimationFrame(loop); const no = !!document.getElementById('setup'); a.place(!!window.stuntsOptions && !no && fingers(), 24, 'hid' in navigator ? 2 : 0, 74); b.place(!!window.stuntsEditor && !no, 0, 0, 0, true); }; requestAnimationFrame(loop);
   }
 
   // ---- speed and gear while racing without the dashboard

@@ -103,7 +103,7 @@ for the other versions yet, so "plays its own replay to the finish" is the stron
 | `stunts/hires-capture.js` | records, each game frame, what the original renderer would draw |
 | `stunts/hires-view.js` | the HD redraw: models, shadows, interpolation, widescreen, clouds, tyre marks |
 | `stunts/hires-light.js` | the light by the hour, worked out by formula, no texture read for it; written into the view's shaders only while an hour is chosen |
-| `stunts/hires-weather.js` | the weather on top of that light: its own colours for each hour, a few sums added to the light's shader texts the first time a weather is chosen, and one instanced draw for all that falls |
+| `stunts/hires-weather.js` | the weather on top of that light: its own colours for each hour, a few sums added to the light's shader texts once, as the page loads, and one instanced draw for all that falls |
 | `stunts/hires-surprise.js` | each race its own: another hour and weather for each race, or a day that passes, with every shader a race may need made one at a time while the menus are up |
 | `stunts/hires-detail.js`, `hires-detail-a.js` to `-d.js` | the detailed models: recipes that add parts to the game's own shapes as the HD view reads them |
 | `stunts/hires-edge.js` | the painted line along the roads' edges: a flat strip that follows the outline of each piece's own road faces, by one formula for all pieces, part of the detailed models; far off it melts into the road |
@@ -111,6 +111,7 @@ for the other versions yet, so "plays its own replay to the finish" is the stron
 | `stunts/qol.js`, `setup.js` | ghost car, track sharing, settings, the welcome screen |
 | `stunts/ui.js`, `fx.js` | the look of the page's own menus and panels (the drawing kit), the Effects menu |
 | `stunts/racehud.js` | the race display: the clock, the speed, revs and gear, the keys |
+| `stunts/cockpit.js` | the dashboard in widescreen: the cockpit painted on beside the game's picture |
 | `stunts/perflog.js`, `tools/perflog.mjs` | the performance log and the speed test; prints a log in plain words |
 | `stunts/tools/qa.mjs`, `gaps.py` | headless play-testing; geometry gap checking |
 | `desktop/` | the desktop app (Electron) |

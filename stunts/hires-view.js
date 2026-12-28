@@ -165,6 +165,9 @@
           this.scene.add(l, l.target); return l;
         });
         this.carShCam = new T.Camera(); this.carShCam.layers.set(5);
+        // (the scene as that camera sees it, the two lights and the cars alone: three.js keeps a scene's lights by the scene, and these two in place of
+        // all five, then all five again, had it look every material's shader up anew, in every picture)
+        this.carShScene = Object.create(this.scene, { children: { value: [...this.carSuns, this.dynCarSh.mesh] }, autoUpdate: { value: false } });
         // the near map: the scenery's shadows close to the camera as crisp as the cars', from a light of its own (no light
         // of its own either), the sun's map handing over further off (nearSunAt)
         const l = this.nearSun = new T.DirectionalLight(0xffffff, 0); l.castShadow = true; l.shadow.mapSize.set(NEAR_SH_N, NEAR_SH_N); l.shadow.autoUpdate = false; l.shadow.radius = 2;   // (radius: the map's tag in getShadow)
@@ -213,7 +216,7 @@ float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowBias, floa
       this.stage.material.customProgramCacheKey = () => 'stage' + SH_HW;
       this.stage.receiveShadow = true; this.stage.frustumCulled = false; this.stage.matrixAutoUpdate = false;
       this.scene.add(this.stage);
-      this.statics = new T.Group(); this.scene.add(this.statics);
+      this.statics = new T.Group(); this.scene.add(this.statics); this.statics.updateMatrixWorld = () => {};   // (its blocks stand where they are, their copies' places in the world as they are: nothing to work out, several hundred times a picture)
       this.hidden = [];
       // the original sky picture, drawn here (not by the page) so it can follow the eased camera every frame
       // and be cut just above its own horizon, where this view's ground takes over
@@ -490,6 +493,7 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
         gr.inst = gr.list.map(o => [W[o + 3], W[o + 4], -W[o + 5], -W[o + 6] * Math.PI * 2 / 1024]);
         gr.unk = geo.boundingBox || (geo.computeBoundingBox(), geo.boundingBox);
         gr.unk = Math.max(-gr.unk.min.x, gr.unk.max.x, -gr.unk.min.z, gr.unk.max.z) > 0x280 ? 0x800 : 0x400;
+        gr.low = gr.list.every(o => W[o + 4] + geo.boundingBox.max.y <= 0);   // (nothing of it over the level ground, as a flat road: see reflect)
         im.castShadow = !geo.userData.flat && !geo.userData.fence; if (geo.userData.fence) { im.renderOrder = 1; gr.sphere.radius += 700; }   // (the edge fence: after what is seen through it; its shadow, long at sunset, its own)
         im.receiveShadow = true; im.frustumCulled = true; im.customDepthMaterial = depthNoSee();
         im.userData = gr; if (!gr.layer || geo.userData.flat || this.isHillRoad(gr.hi)) im.layers.enable(1);   // (a road up a hill too: its verges are the hill's grass)
@@ -519,6 +523,7 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
           }
         });
         im.instanceMatrix.needsUpdate = true;
+        if (gr.list.length > 1) { const r = (geo.boundingSphere.center.length() + geo.boundingSphere.radius) * 1.01 + (geo.userData.fence ? 708 : 8); im.copies = new Float32Array(gr.list.flatMap(o => [W[o + 3], W[o + 4], -W[o + 5], r])); }   // (each copy's own sphere, as roomy as the block's: x, y, z, r)
         this.statics.add(im);
       }
       this.hidden = []; this.giDirty = this.farDirty = true; this.warmWorld = true; this.secN = -1;   // (viewSectors: all worked out again)
@@ -616,25 +621,25 @@ void main() {
     // static instance here: its sector + 1 (0: round the camera, the facing test for all).
     viewSectors() {
       // (the camera's matrices are set by hand each frame: read, never recomputed from its position)
-      const cam = this.cam, V = this.secV || (this.secV = new T.Vector3()), VM = cam.matrixWorldInverse, e = cam.matrixWorld.elements;
+      const cam = this.cam, VM = cam.matrixWorldInverse, e = cam.matrixWorld.elements;
       // (only when the camera moved, and a block's values sent only when one changed: about 150 uploads a frame, issue 37)
       const was = this.secCam || (this.secCam = new Float64Array(16)); let moved = this.secN !== this.statics.children.length;
       for (let i = 0; i < 16; i++) if (was[i] !== e[i]) { moved = true; was[i] = e[i]; }
       if (!moved) return; this.secN = this.statics.children.length;
       const F = new T.Vector3(-e[8], -e[9], -e[10]).normalize(), cp = this.camPos;
+      const m = VM.elements, m0 = m[0], m4 = m[4], m8 = m[8], m12 = m[12], m2 = m[2], m6 = m[6], m10 = m[10], m14 = m[14], turned = this.secOf || (this.secOf = new Map()); turned.clear();
       for (const im of this.statics.children) {
         const gr = im.userData; if (!gr.isec || NOSEC) continue;
-        const a = gr.isec.array; let ch = false;
-        gr.inst.forEach(([x, y, z, r], j) => {
-          V.set(x, y, z).applyMatrix4(VM);
-          let s = 0;
-          if (Math.abs(V.x) >= 2 * gr.unk || Math.abs(V.z) >= 2 * gr.unk) {
-            // view direction in the piece's axes (the game's: z not mirrored)
-            const c = Math.cos(r), sn = Math.sin(r), vx = c * F.x - sn * F.z, vy = F.y, vz = -(sn * F.x + c * F.z);
-            if (vy <= 0 || y - cp.y >= 0) s = 1 + viewSector(vx, vy, vz);
+        const a = gr.isec.array, L = gr.inst, u = 2 * gr.unk; let ch = false;
+        for (let j = 0; j < L.length; j++) {
+          const p = L[j], x = p[0], y = p[1], z = p[2], r = p[3]; let s = 0;
+          if (F.y <= 0 || y - cp.y >= 0) if (Math.abs(m0 * x + m4 * y + m8 * z + m12) >= u || Math.abs(m2 * x + m6 * y + m10 * z + m14) >= u) {
+            // view direction in the piece's axes (the game's: z not mirrored); the same for all that are turned the same way
+            s = turned.get(r);
+            if (s === undefined) { const c = Math.cos(r), sn = Math.sin(r); turned.set(r, s = 1 + viewSector(c * F.x - sn * F.z, F.y, -(sn * F.x + c * F.z))); }
           }
           if (a[j] !== s) { a[j] = s; ch = true; }
-        });
+        }
         if (ch) gr.isec.needsUpdate = true;
       }
     }
@@ -717,8 +722,6 @@ void main() {
       return info;
     }
     sailShape(si, q) {   // the shape with its blades turned q / 192 of a cycle (a cycle: four steps, a quarter turn)
-      let sh = si.geos.get(q);
-      if (sh) return sh;
       const al = q / 48 * si.delta, c = Math.cos(al), sn = Math.sin(al), [hx, hy] = si.hub;
       const prims = [];
       si.base.prims.forEach((p, i) => {
@@ -728,9 +731,20 @@ void main() {
         for (let k = 0; k < t.length; k += 3) { const x = t[k] - hx, y = t[k + 1] - hy; t[k] = hx + x * c - y * sn; t[k + 1] = hy + x * sn + y * c; }
         prims.push(Object.assign({}, p, { tri: t }));
       });
-      sh = Object.assign({}, si.base, { prims, key: si.base.key + ':sail' + q });
-      si.geos.set(q, sh);
-      return sh;
+      return Object.assign({}, si.base, { prims, key: si.base.key + ':sail' + q });
+    }
+
+    // (its geometry: only the blades' points move from turn to turn. All else is shared with the first turn made, here and on the graphics chip:
+    // each of the 192 turns made whole, twelve new buffers, one turn at every refresh for the first second and more a mill was near, made those pictures 2 to 4 ms longer)
+    sailGeo(si, q, layer) {
+      if (!si.geos.has(layer)) si.geos.set(layer, []);
+      const made = si.geos.get(layer); if (made[q]) return made[q];
+      const sh = this.sailShape(si, q), A = made.first; if (!A) return made[q] = made.first = this.shapeGeo(0, 0, layer, sh);
+      const g = made[q] = new T.BufferGeometry(), pos = new Float32Array(A.attributes.position.array.length); let v = 0;
+      for (const see of [false, true]) for (const p of sh.prims) if (p.pat !== 0 && seeThrough(p.pat) === see) for (let i = 0, t = p.tri; i < t.length; i += 3) { pos[v++] = t[i]; pos[v++] = t[i + 1]; pos[v++] = -t[i + 2]; }   // (in shapeGeo's order)
+      for (const k in A.attributes) if (k !== 'normal') g.setAttribute(k, k === 'position' ? new T.BufferAttribute(pos, 3) : A.attributes[k]);
+      for (const x of A.groups) g.addGroup(x.start, x.count, x.materialIndex);
+      g.computeVertexNormals(); g.userData = Object.assign({}, A.userData, { key: sh.key }); return g;
     }
 
     // a shape (all primitives) as mirrored-z geometry with colour, decal rank and stipple attributes
@@ -1468,7 +1482,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
               if (gr.sailQ !== q || !im.geometry.userData.key || im.geometry.userData.key.indexOf(':sail') < 0) {
                 // (each of the 192 turns made once and kept: a new geometry a frame would pile up on the GPU)
                 const sg = gr.sailGeos || (gr.sailGeos = []);
-                if (!sg[q]) { const g = this.shapeGeo(gr.hi, 0, gr.layer, this.sailShape(si, q)); if (g) sg[q] = withSec(g, gr); }
+                if (!sg[q]) { const g = this.sailGeo(si, q, gr.layer); if (g) sg[q] = withSec(g, gr); }
                 if (sg[q]) { im.geometry = sg[q]; gr.sailQ = q; }
               }
               continue;
@@ -1718,7 +1732,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         this.stage.matrix.copy(m).multiply(new T.Matrix4().makeTranslation(0, bb[1] + 0.5, 0)).multiply(new T.Matrix4().makeScale(Rr, 1, Rr));
         this.stage.matrixWorldNeedsUpdate = true;
         this.stage.visible = true;
-        this.stageUp = new T.Vector3(M[1], M[5], M[9]).normalize(); this.stageR = Rr * 1.6;
+        this.stageUp = new T.Vector3(M[1], M[5], M[9]).normalize(); this.stageR = Rr * 1.6 * Math.hypot(M[0], M[4], M[8]);
         this.carPicture(o.ptr);
       } else { this.stage.visible = false; CARPIC.on.value = 0; this.carPicCar = null; }
 
@@ -1798,7 +1812,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // (the sun's map is made in the picture itself, after this: with none yet, the first picture after an hour is chosen or left, no mirror)
       if (race && REFL_ON && FX.refl && fxLow() < 1 && (!this.r.shadowMap.enabled || this.sun.shadow.map) && this.waterInView()) { if ((this.reflN = (this.reflN || 0) + 1) % 2 || !REFL.on.value || this.reflFor !== 'race') { this.reflect(); this.reflFor = 'race'; } } else REFL.on.value = 0;
       { const W = root.StuntsWeather, on = !!hr && W.wet && REFL_ON && FX.road && fxLow() < 1 && (!this.r.shadowMap.enabled || !!this.sun.shadow.map); if (on) this.reflect(W); W.U.weRoad.value = on ? 1 : 0; if (!on) W.U.weSoft.value = 0; }   // (the roads: a picture of their own, with little in it)
-      this.roofsAt([this.camPos || new T.Vector3(), ...CAR_P.value.filter(c => c.w > 0.5)]);
+      this.roofsAt([this.camPos || new T.Vector3(), ...CAR_P.value.filter(c => c.w > 0.5)], 0.5);
       this.tunnelShadows(race, cars, ease);   // (after the roofs above: this track's, this frame's)
       CARENV.on.value = 0;   // (cars: a lacquer of fixed light strips now, no reflection of what is round them; see carReflect)
       if (TOD) {   // (the time-of-day mockup: the sky's own colours)
@@ -1852,15 +1866,17 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // (near the last frame's place first: the horizon moves a little a frame as the camera turns, and all 1024 places, four
       // rows of 160 pixels each, were some 650,000 comparisons a game frame on the page's own thread, a phone's real cost;
       // all of them only when nothing near matches well)
-      const score = o => { let s = 0; for (const d of rows) { const pr = (NH - 1 - d) * 1024, gr = o0 + (yb - d) * 320; for (let x = L; x < R; x += 2) { const v = P[pr + ((o + x) & 1023)]; if (v >= 0 && v === bg[gr + x]) s++; } } return s; };
+      // (off: how many may be off. One more, and the place is out: no better than one known already)
+      const all = rows.length * Math.ceil((R - L) / 2), score = (o, off) => { let n = 0; for (const d of rows) { const pr = (NH - 1 - d) * 1024, gr = o0 + (yb - d) * 320; for (let x = L; x < R; x += 2) if (P[pr + ((o + x) & 1023)] !== bg[gr + x] && ++n > off) return -1; } return all - n; };
       const total = o => { let t = 0; for (const d of rows) { const pr = (NH - 1 - d) * 1024; for (let x = L; x < R; x += 2) if (P[pr + ((o + x) & 1023)] >= 0) t++; } return t; };
       let best = 0, bs = -1, tot = 0;
       if (this.skyBest != null) {
-        for (let k = -40; k <= 40; k++) { const o = (this.skyBest + k + 1024) & 1023, sc = score(o); if (sc > bs) { bs = sc; best = o; } }
+        const was = score(this.skyBest, all);   // (the last place itself: the first one as good or better is the one)
+        for (let k = -40; k <= 40; k++) { const o = (this.skyBest + k + 1024) & 1023, sc = score(o, all - Math.max(was, bs + 1)); if (sc > bs) { bs = sc; best = o; } }
         tot = total(best);
         if (!(tot > 40 && bs > tot * 0.9)) bs = -1;
       }
-      if (bs < 0) { for (let o = 0; o < 1024; o++) { const sc = score(o); if (sc > bs) { bs = sc; best = o; } } tot = total(best); }
+      if (bs < 0) { for (let o = 0; o < 1024; o++) { const sc = score(o, all - bs - 1); if (sc > bs) { bs = sc; best = o; } } tot = total(best); }
       if (!(tot > 40 && bs > tot * 0.7)) { this.skyBest = null; return null; }
       this.skyBest = best;
       // the sky's colour on each row (its bands), where neither sprite covers it
@@ -1966,8 +1982,8 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         // (where a place on the road is in it: the mirrored camera sees what lies in the mirror itself where the real one does)
         W.U.weRoadM.value.makeScale(0.5, 0.5, 1).setPosition(0.5, 0.5, 0).multiply(cam.projectionMatrix).multiply(this.cam.matrixWorldInverse); W.U.weRoad.value = 0; W.U.tRoad.value = null; W.U.weMir.value = 1;
       }
-      const near = W && [this.statics, this.dyn.mesh, this.dynCar.mesh, this.ghostBuf && this.ghostBuf.mesh], land = o => { const g = o.userData; return g.land != null ? g.land : (g.land = this.isTerrain(g.hi) || this.isHillRoad(g.hi)); };   // (the land's own slopes: never, they would paint the road the colour of grass)
-      const hide = W ? this.scene.children.filter(o => o.visible && !o.isLight && !near.includes(o)).concat(this.statics.children.filter(land)) : [this.ground, this.stage, this.dynShadow.mesh], vis = hide.map(o => o.visible);
+      const near = W && [this.statics, this.dyn.mesh, this.dynCar.mesh, this.ghostBuf && this.ghostBuf.mesh], land = o => { const g = o.userData; return g.land != null ? g.land : (g.land = this.isTerrain(g.hi) || this.isHillRoad(g.hi)); };   // (the land's own slopes: never, they would paint the road the colour of grass. Nor, in either mirror, what lies flat on the ground: the water's level cuts it off, every dot of it, after it was worked out)
+      const hide = W ? this.scene.children.filter(o => o.visible && !o.isLight && !near.includes(o)).concat(this.statics.children.filter(o => o.userData.low || land(o))) : [this.ground, this.stage, this.dynShadow.mesh, ...this.statics.children.filter(o => o.userData.low)], vis = hide.map(o => o.visible);
       hide.forEach(o => { o.visible = false; });
       const prevT = r.getRenderTarget(), sm = r.shadowMap.autoUpdate; if (W) RT.depthBuffer = true;
       r.setRenderTarget(RT); r.clear(); if (W) RT.depthBuffer = false;   // (its depths are not asked for after: false as the samples are made one, or three.js has the chip do them too)
@@ -2021,7 +2037,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
     // What the wheels throw up: off the road, chips of the ground's own colour; sliding on the road, pale smoke. Flat triangles, as the
     // explosions'. From each car's rear wheels, where the game has them (car_whlWorldCrds1), by its speed and what each stands on
     wheelDust(X, dt, rnd) {
-      const D = this.D << 4, s16 = v => (v << 16) >> 16, gc = this.groundMat.color, soil = [gc.r * 0.55 + 0.1, gc.g * 0.5 + 0.045, gc.b * 0.5 + 0.012], turf = [gc.r * 1.5, gc.g * 1.5, gc.b * 1.2], SM = [[0.5, 0.5, 0.52], [0.6, 0.6, 0.62], [0.7, 0.7, 0.72]].map(lin);
+      const D = this.D << 4, s16 = v => (v << 16) >> 16, gc = this.groundMat.color, soil = [gc.r * 0.55 + 0.1, gc.g * 0.5 + 0.045, gc.b * 0.5 + 0.012], turf = [gc.r * 1.5, gc.g * 1.5, gc.b * 1.2], DIRT = [[0.42, 0.24, 0.12], [0.52, 0.31, 0.16], [0.62, 0.39, 0.22]].map(lin), ICE = [[0.72, 0.86, 0.94], [0.82, 0.92, 0.97], [0.92, 0.97, 1]].map(lin), SM = [[0.5, 0.5, 0.52], [0.6, 0.6, 0.62], [0.7, 0.7, 0.72]].map(lin);
       for (const ci of [2, 3]) {
         if (ci === 3 && !this.mem[D + this.S.gameconfig + 6]) continue;
         const st = this.S.state + 0x152 + (ci - 2) * this.O.car, at = o => D + ((st + this.O.cs(o)) & 0xFFFF);
@@ -2041,7 +2057,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
           let n = (off ? Math.min(1, mph / 70) * 120 : 170) * dt; n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
           for (let i = 0; i < n && X.parts.length < X.N - 200; i++) {
             const back = -go * mph * (off ? rnd(0.5, 1.6) : rnd(0.1, 0.6)), side = rnd(-1, 1), p = new T.Vector3(w[k][0] + rnd(-6, 6), w[k][1] + rnd(1, 5), w[k][2] + rnd(-6, 6));
-            X.parts.push(off ? { p, v: new T.Vector3(fx / dir * back - fz / dir * side * 28, rnd(25, 60 + mph * 0.8), fz / dir * back + fx / dir * side * 28), g: 230, life: rnd(0.3, 0.75), age: 0, size: rnd(1.5, 4.8), rot: rnd(0, 6.3), spin: rnd(-9, 9), c: Math.random() < 0.6 ? soil : turf, keep: true, dust: true }
+            X.parts.push(off ? { p, v: new T.Vector3(fx / dir * back - fz / dir * side * 28, rnd(25, 60 + mph * 0.8), fz / dir * back + fx / dir * side * 28), g: 230, life: rnd(0.3, 0.75), age: 0, size: rnd(1.5, 4.8), rot: rnd(0, 6.3), spin: rnd(-9, 9), c: sf === 2 ? DIRT[(Math.random() * 3) | 0] : sf === 3 || LIT && LIT.on && LIT.U.weSnow.value ? ICE[(Math.random() * 3) | 0] : Math.random() < 0.6 ? soil : turf, keep: true, dust: true }
               : { p, v: new T.Vector3(fx / dir * back + rnd(-14, 14), rnd(10, 26), fz / dir * back + rnd(-14, 14)), g: -6, life: rnd(0.45, 1), age: 0, size: rnd(2.5, 6), puff: true, rot: rnd(0, 6.3), spin: rnd(-2, 2), c: SM[(Math.random() * 3) | 0], keep: true, dust: true });
           }
         }
@@ -2335,7 +2351,9 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // (drawn now, the cars alone: the renderer draws a shadow map with everything its camera sees, so these are drawn
       // by a camera that sees only layer 5, the cars' casting shape and these lights, and kept out of the main pass's
       // shadows, autoUpdate off; the casting shape draws nothing to the screen)
-      if (this.carSuns.some(l => l.shadow.needsUpdate)) this.r.render(this.scene, this.carShCam);
+      // (their shader made first, by ready(): a shadow map is drawn before its picture's lights are counted, and of a picture never drawn before
+      // that is none, so the first map had a shader made for no lights at all, used the once)
+      if (this.carSuns.some(l => l.shadow.needsUpdate)) { this.scene.updateMatrixWorld(); this.ready('cars', this.carShScene, this.carShCam, [[this.dynCarSh.mesh]]); this.r.render(this.carShScene, this.carShCam); }
     }
 
     // The tunnels' roofs nearest these places, for the shade under them
@@ -2513,7 +2531,10 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
     // a map's casters changing, every map is drawn every picture as before (drawn only now and then, the odd picture was
     // heavy and the motion lurched, issue 37); only when all is still (waiting at the start, paused, a menu) are they kept.
     shadowSkip() {
-      const r = this.r, sm = r.shadowMap, draw = sm.render.bind(sm), HOLD = 1000, cm = new Float64Array(16), gens = new WeakMap();
+      const r = this.r, sm = r.shadowMap, all = sm.render.bind(sm), HOLD = 1000, cm = new Float64Array(16), gens = new WeakMap();
+      // (the track's see-through faces are drawn twice over, their depths and then their colours (matTD): in a map of depths once says it all.
+      // There is none yet as the older shader's sky, for its reflections, is drawn while the view is being made)
+      const draw = (...a) => { const m = this.matTD; if (!m) return all(...a); m.visible = false; try { all(...a); } finally { m.visible = true; } };
       const N = this.shN = { drawn: 0, kept: 0 };   // (for measuring)
       let camAt = -1e9;
       // (an attribute's content as numbered: a new number only when what is sent differs from what was last seen)
@@ -2558,11 +2579,12 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         if (cam === this.cam) { const e = cam.matrixWorld.elements; let mv = false; for (let i = 0; i < 16; i++) if (e[i] !== cm[i]) { cm[i] = e[i]; mv = true; } if (mv) camAt = now; }
         for (const L of lights) {
           const sh = L.shadow; if (!sh || !sh.autoUpdate && !sh.needsUpdate) continue;
+          if (now - camAt < HOLD) { L.userData.shSig = null; go.push(L); N.drawn++; continue; }   // (drawn whatever is in it: not asked. Once the camera stands, all counts as changed)
           const u = L.userData, s = sig(L, scene, cam, u.shNext || (u.shNext = [])), was = u.shSig;
           let chg = !was || sh.map === null || sh.map !== u.shMap || s.length !== was.length;
           if (!chg) for (let i = 0; i < s.length; i++) if (s[i] !== was[i]) { chg = true; break; }
           if (chg) u.shAt = now;
-          if (chg || now - u.shAt < HOLD || now - camAt < HOLD) { go.push(L); u.shNext = was; u.shSig = s; N.drawn++; }
+          if (chg || now - u.shAt < HOLD) { go.push(L); u.shNext = was; u.shSig = s; N.drawn++; }
           else { sh.needsUpdate = false; N.kept++; }
         }
         const P = this.prof; if (!go.length) sm.needsUpdate = false; else if (P && P.on) P.lights(go, draw, scene, cam); else draw(go, scene, cam);
@@ -3113,7 +3135,8 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       if (paint >= npaint) paint = 0;
       const ci = [2, 3].find(i => ptr === this.rw(this.S.trkObjectList + i * 14 + 4)), rest = ci && nv >= 32 ? this.restVerts(ci, va) : null;
       // vertices can be animated in place (the start banner), so their contents are part of the key
-      let h = rest ? 1 : 0; for (let i = va, e = va + nv * 6; i < e; i++) h = (h * 31 + (rest && i >= va + 48 && i < va + 192 ? rest[i - va - 48 >> 1] : m[i])) | 0;
+      let h = rest ? 1 : 0; if (!rest) for (let i = va, e = va + nv * 6; i < e; i++) h = Math.imul(h, 31) + m[i] | 0;   // (a track's every shape, each game picture)
+      else for (let i = va, e = va + nv * 6; i < e; i++) h = (h * 31 + (i >= va + 48 && i < va + 192 ? rest[i - va - 48 >> 1] : m[i])) | 0;
       const det = FX.detail && !plain && root.StuntsDetail ? root.StuntsDetail.of(this.shapeName(ptr)) : null;   // (parts of ours added to the game's model: hires-detail.js)
       const rim = FX.detail && !plain && root.StuntsEdge ? root.StuntsEdge.of(this.shapeName(ptr)) : null;   // (the painted line along a road's edges: hires-edge.js)
       const key = va + ':' + pa + ':' + nv + ':' + np + ':' + paint + ':' + h + (det ? ':detail' : '') + (rim ? ':edge' : '') + (LIT ? ':lit' : '');
@@ -3204,7 +3227,10 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       if (!wheels && this.isTerrain(ptr)) for (const p of prims) p.slope = 1;
       // (a road up a hill (the hill-road pieces): its grass and road shaded as the hill around it, not its upright barriers)
       else if (!wheels && this.isHillRoad(ptr)) for (const p of prims) if (p.plane && Math.abs(p.plane.n[1]) > 0.8) p.slope = 1;
-      if (!wheels && this.isScenery(ptr)) { const show = prims.filter(p => p.one && p.f3 && backShows(prims, p)); for (const p of show) p.one = 0; }
+      if (!wheels && this.isScenery(ptr)) {
+        const B = this.backs || (this.backs = new Map()), k = va + ':' + pa + ':' + nv + ':' + np + ':' + h; if (B.size > 500) B.clear();   // (worked out once for a shape, not again for each of its coats of paint, nor with and without the added detail)
+        if (!B.has(k)) B.set(k, backShows(prims)); for (const i of B.get(k)) prims[i].one = 0;
+      }
       let y0 = 1e9, y1 = -1e9;
       for (const v of V) { y0 = Math.min(y0, v[1]); y1 = Math.max(y1, v[1]); }
       const bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
@@ -3325,7 +3351,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       f.R = new T.Matrix4().set(q[0] * k, q[3] * k, q[6] * k, 0, q[1] * k, q[4] * k, q[7] * k, 0, q[2] * k, q[5] * k, q[8] * k, 0, 0, 0, 0, 1);
       for (let i = 0; i < n; i++) {
         const o = base + H.HDR + i * H.ENT;
-        const m = I.subarray(o + 2, o + 11), t = I.subarray(o + 11, o + 14), s = (I[o + 15] ? 0.5 : 1) / 16384;
+        const m = I.subarray(o + 2, o + 11), t = I.subarray(o + 11, o + 14), s = (I[o + 15] < 0 ? -I[o + 15] : I[o + 15] ? 0.5 : 1) / 16384;   // (below nought: Stunts 1.0's own size, hires-capture.js)
         f.objs.push({ ptr: I[o], paint: I[o + 1], flags: I[o + 14], varA: I[o + 17], mask: I.slice(o + 18, o + 26), wp: [I[o + 26], I[o + 27], I[o + 28]], C: [m[0] * s, m[3] * s, m[6] * s, t[0], m[1] * s, m[4] * s, m[7] * s, t[1], m[2] * s, m[5] * s, m[8] * s, t[2]], pos: new T.Vector3(t[0], t[1], t[2]) });
       }
       f.cam = I[base + 13] ? [I[base + 10], I[base + 11], I[base + 12]] : null;
@@ -3647,6 +3673,17 @@ vec4 giTap( vec3 p ) {
       if (s && g.ownSphere && s !== g.ownSphere && !rc.ray.intersectsSphere(CHUNK_S.copy(s).applyMatrix4(this.matrixWorld))) return;
       g.boundingSphere = g.ownSphere || null; try { super.raycast(rc, out); } finally { g.boundingSphere = s; } }
   }
+  // (a block whose sphere is in sight, but none of its copies': not drawn. Few and far apart they leave much of it empty: one draw in eight on a full track)
+  { const F = T.Frustum.prototype, whole = F.intersectsObject;
+    F.intersectsObject = function (o) {
+      if (!whole.call(this, o)) return false;
+      const c = o.copies, P = this.planes; if (!c) return true;
+      near: for (let i = 0; i < c.length; i += 4) {
+        for (let k = 0; k < 6; k++) { const n = P[k].normal; if (n.x * c[i] + n.y * c[i + 1] + n.z * c[i + 2] + P[k].constant < -c[i + 3]) continue near; }
+        return true;
+      }
+      return false;
+    }; }
   // a shape's geometry without some of its faces, told by their rank attribute's values (a track piece's end faces buried
   // in the next piece, buildWorld); kept with the shape's, made once for each set
   const CUTS = new WeakMap();
@@ -3664,7 +3701,7 @@ vec4 giTap( vec3 p ) {
     made.set(key, n); return n;
   }
   function withSec(g, gr) {
-    const n = new T.BufferGeometry(), { isec, sphere } = gr; (gr.own || (gr.own = [])).push(n);
+    const n = new T.BufferGeometry(), { isec, sphere } = gr; (gr.own || (gr.own = [])).push(n); n.still = true;   // (still: three.js looks its attributes through once, not at every draw)
     for (const k in g.attributes) n.setAttribute(k, g.attributes[k]);
     n.setAttribute('isec', isec); for (const q of g.groups) n.addGroup(q.start, q.count, q.materialIndex); n.userData = g.userData; if (!g.boundingSphere) g.computeBoundingSphere(); n.boundingSphere = sphere || g.boundingSphere; n.ownSphere = g.boundingSphere; n.boundingBox = g.boundingBox;
     return n;

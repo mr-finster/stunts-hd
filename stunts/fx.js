@@ -31,7 +31,7 @@
     { name: 'Scene', icon: 'scene', text: 'Ray tracing by the time of day, and the weather.', rows: [
       { label: 'Ray tracing', k: 'hour', url: /[?&]hour=(\w+)/, note: () => !view.hourCan() ? NOHOUR : StuntsLight.want(FX) === 'original' && StuntsWeather.want(FX) !== 'clear' ? L.small ? 'In this weather: midday.' : 'In any weather but Clear: midday\'s light.' : '', of: [
         ['original', 'Off', 'The plain HD look, in the game\'s own light.'],
-        ['day', 'Midday', 'A high sun, a soft blue sky, cool shade.'],
+        ['day', 'Midday', 'A high sun, a clear blue sky, cool shade.'],
         ['sunset', 'Sunset', 'A low sun, long shadows, a pink sky.'],
         ['dusk', 'Dusk', 'The sun just gone, a last glow in the sky.'],
         ['night', 'Night', 'Stars, lit windows and headlights.']] },
@@ -54,7 +54,8 @@
       { label: 'Road reflections', k: 'road', cost: 3, text: 'Roads mirror track and cars.', url: /[?&]norefl\b/, forced: false, lite: () => !FX.full, held: () => low() >= 1,
         note: () => { if (!view.hourCan()) return NOHOUR; const p = SU.wants(FX); return p.hour === 'original' && p.weather === 'clear' ? 'Only with Ray tracing on.' : ''; } },
       { label: 'Water reflections', k: 'refl', cost: 2, text: 'Water mirrors sky, track and cars.', url: /[?&]norefl\b/, forced: false, lite: () => !FX.full, held: () => low() >= 1 },
-      { label: 'Moving water', k: 'waves', cost: 1, text: 'Small waves run over the water.', note: () => FX.waves && (!FX.refl || low() >= 1 || /[?&]norefl\b/.test(Q)) ? 'Needs Water reflections on.' : '' },
+      { label: 'Moving water', k: 'waves', cost: 1, text: 'Small waves run over the water.',
+        note: () => { const p = SU.wants(FX), plain = !view.hourCan() || p.hour === 'original' && p.weather === 'clear'; return FX.waves && plain && (!FX.refl || low() >= 1 || /[?&]norefl\b/.test(Q)) ? 'Needs Water reflections on.' : ''; } },   // (by an hour's light, or in a weather, they show in the sky and the light on the water too)
       { label: 'Clouds with depth', k: 'sky3d', cost: 1, text: 'Solid clouds that move past as you drive.', url: /[?&]noclouds3d\b/, forced: false,
         note: () => !FX.sky3d && view.hourCan() && (StuntsWeather.WX[StuntsWeather.want(FX)] || {}).deck ? L.small ? 'This weather keeps its own.' : 'This weather keeps clouds of its own.' : '' },
     ] },
@@ -353,7 +354,7 @@
   dlg.addEventListener('click', e => { const out = downOut; downOut = false; if (e.target === dlg && out) close(); });   // (forgotten each time: a finger's tap that opens the menu ends in a click on it, and that closed it again after one like that)
   dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
   // keys: E opens it; while it's up, its keys, and none reach the game (nor their releases)
-  const swallow = new Set(), may = () => !OG_MODE && !typing() && !document.getElementById('setup') && !document.querySelector('dialog[open]');
+  const swallow = new Set(), may = () => !OG_MODE && !typing() && !document.getElementById('setup') && !document.querySelector('dialog[open], #rsask.on');
   function onKey(e, down) {
     if (!down && swallow.has(e.code)) { swallow.delete(e.code); e.stopImmediatePropagation(); e.preventDefault(); return; }
     if (dlg.open) {
