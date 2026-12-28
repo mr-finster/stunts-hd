@@ -302,7 +302,7 @@ onmessage = async e => {
   // most). Not on the game's key and mouse checks: slept there, a key went unseen
   // (Enter on the title). (k[1037]: tenths of ms slept, to measure)
   const sleepW = new Int32Array(keys, 4 * 1036, 2);
-  const sleepToTick = cap => { if (pc.inIrq) return; const ms = Math.min(cap, pc.nextTick - performance.now()); if (ms > 0.25) { Atomics.wait(sleepW, 0, 0, ms); Atomics.add(sleepW, 1, Math.round(ms * 10)); } };
+  const sleepToTick = cap => { if (pc.inIrq) return; const ms = Math.min(cap, pc.nextTick - performance.now()); if (ms > 0.25) { Atomics.wait(sleepW, 0, 0, ms); Atomics.add(sleepW, 1, Math.round(ms * 10)); } pc.budget = Math.min(pc.budget, 8); };   // (budget: the timer looked at straight after the sleep, not 4000 jumps on: the two 1990 versions drew one picture over 1400 times a second)
   // The race itself, between one picture and the next: run_game asks memory alone, over and over, whether the timer has moved the
   // clock on (elapsed_time2 past state.game_frame), and calls nothing meanwhile, so none of the waits here saw it: a core stood
   // at work through every race, and on a computer whose graphics chip shares the processor's power and heat that is taken from

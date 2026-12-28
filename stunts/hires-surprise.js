@@ -28,7 +28,8 @@
   SU.wants = fx => { if (!SU.ahead()) return { hour: LI.want(fx), weather: W.want(fx) }; if (EACH() === 'surprise') W.learn(); return SU.next || (SU.next = pick()); };
   SU.racing = () => racing;
   // (the graphics chip lost and given back: all shaders went with it, made again)
-  SU.lost = () => { going = null; rest = []; ready = ''; if (view && due()) SU.begin(view); };
+  const stop = () => { if (going) going.return(); going = null; };
+  SU.lost = () => { stop(); rest = []; ready = ''; if (view && due()) SU.begin(view); };
   SU.begin = v => { view = v; if (!going) { going = steps(v); requestAnimationFrame(go); } };
   // (the page loads: what was chosen last time is known, and its shaders have the title and the menus to be made in: hires-view.js)
   SU.load = v => { if (due()) SU.begin(v); };
@@ -40,14 +41,14 @@
     out = false; if (!going && v.hourCan() && due()) going = steps(v); for (let r; going && !(r = going.next()).done && !r.value;);
     if (v.r.domElement.hidden) for (const x of rest) if (x[2] === v.dyn.mesh && !x[3].transparent) v.first(...x);   // (nor all drawn: its first picture draws the others; what moves comes later, a stop while driving)
     rest = [];
-    view = v; racing = true; turn++; going = null;
+    view = v; racing = true; turn++; stop();
     if (on() && v.hourCan()) { if (live || !SU.now) { SU.now = SU.next || pick(); last = SU.now; try { root.localStorage.setItem(KEY, JSON.stringify(last)); } catch (_) {} } v.setHour(); }
     SU.next = null; hold = {};
   };
   // (chosen in the Effects menu, fx.js: an hour or a weather for the race that is on; switched over: this race stays as it is)
   SU.chose = (k, v) => {
     const same = /^(shadows|refl|road)$/.test(k); if (!same && !/^(hour|weather|each)$/.test(k)) return;
-    going = null; if (!same) SU.next = null;   // (same: other shaders, the same race)
+    stop(); if (!same) SU.next = null;   // (same: other shaders, the same race)
     if (k === 'each') { last = null; try { root.localStorage.removeItem(KEY); } catch (_) {} hold = {}; SU.now = v === 'same' ? null : SU.now || (racing ? plain() : null); }
     else if (!same && on()) { if (!racing) hold[k] = v; if (SU.now) SU.now = Object.assign({}, SU.now, { [k]: v }); }
     if (view && !racing) setTimeout(() => { if (due()) SU.begin(view); }, 600);
@@ -67,6 +68,7 @@
     const more = lit(), no = /[?&]norefl\b/.test(root.location.search), water = !no && FX().refl, road = more && !no && FX().road, wet = !more && water;   // (road, water: whose mirrors are wanted; the original's light has none on its roads. wet: that light, its water's mirror a picture in other steps of colour: shaders of its own)
     const key = [EACH(), EACH() === 'surprise' || p.weather, LI.writes, v.r.shadowMap.enabled].join(); if (key === ready && (!water || has.water) && (!road || has.road)) return;   // (a mirror switched off: nothing to make)
     const r = v.r, rt = new T.WebGLRenderTarget(1, 1), mir = new T.WebGLMultisampleRenderTarget(1, 1), pool = new T.WebGLRenderTarget(1, 1), one = (sc, cam, o, m, own) => { const was = o.material, t = r.getRenderTarget(); o.material = m; sc.traverse = f => f(o); if (own) r.setRenderTarget(own === true ? rt : own); try { r.compile(sc, cam); } catch (_) {} finally { delete sc.traverse; o.material = was; if (own) r.setRenderTarget(t); } };
+    try {
     const todo = [], late = [], make = (f, ...x) => { todo.push(f); v.early.hand(f); if (x[0]) late.push(x); };
     if (FX().sky3d && root.StuntsClouds && !v.clouds3 && !/[?&]noclouds3d\b/.test(root.location.search)) { v.clouds3 = new root.StuntsClouds(v.scene); v.clouds3.show(false); yield; }
     const all = EACH() === 'surprise' ? KINDS : [p.weather], seen = new Map(), cars = o => o === v.dyn.mesh || o === v.dynCar.mesh;
@@ -93,6 +95,7 @@
     // (in the main menu, a still picture, the view's own not up: each drawn once unseen, the next when that is through. In the order a race wants them)
     const turns = [im, v.ground, v.dynCar.mesh, v.dome, SU.hills, null, v.dyn.mesh, v.cloudDyn.mesh, v.stage], at = x => { const i = turns.indexOf(x[2]); return i < 0 ? 5 : i; };
     rest = late.sort((a, b) => at(a) - at(b)); while (rest.length) { while (!out || !v.r.domElement.hidden || !v.early.idle()) yield true; v.first(...rest.shift()); v.early.mark(); yield true; }
-    rt.dispose(); mir.dispose(); pool.dispose(); if (key !== ready) has = {}; ready = key; has = { water: water || has.water, road: road || has.road };
+    if (key !== ready) has = {}; ready = key; has = { water: water || has.water, road: road || has.road };
+    } finally { rt.dispose(); mir.dispose(); pool.dispose(); }
   }
 })(typeof window !== 'undefined' ? window : globalThis);

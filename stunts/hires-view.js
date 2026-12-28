@@ -1574,7 +1574,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       this.bgDyn.fill(this, back, ease, true);
       // (in a race: clouds with depth, hires-clouds.js, for the game's flat ones, wherever it has any; off in the Effects menu: the game's)
       if (clouds.length) this.hasClouds = this.worldVer;
-      const deep = race && FX.sky3d && root.StuntsClouds && this.hasClouds === this.worldVer; if (deep && !this.clouds3 && !/[?&]noclouds3d\b/.test(Q)) this.clouds3 = new root.StuntsClouds(this.scene);
+      const deep = race && FX.sky3d && this.r.capabilities.isWebGL2 && root.StuntsClouds && this.hasClouds === this.worldVer; if (deep && !this.clouds3 && !/[?&]noclouds3d\b/.test(Q)) this.clouds3 = new root.StuntsClouds(this.scene);
       if (this.clouds3) { this.clouds3.show(!!deep && this.cloudMat.visible); if (deep) this.clouds3.update(this.camPos, clk / 1000, this.domeMat.uniforms.horizon.value, this.cam); }
       this.cloudDyn.fill(this, race ? deep && this.clouds3 ? [] : this.cloudSky(clouds, cur) : clouds, ease, true);
 
