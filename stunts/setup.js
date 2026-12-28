@@ -443,6 +443,7 @@
             <li>The Effects menu (E, or the right stick pressed in) made anew, in the style of the game's replay panel: pages, real switches, little pictures to choose by, and a line on what each does and costs. It stands beside the race, so nearly every change shows at once, and fits a phone. Grass is gone from it.</li>
             <li>The race display made anew: small instruments in the corners for the clock, the speed, the revs and the gear, easy to read over anything. Its keys can be clicked, and on a phone each is a button.</li>
             <li>Detailed models: more to see on the track's buildings and pieces (offices, barns, gas stations, bridges, loops and more), in the game's own flat colours. Detailed models in the Effects menu switches them off, for the game's plain ones.</li>
+            <li>Roads have a pale painted line along each edge, as real ones do, on ramps, bridges and banked corners too. It goes with Detailed models.</li>
             <li>Clouds with depth in races: solid ones at places of their own, near ones sliding past far ones as you drive (Effects menu: Clouds with depth, off for the game's flat ones).</li>
             <li>Dust and tyre smoke, and moving water: new in the Effects menu, on from the start.</li>
             <li>The fence round the map is wire netting you can see through, with its posts, lit by the hour like all the rest; it was a dark band.</li>

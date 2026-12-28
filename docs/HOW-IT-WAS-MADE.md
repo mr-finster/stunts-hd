@@ -106,6 +106,7 @@ for the other versions yet, so "plays its own replay to the finish" is the stron
 | `stunts/hires-weather.js` | the weather on top of that light: its own colours for each hour, a few sums added to the light's shader texts the first time a weather is chosen, and one instanced draw for all that falls |
 | `stunts/hires-surprise.js` | each race its own: another hour and weather for each race, or a day that passes, with every shader a race may need made one at a time while the menus are up |
 | `stunts/hires-detail.js`, `hires-detail-a.js` to `-d.js` | the detailed models: recipes that add parts to the game's own shapes as the HD view reads them |
+| `stunts/hires-edge.js` | the painted line along the roads' edges: a flat strip that follows the outline of each piece's own road faces, by one formula for all pieces, part of the detailed models; far off it melts into the road |
 | `stunts/main.js` | puts the layers together each frame; HUD; keys |
 | `stunts/qol.js`, `setup.js` | ghost car, track sharing, settings, the welcome screen |
 | `stunts/ui.js`, `fx.js` | the look of the page's own menus and panels (the drawing kit), the Effects menu |

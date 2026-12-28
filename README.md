@@ -168,6 +168,7 @@ and paints it again with WebGL at display resolution, interpolated between the g
 | `stunts/hires-weather.js` | the weather (cloudy, rain, fog, snow, storm): clouds, wet roads, what falls, lightning |
 | `stunts/hires-surprise.js` | an hour and weather of its own for each race |
 | `stunts/hires-detail.js`, `hires-detail-a.js` to `-d.js` | more parts on the track's models (windows, sills, a tower's ladder), added to the game's own shapes by their names |
+| `stunts/hires-edge.js` | the pale painted line along both edges of the roads |
 | `stunts/qol.js`, `setup.js` | ghosts, track sharing, settings, the welcome screen |
 | `stunts/ui.js`, `fx.js` | the look of the page's own menus and panels (the drawing kit), the Effects menu |
 | `stunts/racehud.js` | the race display: the clock, the speed, revs and gear, the keys |

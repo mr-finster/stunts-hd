@@ -5,6 +5,10 @@
 (function (root) {
   const T = root.THREE;
   let ENV, OG, GI_U, SH_RAW, SUN_DIR, ROOF, LINE_PX, CAR_P, HEAD, RIPPLE, CARPIC, SH_RANGE, SH_FADE, REFL, DEPTH, CARENV, ZVP, ZBIAS, ZSLICE, ONE_FRONT, NOCULL, shHw, NROOF, OG_SHADOW, SLOPE_K, GI_GLSL, RANKS, TIE_D, LOOK;
+  // The line along a road's edges (hires-edge.js): spin under -1.5 all over it, one more from its one side to the other, its faces the
+  // road's own colour. The paint comes on by how wide it is here on the screen, in dots (what spin changes by from one dot to the next, turned round)
+  const paintIn = c => ENV.PAINT ? `
+  if ( vSpin < -1.5 ) ${c} = mix( ${c}, vec3( ${ENV.PAINT.colour.map(v => v.toFixed(4)).join(', ')} ), smoothstep( ${ENV.PAINT.melt.map(v => v.toFixed(2)).join(', ')}, 1.0 / max( length( vec2( dFdx( vSpin ), dFdy( vSpin ) ) ), 1e-6 ) ) );` : '';
   // lit, fogged, shadowed; plus the original's 4x4 stipple masks and a depth bias for decals
   // grain: subtle world-space texture (asphalt, walls, ground); patch: broad colour variation (ground)
   function modernMaterial(o, grain = 0, patch = 0, car = false) {
@@ -147,7 +151,7 @@ float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
     shadeL *= 1.0 - K * ( 1.0 - 0.6 * smoothstep( 150.0, 1200.0, ogCarD1 ) ) * ( 1.0 - ogCarV1 );
   }
   vec3 outgoingLight = diffuseColor.rgb * shadeL;
-  if ( vSpin < -0.5 ) {   // (a hill's slopes (spin -1): lighter turned towards the sun, darker turned away; level ground as it is)
+  if ( vSpin < -0.5 && vSpin > -3.5 ) {   // (a hill's slopes (spin -1): lighter turned towards the sun, darker turned away; level ground as it is)
     vec3 sW = normalize( sunDirW ), wN = normalize( inverseTransformDirection( geometry.normal, viewMatrix ) );
     if ( wN.y < 0.0 ) wN = -wN;
     outgoingLight *= clamp( 1.0 + ${SLOPE_K.toFixed(2)} * ( dot( wN, sW ) - sW.y ), 0.5, 1.35 );
@@ -190,7 +194,7 @@ float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
   }
   outgoingLight = mix( outgoingLight, depthC, ${o.fog === false ? '0.0' : 'depthAmt'} * smoothstep( depthNear, depthFar, length( vWPos - cameraPosition ) ) );   // (none on the sky's things: clouds)
   vec3 _unusedLight = reflectedLight.directDiffuse` : 'vec3 outgoingLight = reflectedLight.directDiffuse')
-.replace('#include <color_fragment>', `#include <color_fragment>
+.replace('#include <color_fragment>', `#include <color_fragment>${car ? '' : paintIn('diffuseColor.rgb')}
   #if ${car ? 0 : 1}
   if (reflOn > 0.5 && abs(vWPos.y - waterY) < 6.0 && (distance(diffuseColor.rgb, waterC) < 0.02 || (diffuseColor.b > diffuseColor.r + 0.25 && diffuseColor.b > diffuseColor.g + 0.05))) {   // (the water colour, or another clear blue lying flat at its level)
     vec3 fn = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
@@ -348,7 +352,7 @@ float net( float u, float v, float fu, float fv, bool arms ) {
     vec3 fN = transformedNormal / max( length( transformedNormal ), 1e-9 ); if ( dot( fN, mvPosition.xyz ) > 0.0 ) fN = -fN;   // (towards the eye, whichever way the face is wound)
     vec3 fW = inverseTransformDirection( fN, viewMatrix ), sW = normalize( sunDirW );
     vFace = vec3( dot( fN, ( viewMatrix * vec4( sW, 0.0 ) ).xyz ), 1.0, abs( fW.y ) );
-    if ( spin < -0.5 ) { if ( fW.y < 0.0 ) fW = -fW; vFace.y = clamp( 1.0 + ${SLOPE_K.toFixed(2)} * ( dot( fW, sW ) - sW.y ), 0.5, 1.35 ); }   // (a hill's slopes: lighter turned towards the sun, darker turned away)
+    if ( spin < -0.5 && spin > -3.5 ) { if ( fW.y < 0.0 ) fW = -fW; vFace.y = clamp( 1.0 + ${SLOPE_K.toFixed(2)} * ( dot( fW, sW ) - sW.y ), 0.5, 1.35 ); }   // (a hill's slopes: lighter turned towards the sun, darker turned away)
     ${solid ? '' : `bool fenAx = abs( fW.x ) > abs( fW.z ); if ( pat > ${FENCE + 2}.5 ) { fN = ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz; vFace = vec3( sW.y, 1.0, 1.0 ); }
     `}${LIT ? LIT.VMAIN(car) + '\n    ' : ''}float pm = floor( pat + 0.5 ); vCov = 1.0;
     ${solid ? 'if ( pm < 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );' : `if ( pm < 65535.0 ) { float n = 0.0; for ( int i = 0; i < 16; i ++ ) n += mod( floor( pm / exp2( float( i ) ) ), 2.0 ); n /= 16.0; if ( n <= 0.0 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); vCov = n < 1.0 ? min( 1.0, n * 1.1 ) : 1.0; }   // (the stipple mask: as see-through as the share of its dots)
@@ -417,7 +421,7 @@ void main() {
   vec3 base = diffuse;
 #ifdef USE_COLOR
   base *= vColor;
-#endif
+#endif${car ? '' : paintIn('base')}
   float dist = distance( vWPos, cameraPosition );${solid ? '' : `
   float cov = vCov;
   { float k = floor( vCov ), u = vCov - k > 0.25 ? vWPos.z : vWPos.x, y = vWPos.y, fu = fwidth( u ), fv = fwidth( y );

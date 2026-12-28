@@ -751,7 +751,7 @@ void main() {
           pos[v * 3] = t[i]; pos[v * 3 + 1] = t[i + 1]; pos[v * 3 + 2] = -t[i + 2];
           col[v * 3] = c[0]; col[v * 3 + 1] = c[1]; col[v * 3 + 2] = c[2]; rank[v] = (p.rank + layer) * RANKS + p.idx; pat[v] = p.pat; smat[v] = p.mat;
           if (p.lofs) { lo[v * 3] = p.lofs[i]; lo[v * 3 + 1] = p.lofs[i + 1]; lo[v * 3 + 2] = -p.lofs[i + 2]; }
-          one[v] = p.one; spin[v] = p.slope ? -1 : p.lamp || (p.glass ? 0.25 : 0); c2[v * 2] = p.cull2 & 0xFFFF; c2[v * 2 + 1] = p.cull2 >>> 16; nocast[v] = p.canopy || p.pat > 0xFFFF ? 1 : p.ribbon || seeThrough(p.pat) && p.plane && p.plane.n[1] > 0.85 ? 2 : LIT && p.lofs ? 3 : 0;   // (3: a line, a cable: thinner than a step of the whole track's map, only the near one takes it. 2: see-through, casts all the same: decided here, from the face's own plane, as the moving pieces' shadows decide it (DynBuf.fill); the normals three.js makes point the other way)
+          one[v] = p.one; spin[v] = p.across ? p.across[i / 3] : p.slope ? -1 : p.lamp || (p.glass ? 0.25 : 0); c2[v * 2] = p.cull2 & 0xFFFF; c2[v * 2 + 1] = p.cull2 >>> 16; nocast[v] = p.canopy || p.pat > 0xFFFF ? 1 : p.ribbon || seeThrough(p.pat) && p.plane && p.plane.n[1] > 0.85 ? 2 : LIT && p.lofs ? 3 : 0;   // (3: a line, a cable: thinner than a step of the whole track's map, only the near one takes it. 2: see-through, casts all the same: decided here, from the face's own plane, as the moving pieces' shadows decide it (DynBuf.fill); the normals three.js makes point the other way)
           if (p.f3 && p.one) { f0.set(p.f3[0], v * 3); fn.set(p.f3[1], v * 3); }
         }
       }
@@ -2100,14 +2100,17 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       const DOWN = new T.Vector3(0, -1, 0), nM = new T.Matrix3();
       const onGround = (w, side) => {
         ray.set(w.clone().setY(w.y + 25), DOWN); ray.near = 0; ray.far = 45;
-        const hit = ray.intersectObjects(targets, false)[0];
+        const hits = ray.intersectObjects(targets, false), hit = hits[0];
         if (!hit) return null;
         const n = hit.face ? hit.face.normal.clone().applyMatrix3(nM.getNormalMatrix(hit.object.matrixWorld)) : new T.Vector3(0, 1, 0);
         if (hit.instanceId != null) { const im = new T.Matrix4(); hit.object.getMatrixAt(hit.instanceId, im); n.copy(hit.face.normal).applyMatrix3(nM.getNormalMatrix(im)); }
         n.normalize(); if (n.y < 0) n.negate();
         if (n.y < 0.35) return null;   // (a wall, not ground)
         // (on the plain, drawn 60 ranks back, a whole rank over it: a tie's step there is lost in the depth buffer and the mark hid)
-        const ra = hit.object.geometry.getAttribute('rank'), r0 = ra && hit.face ? ra.getX(hit.face.a) : 0, rank = r0 < 0 ? r0 + RANKS : r0 + 1;
+        // (elsewhere three over the topmost there, or over any road (LAYER): a hilltop's own face is as high as the road on it, and a mark lies
+        // on what is painted on a road too, beside the wheel or under it (hires-edge.js))
+        let r0 = -1e9; for (const h of hits) if (h.distance < hit.distance + 2) { const ra = h.object.geometry.getAttribute('rank'); r0 = Math.max(r0, ra && h.face ? ra.getX(h.face.a) : 0); }
+        const rank = r0 < 0 ? r0 + RANKS : Math.max(r0, LAYER * RANKS) + 3 * RANKS;
         return { p: hit.point.clone().addScaledVector(n, 0.2), s: side.clone().addScaledVector(n, -side.dot(n)), rank };
       };
       const first = X.head; let added = false;
@@ -3112,7 +3115,8 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // vertices can be animated in place (the start banner), so their contents are part of the key
       let h = rest ? 1 : 0; for (let i = va, e = va + nv * 6; i < e; i++) h = (h * 31 + (rest && i >= va + 48 && i < va + 192 ? rest[i - va - 48 >> 1] : m[i])) | 0;
       const det = FX.detail && !plain && root.StuntsDetail ? root.StuntsDetail.of(this.shapeName(ptr)) : null;   // (parts of ours added to the game's model: hires-detail.js)
-      const key = va + ':' + pa + ':' + nv + ':' + np + ':' + paint + ':' + h + (det ? ':detail' : '') + (LIT ? ':lit' : '');
+      const rim = FX.detail && !plain && root.StuntsEdge ? root.StuntsEdge.of(this.shapeName(ptr)) : null;   // (the painted line along a road's edges: hires-edge.js)
+      const key = va + ':' + pa + ':' + nv + ':' + np + ':' + paint + ':' + h + (det ? ':detail' : '') + (rim ? ':edge' : '') + (LIT ? ':lit' : '');
       let sh = this.cache.get(key);
       if (sh) return sh;
       const V = [];
@@ -3303,6 +3307,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         }
       }
       if (det) root.StuntsDetail.run(det, { prims, bb, paint, color: m => this.color(m), pal: this.pal });   // (last: the game's own faces stay as worked out without it)
+      if (rim && !wheels) root.StuntsEdge.run(rim, { prims, bb });
       if (!LIT && !wheels) for (const p of prims) if (!p.slope && p.tri.length) p.lamp = root.StuntsLight.win(p);   // (a building's windows known in any light: an hour may be chosen on the track screen, and the track cannot be made again there)
       if (LIT) for (const p of prims) if (!p.wheel && !p.slope && p.tri.length) p.lamp = wheels ? LIT.carLamp(p.mat) : LIT.win(p);   // (a car's lamps, a building's windows, the detail's too, lit after sunset)
       sh = { prims, key, flat: y1 - y0 < 4, bb, atRest: rest, fence: fen };   // flat shapes (roads, flat land) lie on the ground: no shadow
@@ -3700,7 +3705,7 @@ vec4 giTap( vec3 p ) {
 
   const mirror = R => { const m = R.clone(), e = m.elements; e[2] = -e[2]; e[6] = -e[6]; e[8] = -e[8]; e[9] = -e[9]; return m; };
   // (the material: hires-material.js; a frame's shapes in one buffer: hires-dynbuf.js)
-  const modernMaterial = root.StuntsMaterial({ get SH_HW() { return SH_HW; }, get LEAN() { return LEAN; }, LOOK, OG, GI_U, SH_RAW, SUN_DIR, ROOF, LINE_PX, CAR_P, HEAD, RIPPLE, CARPIC, SH_RANGE, SH_FADE, REFL, DEPTH, CARENV, ZVP, ZBIAS, ZSLICE, ONE_FRONT, NOCULL, shHw, NROOF, OG_SHADOW, SLOPE_K, GI_GLSL, RANKS, TIE_D });
+  const modernMaterial = root.StuntsMaterial({ PAINT: root.StuntsEdge && Object.assign({}, root.StuntsEdge.LOOK, { colour: lin(root.StuntsEdge.LOOK.colour) }), get SH_HW() { return SH_HW; }, get LEAN() { return LEAN; }, LOOK, OG, GI_U, SH_RAW, SUN_DIR, ROOF, LINE_PX, CAR_P, HEAD, RIPPLE, CARPIC, SH_RANGE, SH_FADE, REFL, DEPTH, CARENV, ZVP, ZBIAS, ZSLICE, ONE_FRONT, NOCULL, shHw, NROOF, OG_SHADOW, SLOPE_K, GI_GLSL, RANKS, TIE_D });
   const DynBuf = root.StuntsDynBuf({ atCamera, lin, NOSEC, RANKS, SMOOTH_ANGLE });
   // the tunnel roofs' extents in the world (x0, z0, x1, z1, the roof's underside), pieces that meet edge to edge at
   // the same height joined into one strip
