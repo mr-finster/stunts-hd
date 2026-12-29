@@ -39,6 +39,7 @@ if len(json.load(open(os.path.join(SRC, 'maps.json')))) < 3: print('NOTE: fewer 
 for f in ['maps.json'] + [e['file'] for e in json.load(open(os.path.join(SRC, 'maps.json'))).values()]: shutil.copy(os.path.join(SRC, f), os.path.join(OUT, 'stunts', f))
 # the welcome page's font (Press Start 2P, OFL), and the trailer when there is one (media/: trailer.mp4, poster.jpg),
 # made from the montage, kept out of git (tv.mp4, the old silent loop, is left out)
+shutil.copy(os.path.join(SRC, 'logo-hd.webp'), os.path.join(OUT, 'stunts', 'logo-hd.webp'))   # (the loading screen's)
 shutil.copy(os.path.join(SRC, 'logo.webp'), os.path.join(OUT, 'stunts', 'logo.webp'))   # (the welcome page's title)
 if os.path.isdir(os.path.join(SRC, 'media')): shutil.copytree(os.path.join(SRC, 'media'), os.path.join(OUT, 'stunts', 'media'), ignore=lambda d, names: [] if os.path.basename(d) == 'readme' else [n for n in names if n not in ('trailer.mp4', 'poster.jpg', 'og.png', 'og.jpg', 'favicon.png', 'apple-touch-icon.png', 'readme')])   # (only what the page uses, and the public README's montage (media/readme/, linked from there; not in git): the rest of media/ is the montage's working files)
 else: print('no media/: the welcome page shows the title in place of the trailer')

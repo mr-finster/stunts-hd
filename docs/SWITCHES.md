@@ -105,6 +105,7 @@ cost, the parts by cost, the drive split by what ran (rain against clear, say), 
 
 | Switch | Values | What it does | Where |
 | --- | --- | --- | --- |
+| `noload` | none | Starts the game at once, without the loading screen; the shaders are made behind the title and in the menus, as before v1.5.25. | main.js |
 | `nosound` | none | Starts the game with no sound at all. | main.js |
 | `adlib` | none | The original AdLib (Sound Blaster FM) sound in place of the new sound card. Same as New sound card switched off in the Effects menu, which it locks. Wins over `mt32`. | main.js |
 | `mt32` | none | Roland MT-32 music and sounds in place of the sound card's: the game's own MT-32 driver, played by an MT-32 emulator. Same as MT-32 music in the Effects menu, which shows once the ROMs are kept. Needs your own two MT-32 ROM files, dropped on the game's page once (they are kept in the browser), and the MT-32 files in your copy of the game. Without them: the sound card as usual (with the ROMs kept but the game's files missing, the Effects menu's row says why). | index.html, main.js |

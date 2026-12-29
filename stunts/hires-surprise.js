@@ -33,6 +33,19 @@
   SU.begin = v => { view = v; if (!going) { going = steps(v); requestAnimationFrame(go); } };
   // (the page loads: what was chosen last time is known, and its shaders have the title and the menus to be made in: hires-view.js)
   SU.load = v => { if (due()) SU.begin(v); };
+  // Before the game shows (main.js, its loading screen): all of it at once, as fast as the browser makes it, each shader drawn with once too. On a
+  // first visit it stopped the title and the menus again and again. tell(how far, 0 to 1); true when all is made. (at most 20 seconds: the rest in the menus then, as ever)
+  let boot = null;
+  SU.boot = (v, tell) => new Promise(ok => {
+    const t0 = performance.now(), end = all => { boot = null; if (!all) { SU.begin(v); } try { if (all) v.prewarm(false); } catch (_) {} ok(all); };
+    stop(); view = v; boot = { todo: 0, took: 0, late: 0, drawn: 0 }; const it = going = steps(v); let far = 0;
+    const turn = () => {
+      if (going !== it) return end(false); if (performance.now() - t0 > 20000) { stop(); return end(false); }
+      const t = performance.now(); let r; try { do r = it.next(); while (!r.done && !r.value && performance.now() - t < 24); } catch (_) { going = null; return end(false); }
+      const b = boot, [left, of] = v.early.left(); far = Math.max(far, r.done ? 1 : b.late ? 0.6 + 0.4 * b.drawn / b.late : b.took ? 0.5 + 0.1 * b.took / (2 * b.todo) : of ? 0.1 + 0.4 * (of - left) / of * Math.min(1, b.todo / 20) : 0.02); tell(far);
+      if (r.done) { going = null; return end(true); } requestAnimationFrame(turn);
+    }; requestAnimationFrame(turn);
+  });
   // (worker.js: out of a race; the race routine begins. live: driven, not a replay)
   // (a moment later: the race's last picture may still stand while the menu or the results come up)
   SU.menu = v => { view = v; racing = false; const n = ++turn; if (v.hourCan()) setTimeout(() => { if (n === turn && due()) { out = true; SU.begin(v); } }, n > 1 ? 1200 : 400); };
@@ -69,7 +82,7 @@
     const key = [EACH(), EACH() === 'surprise' || p.weather, LI.writes, v.r.shadowMap.enabled].join(); if (key === ready && (!water || has.water) && (!road || has.road)) return;   // (a mirror switched off: nothing to make)
     const r = v.r, rt = new T.WebGLRenderTarget(1, 1), mir = new T.WebGLMultisampleRenderTarget(1, 1), pool = new T.WebGLRenderTarget(1, 1), one = (sc, cam, o, m, own) => { const was = o.material, t = r.getRenderTarget(); o.material = m; sc.traverse = f => f(o); if (own) r.setRenderTarget(own === true ? rt : own); try { r.compile(sc, cam); } catch (_) {} finally { delete sc.traverse; o.material = was; if (own) r.setRenderTarget(t); } };
     try {
-    const todo = [], late = [], make = (f, ...x) => { todo.push(f); v.early.hand(f); if (x[0]) late.push(x); };
+    const todo = [], late = [], make = (f, ...x) => { todo.push(f); if (boot) boot.todo++; v.early.hand(f); if (x[0]) late.push(x); };
     if (FX().sky3d && root.StuntsClouds && !v.clouds3 && !/[?&]noclouds3d\b/.test(root.location.search)) { v.clouds3 = new root.StuntsClouds(v.scene); v.clouds3.show(false); yield; }
     const all = EACH() === 'surprise' ? KINDS : [p.weather], seen = new Map(), cars = o => o === v.dyn.mesh || o === v.dynCar.mesh;
     for (const f of [() => v.extras(), ...more ? [...LI.parts(v), ...W.parts(v, all)] : []]) { f(); yield; }
@@ -91,10 +104,10 @@
     if (more) for (const o of [im, v.dyn.mesh]) { make(() => one(dark, v.cam, o, LI.heads, true), dark, v.cam, o, LI.heads, LI.headRT); yield; }
     { const hz = SU.hills || (SU.hills = v.horizonMesh(new T.Texture(), 1, 0, [0, 0, 0], 0)); v.domeScene.remove(hz); make(() => one(v.domeScene, v.cam, hz, hz.material), v.domeScene, v.cam, hz, hz.material); if (wet) make(() => one(v.domeScene, v.cam, hz, hz.material, true)); yield; }   // (and the far mountains, one shader whatever the scenery: kept, or it is let go of)
     // (twice: two things of the same words need one each, and only one waits)
-    for (let i = 0; i < 2; i++) { if (i) for (const f of todo) { v.early.hand(f); yield; } for (const f of todo) { while (!v.early.done()) yield true; v.early.take(f); yield; } }
+    for (let i = 0; i < 2; i++) { if (i) for (const f of todo) { v.early.hand(f); yield; } for (const f of todo) { while (!v.early.done()) yield true; v.early.take(f); if (boot) boot.took++; yield; } }
     // (in the main menu, a still picture, the view's own not up: each drawn once unseen, the next when that is through. In the order a race wants them)
     const turns = [im, v.ground, v.dynCar.mesh, v.dome, SU.hills, null, v.dyn.mesh, v.cloudDyn.mesh, v.stage], at = x => { const i = turns.indexOf(x[2]); return i < 0 ? 5 : i; };
-    rest = late.sort((a, b) => at(a) - at(b)); while (rest.length) { while (!out || !v.r.domElement.hidden || !v.early.idle()) yield true; v.first(...rest.shift()); v.early.mark(); yield true; }
+    rest = late.sort((a, b) => at(a) - at(b)); if (boot) boot.late = rest.length; while (rest.length) { while (!(out || boot) || !v.r.domElement.hidden || !v.early.idle()) yield true; if (boot) boot.drawn++; v.first(...rest.shift()); v.early.mark(); yield true; }
     if (key !== ready) has = {}; ready = key; has = { water: water || has.water, road: road || has.road };
     } finally { rt.dispose(); mir.dispose(); pool.dispose(); }
   }

@@ -276,8 +276,25 @@ const card = SOUND === 'ad' ? new SharedArrayBuffer(2048 + 4096 * 32) : null;   
 const args = SOUND === 'ad' ? ['/sad'] : SOUND === 'mt' ? ['/smt'] : SOUND ? [] : ['/ns'];
 window.stuntsMt32 = { asked: /[?&]mt32\b/.test(location.search) || !!stuntsBoot.mt32, on: SOUND === 'mt', state: SOUND === 'mt' ? 'waiting' : 'off' };   // (for the page's note, qol.js, and for checking)
 // the game's files (your copy, else the developer copy next to the page) and its code, from index.html
-const startGame = gameFiles => (window.stockNames = new Set(Object.keys(gameFiles || {}).map(n => n.toUpperCase())), worker.postMessage(Object.assign(HIRES ? { memory, palette, keys, saved, scene, bg, world: MODERN ? world : null, keepOriginal: DEBUG } : { memory, palette, keys, saved }, { audio, card, args, prefs, inbox, mouse, gameFiles, code: stuntsBoot.code.url, og: ogFlag, holdCalc: +((/[?&]holdcalc=(\d+)/.exec(location.search) || [])[1] || 0) })));
+const startGame = gameFiles => (window.stockNames = new Set(Object.keys(gameFiles || {}).map(n => n.toUpperCase())), worker.postMessage(Object.assign(HIRES ? { memory, palette, keys, saved, scene, bg, world: MODERN ? world : null, keepOriginal: DEBUG } : { memory, palette, keys, saved }, { audio, card, args, prefs, inbox, mouse, gate: gate.buffer, gameFiles, code: stuntsBoot.code.url, og: ogFlag, holdCalc: +((/[?&]holdcalc=(\d+)/.exec(location.search) || [])[1] || 0) })));
+// (the game is read and made ready at once, and starts when the page is: see stuntsGo below)
+const gate = new Int32Array(new SharedArrayBuffer(4)), noLoad = !HIRES || /[?&]noload\b/.test(location.search); if (noLoad) gate[0] = 1;
 startGame(stuntsBoot.files);
+// The loading screen: what the HD view needs is made before the game shows, not behind its title, which stood still again and again for it on
+// a first visit. The logo, and a bar in the style of the page's menus. Called by index.html when all the page's parts are in
+window.stuntsGo = async () => {
+  const go = () => { Atomics.store(gate, 0, 1); Atomics.notify(gate, 0); }; if (noLoad || !view || Atomics.load(gate, 0)) return go();
+  const cover = document.createElement('div'), pic = new Image(), a = StuntsUI.sheet(), C = StuntsUI.COL, N = 20; cover.id = 'loading'; cover.setAttribute('role', 'progressbar'); cover.setAttribute('aria-label', 'Loading');
+  cover.style.cssText = 'position: fixed; inset: 0; z-index: 60; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6vh; transition: opacity .25s'; pic.src = 'logo-hd.webp'; pic.alt = ''; pic.style.cssText = 'width: min(70vw, 560px); height: auto';
+  a.cv.style.cssText = 'position: static; display: block; transform: none; image-rendering: pixelated'; cover.append(pic, a.cv); document.body.appendChild(cover);
+  let at = ''; const draw = far => {
+    const n = Math.min(N, Math.floor(far * N + 1e-6)), k = n + ' ' + StuntsUI.ready(); if (k === at) return; at = k; cover.setAttribute('aria-valuenow', String(Math.round(far * 100)));
+    const u = Math.max(1, Math.floor(Math.min(innerWidth * 0.7, 560) / 194 * 2) / 2); a.size(194, 40, u); a.button(0, 0, 194, 20); a.display({ x: 4, y: 4, w: 186, h: 12 }); a.text('Loading', 97, 27, C.yellow, StuntsUI.wide(), '#000', 'center');
+    for (let i = 0; i < n; i++) { a.box(7 + i * 9, 7, 8, 6, C.greenDark); a.box(7 + i * 9, 7, 7, 5, C.greenLight); a.box(8 + i * 9, 8, 6, 4, C.green); }
+  };
+  draw(0); glCanvas.hidden = true; try { await StuntsSurprise.boot(view, draw); while (StuntsWide.warm()) await new Promise(ok => setTimeout(ok)); } catch (e) { console.error(e); }
+  draw(1); go(); setTimeout(() => { cover.style.opacity = 0; setTimeout(() => cover.remove(), 260); }, 120);
+};
 // browsers start audio only after a key press or click
 let actx = null;
 // which of the two plays (window.stuntsCard, for the Effects menu and for checking): made when first wanted, then kept; the
@@ -871,9 +888,10 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   // (the Effects menu up, fx.js: what the game put over the 3D view since, its PAUSE box, left out; without the dashboard, all of it. And where
   // a message of the game's stood already ("Fasten your Seatbelt!"), the message as it was: else the box showed through its letters)
   const lift = live && !og && view.raceView ? window.stuntsFxUnder : null, liftAll = lift && !mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.dashb_toggle];
+  // (up: see-through there, or the PAUSE box, which after H or a switch stands over the new picture with no mark of its own)
   // (nor worked out again from the same picture, colours and kind of view: in a race, but for the rarer things that change it: a hole, a lift, a still)
   const how = out && out !== 5 ? 'ends' + out : intro ? 'intro' : live && view.raceView && !lift && !ogStill && !holed && !view.stageShadow ? 'race' + og : ''; let pch = false;
-  if (!(again && how && how === Z.how && like(rgb, Z.rgb))) { Z.any = false; for (let i = 0; i < 64000; i++) { const c = lift && mk[i] && window.stuntsPaused ? lift[i] : scr[i], v = whole || out === 5 && StuntsWide.rim(i) || intro || hole[i] && live && !og || lift && mk[i] && (liftAll || lift[i] === StuntsHires.KEY) ? 0 : c === StuntsHires.KEY && mk[i] ? (ogStill ? rgb[bgU8[192000 + i]] : live && !og ? 0 : rgb[c]) : rgb[c]; if (v) Z.any = true; if (px[i] !== v) { px[i] = v; pch = true; } } if (out === 1) for (const i of ends.drop) px[i] = 0; }
+  if (!(again && how && how === Z.how && like(rgb, Z.rgb))) { Z.any = false; for (let i = 0; i < 64000; i++) { const up = mk[i] || lift && window.stuntsPaused && scr[i] !== lift[i], c = lift && up && window.stuntsPaused ? lift[i] : scr[i], v = whole || out === 5 && StuntsWide.rim(i) || intro || hole[i] && live && !og || lift && up && (liftAll || lift[i] === StuntsHires.KEY) ? 0 : c === StuntsHires.KEY && up ? (ogStill ? rgb[bgU8[192000 + i]] : live && !og ? 0 : rgb[c]) : rgb[c]; if (v) Z.any = true; if (px[i] !== v) { px[i] = v; pch = true; } } if (out === 1) for (const i of ends.drop) px[i] = 0; }
   Z.how = how; Z.rgb.set(rgb);
   // (a race without the dashboard: nothing of the game's own picture to see, and it need not be laid over the 3D view. Not hidden: see OG mode above)
   if (!DEBUG) { const o = how && !Z.any ? '0' : ''; if (canvas.style.opacity !== o) canvas.style.opacity = o; }

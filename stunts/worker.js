@@ -4,7 +4,7 @@
 importScripts('cpu.js?v=__BUILD__', 'drv86.js?v=__BUILD__', 'dos.js?v=__BUILD__', 'hires-capture.js?v=__BUILD__');   // (the site's version in each address: see index.html)
 
 onmessage = async e => {
-  const { memory, palette, keys, saved, scene, bg, world, keepOriginal, audio, card, args, prefs, inbox, mouse, gameFiles, code, og, holdCalc: HOLDCALC } = e.data;
+  const { memory, palette, keys, saved, scene, bg, world, keepOriginal, audio, card, args, prefs, inbox, mouse, gate, gameFiles, code, og, holdCalc: HOLDCALC } = e.data;
   importScripts(code);   // the game's code, made by the page from your copy (boot.js)
   // your copy of the game (from the welcome screen), else the copy next to the page
   const files = gameFiles ? Object.assign({}, gameFiles) : {};
@@ -24,6 +24,7 @@ onmessage = async e => {
   } catch (_) {}
   postMessage({ type: 'font', def: files['FONTDEF.FNT'], led: files['FONTLED.FNT'], slim: files['FONTN.FNT'] });
   postMessage({ type: 'files', names: Object.keys(files) });   // (the game's own files: the page's import/export knows which names are taken)   // (the page's race display draws with the game's fonts)
+  if (gate) Atomics.wait(new Int32Array(gate), 0, 0, 60000);   // (all read in; the page is still making its shaders, behind its loading screen: main.js)
   const k = new Int32Array(keys);
   const pc = new StuntsPC(StuntsCode, {
     files, saved, memory, palette, mouse, joy: new Int32Array(keys, 4 * 1032, 4),   // (the page's gamepad as the game's joystick: k[1032..1035])

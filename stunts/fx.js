@@ -270,6 +270,7 @@
     tell(at, P, sl);
   }
   // the display: what the thing chosen does, what is up with it now, what it costs
+  const RACE = new Set(['road', 'refl', 'waves', 'sky3d', 'boom', 'crumple', 'dust']);
   function said(at, P) {
     let r = at.r, o = null, tx = '', note = '', cost = null;
     if (hot && hot.t === 'opt') { r = P.rows[hot.i]; o = r.of[hot.j]; }
@@ -277,6 +278,7 @@
       const m = fixed(r); if (r.of) o = o && !m ? o : r.of.find(q => q[0] === val(r)) || r.of[0];
       tx = o ? o[1] + ': ' + o[2][0].toLowerCase() + o[2].slice(1) : L.small && r.brief || r.text; cost = o ? null : r.cost;
       note = m && held(r) && r.why ? r.why : m ? L.small ? 'Fixed by the address.' : 'Fixed by the address (' + m[0].slice(1) + '). Take it out to choose here.' : waits(r) ? 'Changes after a reload.' : held(r) ? r.why || (L.small ? 'Off for now. Press to try.' : SLOW) : r.note ? r.note() : '';
+      if (!note && RACE.has(r.k) && !(view.raceView && !ends.at && !view.previewView)) note = L.small ? 'Seen in a race.' : 'You see this in a race.';   // (nothing changes on the track screen or in the showroom)
     } else if (at.t === 'tabs') { const p = hot && hot.t === 'tab' ? PAGES[hot.i] : P; tx = p.text; }
     else if (at.t === 'reload') tx = 'Starts the page again, with what you chose here.' + (view.raceView ? ' The race starts over.' : '');
     else if (at.t === 'back') tx = undo ? 'Puts back what you had chosen.' : asCame() ? 'Everything is as it came.' : 'Every switch and choice back to how it came.';

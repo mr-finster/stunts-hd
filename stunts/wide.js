@@ -34,6 +34,7 @@
     for (let i = 0; i < b.length;) { let n = b.charCodeAt(i++); if (n < 128) for (n++; n--;) out[o++] = b.charCodeAt(i++); else { const d = b.charCodeAt(i++) | b.charCodeAt(i++) << 8; for (n -= 125; n--; o++) out[o] = out[o - d]; } }
     return done[k] = { w, h, px: out };
   }
+  const warm = () => { const k = Object.keys(ART).find(k => !done[k]); if (k) unpack(k); return !!k; };   // (one picture more read ahead, while the page loads)
   const sum = (s, x, y) => { let h = 0x811C; for (let j = 0; j < 4; j++) for (let i = 0; i < 16; i++) h = Math.imul(h ^ s[(y + j) * 320 + x + i], 0x0193) + (h >>> 9) & 0xFFFF; return h; };
   const seen = (s, L, dy, least) => { let n = 0; for (let i = 0; i < L.length; i += 3) if (sum(s, L[i], L[i + 1] + dy) === L[i + 2]) n++; return n >= least * L.length / 3; };
   // Which of them is on the game's screen: { kind: 'title', dy: how much lower its car stands, hd: there is room under the name for the HD }, { kind: 'menu' } or null
@@ -147,5 +148,5 @@
     return out;
   }
   const rim = i => { const y = i / 320 | 0, x = i % 320; return y >= SHOW && (x < 3 || x > 316); };   // (where the panel's rim was, at the picture's own ends)
-  root.StuntsWide = { find, title, menu, band, unpack, sum, isShow, show, rim, isDesk, desk };
+  root.StuntsWide = { find, title, menu, band, unpack, sum, isShow, show, rim, isDesk, desk, warm };
 })(typeof window !== 'undefined' ? window : globalThis);

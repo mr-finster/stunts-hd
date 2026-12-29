@@ -456,7 +456,7 @@
             <li>Large and Retina screens: a sharper picture where the graphics chip has room for it.</li>
             <li>Slower graphics chips: the 3D view's resolution settles where it can be held, instead of stepping up and down every few seconds, a hitch each time; and it is lowered on fast screens too, where that never worked.</li>
             <li>Slow computers: when pictures still come late at the lowest resolution, effects switch off by themselves (reflections first, then shadows). The Effects menu shows it, takes it back, and has a switch for it (Lower when slow).</li>
-            <li>The first race starts with less of a wait: what the 3D view needs for it is made ready in the menus.</li>
+            <li>A loading screen before the game shows: what the 3D view needs is made then, all at once, and the title and the menus run smoothly from the start; they stood still again and again for it on a first visit. The first race starts with less of a wait too.</li>
             <li>The chase camera holds steady: the car no longer slides from side to side at each touch of the wheel, and in a loop the camera swings smoothly round with it. After a crash against a ramp it no longer stands inside the ramp.</li>
             <li>Cars stand on the road: they hung a little over it, more after each landing, and their shadows began short of the tyres.</li>
             <li>Other versions of the game run too (thanks, brummilab!): Stunts 1.0 (October 1990) and 4D Sports Driving, the European release (December 1990 and February 1991). A first version, so tell me what goes wrong. Open the folder or zip as you would Stunts 1.1's. Each plays as its original did, quirks included.</li>
@@ -472,6 +472,7 @@
             <li>Wide windows: the mouse arrow goes everywhere, over the sides, the corners and the menus. It stopped at the edge of the old 4:3 picture, and cut black bars into a paused race there. A track can be turned and zoomed from the sides too.</li>
             <li>The wheel's settings, your files (F6, or Files on a phone's Options screen), the messages and the performance box made anew in the same style, and large enough for a finger. A wheel's setup can be stopped with a tap.</li>
             <li>The performance box (the key left of 1) counts pictures, not the screen's refreshes; Shift and that key save a log of the last minute, to send with a report; Alt and that key, in a race, measure what each setting costs.</li>
+            <li>Effects chosen on the track screen: Detailed models shows there at once, and what you only see in a race says so.</li>
             <li>Paused means paused: dust, smoke, fire, rain, water and clouds stand still with the race, and go on from there. Leaving the window pauses a race once; it could set it going again.</li>
             <li>Cleaner picture: windows, signs and road lines far off no longer flicker through what they lie on, a wall or a road's end that was missing from some angles is back, and the last faint dashed seams down the joints of long elevated-road walls are gone.</li>
             <li>Tyre marks on the grass start at the wheels again: they were hidden near the car, and at speed on a slow computer they stopped behind it.</li>

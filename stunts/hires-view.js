@@ -42,6 +42,7 @@
     return { hand(f) { by(1, f); gl.flush(); }, take(f) { by(2, f); },
       mark() { sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }, idle() { if (sync && gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED) { gl.deleteSync(sync); sync = null; } return !sync; },   // (the chip through with all up to the mark)
       done() { if (!par) return performance.now() - at > 1500; for (const p of made.values()) if (!gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR)) return false; return true; },   // (a browser that can't say: a while later)
+      left() { let n = 0; if (par) for (const p of made.values()) if (!gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR)) n++; return [n, made.size]; },   // (how many are still being made, of how many)
       lost() { made.clear(); sync = null; gl.getExtension('KHR_parallel_shader_compile'); } };
   }
 
@@ -1365,7 +1366,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       if (!this.shapeMemo || seq !== this.seq || !this.raceView || Wd[0] !== this.worldVer || Atomics.load(Wd, 2) !== Atomics.load(Wd, 3) || this.madeFor !== this.madeWith()) this.shapeMemo = new Map();
       // the track menu asks for its overview to be built now (its shapes and horizon are freed right after)
       if (Atomics.load(Wd, 2) !== Atomics.load(Wd, 3)) {
-        this.worldVer = Wd[0]; this.buildWorld();   // (always: the shapes in memory are this track's now)
+        this.worldVer = Wd[0]; this.pvMem = this.mem.slice(); this.buildWorld();   // (always: the shapes in memory are this track's now. A copy kept: they are gone right after, and Detailed models or the light switched on that screen needs them again, renderPreview)
         try { this.horizonNative(); } catch (_) {}
         this.pvGround = this.groundColor();
         { const c = this.rw(this.S.skybox_sky_color) & 255, p = this.pal; this.pvSky = new T.Color(p[c * 3] / 63, p[c * 3 + 1] / 63, p[c * 3 + 2] / 63).convertSRGBToLinear(); }
@@ -1431,6 +1432,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       if (j === 0 && hist.length > 1) j = 1;
       const cur = this.cur = hist[j], prev = this.prev = j > 0 ? hist[j - 1] : null, race = this.raceView = !!cur.cam;
       this.previewView = cur.preview; this.introView = !!cur.stars; const clk = this.fxClock(now, race, rt);
+      if (race) this.pvMem = null;
       if (race && this.madeFor !== this.madeWith() && this.wkey) { const e = this.domeEased; this.buildWorld(); this.domeEased = e; }   // (the sky's colours stay: put straight to where they ease to, a paused race's horizon turned green till it went on. Detailed models, or the light by the hour, switched in the Effects menu: the track's pieces made again, in a race only: elsewhere its shapes aren't in memory, and the next race builds them anyway)
       if (cur.preview) return this.renderPreview(now);
       this.pvT0 = null; this.stage.visible = true; if (this.pvFrame) this.pvFrame.visible = false;
@@ -2915,6 +2917,8 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       this.introView = false; if (this.starPts) this.starPts.visible = false;
       const B = this.worldBox;
       if (!B) return false;
+      // (Detailed models, or the light by the hour, switched while the overview is up: its pieces made again, from the copy)
+      if (this.pvMem && this.madeFor !== this.madeWith()) { const m = this.mem; this.mem = this.pvMem; this.shapeMemo = new Map(); try { this.buildWorld(); } finally { this.mem = m; this.shapeMemo = null; } }
       const hr = this.mapHour(now); if (hr === 0) return true;
       for (let i = 0; i < NROOF; i++) ROOF.a.value[i].set(1, 1, 0, 0);   // (no tunnel shade from the last race on this overview)
       ROOF.u.value.set(1, 1, 0, 0);
