@@ -572,9 +572,9 @@
     if (fxUp()) { releaseWheelKeys(); hatWas = dir; return; }   // (the Effects menu up: nothing for the game)
     if (dlg.open) {
       if (hatKey) { pageKey(hatKey, false); hatKey = null; }
-      if (dir !== hatWas) { hatRep = now + 400; if (dir) menuDir(dir); }   // (held: again and again after a moment, as a key repeats)
+      if (dir !== hatWas) { hatRep = now + 400; if (dir) { UI.by.keys(); menuDir(dir); } }   // (held: again and again after a moment, as a key repeats)
       else if (dir && now >= hatRep && (dir === 'up' || dir === 'down' || menuItem().step)) { hatRep = now + 120; menuDir(dir); }
-      if (press.ok) menuAct();
+      if (press.ok) { UI.by.keys(); menuAct(); }
       else if (press.back || press.start) closeMenu();
     } else if (live) {
       if (hatKey) { pageKey(hatKey, false); hatKey = null; }
@@ -632,7 +632,7 @@
   const art = UI.sheet(), inn = document.createElement('div'), hits = document.createElement('div'), heard = document.createElement('p'); inn.className = 'in'; inn.append(art.cv, hits, heard); dlg.appendChild(inn); document.body.appendChild(dlg);
   heard.setAttribute('role', 'status'); heard.style.cssText = 'position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0';
   for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) dlg.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
-  let menuIdx = 0, u = 2, L = null, down = null, told = null, last = '';
+  let menuIdx = 0, u = 2, L = null, down = null, told = null, last = '', over = null;   // (over: the row the mouse is on, or Close)
   // where things stand, in dots (u: a dot's size on the page). As the Effects menu's; wide: a phone on its side, the rows two by two
   function layout(t, wide) {
     const W = wide ? 300 : 204, X = wide ? 5 : 7, IN = W - 2 * X, rh = Math.max(15, t), bh = Math.max(16, t), l = { wide, w: W }, R = 9; let y = wide ? 5 : 6;   // (R: the rows there are with a wheel; room for them always, so nothing jumps)
@@ -651,13 +651,13 @@
     art.size(L.w, L.h, u); last = ''; dlg.style.setProperty('--u', u + 'px'); dlg.classList.toggle('tall', tall);
   }
   // (the row's right end: its arrows round what it is set to, or its button)
-  const VAL = 34, arrows = b => ({ x0: b.x + b.w - 11 - VAL - 11, x1: b.x + b.w - 11 }), butBox = b => ({ x: b.x + b.w - 48, y: b.y + ((b.h - Math.min(b.h - 1, 22)) >> 1), w: 46, h: Math.min(b.h - 1, 22) });
+  const VAL = 40, arrows = b => ({ x0: b.x + b.w - 11 - VAL - 11, x1: b.x + b.w - 11 }), butBox = b => ({ x: b.x + b.w - 48, y: b.y + ((b.h - Math.min(b.h - 1, 22)) >> 1), w: 46, h: Math.min(b.h - 1, 22) });
   function draw() {
     if (!dlg.open || !L || !UI.ready()) return;
     const p = art, sl = UI.slim(), wd = L.wide ? sl : UI.wide(), W = learn && learn.say, now = W && learn.phase !== 'wait' ? heldNow().join() + all('axes').map(f => field(f)) : '';
-    const k = JSON.stringify([W, now, menuIdx, down, told, ITEMS.map((it, i) => there(i) && [it.value && it.value(), it.on && it.on(), it.does && it.does(), it.note && it.note()])]); if (k === last) return; last = k;   // (a setup asks 20 times a second)
+    const mouse = UI.by.mouse, k = JSON.stringify([W, now, menuIdx, mouse, over, down, told, ITEMS.map((it, i) => there(i) && [it.value && it.value(), it.on && it.on(), it.does && it.does(), it.note && it.note()])]); if (k === last) return; last = k;   // (a setup asks 20 times a second)
     p.c.clearRect(0, 0, L.w, L.h); p.panel(0, 0, L.w, L.h); if (L.title) p.title(L.title, W ? W.title : 'Wheel');
-    const cb = { green: !W, down: down === CLOSE, focus: !W && menuIdx === CLOSE }; p.press(L.close, L.wide ? '' : W ? 'Cancel' : 'Close', cb); if (L.wide) p.icon('cross', L.close.x + ((L.close.w - 8) >> 1), L.close.y + ((L.close.h - 8) >> 1), COL.white, W ? '#000' : COL.greenDark);
+    const cb = { green: !W, down: down === CLOSE, focus: !W && menuIdx === CLOSE && !mouse }; p.press(L.close, L.wide ? '' : W ? 'Cancel' : 'Close', cb); if (mouse && over === CLOSE) p.hover(L.close); if (L.wide) p.icon('cross', L.close.x + ((L.close.w - 8) >> 1), L.close.y + ((L.close.h - 8) >> 1), COL.white, W ? '#000' : COL.greenDark);
     const q = L.lcd, b = L.body; p.display(q);
     const words = (a, icon) => { let y = q.y + 3; if (icon) p.icon(icon, q.x + 5, y + 1, icon === 'tick' ? COL.greenLight : '#ff4040'); for (const [s, col] of a.flatMap(([s, col]) => s ? UI.lines(s, q.w - 11 - (icon ? 13 : 0), sl).map(l => [l, col]) : []).slice(0, L.n)) { p.text(s, q.x + (icon ? 18 : 5), y, col, sl); y += 10; } };
     if (W) return prompt(p, W, words);
@@ -672,7 +672,7 @@
       if (it.step) { const { x0, x1 } = arrows(r), [lo, hi] = it.ends(); p.arrow(x0, y, -1, lo ? '#525252' : COL.green); p.arrow(x1, y, 1, hi ? '#525252' : COL.green); const v = it.value(), l = UI.long(v, wd), x = ((x0 + 8 + x1) >> 1) - (it.deg ? 2 : 0); p.text(v, x, y, COL.yellow, wd, '#000', 'center'); if (it.deg) { const X = Math.round(x + l / 2) + 2; p.mark({ x: X, y, w: 3, h: 3 }, COL.yellow); } }
       else if (it.on) p.toggle(r.x + r.w - 33, r.y + ((r.h - 12) >> 1), it.on());
       else if (it.act) { const bb = butBox(r); p.press(bb, it.does(), { down: down === i }); if (!i) { const x = r.x + 10 + UI.long(it.label, wd), n = dev ? wheelName() : 'none yet'; p.text(UI.lines(n, bb.x - x - 6, sl)[0], bb.x - 5, y, dev ? COL.yellow : COL.light, sl, '#000', 'right'); } }
-      if (me) p.mark(r);
+      if (me && !mouse) p.mark(r); else if (mouse && over === i) p.hover(r, 1);   // (one line, red for the keys or yellow for the mouse)
     });
     const it = ITEMS[menuIdx]; if (told) words([[told.t, told.ok ? COL.greenLight : COL.yellow]], told.ok == null ? '' : told.ok ? 'tick' : 'cross'); else words([[it.text(), COL.teal], [it.note ? it.note() : '', COL.yellow]]);
   }
@@ -722,15 +722,17 @@
   function openMenu() {
     if (learn || dlg.open || document.querySelector('dialog[open]')) return;
     if (window.qolLetGo) qolLetGo(); keys.release(); releaseWheelKeys();
-    fitMenu(); dlg.showModal(); menuIdx = 0; told = null; down = null; built = ''; renderMenu();
+    fitMenu(); dlg.showModal(); menuIdx = 0; told = null; down = over = null; built = ''; renderMenu();
   }
   function closeMenu() { if (learn) learn.cancel = true; if (dlg.open) dlg.close(); }   // (closed under a setup, as when leaving Options: the setup cancelled)
   addEventListener('resize', () => { if (dlg.open) { fitMenu(); built = ''; renderMenu(); } });
   const hitOf = e => { const h = e.target.closest && e.target.closest('.hit'); return h ? +h.dataset.i : null; };
   // (the mouse chooses by moving, not by lying where the menu opened, as in the Effects menu)
   let mx = -1, my = -1; addEventListener('pointermove', e => { if (!dlg.open) { mx = e.clientX; my = e.clientY; } }, true);
-  hits.addEventListener('pointermove', e => { const i = hitOf(e); if (i == null || learn || e.pointerType === 'touch' || e.clientX === mx && e.clientY === my) return; mx = e.clientX; my = e.clientY; if (i !== menuIdx) { menuIdx = i; told = null; renderMenu(); } });
-  hits.addEventListener('pointerdown', e => { down = hitOf(e); draw(); });
+  hits.addEventListener('pointermove', e => { const i = hitOf(e); if (i == null || e.pointerType === 'touch' || e.clientX === mx && e.clientY === my) return; mx = e.clientX; my = e.clientY; if (over !== i) { over = i; draw(); } if (!learn && i !== menuIdx) { menuIdx = i; told = null; renderMenu(); } });
+  hits.addEventListener('pointerleave', () => { over = null; draw(); });
+  UI.by.change(() => { if (!UI.by.mouse) over = null; draw(); });
+  hits.addEventListener('pointerdown', e => { down = hitOf(e); if (UI.by.mouse) over = down; draw(); });
   for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { if (down != null) { down = null; draw(); } }, true);
   hits.addEventListener('click', e => {
     const i = hitOf(e); if (i == null) return;

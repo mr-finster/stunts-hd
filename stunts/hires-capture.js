@@ -12,6 +12,9 @@
   const MAX = 1024, ENT = 32;   // shapes per frame, ints per shape (18..25: bitmask of the primitives the original drew,
                                // 26..28: world position, 29..31: rotvec)
   const HDR = 16;
+  // (the header's slots 2 to 6 tell the page what the screen is in the middle of, so that it need not guess: 2, the game dissolves one
+  // screen into the next; 3, a race starts and the car is not on its line yet; 4, a standing picture is drawn again (H, worker.js); in all
+  // three the page keeps the last whole screen up. 5, the Options screen is up; 6, the opening's film runs)
   const ORD = 4096;            // paint order: count, then (shape index << 8 | primitive) per polygon
   const PTS = 21;              // per ordered polygon: vertex count + up to 10 screen points (the original's)
   const BUF = HDR + MAX * ENT + 1 + ORD + ORD * PTS;
@@ -35,12 +38,15 @@
       I[skyOf()] = -1; I[16 + buf * BUF + 13] = 0; I[16 + buf * BUF + 14] = 0; I[16 + buf * BUF + 15] = 255;
     }
     function publish() {
+      // (the race's start, the drive out of the truck, which the HD look skips (worker.js): the truck left out of it, its car hung in the air
+      // behind the line for a picture or two. Not handed over: the page keeps the screen before it till the car is on the line)
+      if (inRace && !opts.keepOriginal && !pc.inIrq && pc.rb(D, S.game_replay_mode) === 1 && pc.rb(D, S.byte_4393C) !== 0) { Atomics.store(I, 3, 1); Atomics.store(I, 13, 0); return; }
       const base = 16 + buf * BUF;
       I[base] = n;
       for (const [k, name] of [[1, 'projectiondata5'], [2, 'projectiondata8'], [3, 'projectiondata9'], [4, 'projectiondata10']]) I[base + k] = s16(pc.rw(D, S[name]));
       I[base + 9] = pc.rw(D, S.select_rect_param) & 0xFF;
       Atomics.store(I, 0, buf); Atomics.store(I, 14, 0);
-      Atomics.add(I, 1, 1); lastPublish = performance.now();
+      Atomics.add(I, 1, 1); lastPublish = performance.now(); Atomics.store(I, 3, 0);
       const kind = inRace ? 1 : 0; if (kind !== lastKind) { if (lastKind >= 0) session++; lastKind = kind; }   // (inside the race routine, or not)
       Atomics.store(I, 13, 0);
     }
@@ -53,7 +59,7 @@
     const rg = P.run_game;
     // (each race builds the world afresh: the same track raced again after picking another car has its shapes loaded
     // elsewhere, and the world kept from the last race (keyed on the layout only) drew a black scene and giant polygons)
-    if (rg) P.run_game = function (r, m, PP, e) { inRace++; worldHash = -1; try { return rg(r, m, PP, e); } finally { inRace--; } };
+    if (rg) P.run_game = function (r, m, PP, e) { inRace++; worldHash = -1; try { return rg(r, m, PP, e); } finally { inRace--; Atomics.store(I, 3, 0); } };
     function toBackground(L, R, T, Bt) {
       const base = 16 + buf * BUF;
       Atomics.store(I, 13, 1);
@@ -131,7 +137,13 @@
     // published is what is there (header slot 15: that buffer + 1), and the page takes its background from it
     for (const name of ['sprite_blit_to_video', 'sprite_copy_2_to_1', 'sprite_copy_2_to_1_2', 'sprite_copy_2_to_1_clear']) {
       const f = P[name];
-      if (f) P[name] = function (r, m, PP, e) { ogRestore(); const ret = f(r, m, PP, e); Atomics.store(I, 15, Atomics.load(I, 0) + 1); return ret; };
+      if (f) P[name] = function (r, m, PP, e) {
+        ogRestore();
+        const slow = name === 'sprite_blit_to_video' && pc.rw(r.ss, (r.sp + 8) & 0xFFFF) !== 0xFFFE;   // (its last argument: -2 is all at once, anything else dissolves)
+        if (slow) Atomics.store(I, 2, 1);
+        let ret; try { ret = f(r, m, PP, e); } finally { if (slow) Atomics.store(I, 2, 0); }
+        Atomics.store(I, 15, Atomics.load(I, 0) + 1); return ret;
+      };
     }
 
     // row address of the sprite1 drawing target (the back buffer)
@@ -240,6 +252,9 @@
       const sp = r.sp, bp = (sp - 2) & 0xFFFF;
       if (!inFrame && originalOnly) return ts(r, m, PP, e);
       if (!inFrame) { loose = true; beginFrame(); }   // a menu drawing 3D shapes (car select)
+      // (the showroom starts its car anew when a button is pressed before the last one was painted: the same shape in the same place again takes
+      // that one's place. Both kept, the car stood there in two paints at once)
+      else if (loose && n === 1) { const a = pc.rw(r.ss, (sp + 4) & 0xFFFF), o = 16 + buf * BUF + HDR; if (I[o] === pc.rw(D, (a + 6) & 0xFFFF) && [0, 1, 2].every(i => I[o + 26 + i] === s16(pc.rw(D, (a + i * 2) & 0xFFFF)))) n = 0; }
       if (!camSeen) {
         // camera rotation as the shapes see it (mat_temp); in the race also update_frame's cam_pos ([bp-88])
         camSeen = true;
@@ -424,6 +439,14 @@
         return pp(r, m, PP, e);
       };
     }
+    // (header slot 6: that film runs, from its first picture to where the game throws the logo's shape away: 14 then, as for the cars', till the next
+    // 3D picture. Drawn a moment longer, it was a slab or a spike across the window)
+    { const si = P.setup_intro, op = P.intro_op, mf = P.mmgr_free; let film = false; const over = () => { if (film) { film = false; Atomics.store(I, 14, 1); Atomics.store(I, 6, 0); } };
+      if (si && op && mf) {
+        P.intro_op = function (r, m, PP, e) { film = true; Atomics.store(I, 6, 1); return op(r, m, PP, e); };
+        P.setup_intro = function (r, m, PP, e) { try { return si(r, m, PP, e); } finally { over(); } };
+        P.mmgr_free = function (r, m, PP, e) { over(); return mf(r, m, PP, e); };
+      } }
 
     const gp = P.get_a_poly_info;
     P.get_a_poly_info = function (r, m, PP, e) {

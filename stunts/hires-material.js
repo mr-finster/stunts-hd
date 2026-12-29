@@ -175,11 +175,11 @@ float vnoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 *
       col += vec3( 1.0, 0.98, 0.95 ) * ( s1 * 0.55 + s2 * 0.45 + fr * 0.06 );   // (highlights only: the paint itself stays its colour)
     }
     // glass: a car's dark neutral faces up on the car (spin 0.25: its windows, black or the original's grey), darker, with the sky in them
-    // (gradient: the sky above, the ground below), a strong sheen at grazing angles and the sun's glint
+    // (gradient: the sky above, the ground below, soft where they meet: a hard step stood as a line across the LM-002's upright side windows, half black, half grey), a strong sheen at grazing angles and the sun's glint
     { vec3 dc = diffuseColor.rgb; float sat = max( max( dc.r, dc.g ), dc.b ) - min( min( dc.r, dc.g ), dc.b ), lumG = dot( dc, vec3( 0.3, 0.59, 0.11 ) );
       if ( vSpin > 0.1 && vSpin < 0.5 && sat < 0.02 && lumG < 0.12 ) {
         vec3 R = reflect( -cV, cN ), Rw = normalize( inverseTransformDirection( R, viewMatrix ) );
-        vec3 env = Rw.y > 0.0 ? mix( vec3( 0.62, 0.74, 0.86 ), vec3( 0.2, 0.42, 0.78 ), clamp( Rw.y * 1.6, 0.0, 1.0 ) ) : vec3( 0.07, 0.08, 0.06 );
+        vec3 env = mix( vec3( 0.07, 0.08, 0.06 ), mix( vec3( 0.62, 0.74, 0.86 ), vec3( 0.2, 0.42, 0.78 ), clamp( Rw.y * 1.6, 0.0, 1.0 ) ), smoothstep( -0.25, 0.25, Rw.y ) );
         float fr = 0.12 + 0.88 * pow( 1.0 - clamp( dot( cN, cV ), 0.0, 1.0 ), 4.0 );
         float glint = pow( max( dot( Rw, sunW ), 0.0 ), 400.0 ) * 3.0 * lit;
         col = dc * 0.55 * mix( 0.5, 1.0, clamp( li, 0.0, 1.0 ) ) + env * fr * 0.55 + vec3( 1.0, 0.97, 0.9 ) * glint;
@@ -430,7 +430,7 @@ void main() {
       cov = net( u, y < 48.0 ? y : 48.0 + ( y - 48.0 ) * 1.667, fu, fv, k > 3.5 ? y > 48.0 : k > 2.5 ) * mix( 1.0, 0.4, smoothstep( 1500.0, 12000.0, dist ) );
       if ( k > 3.5 ) cov = max( cov, netWire( ( u + 129.25 ) / 256.0, 0.0098, fu / 256.0 ) ) * smoothstep( 0.0, max( soft, 1.0 ), 57.0 - y );   // (the posts' too)
       if ( cov < 0.004 ) discard;   // (between the wires: nothing to light)
-    } }`}${LIT ? '\n  bool wat = false; vec4 rf = vec4( 0.0 ); vec3 watC = base; vec2 watUv = vec2( 0.0 ), watN = vec2( 0.0 );' : ''}
+    } }`}${LIT ? '\n  bool wat = false; float rf = 0.0; vec3 watC = base; vec2 watUv = vec2( 0.0 ), watN = vec2( 0.0 );' : ''}
   ${car ? '' : `${LIT ? 'bool mir = reflOn > 0.5 && abs( vWPos.y - waterY ) < 6.0; if ( ( mir || liOn > 0.5 && distance( base, waterC ) < 0.02 )' : 'if ( reflOn > 0.5 && abs( vWPos.y - waterY ) < 6.0'} && vFace.z > 0.97 && ( distance( base, waterC ) < 0.02 || ( base.b > base.r + 0.25 && base.b > base.g + 0.05 ) ) ) {   // (the water colour, or another clear blue lying flat at its level)
     float up = ( cameraPosition.y - vWPos.y ) / dist, fres = reflOn > 1.5 ? 1.0 : 0.05 + 0.13 * pow( 1.0 - clamp( up, 0.0, 1.0 ), 3.0 ), rip = 0.0;
     vec2 ruv = mod( gl_FragCoord.xy, reflRes ) / reflRes${LIT ? ', ruv0 = ruv' : ''};   // (mod: in 3D side by side the right eye's half as the left one's)
@@ -447,10 +447,10 @@ void main() {
     }
     ${LIT ? `if ( liOn > 0.5 ) { wat = true; watC = base; watUv = mir ? ruv : vec2( -9.0 ); watN = ( ruv - ruv0 ) * 3.0; } else base = mix( base, sRGBToLinear( textureLod( tRefl, ruv, 0.0 ) ).rgb * 0.82, fres );` : `base = mix( base, textureLod( tRefl, ruv, 0.0 ).rgb * 0.82, fres );`}   // (the water's own colour stays first)
   }`}
-  // (under a tunnel's roof: the same shade all over. First the box round all the near ones, then each)
+  // (under a tunnel's roof: the same shade all over. First the box round all the near ones, then each, nearest first, the empty ones last. Below nought: a solid tunnel, no shade, only its lamps' light, not on its top; less of it, its red walls no brighter than the round pipe's grey ones)
   bool roof = false;
   if ( vWPos.x > roofU.x && vWPos.x < roofU.z && vWPos.z > roofU.y && vWPos.z < roofU.w )
-    for ( int i = 0; i < ${NROOF}; i ++ ) { vec4 a = roofA[ i ]; if ( vWPos.x > a.x && vWPos.x < a.z && vWPos.z > a.y && vWPos.z < a.w && vWPos.y < roofLo[ i ] ) { roof = true; ${LIT ? 'rf = a; ' : ''}break; } }
+    for ( int i = 0; i < ${NROOF}; i ++ ) { vec4 a = roofA[ i ]; if ( a.x > a.z ) break; if ( vWPos.x > a.x && vWPos.x < a.z && vWPos.z > a.y && vWPos.z < a.w && vWPos.y < ${LIT ? 'abs( roofLo[ i ] )' : 'roofLo[ i ]'} ) { ${LIT ? 'roof = roofLo[ i ] > 0.0; rf = roof ? 1.0 : vNw.y > 0.5 && vWPos.y > -roofLo[ i ] - 20.0 ? 0.0 : 0.28; ' : 'roof = true; '}break; } }
   vec3 col;${solid ? '' : ' float sunIn = 1.0;'}
   if ( roof ) col = base * ${LIT ? '( liOn > 0.5 ? ' + LIT.ROOF + ' : vec3( 0.55 ) )' : '0.55'};
   else {
@@ -503,7 +503,7 @@ ${solid ? '' : '    }\n'}  }
         float sat = max( max( base.r, base.g ), base.b ) - min( min( base.r, base.g ), base.b ), lum = dot( base, vec3( 0.3, 0.59, 0.11 ) );
         if ( vSpin > 0.1 && sat < 0.02 && lum < 0.12 ) {
           vec3 Rw = normalize( inverseTransformDirection( R, viewMatrix ) );
-          vec3 env = Rw.y > 0.0 ? mix( vec3( 0.62, 0.74, 0.86 ), vec3( 0.2, 0.42, 0.78 ), clamp( Rw.y * 1.6, 0.0, 1.0 ) ) : vec3( 0.07, 0.08, 0.06 );
+          vec3 env = mix( vec3( 0.07, 0.08, 0.06 ), mix( vec3( 0.62, 0.74, 0.86 ), vec3( 0.2, 0.42, 0.78 ), clamp( Rw.y * 1.6, 0.0, 1.0 ) ), smoothstep( -0.25, 0.25, Rw.y ) );
           col = base * 0.55 * mix( 0.5, 1.0, li ) + env * ( 0.12 + 0.88 * pow( fc, 4.0 ) ) * 0.55 + vec3( 1.0, 0.97, 0.9 ) * pow( max( dot( Rw, sunW ), 0.0 ), 400.0 ) * 3.0 * lit;
         } }
     }`;

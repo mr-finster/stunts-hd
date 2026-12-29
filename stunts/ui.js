@@ -22,6 +22,8 @@
 //   StuntsUI.button(word, o)     a button of the page's own, painting itself: raised, pressed in, yellow under the mouse, red with the keys on it;
 //                                o: { id, icon, green, tip }: { el, need: its least width in dots, at(w, h, u, x, y): so many dots large, u px a
 //                                dot, at x, y in dots of what it stands in (left out: placed by its own style); say(word): another word }
+//   StuntsUI.by                  what is in use: { mouse: true while it is the mouse, false for the keys, a pad, a finger; keys(): a pad or a wheel says it is; change(f): f
+//                                called when it is another one now }. One mark at a time, in every menu: yellow under the mouse, or red where the keys are
 //   StuntsUI.inlay(id)           a piece laid over the game's own picture, in its dots and letters, with buttons in it (the track editor's tabs)
 //   StuntsUI.option(id, word, tip, order, click)  a word in the Options screen's second box, under the game's own: { el, place(on) }: call place each frame
 //   StuntsUI.sign()              a small framed black display with lines of text, for a message: { el, show(lines, u, w), w, h }: a line is a string (teal), or a
@@ -45,7 +47,7 @@
 //     arrow(x, y, d, col)                a triangle, 8 x 8, to the left (d -1) or the right (1), beside a choice
 //     icon(name, x, y, col, shade)       a picture, its shadow a dot down and right when shade is given
 //     faint(name, x, y, q)               a picture large and faint, q dots to each of its own, pressed into a plate
-//     mark(b, col)                       a box's edge, a dot wide: red round the row the keys are on, yellow under the mouse
+//     mark(b, col)                       a box's edge, a dot wide: red round the row the keys are on (under the mouse: hover(b, 1))
 //     ring(b, r)                         the red line round a button, 2 dots wide, half of it outside; hover(b, r): the yellow one under the mouse, a dot
 //                                        wide. Both follow its cut corners, r: 2 a button's, 1 a black box's, 0 square
 //     text(s, x, y, col, f, shade, align)  a line of text, y the letters' top, in alphabet f; shade: its shadow's colour, or
@@ -204,21 +206,27 @@ const StuntsUI = (() => {
     return p;
   }
 
+  // ---- the mouse, or the keys (a pad, a finger): the one used last. (a mouse that only lies there is told of too, when what is under it changes: not a move)
+  const by = { mouse: false, keys() { use(false); }, change(f) { told.push(f); } }, told = []; let mx = -1, my = -1;
+  function use(m) { if (by.mouse !== m) { by.mouse = m; for (const f of told) f(); } }
+  addEventListener('pointermove', e => { if (e.pointerType === 'touch' || e.clientX === mx && e.clientY === my) return; mx = e.clientX; my = e.clientY; use(true); }, true);
+  addEventListener('pointerdown', e => use(e.pointerType !== 'touch'), true); addEventListener('keydown', () => use(false), true);
+
   // ---- a button of the page's own, by itself (in a menu drawn in one piece: press): stone, a word, a picture before it
-  const coarse = matchMedia('(pointer: coarse)');
+  const coarse = matchMedia('(pointer: coarse)'), made = new Map(); by.change(() => made.forEach((f, el) => { if (el.isConnected) f(); else made.delete(el); }));
   // (the game's letters end at ~; a dash or a times sign from the page would be read out of the middle of another letter)
   const plain = s => String(s).replace(/\u00d7/g, 'x').replace(/\u00b0/g, ' degrees').replace(/[\u2018\u2019]/g, "'").replace(/[^\n -~]/g, '');
   function button(word, { id, icon: ic, green, tip } = {}) {
     const el = document.createElement('button'), a = sheet(), pic = ic && ICON[ic]; if (id) el.id = id; el.type = 'button'; if (tip) el.title = tip; el.setAttribute('aria-label', word); el.appendChild(a.cv);
     el.style.cssText = 'position: absolute; padding: 0; border: 0; background: none; outline: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent';
-    let over = false, down = false, drawn = '', w = 0, h = 0, u = 0;
+    let over = false, down = false, drawn = '', w = 0, h = 0, u = 0; made.set(el, draw);
     for (const [ev, f] of [['pointerenter', e => { over = e.pointerType !== 'touch'; }], ['pointerleave', () => { over = down = false; }], ['pointerdown', () => { down = true; }], ['pointerup', () => { down = false; }], ['pointercancel', () => { down = false; }], ['focus', () => {}], ['blur', () => {}]]) el.addEventListener(ev, e => { f(e); draw(); });
     for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) el.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
     function draw() {
-      if (!w || !ready()) return; const foc = el.matches(':focus-visible') || !!el.dataset.on, k = [word, w, h, u, over, down, foc].join(); if (k === drawn) return; drawn = k;
+      if (!w || !ready()) return; const foc = !by.mouse && (el.matches(':focus-visible') || !!el.dataset.on), lit = by.mouse && over, k = [word, w, h, u, lit, down, foc].join(); if (k === drawn) return; drawn = k;
       a.size(w, h, u); const f = down ? 1 : 0, sh = green ? GD : K, n = pic ? 20 : 0;
       if (pic) { a.button(0, 0, w, h, green, down); a.icon(ic, 7 + ((13 - pic[0].length) >> 1), ((h - pic.length) >> 1) + f, WH, sh); a.text(word, 6 + n, ((h - 8) >> 1) + f, WH, slim(), sh); } else a.press({ x: 0, y: 0, w, h }, word, { green, down });
-      if (foc) a.band({ x: 0, y: 0, w, h }, 0, 2, 2, 1, COL.red); else if (over) a.hover({ x: 0, y: 0, w, h });
+      if (foc) a.band({ x: 0, y: 0, w, h }, 0, 2, 2, 1, COL.red); else if (lit) a.hover({ x: 0, y: 0, w, h });
     }
     return { el, get need() { return long(word, slim()) + (pic ? 33 : 14); }, off() { over = down = false; }, say(s) { word = s; el.setAttribute('aria-label', s); draw(); },
       at(w2, h2, u2, x, y) { w = w2; h = h2; u = u2; if (x != null) { el.style.left = x * u + 'px'; el.style.top = y * u + 'px'; } draw(); } };
@@ -275,17 +283,17 @@ const StuntsUI = (() => {
     const all = [];
     const b = { el, all, on: false,
       button(word, tip, click) {   // (see-through, over what is painted; o.over: the mouse on it; o.lay(x, w): its place, in shares of the box)
-        const e = document.createElement('button'), o = { el: e, word, over: false, get lit() { return o.over || !!e.dataset.on || e.matches(':focus-visible'); }, lay(x, w) { e.style.left = x * 100 + '%'; e.style.width = w * 100 + '%'; } }; e.type = 'button'; e.title = tip; e.setAttribute('aria-label', word);
+        const e = document.createElement('button'), o = { el: e, word, on: false, get over() { return o.on && by.mouse; }, get lit() { return o.over || !by.mouse && (!!e.dataset.on || e.matches(':focus-visible')); }, lay(x, w) { e.style.left = x * 100 + '%'; e.style.width = w * 100 + '%'; } }; e.type = 'button'; e.title = tip; e.setAttribute('aria-label', word);
         e.style.cssText = 'position: absolute; top: 0; height: 100%; padding: 0; border: 0; background: none; outline: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent';
-        e.addEventListener('pointerenter', v => { o.over = v.pointerType !== 'touch'; }); e.addEventListener('pointerleave', () => { o.over = false; });
+        e.addEventListener('pointerenter', v => { o.on = v.pointerType !== 'touch'; }); e.addEventListener('pointerleave', () => { o.on = false; });
         for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) e.addEventListener(ev, v => v.stopPropagation());   // (not the game's mouse)
         e.addEventListener('click', v => { if (v.detail) e.blur(); click(); }); el.appendChild(e); all.push(o); return o;
       },
-      hide() { if (b.on) { b.on = false; el.style.display = 'none'; drawn = ''; for (const o of all) o.over = false; } },
+      hide() { if (b.on) { b.on = false; el.style.display = 'none'; drawn = ''; for (const o of all) o.on = false; } },
       at(x, y, w, h, sig, paint) {
         const r = document.getElementById('screen').getBoundingClientRect(), dpr = devicePixelRatio || 1, W = Math.round(w * r.width / 320 * dpr), H = Math.round(h * r.height / 200 * dpr), l = r.left + x * r.width / 320 + 'px', t = r.top + y * r.height / 200 + 'px';
         if (!b.on) { b.on = true; el.style.display = 'block'; } if (el.style.left !== l) el.style.left = l; if (el.style.top !== t) el.style.top = t;
-        const k = [W, H, sig, all.map(o => o.lit)].join(); if (k === drawn) return; drawn = k;
+        const k = [W, H, sig, all.map(o => [o.lit, o.over])].join(); if (k === drawn) return; drawn = k;
         cv.width = W; cv.height = H; cv.style.width = W / dpr + 'px'; cv.style.height = H / dpr + 'px'; const ux = W / w, uy = H / h, X = v => Math.round(v * ux), Y = v => Math.round(v * uy);
         paint((x, y, w, h, c) => { g.fillStyle = c; g.fillRect(X(x), Y(y), X(x + w) - X(x), Y(y + h) - Y(y)); }, (s, x, y, c, size = 1) => {
           // (on whole pixels where there are enough of them)
@@ -361,5 +369,5 @@ const StuntsUI = (() => {
     } catch (_) {}
     return 'stunts-slim';
   }
-  return { COL, ICON, ready, wide, slim, long, lines, dots, whole, painter, sheet, button, sign, plain, opener, inlay, option, listBox, face };
+  return { COL, ICON, ready, wide, slim, long, lines, dots, whole, painter, sheet, by, button, sign, plain, opener, inlay, option, listBox, face };
 })();

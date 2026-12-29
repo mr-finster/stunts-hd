@@ -210,9 +210,15 @@
           .replace('#include <shadowmap_pars_fragment>', () => shHw(T.ShaderChunk.shadowmap_pars_fragment.replace(
             'float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowBias, float shadowRadius, vec4 shadowCoord ) {',
             s => s.replace('getShadow', 'getShadowRaw').replace(' {', ';') + `
-float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowBias, float shadowRadius, vec4 shadowCoord ) { return smoothstep( 0.42, 0.58, getShadowRaw( shadowMap, shadowMapSize, shadowBias, shadowRadius, shadowCoord ) ); }
+float beside( sampler2D shadowMap, vec3 c, vec2 d ) { return min( texture2DCompare( shadowMap, c.xy + d, c.z ), min( texture2DCompare( shadowMap, c.xy + 2.0 * d, c.z ), texture2DCompare( shadowMap, c.xy + 3.0 * d, c.z ) ) ); }
+float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowBias, float shadowRadius, vec4 shadowCoord ) {
+  float s = smoothstep( 0.42, 0.58, getShadowRaw( shadowMap, shadowMapSize, shadowBias, shadowRadius, shadowCoord ) ); if ( s <= 0.0 ) return s;
+  // (light through hairline gaps, where a body's faces don't quite meet, drew thin bright lines through the shadow: what has it close by on both sides, along any of four ways, is dark too)
+  vec3 c = shadowCoord.xyz / shadowCoord.w; c.z += shadowBias; float r = max( 0.0012, 1.1 / shadowMapSize.x );
+  for ( int i = 0; i < 4; i ++ ) { float a = 0.3 + 0.7854 * float( i ), q; vec2 d = r * vec2( cos( a ), sin( a ) ); q = beside( shadowMap, c, d ); if ( q < 1.0 ) s = min( s, max( q, beside( shadowMap, c, -d ) ) ); }
+  return s; }
 ` + s.replace('getShadow', 'getShadowRaw'))))
-          .replace('gl_FragColor = vec4( color, opacity * ( 1.0 - getShadowMask() ) );', `gl_FragColor = vec4( color, ${OG_SHADOW.toFixed(3)} * ( 1.0 - smoothstep( 0.82, 1.0, length( vDisc ) ) ) * ( 1.0 - getShadowMask() ) );`);
+          .replace('gl_FragColor = vec4( color, opacity * ( 1.0 - getShadowMask() ) );', `gl_FragColor = vec4( color, ${OG_SHADOW.toFixed(3)} * ( 1.0 - smoothstep( 0.95, 1.0, length( vDisc ) ) ) * ( 1.0 - getShadowMask() ) );`);
       };
       this.stage.material.customProgramCacheKey = () => 'stage' + SH_HW;
       this.stage.receiveShadow = true; this.stage.frustumCulled = false; this.stage.matrixAutoUpdate = false;
@@ -795,7 +801,7 @@ void main() {
         const b = [1e9, 1e9, -1e9, -1e9, 1e9];
         for (const p of sh.prims) if (p.roof) for (let k = 0; k < p.tri.length; k += 3) { b[0] = Math.min(b[0], p.tri[k]); b[2] = Math.max(b[2], p.tri[k]); b[1] = Math.min(b[1], -p.tri[k + 2]); b[3] = Math.max(b[3], -p.tri[k + 2]); b[4] = Math.min(b[4], p.tri[k + 1]); }
         g.userData.roofBox = b;
-      }
+      } else if (this.shapeName(ptr) === 'tunn') { const z = sh.bb[5] / 1.006; g.userData.roofBox = [-110.3, -z, 110.3, z, sh.bb[4] + 6, 1]; }   // (the square tunnel, solid: the sun's maps shade it, and at night, when it was pitch black under them, its lamps light it (the 1: lamps only; at dusk the sky still does), from wall to wall and not the slopes outside: 120 to a side, less the reach roofsAt adds; its length without the overlap, so its pieces join)
       if (this.geoCache.size > 2000) this.geoCache.clear();
       this.geoCache.set(key, g);
       return g;
@@ -1601,7 +1607,9 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         r.p = p; this.roll.set(o.ptr, r); o.roll = r.d;
       }
       this.dyn.fill(this, draw, ease, true);
-      // (a crashed car crumples: see crumple(); its crash as the explosions keep it)
+      // (a crashed car crumples: see crumple(); its crash as the explosions keep it. A race's first picture, a crash's replay looked at: they
+      // are told of it before the cars are bent, or the car stood whole in its own smoke)
+      if (race && !(this.boomFx && this.boomFx.gf)) this.explosions(clk, race, camWorld);
       for (const o of cars) { const c = this.boomFx && this.boomFx.cars && this.boomFx.cars[this.carIdx && this.carIdx.get(o.ptr)]; const cr = c && race && FX.crumple ? { k: Math.min(1, (clk - c.t0) / 250), seed: c.seed, dx: c.dx, dz: c.dz } : this.debugCrumple;
         if (!cr) { o.crumple = null; continue; }
         const sh = this.shape(o.ptr, o.paint);
@@ -1753,12 +1761,15 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       this.stageUp = null;
       if (!race && cars.length) {
         const o = cars[0], M = ease(o), sh = this.shape(o.ptr, o.paint), bb = sh.bb;
-        const Rr = 0.62 * Math.max(bb[3] - bb[0], bb[5] - bb[2]);
-        const m = new T.Matrix4().set(M[0], M[1], M[2], M[3], M[4], M[5], M[6], M[7], M[8], M[9], M[10], M[11], 0, 0, 0, 1);
-        this.stage.matrix.copy(m).multiply(new T.Matrix4().makeTranslation(0, this.footOf(sh), 0)).multiply(new T.Matrix4().makeScale(Rr, 1, Rr));
+        // (under the middle of the car and its shadow, which falls to the back and right of it, by the sun's slant below and half the car's height: round
+        // the car's own middle a long one's end threw it into the rim, where it melted away)
+        const Rr = 0.68 * Math.max(bb[3] - bb[0], bb[5] - bb[2]), foot = this.footOf(sh);
+        const m = new T.Matrix4().set(M[0], M[1], M[2], M[3], M[4], M[5], M[6], M[7], M[8], M[9], M[10], M[11], 0, 0, 0, 1), up = this.stageUp = new T.Vector3(M[1], M[5], M[9]).normalize();
+        const off = new T.Vector3(0.38, 0, -0.22).multiplyScalar((bb[4] - foot) * Math.hypot(M[1], M[5], M[9]) / 1.8); off.addScaledVector(up, -off.dot(up));
+        this.stage.matrix.makeTranslation(off.x, off.y, off.z).multiply(m).multiply(new T.Matrix4().makeTranslation((bb[0] + bb[3]) / 2, foot, -(bb[2] + bb[5]) / 2)).multiply(new T.Matrix4().makeScale(Rr, 1, Rr));
         this.stage.matrixWorldNeedsUpdate = true;
         this.stage.visible = true;
-        this.stageUp = new T.Vector3(M[1], M[5], M[9]).normalize(); this.stageR = Rr * 1.6 * Math.hypot(M[0], M[4], M[8]);
+        this.stageR = Rr * 1.459 * Math.hypot(M[0], M[4], M[8]);   // (the shadow map's reach)
         this.carPicture(o.ptr);
       } else { this.stage.visible = false; CARPIC.on.value = 0; this.carPicCar = null; }
 
@@ -2389,11 +2400,11 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // camera far off still sees the car's tunnel shaded)
       if (!this.roofStrips || this.roofStrips.n !== this.roofs.length) this.roofStrips = roofStrips(this.roofs);
       const d2 = (q, c) => Math.max(0, q[0] - c.x, c.x - q[2]) ** 2 + Math.max(0, q[1] - c.z, c.z - q[3]) ** 2;
-      const near = this.roofStrips.map(q => [Math.min(...cps.map(c => d2(q, c))), q]).sort((a, b) => a[0] - b[0]);
+      const lamps = LIT && LIT.on && LIT.name === 'night', near = this.roofStrips.filter(q => !q[5] || lamps).map(q => [Math.min(...cps.map(c => d2(q, c))), q]).sort((a, b) => a[0] - b[0]);
       for (let i = 0; i < NROOF; i++) {
         const q = near[i] && near[i][1], pad = 10;
         if (!q) { ROOF.a.value[i].set(1, 1, 0, 0); continue; }
-        ROOF.a.value[i].set(q[0] - pad, q[1] - pad, q[2] + pad, q[3] + pad); ROOF.lo.value[i] = q[4] - off;
+        ROOF.a.value[i].set(q[0] - pad, q[1] - pad, q[2] + pad, q[3] + pad); ROOF.lo.value[i] = q[5] ? -q[4] : q[4] - off;   // (below nought: for the lamps' light only, no shade)
       }
       ROOF.u.value.set(1e9, 1e9, -1e9, -1e9); for (const v of ROOF.a.value) if (v.z > v.x) { const b = ROOF.u.value; b.set(Math.min(b.x, v.x), Math.min(b.y, v.y), Math.max(b.z, v.z), Math.max(b.w, v.w)); }
     }
@@ -3277,10 +3288,14 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
           // (a car's window: a dark neutral face laid on a body panel, a good share of it. The original drew it a little inside
           // the panel, a body-coloured rim one or two of its pixels wide; in HD that rim was a thick band, the glass looking
           // too small: grown out towards the panel's edges, most of the way, a slim frame left)
+          let glass = false;
           if (on && wheels && poly && tri.length >= 3 && on.tri && on.tri.length >= 9) {
             const sat = Math.max(...c) - Math.min(...c), bv = [];
             for (let k = 0; k + 2 < on.tri.length; k += 3) bv.push([on.tri[k], on.tri[k + 1], on.tri[k + 2]]);
-            if (sat < 0.03 && Math.max(...c) < 0.42 && triArea(tri) > 0.15 * triArea(bv) && Math.max(...tri.map(v => v[1])) > winY) { growInside(tri, bv, GLASS_GROW); snapCorners(tri, bv); }
+            if (sat < 0.03 && Math.max(...c) < 0.42 && triArea(tri) > 0.15 * triArea(bv) && Math.max(...tri.map(v => v[1])) > winY) { glass = true; growInside(tri, bv, GLASS_GROW); snapCorners(tri, bv); }
+            // (a panel whose corners are not in one plane is drawn bent, and stands in places above the plane its decals lie flat in: the
+            // Countach's bonnet hid most of one lamp. Such a decal is moved out by as much as the panel stands over it there, a fraction of a unit)
+            if (!glass) { const up = standsOver(tri, bv, on.plane); if (up > 0.05) for (let k = 0; k < tri.length; k++) tri[k] = tri[k].map((x, i) => x + on.plane.n[i] * up); }
           }
         } else baseIdx = prims.length;
         if (poly && P.length >= 3 && !P.some(p => !p)) plane = planeOf(P);
@@ -3305,24 +3320,30 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // (the opening's road round the maker's logo: its four quarters run 10 past each other where they meet, two greys in one plane, and
       // which showed changed with the view, at the sides of a wide window: each ends on the line between them. Two such logos: the whole ring, and, as the view draws back, the one with the letters, 15 pieces of it)
       const quarter = p => p.tri && p.tri.length === 18 && (p.mat === 19 || p.mat === 20) && p.tri.every((v, k) => k % 3 !== 1 || v === 0);
-      if (prims.length > 27 && prims.filter(quarter).length > 11) for (const p of prims) if (quarter(p)) for (let k = 0; k < 18; k += 3) for (const c of [0, 2]) if (Math.abs(p.tri[k + c]) === 10 && Math.abs(p.tri[k + 2 - c]) > 400) p.tri[k + c] = 0;
+      // (and a unit up: the plate it lies on is in the same plane, and seen from close over the road, or from afar, the depth's steps let the plate through, for single pictures)
+      if (prims.length > 27 && prims.filter(quarter).length > 11) for (const p of prims) if (quarter(p)) for (let k = 0; k < 18; k += 3) { p.tri[k + 1] = 1; for (const c of [0, 2]) if (Math.abs(p.tri[k + c]) === 10 && Math.abs(p.tri[k + 2 - c]) > 400) p.tri[k + c] = 0; }
       // a face lying flat on an earlier one, inside it, without the decal flag (a traffic light's lamp on its box):
       // the original paints it after, over the other; here it is ranked over it as a decal is, so the two do not
       // fight for depth
+      const flatOn = (t, q) => {
+        const u = q.tri, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+        for (let k = 0; k < t.length; k += 3) if (Math.abs(q.plane.n[0] * t[k] + q.plane.n[1] * t[k + 1] + q.plane.n[2] * t[k + 2] - q.plane.d) > 1) return false;
+        for (let k = 0; k < u.length; k += 3) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], u[k + c]); hi[c] = Math.max(hi[c], u[k + c]); }
+        for (let k = 0; k < t.length; k += 3) for (let c = 0; c < 3; c++) if (t[k + c] < lo[c] - 1 || t[k + c] > hi[c] + 1) return false;
+        return true;
+      };
       for (let i = 1; i < prims.length; i++) {
         const p = prims[i], t = p.tri;
+        // (a car's decal on an earlier decal of the same base: over it too. The Lancia's badge on its grille, both of one rank, showed in shreds)
+        if (wheels && p.decal && p.plane && t.length >= 9) for (let j = i - 1; j >= 0 && prims[j].decal; j--) { const q = prims[j]; if (q.plane && q.tri.length >= 9 && q.rank >= p.rank && flatOn(t, q)) p.rank = q.rank + 1; }
         if (p.decal || !p.plane || !t || t.length < 9) continue;
         for (let j = i - 1; j >= 0; j--) {
           const q = prims[j], u = q.tri;
           if (!q.plane || !u || u.length < 9 || q.rank > p.rank || Math.abs(dot(q.plane.n, p.plane.n)) < 0.999) continue;
-          let on = true;
-          for (let k = 0; k < t.length && on; k += 3) if (Math.abs(q.plane.n[0] * t[k] + q.plane.n[1] * t[k + 1] + q.plane.n[2] * t[k + 2] - q.plane.d) > 1) on = false;
-          if (!on) continue;
-          const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-          for (let k = 0; k < u.length; k += 3) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], u[k + c]); hi[c] = Math.max(hi[c], u[k + c]); }
-          for (let k = 0; k < t.length && on; k += 3) for (let c = 0; c < 3; c++) if (t[k + c] < lo[c] - 1 || t[k + c] > hi[c] + 1) on = false;
-          if (on) {
+          if (flatOn(t, q)) {
             p.rank = q.rank + 1;
+            // (and its own decals over it still: the Ferrari GTO's lamps on its grille, given their rank before the grille had this one, flickered through it in stripes)
+            if (wheels) for (let k = i + 1; k < prims.length && prims[k].decal; k++) prims[k].rank = Math.max(prims[k].rank, p.rank + 1);
             // (a window laid this way, no decal flag (the Lancia's rear glass): grown out as one with it is, above)
             if (wheels && p.c) {
               const sat = Math.max(...p.c) - Math.min(...p.c), V = a => { const r = []; for (let k = 0; k + 2 < a.length; k += 3) r.push([a[k], a[k + 1], a[k + 2]]); return r; };
@@ -3385,6 +3406,9 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // a level one-sided face up off the ground (a tunnel's roof, a deck's underside) is drawn from both sides:
       // the original shows a tunnel's roof only from inside, so from outside it looked roofless
       for (const p of prims) if (p.one && p.level && !p.rank && p.tri.length) { let y = 0; for (let k = 1; k < p.tri.length; k += 3) y += p.tri[k]; if (y / (p.tri.length / 3) > y0 + 100) p.one = 0; }
+      // a car's chassis seen from below (its grey faces looking straight down; the normals point inwards): from above not drawn, as in the
+      // original: the Porsche 962's sheet over its front wheels stands higher than the bonnet between them, and lay across the nose like a hole with the road in it
+      if (wheels) for (const p of prims) if (p.one && p.f3 && p.f3[1][1] > 0.9 && p.c && p.c[0] > 0.12 && p.c[0] < 0.45 && Math.max(...p.c) - Math.min(...p.c) < 0.02) p.under = 1;
       // a car's chassis (its neutral grey faces: under-tray, valances, floor) a little further in: where one lay
       // just behind a body panel the two cut through each other, a thin grey line across the bumper; the original
       // painted the panel over it (3 units in: 1.2 left a dashed line along the bumper's lower edge again)
@@ -3718,7 +3742,7 @@ vec4 giTap( vec3 p ) {
   const SKY_NARROW = 1;   // the horizon's width shrunk by this, its height kept (1: the original's pixel proportions)   // times the horizon panorama goes round (1: the original's 1024 columns a turn, larger)
   const USE_STRIP = !!(root.location && /[?&]skystrip/.test(root.location.search));   // the horizon as a screen strip, as the original draws it
   // (the geometry helpers: hires-geom.js; the ghosts' store: hires-ghost.js)
-  const { crumple, flatPanels, smoothNormals, dist, dot, planeOf, overlap, LINE_W, weld, line, sphere, cylinder, facePlane, backShows, cross3, SPHERE, viewSector, seeThrough, fence, popcount16, triArea, growInside, snapCorners, closeDecalGaps, scale2x } = root.StuntsGeom, { ghostGet, ghostSet } = root.StuntsGhostDb;
+  const { crumple, flatPanels, smoothNormals, dist, dot, planeOf, overlap, LINE_W, weld, line, sphere, cylinder, facePlane, backShows, cross3, SPHERE, viewSector, seeThrough, fence, popcount16, triArea, growInside, snapCorners, standsOver, closeDecalGaps, scale2x } = root.StuntsGeom, { ghostGet, ghostSet } = root.StuntsGhostDb;
   // the sun's shadow map for static pieces: their see-through (stippled) faces standing up cast no shadow (a fence's shadow is
   // its posts), as up close (dynShadow.noSee); lying flat facing up (a bridge's deck) they do, and a loop's all do (its ring
   // of road, connected): nocast 2, set per face in shapeGeo, the same rule as the pieces near the camera (DynBuf.fill)
@@ -3822,16 +3846,16 @@ vec4 giTap( vec3 p ) {
     const v = new T.Vector3(), q = roofs.map(r => {
       const b = r.b; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
       for (const [x, z] of [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]]]) { v.set(x, 0, z).applyMatrix4(r.m); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); }
-      return [x0, z0, x1, z1, v.set(0, b[4], 0).applyMatrix4(r.m).y];
+      return [x0, z0, x1, z1, v.set(0, b[4], 0).applyMatrix4(r.m).y, b[5] || 0];
     });
     const near = (a, b) => Math.abs(a - b) < 2;
     for (let joined = true; joined;) {
       joined = false;
       for (let i = 0; i < q.length && !joined; i++) for (let j = i + 1; j < q.length && !joined; j++) {
-        const a = q[i], b = q[j]; if (!near(a[4], b[4])) continue;
+        const a = q[i], b = q[j]; if (!near(a[4], b[4]) || a[5] !== b[5]) continue;
         const alongZ = near(a[0], b[0]) && near(a[2], b[2]) && (near(a[3], b[1]) || near(b[3], a[1]));
         const alongX = near(a[1], b[1]) && near(a[3], b[3]) && (near(a[2], b[0]) || near(b[2], a[0]));
-        if (alongZ || alongX) { q[i] = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3]), a[4]]; q.splice(j, 1); joined = true; }
+        if (alongZ || alongX) { q[i] = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3]), a[4], a[5]]; q.splice(j, 1); joined = true; }
       }
     }
     q.n = roofs.length; return q;

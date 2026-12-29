@@ -26,11 +26,11 @@
   // costs (0 nothing, 1 a little, 2 some, 3 a lot), brief: that line where the display is small, url: the address's switch that overrules it (and the value it forces),
   // lite: what ?lite holds off (while this says so); then: what follows a change, note: a word on its state now; held:
   // chosen, but off by itself (shown off, one press brings it back; why: the reason, when it is not a slow computer); now: what it is till a reload.
-  // A row with of: a choice, [value, name, line, picture]
+  // A row with of: a choice, [value, name, line, brief: as a row's, where the line is a long one]; its picture: PIC
   const PAGES = [
     { name: 'Scene', icon: 'scene', text: 'Ray tracing by the time of day, and the weather.', rows: [
       { label: 'Ray tracing', k: 'hour', url: /[?&]hour=(\w+)/, note: () => !view.hourCan() ? NOHOUR : StuntsLight.want(FX) === 'original' && StuntsWeather.want(FX) !== 'clear' ? L.small ? 'In this weather: midday.' : 'In any weather but Clear: midday\'s light.' : '', of: [
-        ['original', 'Off', 'The plain HD look, in the game\'s own light and clear weather.'],
+        ['original', 'Off', 'The plain HD look, in the game\'s own light and clear weather.', 'The game\'s own light, clear weather.'],
         ['day', 'Midday', 'A high sun, a clear blue sky, cool shade.'],
         ['sunset', 'Sunset', 'A low sun, long shadows, a pink sky.'],
         ['dusk', 'Dusk', 'The sun just gone, a last glow in the sky.'],
@@ -44,9 +44,9 @@
         ['storm', 'Storm', 'Black clouds, hard rain and lightning.']] },
       // (one line, its choice between two arrows)
       { label: 'Each race', k: 'each', line: true, url: /[?&]each=(\w+)/, note: () => !view.hourCan() ? NOHOUR : SU.note(L.small), of: [
-        ['same', 'The same', 'Every race at the hour and in the weather chosen above.'],
-        ['surprise', 'Surprise', 'Another hour and other weather each time you race.'],
-        ['pass', 'Day passes', 'Midday, then sunset, dusk and night: an hour on with every race.']] },
+        ['same', 'The same', 'Every race at the hour and in the weather chosen above.', 'All races as chosen above.'],
+        ['surprise', 'Surprise', 'Another hour and other weather each time you race.', 'Another hour and weather each time.'],
+        ['pass', 'Day passes', 'Midday, then sunset, dusk and night: an hour on with every race.', 'An hour on with every race.']] },
     ] },
     { name: 'Looks', icon: 'looks', text: 'What the world is made of.', rows: [
       { label: 'Detailed models', k: 'detail', cost: 1, text: 'More to see on the buildings and pieces of the track.' },
@@ -183,7 +183,7 @@
   }
 
   // ---- where things stand, in dots; u: a dot's size on the page ----
-  let u = 2, L = null, finger = false, page = 0, idx = 0, hot = null, down = -1;
+  let u = 2, L = null, finger = false, page = 0, idx = 0, hot = null, over = null, down = -1;   // (over: the element the mouse is on; hot: which tab or picture that is; idx: the thing chosen, by either)
   function layout(rh, small, tap = 0, rows = 6) {   // (rh: a row's height; small: a phone, no title and Close beside the pages' buttons; tap: how many dots a finger needs)
     const W = small ? 208 : 204, X0 = small ? 5 : 7, IN = W - 2 * X0, l = { small, rh, w: W }, n = PAGES.length; let y = small ? 5 : 6;
     if (!small) { l.title = { x: X0, y, w: IN, h: 13 }; y += 17; }
@@ -226,9 +226,9 @@
     if (L.title) title(L.title, 'Effects');
     PAGES.forEach((p, i) => {
       const b = L.tabs[i], me = i === page; tab(b, p.name, p.icon, me);
-      if (hot && hot.t === 'tab' && hot.i === i && !me) hover(b);
+      if (hot && hot.t === 'tab' && hot.i === i) hover(b);
     });
-    if (at.t === 'tabs') ring(L.tabs[page]);
+    if (at.t === 'tabs' && !UI.by.mouse) ring(L.tabs[page]);
     sunk({ x: L.body.x - 1, y: L.body.y - 1, w: L.body.w + 2, h: L.body.h + 2 }, COL.plate);
     // (few rows: the page's picture, large and faint, pressed into the plate under them)
     const left = P.rows.some(tiles) ? 0 : L.n - P.rows.length - (P.rows.some(waits) ? 1 : 0);
@@ -244,7 +244,7 @@
         const w = Math.max(...r.of.map(q => long(q[1], def))) + 6, x1 = b.x + b.w - 11, x0 = x1 - w - 9; text(o[1], (x0 + 8 + x1) >> 1, y, YEL, def, K, 'center');
         arrow(x0, y, -1, n > 0 ? G : '#525252'); arrow(x1, y, 1, n < r.of.length - 1 ? G : '#525252');
       } else if (r.of) {
-        const v = val(r), o = r.of.find(q => q[0] === v) || r.of[0]; text(r.label, b.x + 4, b.y + 3, foc ? WH : '#e4e4e4', def, K);
+        const v = val(r), o = r.of.find(q => q[0] === v) || r.of[0]; text(r.label, b.x + 4, b.y + 3, WH, def, K);
         text(o[1], b.x + b.w - 5, b.y + 3, fx ? '#c8c8c8' : YEL, def, K, 'right'); if (fx) icon('lock', b.x + b.w - 15 - long(o[1], def), b.y + 3, '#c8c8c8', K);
         r.of.forEach((q, j) => {
           const t = tileBox(i, j), me = q[0] === o[0], ph = t.h - 11;
@@ -252,7 +252,7 @@
           picture(q[0], t.x + 1, t.y + 1, t.w - 2, ph);
           if (fx && !me) box(t.x + 1, t.y + 1, t.w - 2, ph, 'rgba(76, 76, 76, .62)');   // (fixed by the address: the others out of reach)
           text(q[1], t.x + t.w / 2 - (r.of.length > 5 ? 1 : 0), t.y + ph + 2, me ? WH : fx ? '#8c8c8c' : '#d4d4d4', sl, me ? GD : 0, 'center');
-          if (hot && hot.t === 'opt' && hot.i === i && hot.j === j && !me && !fx) hover(t, 1);
+          if (hot && hot.t === 'opt' && hot.i === i && hot.j === j && !fx) hover(t, 1);
         });
       } else {
         const y = b.y + ((b.h - 8) >> 1); text(r.label, b.x + 4, y, fx ? '#b8b8b8' : WH, def, K);
@@ -262,33 +262,35 @@
       }
       if (foc) red = b;
     });
-    if (red) mark(red);
-    const o = (t, green) => ({ green, down: down >= 0 && !!ST_[down] && ST_[down].t === t, focus: at.t === t });
-    if (P.rows.some(waits)) press(reloadBox(), view.raceView ? 'Reload now (this race is lost)' : 'Reload now', o('reload', true));
-    press(L.back, L.small ? undo ? ['Undo', 'reset'] : ['Reset', 'all'] : undo ? 'Undo reset' : 'Reset all', o('back'));
-    press(L.close, L.small ? '' : 'Close', o('close', true)); if (L.small) icon('cross', L.close.x + ((L.close.w - 7) >> 1), L.close.y + ((L.close.h - 8) >> 1), WH, GD);
+    // (the row the keys are on; or the one under the mouse, but for a row of pictures, where the picture has the line)
+    if (red && !UI.by.mouse) mark(red); else if (red && over && !tiles(at.r)) hover(red, 1);
+    const put = (b, w, t, green) => { press(b, w, { green, down: down >= 0 && !!ST_[down] && ST_[down].t === t, focus: at.t === t && !UI.by.mouse }); if (at.t === t && over && UI.by.mouse) hover(b); };
+    if (P.rows.some(waits)) put(reloadBox(), view.raceView ? 'Reload now (this race is lost)' : 'Reload now', 'reload', true);
+    put(L.back, L.small ? undo ? ['Undo', 'reset'] : ['Reset', 'all'] : undo ? 'Undo reset' : 'Reset all', 'back');
+    put(L.close, L.small ? '' : 'Close', 'close', true); if (L.small) icon('cross', L.close.x + ((L.close.w - 7) >> 1), L.close.y + ((L.close.h - 8) >> 1), WH, GD);
     tell(at, P, sl);
   }
   // the display: what the thing chosen does, what is up with it now, what it costs
-  const RACE = new Set(['road', 'refl', 'waves', 'sky3d', 'boom', 'crumple', 'dust']);
+  const RACE = new Set(['road', 'refl', 'waves', 'sky3d', 'boom', 'crumple', 'dust']), MAP = new Set(['hour', 'weather', 'each', 'detail', 'shadows']);   // (seen only in a race; and on the track screen too, the shadows in the showroom as well)
   function said(at, P) {
-    let r = at.r, o = null, tx = '', note = '', cost = null;
+    let r = at.r, o = null, tx = '', note = '', cost = null, brief = '';
     if (hot && hot.t === 'opt') { r = P.rows[hot.i]; o = r.of[hot.j]; }
     if (r) {
       const m = fixed(r); if (r.of) o = o && !m ? o : r.of.find(q => q[0] === val(r)) || r.of[0];
-      tx = o ? o[1] + ': ' + o[2][0].toLowerCase() + o[2].slice(1) : L.small && r.brief || r.text; cost = o ? null : r.cost;
+      const of = t => t ? o[1] + ': ' + t[0].toLowerCase() + t.slice(1) : ''; tx = o ? of(o[2]) : L.small && r.brief || r.text; cost = o ? null : r.cost; brief = o ? of(o[3]) : r.brief;
       note = m && held(r) && r.why ? r.why : m ? L.small ? 'Fixed by the address.' : 'Fixed by the address (' + m[0].slice(1) + '). Take it out to choose here.' : waits(r) ? 'Changes after a reload.' : held(r) ? r.why || (L.small ? 'Off for now. Press to try.' : SLOW) : r.note ? r.note() : '';
-      if (!note && RACE.has(r.k) && !(view.raceView && !ends.at && !view.previewView)) note = L.small ? 'Seen in a race.' : 'You see this in a race.';   // (nothing changes on the track screen or in the showroom)
+      const race = view.raceView && !ends.at && !view.previewView, looks = r.k === 'weather' && !m && view.hourCan();   // (looks: the weather's word that it is only looks: this one before it)
+      if ((!note || looks) && !race && (RACE.has(r.k) || MAP.has(r.k) && !view.previewView && !(r.k === 'shadows' && ends.at === 5))) note = L.small ? 'Seen in a race.' : 'You see this in a race.';   // (where nothing changes as it is chosen)
     } else if (at.t === 'tabs') { const p = hot && hot.t === 'tab' ? PAGES[hot.i] : P; tx = p.text; }
     else if (at.t === 'reload') tx = 'Starts the page again, with what you chose here.' + (view.raceView ? ' The race starts over.' : '');
     else if (at.t === 'back') tx = undo ? 'Puts back what you had chosen.' : asCame() ? 'Everything is as it came.' : 'Every switch and choice back to how it came.';
     else if (at.t === 'close') tx = 'Back to the game. What you chose is kept.';
-    return { tx, note, cost };
+    return { tx, note, cost, brief };
   }
   function tell(at, P, f) {
-    const b = L.lcd, { tx, note, cost } = said(at, P), room = b.w - 10;
+    const b = L.lcd, { tx, note, cost, brief } = said(at, P), room = b.w - 10, n = note ? lines(note, room, f) : []; let a = lines(tx, room, f); if (brief && a.length + n.length > (L.small ? 3 : 4)) a = lines(brief, room, f);   // (both have to fit: the note broke off in the middle)
     display(b);
-    const a = lines(tx, room, f), n = note ? lines(note, room, f) : []; let y = b.y + (L.small ? 3 : 5);
+    let y = b.y + (L.small ? 3 : 5);
     for (const [s, col] of [...a.map(s => [s, COL.teal]), ...n.map(s => [s, YEL])].slice(0, L.small ? 3 : 4)) { text(s, b.x + 5, y, col, f); y += 10; }
     if (cost != null && !L.small && a.length + n.length < 4) {   // (what it takes of the computer's time: bars)
       const yy = b.y + b.h - 13; text('Work for the computer', b.x + 5, yy, COL.tealDim, f);
@@ -365,23 +367,27 @@
     window.stuntsFxUnder = window.stuntsPaused || mem.slice(0xA0000, 0xA0000 + 64000);   // (the screen without the game's PAUSE box, which would stand over the very thing looked at: main.js leaves it out while the menu is up)
     if (window.qolLetGo) qolLetGo();   // (the gas held as it opened: let go of for the game, whose keys end here; else the car drove off by itself afterwards)
     if (racing() && !window.stuntsPaused && performance.now() - pAt > 500) tapKey('KeyP');   // (a race waits under the menu: paused, as when the page loses the focus, qol.js; any key goes on, a second P too)
-    again = performance.now(); ran = -1; going = false; fitMenu(); dlg.showModal(); idx = 1; hot = null; down = -1; undo = null; show();
+    again = performance.now(); ran = -1; going = false; fitMenu(); dlg.showModal(); idx = 1; hot = over = null; down = -1; undo = null; show();
   }
   function close() { if (dlg.open) dlg.close(); window.stuntsFxUnder = null; hud.drawn = null; }
   addEventListener('resize', () => { if (dlg.open) { fitMenu(); built = ''; show(); } });
   const hitOf = e => e.target.closest && e.target.closest('.hit');
   // (the mouse chooses by moving, not by lying where the menu opened: the browser says 'over' for that too)
-  let mx = -1, my = -1, over = null; addEventListener('pointermove', e => { if (!dlg.open) { mx = e.clientX; my = e.clientY; over = null; } }, true);
+  let mx = -1, my = -1; addEventListener('pointermove', e => { if (!dlg.open) { mx = e.clientX; my = e.clientY; over = null; } }, true);
   hits.addEventListener('pointermove', e => {
-    const h = hitOf(e); if (!h || e.pointerType === 'touch' || e.clientX === mx && e.clientY === my) return; mx = e.clientX; my = e.clientY; if (h === over) return; over = h; const i = +h.dataset.i, s = stops()[i], j = h.dataset.j == null ? null : +h.dataset.j;
-    hot = s.t === 'tabs' ? { t: 'tab', i: j } : s.r && tiles(s.r) && j != null ? { t: 'opt', i: PAGES[page].rows.indexOf(s.r), j } : null; idx = i; show();
+    const h = hitOf(e); if (!h || e.pointerType === 'touch' || e.clientX === mx && e.clientY === my) return; mx = e.clientX; my = e.clientY; if (h !== over) { point(h); show(); }
   });
+  function point(h) {
+    const i = +h.dataset.i, s = stops()[i], j = h.dataset.j == null ? null : +h.dataset.j; over = h; idx = i;
+    hot = s.t === 'tabs' ? { t: 'tab', i: j } : s.r && tiles(s.r) && j != null ? { t: 'opt', i: PAGES[page].rows.indexOf(s.r), j } : null;
+  }
+  UI.by.change(() => { if (!UI.by.mouse) hot = over = null; if (dlg.open) draw(); });   // (the keys: from where the mouse was; the mouse: the red box goes)
   hits.addEventListener('pointerleave', () => { hot = over = null; draw(); });
-  hits.addEventListener('pointerdown', e => { const h = hitOf(e); if (h) { down = +h.dataset.i; draw(); } });
+  hits.addEventListener('pointerdown', e => { const h = hitOf(e); if (h) { down = +h.dataset.i; if (UI.by.mouse) point(h); draw(); } });
   for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { if (down >= 0) { down = -1; if (dlg.open) draw(); } }, true);
   hits.addEventListener('click', e => {
     const h = hitOf(e); if (!h) return; idx = +h.dataset.i; const s = stops()[idx], j = h.dataset.j;
-    if (s.t === 'tabs') { turnTo(+j); return; }
+    if (s.t === 'tabs') { turnTo(+j); if (UI.by.mouse) { hot = { t: 'tab', i: +j }; draw(); } return; }   // (the mouse is still on it)
     if (s.r && s.r.line) { if (j) step(j === 'b' ? -1 : 1); else show(); return; }
     if (s.r && s.r.of) { if (j != null) change(s.r, s.r.of[j][0]); show(); return; }
     act(); if (dlg.open) show();

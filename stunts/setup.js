@@ -176,7 +176,8 @@
     font: 700 1.02rem system-ui, sans-serif; color: #111; background: var(--yel); text-decoration: none; transition: background .18s, box-shadow .18s; }
   #setup .btn .ico { width: 1.1em; height: 1.1em; flex: none; margin-left: -.2rem; }
   #setup .btn:hover { background: var(--yel2); }
-  #setup .btn:focus-visible, #setup .lnk:focus-visible { outline: 2px solid var(--yel); outline-offset: 3px; }
+  #setup .btn:focus-visible, #setup .lnk:focus-visible, #setup .cta .again:focus-visible { outline: 2px solid var(--yel); outline-offset: 3px; }
+  #su-tvbtn:focus-visible { outline: 2px solid var(--yel); outline-offset: -5px; }   /* (inside: the screen's edge cuts off what is outside it) */
   #setup .cta { flex-direction: column; align-items: center; }
   #setup .cta [hidden] { display: none; }
   /* the desktop app's downloads: beside the browser button, its platforms in a panel (GitHub's latest release) */
@@ -195,8 +196,8 @@
   #setup .pop.dl li a { display: flex; align-items: center; gap: .6rem; padding: .45rem 0; color: var(--ink); text-decoration: none; border-bottom: 1px solid rgba(255,255,255,.06); }
   #setup .pop.dl li a:hover { color: var(--yel); }
   #setup .pop.dl li a small { margin-left: auto; color: var(--dim); }
-  #setup .pop p a { color: var(--ink); text-underline-offset: 3px; text-decoration-color: var(--yel); }
-  #setup .pop p a:hover { color: var(--yel); }
+  #setup .pop p a, #setup .pop ol a { color: var(--ink); text-underline-offset: 3px; text-decoration-color: var(--yel); }
+  #setup .pop p a:hover, #setup .pop ol a:hover { color: var(--yel); }
   #setup .pop.dl p a { color: var(--muted); }
   #setup .pop.dl li a .ico { width: 16px; height: 16px; flex: none; color: var(--yel); }
   #setup .cta .again { cursor: pointer; font-size: .82rem; color: var(--dim); text-decoration: underline; text-underline-offset: 3px; }
@@ -339,15 +340,15 @@
     <div class="cta">
       <div class="row">
       <div class="way">
-      <label class="btn" for="su-file"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.5v13l10.5-6.5z" fill="currentColor"/></svg>Play in your browser</label>
+      <label class="btn" for="su-file" role="button" tabindex="0"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.5v13l10.5-6.5z" fill="currentColor"/></svg>Play in your browser</label>
       <button class="btn" id="su-start" hidden><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.5v13l10.5-6.5z" fill="currentColor"/></svg>Start game</button>
         <small class="cap">Pick your Stunts zip: it stays on your computer</small>
-      <label class="again" for="su-file" hidden>or use a different copy</label>
+      <label class="again" for="su-file" role="button" tabindex="0" hidden>or use a different copy</label>
       </div>
       <span class="or">or</span>
       <div class="way">
       <span class="info"><button class="btn alt" aria-expanded="false"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M3 13v3.5h14V13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Download for desktop</button>
-        <div class="pop dl"><h2>Desktop app</h2><ul><li><a href="https://github.com/mr-finster/stunts-hd/releases/latest/download/Stunts-HD-mac-universal.zip"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M3 13v3.5h14V13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>macOS <small>Apple Silicon and Intel</small></a></li><li><a href="https://github.com/mr-finster/stunts-hd/releases/latest/download/Stunts-HD-win-x64.zip"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M3 13v3.5h14V13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Windows <small>x64</small></a></li><li><a href="https://github.com/mr-finster/stunts-hd/releases/latest/download/Stunts-HD-win-arm64.zip"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M3 13v3.5h14V13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Windows <small>ARM</small></a></li><li><a href="https://github.com/mr-finster/stunts-hd/releases/latest/download/Stunts-HD-linux-x86_64.AppImage"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M3 13v3.5h14V13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Linux <small>x64 AppImage</small></a></li><li><a href="https://github.com/mr-finster/stunts-hd/releases/latest/download/Stunts-HD-linux-arm64.AppImage"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M3 13v3.5h14V13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Linux <small>ARM AppImage</small></a></li></ul><p style="margin-top:.7rem"><small>Needs your own Stunts 1.1, as here. <a href="https://github.com/mr-finster/stunts-hd/releases/latest" target="_blank" rel="noopener">Release notes</a></small></p></div></span>
+        <div class="pop dl"><h2>Desktop app</h2><ul><li><a href="https://github.com/mr-finster/stunts-hd/releases/latest/download/Stunts-HD-mac-universal.zip"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M3 13v3.5h14V13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>macOS <small>Apple Silicon and Intel</small></a></li><li><a href="https://github.com/mr-finster/stunts-hd/releases/latest/download/Stunts-HD-win-x64.zip"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M3 13v3.5h14V13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Windows <small>x64</small></a></li><li><a href="https://github.com/mr-finster/stunts-hd/releases/latest/download/Stunts-HD-win-arm64.zip"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M3 13v3.5h14V13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Windows <small>ARM</small></a></li><li><a href="https://github.com/mr-finster/stunts-hd/releases/latest/download/Stunts-HD-linux-x86_64.AppImage"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M3 13v3.5h14V13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Linux <small>x64 AppImage</small></a></li><li><a href="https://github.com/mr-finster/stunts-hd/releases/latest/download/Stunts-HD-linux-arm64.AppImage"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M3 13v3.5h14V13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Linux <small>ARM AppImage</small></a></li></ul><p style="margin-top:.7rem"><small>Needs your own copy of Stunts, as here. <a href="https://github.com/mr-finster/stunts-hd/releases/latest" target="_blank" rel="noopener">Release notes</a></small></p></div></span>
         <small class="cap">App for macOS, Windows and Linux</small>
       </div>
       </div>
@@ -356,7 +357,7 @@
     <input type="file" id="su-file" accept=".zip,application/zip,application/x-zip-compressed,application/x-zip,application/octet-stream" multiple>
     <div class="status" id="su-status"></div>
     <ol class="steps" id="su-steps">
-      <li><span class="n">1</span><span class="t"><b>Open your Stunts folder or zip</b><small>Your copy of Stunts 1.1. It's read here, never uploaded.</small></span><span class="pick"></span></li>
+      <li><span class="n">1</span><span class="t"><b>Open your Stunts folder or zip</b><small>Your own copy of Stunts. It's read here, never uploaded.</small></span><span class="pick"></span></li>
       <li class="off"><span class="n">2</span><span class="t"><b>Play</b><small id="su-mine">Once your game is in.</small>
         <label><input type="checkbox" id="su-full">Fullscreen</label><label><input type="checkbox" id="su-skip">Skip this screen next time</label></span></li>
     </ol>
@@ -365,7 +366,7 @@
       <span class="info"><a class="lnk" id="su-watch" href="https://youtu.be/93pgOQf5fAo" target="_blank" rel="noopener">${SIGN.play}Watch</a></span>
       <span class="info"><button class="lnk" aria-expanded="false">${SIGN.car}Features</button>
         <div class="pop">
-          <h2>What's new</h2>
+          <h2>Features</h2>
           <ul>
             <li><b>The game's own code,</b> recompiled from your copy in this browser: the same physics, cars and opponents.</li>
             <li><b>HD 3D in widescreen,</b> smooth at any refresh rate.</li>
@@ -391,11 +392,12 @@
         </div></span>
       <span class="info"><button class="lnk" aria-expanded="false">${SIGN.track}How to play</button>
         <div class="pop">
-          <h2>You need</h2>
+          <h2>How to play</h2>
+          <h3>YOU NEED</h3>
           <ol>
             <li>Find your Stunts folder: the one with <code>STUNTS.EXE</code>, <code>GAME1.P3S</code>, <code>MAIN.RES</code> and friends (Stunts 1.1).</li>
             <li><b>Which copy?</b> Stunts 1.1: its <code>MCGA.COD</code> is ${COD_11.toLocaleString('en')} bytes, dated 13 March 1991. <span class="su-vers">4D Sports Driving (the European release) and other versions don't run yet.</span></li>
-            <li><b>New to Stunts?</b> You need your own copy of Stunts 1.1. To learn more about the game and its community, visit <a href="https://zak.stunts.hu/" target="_blank" rel="noopener">ZakStunts</a> or the <a href="https://wiki.stunts.hu/" target="_blank" rel="noopener">Stunts Wiki</a>.</li>
+            <li><b>New to Stunts?</b> You need your own copy of Stunts. To learn more about the game and its community, visit <a href="https://zak.stunts.hu/" target="_blank" rel="noopener">ZakStunts</a> or the <a href="https://wiki.stunts.hu/" target="_blank" rel="noopener">Stunts Wiki</a>.</li>
             <li>Already have it as a zip? Use that as it is. If not, zip the whole folder. Any layout works: files in subfolders, or loose at the top.</li>
             <li><b>Your tracks too:</b> any <code>.TRK</code> tracks (and <code>.RPL</code> replays) in the zip show up in the game's track menu.</li>
           </ol>
@@ -696,7 +698,7 @@
       const zip = open.cloneNode(true); zip.id = 'su-zip'; zip.classList.add('alt'); zip.onclick = pickBy('zip');
       zip.innerHTML = zip.innerHTML.replace(/<path[^>]*>/, '<path d="M5 2.5h7l3.5 3.5v11.5H5zM9 4.5h2M9 7h2M9 9.5h2M8.5 12h3v3h-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>');
       li[0].querySelector('.pick').append(open, zip); li[1].appendChild(start); start.hidden = false;
-      li[0].querySelector('small').textContent = navigator.platform.startsWith('Mac') ? "Your copy of Stunts 1.1. It's read here, never uploaded." : "Put it in a folder called Stunts beside this app and it's found by itself, or pick it here. It's never uploaded.";
+      li[0].querySelector('small').textContent = navigator.platform.startsWith('Mac') ? "Your own copy of Stunts. It's read here, never uploaded." : "Put it in a folder called Stunts beside this app and it's found by itself, or pick it here. It's never uploaded.";
       start.lastChild.textContent = 'Play'; open.lastChild.textContent = 'Folder'; zip.lastChild.textContent = 'Zip';
       for (const i of el.querySelectorAll('.more .info')) if (/Keys/.test(i.firstElementChild.textContent)) i.classList.add('keep');
       for (const k of ['full', 'skip']) {
@@ -824,8 +826,10 @@
     };
     el.addEventListener('click', e => { if (!e.target.closest('.pop')) shut(); });
     el.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
+    // (Play in your browser is a label of the file box, which no key presses by itself)
+    el.addEventListener('keydown', e => { if (e.target.tagName === 'LABEL' && /^(Enter| )$/.test(e.key)) { e.preventDefault(); if (!e.repeat) e.target.click(); } });
     // the arrows and a gamepad (a couch, a Steam Deck): from button to button by where they stand, Enter or A presses, Esc or B closes
-    const spots = () => [...el.querySelectorAll('a[href], button, input[type=checkbox], label.btn')].filter(e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && s.pointerEvents !== 'none' && !e.disabled && r.bottom > 0; });
+    const spots = () => [...el.querySelectorAll('a[href], button, input[type=checkbox], label.btn, label.again')].filter(e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && s.pointerEvents !== 'none' && !e.disabled && r.bottom > 0; });
     const walk = (dx, dy) => {
       const pop = dy && [...el.querySelectorAll('.info.open .pop')].find(p => p.scrollHeight > p.clientHeight + 4); if (pop) { pop.scrollTop += dy * 80; return; }   // (a panel longer than its room: read on)
       const l = spots(), a = document.activeElement, mid = e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }; let to = null, best = 1e9;
@@ -835,7 +839,7 @@
     };
     if (host) addEventListener('keydown', function arrows(e) {   // (in a browser the arrows scroll the page, as anywhere)
       if (!el.isConnected) return removeEventListener('keydown', arrows); const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-      if (d && !e.altKey && !e.ctrlKey && !e.metaKey && !/^(TEXTAREA|VIDEO)$/.test(e.target.tagName)) { e.preventDefault(); walk(...d); } else if (e.key === 'Enter' && document.activeElement.tagName === 'LABEL') document.activeElement.click();
+      if (d && !e.altKey && !e.ctrlKey && !e.metaKey && !/^(TEXTAREA|VIDEO)$/.test(e.target.tagName)) { e.preventDefault(); walk(...d); }
     });
     { let was = null; const look = () => {
       if (!el.isConnected) return; requestAnimationFrame(look); const g = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null; if (!g) { was = null; return; }

@@ -128,7 +128,8 @@
       places(o.crumple || p.front ? this.bent(view, o, p) : t, this.pos, j, wy);
       if (this.posOnly) return end;   // (a shadow's caster: its places alone, see below)
       if (p.wheel) spins(p.wheel, (o.roll || 0) / (2 * Math.PI * p.wheelR), this.spin, v); else if (p.across) this.spin.set(p.across, v); else this.spin.fill(p.slope ? -1 : p.lamp || (p.glass ? 0.25 : 0), v, end);   // (0: not a wheel; -1: a hill's face (shaded by the sun); across: how far across a road's painted line)
-      if (p.f3 && p.one && !this.solid && (NOSEC || !(o.varA & p.cull2))) planes(p.f6 || (p.f6 = Float64Array.of(...p.f3[0], ...p.f3[1])), this.f0, this.fn, j, end * 3); else this.fn.fill(0, j, end * 3);   // (nought: drawn from both sides)
+      // (a car's faces are drawn from both sides, all but its chassis' undersides: see under)
+      if (p.f3 && p.one && (!this.solid || p.under) && (NOSEC || !(o.varA & p.cull2))) planes(p.f6 || (p.f6 = Float64Array.of(...p.f3[0], ...p.f3[1])), this.f0, this.fn, j, end * 3); else this.fn.fill(0, j, end * 3);   // (nought: drawn from both sides)
       if (p.lofs) ways(p.lofs, this.lofs, j); else this.lofs.fill(0, j, end * 3);
       if (p.wheelC) colours(p.wlc || (p.wlc = Float64Array.from(p.wheelC.flatMap(lin))), p.wheelPart, this.col, j); else colour(p.lc || (p.lc = Float64Array.from(lin(p.c))), this.col, j, end * 3);
       this.rank.fill((p.rank + (o.layer || 0)) * RANKS + (p.added ? p.idx : i), v, end); this.pat.fill(this.solid ? 65535 : p.pat, v, end); this.smat.fill(p.mat, v, end);

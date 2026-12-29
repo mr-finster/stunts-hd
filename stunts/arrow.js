@@ -13,12 +13,12 @@
   document.head.appendChild(css); document.body.appendChild(el);
   const PAGE = 'dialog, #hudkeys, #rsask, #files, #speedtest, #touch, button', SYSTEM = '#setup, #su-bmc, #su-vid, iframe';
   const A = root.StuntsArrow = { race: false, el, inPage: false };   // (race: wanted while driving; inPage: over something of the page's, not the game's)
-  let x = -1, y = -1, mouse = false, sys = true, last = -1e4, drawn = '', up = 0, cls = false;
+  let x = -1, y = -1, mouse = false, finger = false, sys = true, last = -1e4, drawn = '', up = 0, cls = false;
   const place = () => { const d = devicePixelRatio || 1; el.style.transform = `translate(${Math.round(x * d) / d}px, ${Math.round(y * d) / d}px)`; };
   const see = e => {
     const t = e.target && e.target.closest ? e.target : null, page = !!(t && t.closest(PAGE));
     if (e.pointerType === 'touch' && page) return;   // (a finger on the page's buttons: the arrow stays where the game has it)
-    x = e.clientX; y = e.clientY; mouse = e.pointerType !== 'touch'; A.inPage = page; sys = !!(t && t.closest(SYSTEM)); if (!el.hidden) place();
+    x = e.clientX; y = e.clientY; mouse = e.pointerType !== 'touch'; finger = !mouse; A.inPage = page; sys = !!(t && t.closest(SYSTEM)); if (!el.hidden) place();
   };
   for (const ev of ['pointermove', 'pointerdown', 'pointerup']) addEventListener(ev, see, true);
   document.documentElement.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') { x = -1; mouse = false; } });
@@ -32,7 +32,8 @@
     const n = document.querySelectorAll('dialog[open]').length;
     if (n !== up && el.showPopover) { if (el.matches(':popover-open')) el.hidePopover(); if (n) el.showPopover(); }
     up = n;
-    const show = own && x >= 0 && (racing ? mouse && (A.race || page) : page || on || t - last < 300);   // (300 ms: the game takes it off while it draws)
+    const under = finger && (n || document.querySelector('#rsask.on') || (document.getElementById('files') || el).style.display === 'block');   // (after a finger's tap the game's stays where that was: not on top of a box of the page's, whose words it hid)
+    const show = own && !under && x >= 0 && (racing ? mouse && (A.race || page) : page || on || t - last < 300);   // (300 ms: the game takes it off while it draws)
     if (!show) { if (!el.hidden) el.hidden = true; return; }
     let s = dot + '|' + pic.w + '|'; for (let i = 0; i < pic.w * pic.h; i++) s += pic.mask[i] === 255 && !pic.art[i] ? '.' : (rgb[pic.art[i]] >>> 0) + ',';
     if (s !== drawn) {

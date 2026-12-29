@@ -99,10 +99,10 @@ float liUnder( vec3 p ) { float a = 1.0;
 vec3 liInside( vec3 N ) { vec3 e = liHor * 0.5 + liZen + 0.8; return e / max( e.r, max( e.g, e.b ) ) * ( 0.44 + 0.17 * N.y + 0.09 * N.x + 0.04 * N.z ); }
 // After sunset: the lamps' light, over the moon's. The headlights: one wide fan, flat across its middle and soft at every edge, as
 // the car has it now; what stands in its way from their own small depth picture (the one read). Lamps before the nearest lit
-// windows, by formula, only on their own side of the wall. Then the windows, the cars' own lamps, and a tunnel's, the same all along, a tone for each face (rf: its roof)
-vec3 liNight( vec3 col, vec3 base, vec3 p, vec4 rf ) {
+// windows, by formula, only on their own side of the wall. Then the windows, the cars' own lamps, and a tunnel's, the same all along, a tone for each face (rf: how much of it)
+vec3 liNight( vec3 col, vec3 base, vec3 p, float rf ) {
   vec3 c = vec3( 0.0 ), N = vNw; col = liDark( col ); float hold = 1.0 / ( 1.0 + 5.0 * dot( col, vec3( 0.3, 0.6, 0.1 ) ) ), y = dot( base, vec3( 0.3, 0.6, 0.1 ) ); base = mix( base, vec3( y ), 0.5 ) / ( 1.0 + 1.5 * y );   // (softer than by day: a lamp on grass is no green lamp; and held down on what the moon has made pale already)
-  if ( rf.z > rf.x ) c += vec3( 1.0, 0.87, 0.66 ) * ( 0.72 + 0.22 * N.y + 0.08 * N.x );
+  if ( rf > 0.0 ) c += rf * vec3( 1.0, 0.87, 0.66 ) * ( 0.72 + 0.22 * N.y + 0.08 * N.x );
   if ( liHead.w > 0.0 ) { vec3 q = ( liHeadL * vec4( p, 1.0 ) ).xyz; float z = - q.z;
     if ( z > 10.0 && z < 3600.0 ) { float s = q.x / z; s *= s * 6.0; vec3 l = liHead.xyz - p; float n = dot( N, l ) / length( l ), z9 = z / 1100.0;
       float b = 1.0 / ( 1.0 + s * s ) * smoothstep( 0.6, 0.0, q.y / z ) * smoothstep( 20.0, mix( 90.0, 380.0, smoothstep( 0.3, 0.8, N.y ) ), z ) / ( 1.0 + z9 * z9 ) * ( 1.0 - smoothstep( 1800.0, 3600.0, z ) ) * smoothstep( 0.0, 0.02, n ) * ( 0.6 + 0.4 * n );
@@ -114,7 +114,7 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, vec4 rf ) {
   else if ( vWin > 1.5 ) col += liLamps * ( vWin > 2.5 ? vec3( 1.0, 0.9, 0.66 ) : vec3( 0.75, 0.012, 0.004 ) ) * 0.5;
   else if ( vWin > 0.0 ) { float o = fract( vWin * 7.0 ); col = vWin < 0.62 ? vec3( 1.0, 0.6 + 0.12 * o, 0.2 + 0.2 * o ) * ( 0.26 + 0.12 * o ) * liLamps : col * 0.3; }
   return col; }`;
-  // a car: its paint matte below, the sky, the land and the sun in its lacquer; its windows darker and more of a mirror; tyres dull
+  // a car: its paint matte below, the sky, the land (greyed: full green on red paint read as brown and olive) and the sun in its lacquer; its windows darker and more of a mirror; tyres dull
   const CAR = `{
       vec3 N = normalize( inverseTransformDirection( cN, viewMatrix ) ), V = ( cameraPosition - vWPos ) / dist; float nv = dot( N, V ); if ( nv < 0.0 ) { N -= 2.0 * nv * V; nv = 0.02; } nv = clamp( nv, 0.02, 1.0 );
       float nl = max( dot( N, liDir ), 0.0 ); vec3 L = liSun * nl * lit + skyLight( N );
@@ -123,7 +123,7 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, vec4 rf ) {
         bool glass = vSpin > 0.1 && vSpin < 0.5 && max( base.r, max( base.g, base.b ) ) - min( base.r, min( base.g, base.b ) ) < 0.02 && dot( base, vec3( 0.3, 0.59, 0.11 ) ) < 0.12;
         vec3 R = reflect( -V, N ), f0 = glass ? vec3( 0.08 ) : mix( vec3( 0.04 ), base, 0.15 ), f = f0 + ( max( vec3( 0.82 ), f0 ) - f0 ) * p5( 1.0 - nv );
         vec3 H = normalize( V + liDir ); float nh = max( dot( N, H ), 0.0 ), d = 1.0 - 0.99 * nh * nh;
-        col = base * ( glass ? 0.5 : 0.85 ) * L + f * mix( liLand, skyAt( vec3( R.x, max( R.y, 0.0 ), R.z ) ) * liMir, smoothstep( -0.15, 0.1, R.y ) ) + ( nl > 0.0 ? liSun * f0 * lit * min( 0.01 / ( d * d ) * 0.25 * nl / max( nl, 0.2 ), 25.0 ) : vec3( 0.0 ) );
+        col = base * ( glass ? 0.5 : 0.85 ) * L + f * mix( mix( vec3( dot( liLand, vec3( 0.3, 0.59, 0.11 ) ) ), liLand, 0.25 ), skyAt( vec3( R.x, max( R.y, 0.0 ), R.z ) ) * liMir, smoothstep( -0.15, 0.1, R.y ) ) + ( nl > 0.0 ? liSun * f0 * lit * min( 0.01 / ( d * d ) * 0.25 * nl / max( nl, 0.2 ), 25.0 ) : vec3( 0.0 ) );
       } }`;
   // the water: its own colour, matte, and over it, by the angle, the sky by formula at every pixel (sharp, however coarse the mirror
   // picture), the sun's glint, and from the mirror picture (half size) only what stands in front of the sky; its colours are finished

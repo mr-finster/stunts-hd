@@ -209,14 +209,14 @@ function findEnds() {
   const at = (x, y) => rgb[scr[y * 320 + x]], all = (x0, x1, y0, y1, is) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (at(x, y) !== is(x, y)) return false; return true; };
   const most = (xs, is) => { let off = 0; for (const x of xs) for (let y = 0; y < 200; y++) if (at(x, y) !== is(x, y) && ++off > 100) return false; return true; };
   const panel = (x, y) => panelAt(x, 319 - x, y);
-  ends.at = 0; ends.drop.length = 0;
+  const was = ends.at; ends.at = 0; ends.drop.length = 0;   // (was: the Options screen just left stands till the next one is drawn)
   if ((all(0, 2, 97, 103, panel) || all(317, 319, 97, 103, panel)) && most(PANEL_X, panel)) {
     ends.at = 1;
     for (const x of PANEL_X) if (x < 3 || x > 317) for (let y = 0; y < 200; y++)
       if (at(x, y) === panel(x, y)) ends.drop.push(y * 320 + x);
   } else if (StuntsWide.isDesk(i => scr[i])) {
     ends.at = 2;
-  } else if (window.stuntsOptions && (at(0, 0) & 0xFFFFFF) && all(0, 1, 0, 199, () => at(0, 0)) && all(318, 319, 0, 199, () => at(0, 0))) ends.at = 6;   // (the Options screen: one colour all round)
+  } else if ((sceneI[5] || was === 6) && (at(0, 0) & 0xFFFFFF) && all(0, 1, 0, 199, () => at(0, 0)) && all(318, 319, 0, 199, () => at(0, 0))) ends.at = 6;   // (the Options screen: one colour all round)
   else if ((ends.pic = StuntsWide.find(scr))) ends.at = ends.pic.kind === 'title' ? 3 : 4;
 }
 // (in the screen's own pixels across, its rows the game's 200 like the picture's in front, whose edges it goes on under: no
@@ -258,7 +258,7 @@ const DASH_COLS = { ANSX: { l: 5, r: 243 }, AUDI: { l: 33, r: 317 }, COUN: { l: 
   LANC: { l: 32, r: 269 }, LM02: { l: 7, r: 316 }, P962: { l: 1, r: 318 }, PC04: { l: 0, r: 244 }, PMIN: { l: 0, r: 310 }, VETT: { l: 42, r: 318 } };
 // H: HD mode or OG mode, the original's own pictures (the worker reads the shared flag; kept for next time)
 const ogFlag = new SharedArrayBuffer(32), ogI = new Int32Array(ogFlag);   // ([0] the look (OG), [1] > 0 while the game reads typed text: a high-score name, a save name;
-// [3] 1: the original's explosion, the HD one off in the Effects menu (fx.js), [4]: the dashboard the Replay Menu left, [5..7]: its restart asked about first, see worker.js and qol.js)
+// [2] counts up when a race's standing picture is to be drawn once more, [3] 1: the original's explosion, the HD one off in the Effects menu (fx.js), [4]: the dashboard the Replay Menu left, [5..7]: its restart asked about first, see worker.js and qol.js)
 const typing = () => Atomics.load(ogI, 1) > 0;
 let OG_MODE = false; try { OG_MODE = localStorage.getItem('stunts-og') === '1'; } catch (_) {}
 const LIGHT = /[?&]light\b/.test(location.search);   // (the realistic light, L: shelved; only with ?light)
@@ -291,10 +291,13 @@ window.stuntsGo = async () => {
   if (NOGL && window.qolSay) qolSay('No 3D graphics in this browser: the 1990 picture is shown. Switch on graphics acceleration in its settings.', 9000);
   const go = () => { Atomics.store(gate, 0, 1); Atomics.notify(gate, 0); }; if (noLoad || !view || Atomics.load(gate, 0)) return go();
   const cover = document.createElement('div'), pic = new Image(), a = StuntsUI.sheet(), C = StuntsUI.COL, N = 20; cover.id = 'loading'; cover.setAttribute('role', 'progressbar'); cover.setAttribute('aria-label', 'Loading');
-  cover.style.cssText = 'position: fixed; inset: 0; z-index: 60; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6vh; transition: opacity .25s'; pic.src = 'logo-hd.webp'; pic.alt = ''; pic.style.cssText = 'width: min(70vw, 560px); height: auto';
+  cover.style.cssText = 'position: fixed; inset: 0; z-index: 60; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6vh; transition: opacity .25s'; pic.src = 'logo-hd.webp'; pic.alt = ''; pic.style.cssText = 'width: min(70vw, 560px); height: auto; aspect-ratio: 1006 / 252';   // (its shape before it is there, or the bar under it jumped down as it came)
   a.cv.style.cssText = 'position: static; display: block; transform: none; image-rendering: pixelated'; cover.append(pic, a.cv); document.body.appendChild(cover);
-  let at = ''; const draw = far => {
-    const n = Math.min(N, Math.floor(far * N + 1e-6)), k = n + ' ' + StuntsUI.ready(); if (k === at) return; at = k; cover.setAttribute('aria-valuenow', String(Math.round(far * 100)));
+  // (the word under the bar is in the game's letters: from your copy at once, as the game sends them only half way through. The developer copy has to
+  // wait for that, a second and a half at most, and shows logo, bar and word together)
+  { const f = stuntsBoot.files; if (f && !hud.def) { hud.def = f['FONTDEF.FNT'] || null; hud.led = f['FONTLED.FNT']; hud.slim = f['FONTN.FNT']; } }
+  let at = ''; const t0 = performance.now(), draw = far => {
+    const ready = StuntsUI.ready(), up = ready || performance.now() - t0 > 1500, n = Math.min(N, Math.floor(far * N + 1e-6)), k = n + ' ' + ready + up; if (k === at) return; at = k; pic.style.visibility = a.cv.style.visibility = up ? '' : 'hidden'; cover.setAttribute('aria-valuenow', String(Math.round(far * 100)));
     const u = Math.max(1, Math.floor(Math.min(innerWidth * 0.7, 560) / 194 * 2) / 2); a.size(194, 40, u); a.button(0, 0, 194, 20); a.display({ x: 4, y: 4, w: 186, h: 12 }); a.text('Loading', 97, 27, C.yellow, StuntsUI.wide(), '#000', 'center');
     for (let i = 0; i < n; i++) { a.box(7 + i * 9, 7, 8, 6, C.greenDark); a.box(7 + i * 9, 7, 7, 5, C.greenLight); a.box(8 + i * 9, 8, 6, 4, C.green); }
   };
@@ -404,7 +407,7 @@ function key(e, down) {
   if (!typing() && e.code === 'KeyH' && HIRES) {   // (H: no key of the game's)
     e.preventDefault();
     if (window.stuntsBox && view && view.raceView && !window.stuntsPaused && !ends.at) return;   // (the Replay Menu or a question up over the race: the picture drawn again would wipe it off)
-    if (down && !e.repeat) { OG_MODE = !OG_MODE; Atomics.store(ogI, 0, OG_MODE ? 1 : 0); try { localStorage.setItem('stunts-og', OG_MODE ? '1' : '0'); } catch (_) {} hud.drawn = null; if (view && view.raceView && performance.now() - (view.lastFrame || 0) > 250) Atomics.add(ogI, 2, 1); }
+    if (down && !e.repeat) { OG_MODE = !OG_MODE; Atomics.store(ogI, 0, OG_MODE ? 1 : 0); try { localStorage.setItem('stunts-og', OG_MODE ? '1' : '0'); } catch (_) {} hud.drawn = null; }   // (a race's standing picture is drawn again by the worker)
     return;
   }
   const sc = SCAN[e.code];
@@ -486,7 +489,8 @@ function drawHud(t, race, shown) {
   // draws its clock only once the throttle is first pressed); not while 3D frames have stopped (a menu over the race), with
   // the dashboard, or in a replay (which keep the game's own)
   const D = StuntsCode.DSEG << 4, Sy = StuntsCode.SYM, hc = document.getElementById('hud');
-  const live = !!(race && hud.def && view && !window.stuntsPaused && t - (view.lastFrame || 0) < 300);   // (nor paused, its picture drawn once more in the other look)
+  const stands = mem[D + Sy.game_replay_mode] === 2 && !!mem[D + Sy.is_in_replay];   // (a replay that is stopped, not one that plays)
+  const live = !!(race && hud.def && view && !window.stuntsPaused && !stands && t - (view.lastFrame || 0) < 300);   // (nor paused, its picture drawn once more in the other look; nor a stopped replay's, drawn once more as its menu closes: the keys' plate blinked)
   if (live) hud.menuAt = 0;
   const on = live && !mem[D + Sy.dashb_toggle] && !mem[D + Sy.game_replay_mode];
   const lit = LIGHT && !OG_MODE && view && view.giAvail !== false, LI = lit && ['KeyL', 'L', 'Lighting', view.giOn ? 'Realistic' : 'Classic', 'Lighting', 'scene'];
@@ -494,11 +498,11 @@ function drawHud(t, race, shown) {
   if (!live) {
     // outside a race: the look's key only while the HD picture is on screen (car select, the track menu's overview, a
     // paused race), where pressing it changes what is seen; the version on every menu, in OG mode too (issue 35)
-    if (!hud.def || !view || document.getElementById('setup') || !shown && view.raceView && t - (view.lastFrame || 0) < 300) { StuntsRace.hide(hc); hud.menuAt = 0; return; }   // (nor over an OG race)
+    if (!hud.def || !view || document.getElementById('setup') || !shown && view.raceView && t - (view.lastFrame || 0) < 300 && hud.drawn !== 'menu') { StuntsRace.hide(hc); hud.menuAt = 0; return; }   // (nor over an OG race)
     // (only once that screen has stood a moment: leaving a race for the main menu, the last 3D picture stays on screen a
     // few frames, and the settings line flashed up over it)
     if (!hud.menuAt) hud.menuAt = t;
-    if (t - hud.menuAt < 60) { StuntsRace.hide(hc); return; }   // (about a game frame: long enough for the last race picture to go)
+    if (t - hud.menuAt < 60 && !(stands && shown)) { StuntsRace.hide(hc); return; }   // (about a game frame: long enough for the last race picture to go)
     hc.hidden = false;
     // (the version, bottom left: the newest in the changelog, and the site's build; not on the title in widescreen, where the fire burns on)
     // (not where it would lie on the replay's panel: a phone upright)
@@ -559,20 +563,12 @@ function openStage(S) {
   return true;
 }
 const scr = new Uint8Array(64000), mk = new Uint8Array(64000), ogView = new Uint8Array(64000);
-// the game's own change of screen, dissolving one into the next in scattered dots: in HD mode, outside races, the
-// last whole screen is held until the new one is done (it showed for a frame or two as a glitch: the old screen's
-// pixels strewn over the new); OG mode keeps the dissolve
-const rawNow = new Uint8Array(64000), rawPrev = new Uint8Array(64000);
-let dissolveSince = 0;
-function dissolving(a, b) {   // the pixels changed since the last look: many, and mostly lone ones
-  let n = 0, lone = 0;
-  for (let i = 321; i < 63679; i++) {
-    if (a[i] === b[i]) continue;
-    n++;
-    if (a[i - 1] === b[i - 1] && a[i + 1] === b[i + 1] && a[i - 320] === b[i - 320] && a[i + 320] === b[i + 320]) lone++;
-  }
-  return n > 600 && lone > n * 0.3;
-}
+// The screen while it is in the middle of something (the worker says so in the header's slots, hires-capture.js): the game's own change of
+// screen, dissolving one into the next in scattered dots (in the HD look alone: the original keeps it), a race whose car is not on the line yet,
+// a standing picture drawn again. The last whole screen is held till it is done, three seconds at most
+const rawNow = new Uint8Array(64000);
+let heldSince = 0;
+const unfinished = () => !!(Atomics.load(sceneI, 3) || Atomics.load(sceneI, 4) || !OG_MODE && Atomics.load(sceneI, 2));
 // The game draws its mouse pointer into the screen itself, and takes it off (mouse_draw_opaque, mouse_isdirty 0)
 // while it draws under it, putting it back after (mouse_draw_transparent, 1). The screen is copied at the display's
 // rate, often in between; and in the picture it can't leave the 4:3 nor lie over the 3D view without cutting it. So it is
@@ -711,12 +707,10 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   frame.at = t;
   // one snapshot of the screen and the see-through marks for this whole frame: the game runs on meanwhile,
   // and two layers built from different moments leave holes where pixels turned see-through in between
-  rawNow.set(mem.subarray(0xA0000, 0xA0000 + 64000));
+  let hold = unfinished(); rawNow.set(mem.subarray(0xA0000, 0xA0000 + 64000)); hold = unfinished() || hold;   // (asked before the copy and after it: begun or ended meanwhile, the copy is of both)
   pointerOff(rawNow, t);
-  const hold = !OG_MODE && (!(view && view.raceView) || ends.at) && dissolving(rawNow, rawPrev);   // (and from the score screens, though a race was the last 3D picture: what they reach out to goes with them)
-  rawPrev.set(rawNow);
-  if (hold && !dissolveSince) dissolveSince = t;
-  if (!hold || t - dissolveSince > 500) { dissolveSince = 0; scr.set(rawNow); } mk.set(bgU8.subarray(128000, 192000)); ogView.set(bgU8.subarray(256000, 320000));
+  if (!hold) heldSince = 0; else if (!heldSince) heldSince = t; else if (t - heldSince > 3000) hold = false;
+  if (!hold) { scr.set(rawNow); mk.set(bgU8.subarray(128000, 192000)); ogView.set(bgU8.subarray(256000, 320000)); }
   for (let i = 0; i < 256; i++) rgb[i] = 0xFF000000 | ((pal[i * 3 + 2] * 255 / 63) << 16) | ((pal[i * 3 + 1] * 255 / 63) << 8) | (pal[i * 3] * 255 / 63);
   // the high-res layer shows while frames arrive, and for as long as see-through pixels remain on screen
   // (only pixels the worker made see-through count: bgU8[128000..] marks them; the game itself also uses
@@ -743,11 +737,18 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
     if (scr[i] === StuntsHires.KEY) { anyKey = true; if (m_) { shown++; keyed = true; const x = i % 320, y = (i / 320) | 0; rowKey[y]++; if (x === 0 || x === 319) edge[y]++; } }
   }
   if (!again) { Z.s.set(Z.S); Z.m.set(Z.M); Z.edge.set(edge); Z.row.set(rowKey); Z.n = [marked, shown, keyed, anyKey]; }
+  // (February 1991's opening film wipes the screen itself, black but for its stars, before each picture's see-through part is put there: half the time
+  // that is what is looked at. The film goes on, as wide as the window)
+  if (!keyed && view && view.introView && sceneI[6] && !OG_MODE) keyed = true;
+  // H changes the look at once, but the picture on the screen only with the game's next: till that is up the page is laid out for the one that is
+  // (ogUp), or the dashboard's sides went before their dashboard, and the HD view came out beside the 1990 picture
+  if (frame.og !== OG_MODE) { frame.og = OG_MODE; frame.ogAt = t; frame.ogSeq = sceneI[1]; }
+  const ogUp = frame.ogUp = !(view && view.raceView) || ends.at ? OG_MODE : !keyed && (OG_MODE || !!frame.ogUp && (hold || t - frame.ogAt < 500 && sceneI[1] - frame.ogSeq < 3));
   // (the score screens and the opponents' page out to the sides: looked for only in a new picture, or in new colours while neither
   // shows, and never where the 3D view shows; the original look stays 4:3)
   // (the car showroom: with the car's 3D view in its middle, or before that comes)
   const room = WIDE && !!view && !view.previewView && StuntsWide.isShow(showing);
-  if (!WIDE || !view || keyed && !room) ends.at = 0; else if (room) ends.at = 5; else if (!again || ends.at === 5 || ends.opt !== window.stuntsOptions || !ends.at && !like(rgb, Z.rgb)) { ends.opt = window.stuntsOptions; findEnds(); }
+  if (!WIDE || !view || keyed && !room) ends.at = 0; else if (room) ends.at = 5; else if (!again || ends.at === 5 || ends.opt !== sceneI[5] || !ends.at && !like(rgb, Z.rgb)) { ends.opt = sceneI[5]; findEnds(); }
   const out = !OG_MODE && (fit.out * (devicePixelRatio || 1) >= 1 || ends.at === 3 && ends.pic.hd || ends.at === 2) ? ends.at : 0;   // (the title's HD, and the desk under the opponents' buttons, in any window)
   if (endsCanvas.hidden !== !out) endsCanvas.hidden = !out;
   const whole = out > 1 && out < 5;   // (all of the picture drawn anew there, the game's own left out)
@@ -755,13 +756,13 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   // once 3D frames stop, marks are dropped where the screen changed, but only when the 3D view has mostly
   // gone (a menu or picture over it): a dialog or message over a paused view keeps its marks, so the view
   // shows again when it closes
-  if (idle && shown < marked * 0.4) for (let i = 0; i < 64000; i++) if (scr[i] !== StuntsHires.KEY) { bgU8[128000 + i] = 0; mk[i] = 0; }
+  if (idle && !hold && shown < marked * 0.4) for (let i = 0; i < 64000; i++) if (scr[i] !== StuntsHires.KEY) { bgU8[128000 + i] = 0; mk[i] = 0; }
   if (view && view.previewView && (keyed ? (view.previewShown = true, false) : view.previewShown && !anyKey)) view.previewView = false;   // (left the menu)
-  let CP = null; const dashOn = !!(view && view.raceView && !OG_MODE) && !!mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.dashb_toggle] && (DASHM !== 'curve' || !(CP = cockpit(keyed)) || dashSeen(CP));
+  let CP = null; const dashOn = !!(view && view.raceView && !ogUp) && !!mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.dashb_toggle] && (DASHM !== 'curve' || !(CP = cockpit(keyed)) || dashSeen(CP));
   // the replay and pause panel: the black the game paints round it, below the 3D window, shows the 3D view instead (the
   // black reached from the screen's edges only, so the panel's own black, its clocks, stays), out to the wide edges too
   const hole = frame.hole || (frame.hole = new Uint8Array(64000)); hole.fill(0); let holed = false;
-  if (view && view.raceView && !OG_MODE && keyed && !dashOn) {
+  if (view && view.raceView && !ogUp && keyed && !dashOn) {
     let yk = -1; for (let y = 199; y >= 0; y--) if (rowKey[y] > 0) { yk = y; break; }
     if (yk >= 100 && yk < 196) {
       const blk = i => rgb[scr[i]] === rgb[0] && (rgb[0] & 0xFFFFFF) === 0, st = [];
@@ -774,8 +775,9 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
     }
   }
   let live = false;
-  if (view) { view.ogHide = OG_MODE && !keyed && !!view.raceView; view.ogMask = ogView; }
-  try { live = view && view.render(t, keyed); }
+  if (view) { view.ogHide = ogUp && !keyed && !!view.raceView; view.ogMask = ogView; }
+  // (that film over, its last picture stands as long as the screen shows it, and is not drawn again: its shapes are gone)
+  try { live = view && (view.introView && !sceneI[6] && sceneI[1] === view.seq ? keyed : view.render(t, keyed)); }
   catch (e) { if (!frame.failed) { frame.failed = true; console.error(e); } live = false; }   // the original picture stays
   // (the intro's drive over the logo: all of it the 3D view's, its stars too, as wide as the window)
   const intro = !!live && keyed && !OG_MODE && !!view.introView;
@@ -783,7 +785,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   // (OG mode: the HD layers made invisible, not hidden: hiding rebuilds the page's layers, a hitch on switching)
   // (the track menu's overview is a still picture: OG mode shows the original's, kept at bg + 192000; any other
   // still 3D picture made before the switch has no original pixels to show, and stays HD until drawn again)
-  const ogStill = OG_MODE && keyed && !!view.previewView, og = OG_MODE && (!keyed || ogStill);
+  const ogStill = OG_MODE && keyed && !!view.previewView, og = ogUp && (!keyed || ogStill);
   // (OG mode in a race: the 3D view's canvas over the original picture, showing only your ghost (hires-view.js, ogGhostDraw);
   // not once frames stop (paused, a dialog up): the ghost would lie over the dialog)
   const ogGh = og && live && view.raceView && view.ogGhost && t - (view.lastFrame || 0) < 250;
@@ -793,7 +795,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   // dashboard, D: the cockpit is only that wide); menus, dialogs, panels and the results keep to the frame,
   // from the moment they are on screen
   // (the dashboard on or off (D) kept from race to race: saved when it changes in a race, put back as each race starts)
-  if (view) { const a = (StuntsCode.DSEG << 4) + StuntsCode.SYM.dashb_toggle, inRace = !!((live || OG_MODE) && view.raceView);   // (OG mode: the 3D view is drawn hidden, not live, in a race too)
+  if (view) { const a = (StuntsCode.DSEG << 4) + StuntsCode.SYM.dashb_toggle, inRace = !!((live || OG_MODE || ogUp) && view.raceView);   // (OG mode: the 3D view is drawn hidden, not live, in a race too)
     if (inRace && !frame.wasRace) { try { const v = localStorage.getItem('stunts-dash'); if (v != null) mem[a] = +v; } catch (_) {} }
     else if (inRace && frame.dashWas != null && mem[a] !== frame.dashWas) { try { localStorage.setItem('stunts-dash', String(mem[a])); } catch (_) {} }
     // (back from the Replay Menu, once the race's clock runs again: what its Display Options left, kept and saved)
@@ -806,7 +808,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
     // down to the dashboard, or to the bottom, one colour at both edges, and the dashboard's own left end below it; a replay's panel
     // may stand over the rows from 151 on, the gear change's picture at the right. Only inside the game's race routine: the Options
     // screen is one plain blue too)
-    const sunk = !keyed && !!view.raceView && !OG_MODE && !!window.StuntsSurprise && StuntsSurprise.racing() && (() => { const P = dashOn ? CP : { top: 200, roof: 0 }, c = scr[(P ? P.roof : 0) * 320 + 6400]; if (!P || rgb[c] === rgb[0]) return false;
+    const sunk = !keyed && !!view.raceView && !ogUp && !!window.StuntsSurprise && StuntsSurprise.racing() && (() => { const P = dashOn ? CP : { top: 200, roof: 0 }, c = scr[(P ? P.roof : 0) * 320 + 6400]; if (!P || rgb[c] === rgb[0]) return false;
       for (let y = P.roof, n = mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.game_replay_mode] ? 151 : 200; y < n; y++) for (const x of y < P.top ? [0, 1, 2, 317, 318, 319] : [0, 1, 2]) if (scr[y * 320 + x] !== (y < P.top ? c : P.pic[y * 320 + x])) return false; return true; })();
     const dash = (live && keyed || sunk) && view.raceView && !og && dashOn;   // (keyed: only while the 3D view shows this very frame: leaving for a menu, the sides went with the picture, not a few frames later)
     if (intro) edge.fill(2);
@@ -898,7 +900,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   // (up: see-through there, or the PAUSE box, which after H or a switch stands over the new picture with no mark of its own)
   // (nor worked out again from the same picture, colours and kind of view: in a race, but for the rarer things that change it: a hole, a lift, a still)
   const how = out && out !== 5 ? 'ends' + out : intro ? 'intro' : live && view.raceView && !lift && !ogStill && !holed && !view.stageShadow ? 'race' + og : ''; let pch = false;
-  if (!(again && how && how === Z.how && like(rgb, Z.rgb))) { Z.any = false; for (let i = 0; i < 64000; i++) { const up = mk[i] || lift && window.stuntsPaused && scr[i] !== lift[i], c = lift && up && window.stuntsPaused ? lift[i] : scr[i], v = whole || out === 5 && StuntsWide.rim(i) || intro || hole[i] && live && !og || lift && up && (liftAll || lift[i] === StuntsHires.KEY) ? 0 : c === StuntsHires.KEY && up ? (ogStill ? rgb[bgU8[192000 + i]] : live && !og ? 0 : rgb[c]) : rgb[c]; if (v) Z.any = true; if (px[i] !== v) { px[i] = v; pch = true; } } if (out === 1) for (const i of ends.drop) px[i] = 0; }
+  if (!(again && how && how === Z.how && like(rgb, Z.rgb))) { Z.any = false; for (let i = 0; i < 64000; i++) { const up = mk[i] || lift && window.stuntsPaused && scr[i] !== lift[i], c = lift && up && window.stuntsPaused ? lift[i] : scr[i], v = whole || out === 5 && StuntsWide.rim(i) || intro || hole[i] && live && !og || lift && up && (liftAll || lift[i] === StuntsHires.KEY) ? 0 : c === StuntsHires.KEY && up ? (ogStill ? rgb[bgU8[192000 + i]] : live && !og ? 0 : rgb[c]) : rgb[c]; if (v) Z.any = true; if (px[i] !== v) { px[i] = v; pch = true; } } if (out === 1) for (const i of ends.drop) if (px[i]) { px[i] = 0; pch = true; } }
   Z.how = how; Z.rgb.set(rgb);
   // (a race without the dashboard: nothing of the game's own picture to see, and it need not be laid over the 3D view. Not hidden: see OG mode above)
   if (!DEBUG) { const o = how && !Z.any ? '0' : ''; if (canvas.style.opacity !== o) canvas.style.opacity = o; }
@@ -911,7 +913,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   // display) once in each half, squeezed as the 3D picture is, on a canvas of its own laid over them; they are hidden
   // meanwhile. A 3D screen stretches each half back to full width)
   { const over = [sidesCanvas, endsCanvas, canvas, ...document.querySelectorAll('#hud canvas'), StuntsArrow.el]; let h2 = document.getElementById('hud2');
-    const sbs = window.stuntsStereo === 2 && !OG_MODE && live && view.raceView;
+    const sbs = window.stuntsStereo === 2 && !ogUp && live && view.raceView;
     if (sbs) {
       const g = glCanvas.getBoundingClientRect(), dpr = devicePixelRatio || 1, W = Math.round(g.width * dpr), H = Math.round(g.height * dpr);
       if (!h2) { h2 = document.createElement('canvas'); h2.id = 'hud2'; h2.style.cssText = 'pointer-events: none; z-index: 3'; document.getElementById('hud').after(h2); }

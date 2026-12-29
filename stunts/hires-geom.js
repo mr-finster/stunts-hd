@@ -116,6 +116,22 @@
       moved.set(k, best ? best.slice() : v); }
     for (let k = 0; k < t.length; k++) t[k] = moved.get(t[k].join(','));
   }
+  // how high a base face's own triangles stand over its plane where a decal (t, flat on that plane) lies: each of them cut down to each of
+  // the decal's, the highest point of what is left
+  function standsOver(t, base, plane) {
+    const n = plane.n, less = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    let up = 0;
+    for (let i = 0; i + 2 < t.length; i += 3) for (let j = 0; j + 2 < base.length; j += 3) {
+      const s = dot(n, cross(less(t[i + 1], t[i]), less(t[i + 2], t[i]))); let q = base.slice(j, j + 3); if (Math.abs(s) < 1e-3) continue;
+      for (let e = 0; e < 3 && q.length; e++) {
+        const a = t[i + e], m = cross(n, less(t[i + (e + 1) % 3], a)), h = q.map(p => dot(m, less(p, a)) * s), o = [];
+        q.forEach((p, k) => { const l = (k + 1) % q.length; if (h[k] > 0) o.push(p); if (h[k] > 0 !== h[l] > 0) { const w = h[k] / (h[k] - h[l]); o.push(p.map((x, c) => x + (q[l][c] - x) * w)); } });
+        q = o;
+      }
+      for (const p of q) up = Math.max(up, dot(n, p) - plane.d);
+    }
+    return up;
+  }
   function closeDecalGaps(prims) {
     const ds = prims.filter(p => p.decal && p.tri.length >= 9);
     if (ds.length < 2) return;
@@ -318,5 +334,5 @@
       }
     }
   }
-  root.StuntsGeom = { crumple, flatPanels, smoothNormals, dist, dot, planeOf, overlap, LINE_W, weld, line, sphere, cylinder, facePlane, backShows, cross3, SPHERE, viewSector, seeThrough, fence, popcount16, triArea, growInside, snapCorners, closeDecalGaps, scale2x };
+  root.StuntsGeom = { crumple, flatPanels, smoothNormals, dist, dot, planeOf, overlap, LINE_W, weld, line, sphere, cylinder, facePlane, backShows, cross3, SPHERE, viewSector, seeThrough, fence, popcount16, triArea, growInside, snapCorners, standsOver, closeDecalGaps, scale2x };
 })(window);

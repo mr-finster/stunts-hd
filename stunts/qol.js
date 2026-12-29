@@ -327,11 +327,12 @@
     }
     function line(i) {
       const n = names[i]; if (!n) return; const sl = UI.slim(), y = i * L.rh, t = y + ((L.rh - 8) >> 1), b = { x: L.lw - 34, y: y + ((L.rh - 14) >> 1) - (L.rh > 20 ? 3 : 0), w: 32, h: L.rh > 20 ? 20 : 14 }, [a, k] = n.split('.');
-      list.c.clearRect(0, y, L.lw, L.rh); if (i) list.rule(1, y - 1, L.lw - 2); if (hot === i) list.box(0, y, L.lw, L.rh - 1, UI.COL.focus);
+      list.c.clearRect(0, y, L.lw, L.rh); if (i) list.rule(1, y - 1, L.lw - 2); if (hot === i) list.box(0, y, L.lw, L.rh - 1, UI.COL.focus);   // (hot: under the mouse, or where the keys are)
       list.text(a, 4, t, UI.COL.yellow, UI.wide(), '#000'); list.text(KIND[k] || '.' + k, 84, t, UI.COL.white, sl, '#000'); list.press(b, 'Save', { down: down === i });
+      if (hot === i) { const r = { x: 0, y, w: L.lw, h: L.rh - 1 }; if (UI.by.mouse) list.hover(r, 1); else list.mark(r); }
     }
     const set = (h, d) => { const w = [hot, down]; hot = h; down = d; for (const i of new Set([...w, h, d])) line(i); }, at = e => { const b = e.target.closest('button'); return b ? +b.dataset.i : -1; };
-    hits.addEventListener('pointermove', e => { if (e.pointerType !== 'touch' && at(e) !== hot) set(at(e), down); }); hits.addEventListener('pointerleave', () => set(-1, -1));
+    hits.addEventListener('pointermove', e => { if (UI.by.mouse && at(e) !== hot) set(at(e), down); }); hits.addEventListener('pointerleave', () => set(-1, -1));
     hits.addEventListener('pointerdown', e => set(hot, at(e))); for (const ev of ['pointerup', 'pointercancel']) hits.addEventListener(ev, () => set(hot, -1));
     hits.addEventListener('click', e => {
       const n = names[at(e)]; if (!n) return; document.activeElement.blur();   // (the keys stay the game's)
@@ -339,6 +340,7 @@
       const url = URL.createObjectURL(new Blob([d])), l = document.createElement('a');
       l.href = url; l.download = n; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); told = 'Saved ' + n + ', with your other downloads.'; draw();
     });
+    UI.by.change(() => { if (on) set(UI.by.mouse ? -1 : hot, down); });
     roll.addEventListener('scroll', scrolled, { passive: true });
     for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click', 'wheel']) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });   // (not the game's mouse)
     // (by the keys or a pad: up and down through them, Enter saves, Esc closes)
@@ -464,8 +466,10 @@
     return d;
   }
   const STEER_FULL = 200;   // the steering angle the stick's end stands for (it builds ~140 a second held)
+  let padN = 0;
   function pollPad(now) {
     const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null;
+    { const n = gp ? gp.buttons.reduce((a, b) => a + b.pressed, Math.abs(gp.axes[0]) > 0.6 || Math.abs(gp.axes[1]) > 0.6 ? 1 : 0) : 0; if (n > padN) UI.by.keys(); padN = n; }   // (a press on it: the menus mark as for the keys, no longer as for the mouse)
     if (!gp || (window.stuntsWheel && stuntsWheel.active)) { if (pad.down.size) pad.release(); k[1032] = 0; hatAxis = -1; return; }   // (a wheel on WebHID drives instead: lgffb.js)
     if (document.querySelector('#fxmenu[open], #trkio[open], #whlmenu[open], #rsask.on')) { if (pad.down.size) pad.release(); return; }   // (the Effects menu, the track box, the Wheel menu the pad works it, fx.js, below and lgffb.js; or a question, answered by a finger, the mouse or the keys; none of its presses reach the game)
     const dp = dpad(gp);
@@ -938,9 +942,8 @@
       const dark = id => /^trk(in|out|nm)$/.test(id), but = (id, words, green) => p.press(b[id], words, { green, down: down === id });
       if (page) { but('trkpaste', ['Paste', 'code']); but('trkadd', 'Add track', true); but('trkup', 'Open a file'); }
       else { but('trkcopy', ['Copy', 'code'], true); but('trkdl', 'Save as a file'); but('trkdel', 'Delete track'); if (!mine()) p.text('Delete track', b.trkdel.x + b.trkdel.w / 2, b.trkdel.y + ((b.trkdel.h - 9) >> 1) + 1 + (down === 'trkdel' ? 1 : 0), '#a8a8a8', sl, 0, 'center'); }   // (greyed: not one of yours)
-      but('trkx', L.side ? '' : 'Close'); if (L.side) p.icon('cross', b.trkx.x + ((b.trkx.w - 8) >> 1), b.trkx.y + ((b.trkx.h - 8) >> 1), WH, '#000');
-      if (hot && hot !== at && ids.includes(hot)) { const q = b[hot]; p.hover(q, dark(hot) ? 1 : 2); }
-      if (ids.includes(at)) p.ring(b[at], dark(at) ? 1 : 2);
+      but('trkx', L.side ? '' : 'Close', true); if (L.side) p.icon('cross', b.trkx.x + ((b.trkx.w - 8) >> 1), b.trkx.y + ((b.trkx.h - 8) >> 1), WH, COL.greenDark);
+      if (UI.by.mouse) { if (hot && !ask.up && ids.includes(hot)) p.hover(b[hot], dark(hot) ? 1 : 2); } else if (ids.includes(at)) p.ring(b[at], dark(at) ? 1 : 2);   // (never both)
       // (the display: what became of the last deed, else what the thing chosen does and what is up with it)
       const q = L.lcd; p.display(q); let yy = q.y + 3;
       if (told) {
@@ -961,7 +964,7 @@
     // ---- chosen ----
     const shown = () => { const ids = ['trktab' + page, ...(page ? ['trkin', 'trkpaste', 'trknm', 'trkadd', 'trkup'] : ['trkout', 'trkcopy', 'trkdl', 'trkdel']), 'trkx']; return ids; };
     function turn(i, to) {
-      page = i; told = hot = null; for (const [q, on] of [[OUT, !i], [IN, i]]) for (const id of q) $(id).hidden = !on;
+      page = i; told = null; if (!UI.by.mouse) hot = null; for (const [q, on] of [[OUT, !i], [IN, i]]) for (const id of q) $(id).hidden = !on;
       $(to || 'trktab' + i).focus(); draw();
     }
     // (an arrow key or the d-pad: the nearest thing that way; off the end of the box, its other end)
@@ -976,10 +979,11 @@
       if (!best && dy) best = dy > 0 ? 'trktab' + page : 'trkx'; if (best) { if (/^trktab/.test(best) && dy) best = 'trktab' + page; $(best).focus(); }
     }
     const step = d => { const q = shown(), i = q.indexOf(document.activeElement.id); $(q[(i + d + q.length) % q.length]).focus(); };
-    dlg.addEventListener('focusin', () => { told = null; hot = null; draw(); });
+    dlg.addEventListener('focusin', () => { told = null; if (!UI.by.mouse) hot = null; draw(); });
     dlg.addEventListener('focusout', () => { if (dlg.open) draw(); });
-    dlg.addEventListener('pointermove', e => { const id = e.pointerType === 'touch' ? null : e.target.id || null; if (id === hot) return; hot = L.b[id] ? id : null; if (hot) told = null; draw(); });
-    dlg.addEventListener('pointerleave', () => { if (hot) { hot = null; draw(); } });
+    dlg.addEventListener('pointermove', e => { const id = UI.by.mouse && (L.b[e.target.id] || ask.up && /^trk(no|yes)$/.test(e.target.id)) ? e.target.id : null; if (id === hot) return; hot = id; if (hot) told = null; draw(); ask.draw(); });
+    dlg.addEventListener('pointerleave', () => { if (hot) { hot = null; draw(); ask.draw(); } });
+    UI.by.change(() => { if (!UI.by.mouse) hot = null; draw(); ask.draw(); });
     dlg.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b) { down = b.id; draw(); ask.draw(); } });
     for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { if (down) { down = null; draw(); ask.draw(); } }, true);
 
@@ -989,7 +993,8 @@
       p.size(W, H, u); p.cv.style.left = x * u + 'px'; p.cv.style.top = y * u + 'px'; p.panel(0, 0, W, H); p.title({ x: 7, y: 6, w: W - 14, h: 13 }, ask.title);
       const q = { x: 7, y: 23, w: W - 14, h: lh }; p.display(q); ls.forEach((s, i) => p.text(s, 12, 26 + i * 10, YEL, sl));
       const at = document.activeElement.id, no = { x: 7, y: 27 + lh, w: 70, h }, yes = { x: W - 77, y: 27 + lh, w: 70, h };
-      p.press(no, 'Cancel', { down: down === 'trkno', focus: at === 'trkno' }); p.press(yes, ask.yes, { green: true, down: down === 'trkyes', focus: at === 'trkyes' });
+      const m = UI.by.mouse; p.press(no, 'Cancel', { down: down === 'trkno', focus: !m && at === 'trkno' }); p.press(yes, ask.yes, { green: true, down: down === 'trkyes', focus: !m && at === 'trkyes' });
+      if (m && hot === 'trkno') p.hover(no); if (m && hot === 'trkyes') p.hover(yes);
       L.set($('trkno'), { ...no, x: x + no.x, y: y + no.y }); L.set($('trkyes'), { ...yes, x: x + yes.x, y: y + yes.y });
     } };
     let answer = null;
