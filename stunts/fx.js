@@ -89,16 +89,41 @@
   const val = r => { const m = fixed(r); return !m ? (r.k === 'hour' ? StuntsLight : r.k === 'weather' ? StuntsWeather : { want: () => FX[r.k] }).want(FX) : r.of ? m[1] : r.forced; };
   const waits = r => !!r.now && !fixed(r) && !!FX[r.k] !== r.now();   // (chosen, and seen after a reload)
   const held = r => !r.of && val(r) && !!r.held && r.held();
+  // The change, on the view. One that needs new shaders (ray tracing or a weather for the first time, or off again: hourSlow) takes the graphics chip a
+  // moment, up to some seconds on a slow one, with the old look still on the screen, or a race's picture standing: a small sign in the middle says so.
+  // It is on the screen before the work begins (that may hold the page up), and shows itself only a fifth of a second later, so a quick chip never
+  // flashes it; its stripes move by themselves (css), whatever the page is busy with
+  let sign = null, stage = 0;
+  function apply() {
+    if (stage === 1) return; if (!view.hourSlow || !view.hourSlow()) { if (!stage) hush(); view.applyFx(); return; }
+    stage = 1; wait(); const from = performance.now(); let calm = 0;
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
+      stage = 2; view.applyFx(); const look = t => { if (stage !== 2) return; calm = view.hourDone() ? calm + 1 : 0; if (calm > 2 || t - from > 15000) { stage = 0; hush(); } else requestAnimationFrame(look); }; requestAnimationFrame(look); })));
+  }
+  function hush() { if (sign) sign.box.remove(); }
+  function wait() {
+    if (!UI.ready()) return;
+    if (!sign) {
+      const box = document.createElement('div'), bar = document.createElement('div'), run = document.createElement('div'), css = document.createElement('style'), p = UI.sign(); box.id = 'fxwait'; bar.appendChild(run); box.append(p.el, bar); sign = { box, bar, run, p };
+      css.textContent = '@keyframes fxwaits { from { opacity: 0 } to { opacity: 1 } } @keyframes fxrun { to { transform: translateX(var(--s)) } } #fxwait { position: fixed; z-index: 9; pointer-events: none; animation: fxwaits .1s .2s both } #fxwait > div { position: absolute; overflow: hidden } #fxwait > div > div { position: absolute; top: 0; bottom: 0; right: 0; animation: fxrun .7s linear infinite; will-change: transform }'; document.head.appendChild(css);
+    }
+    const { box, bar, run, p } = sign, r = document.getElementById('gl').getBoundingClientRect(), v = r.width ? r : document.getElementById('screen').getBoundingClientRect(), u = Math.max(1, Math.round(v.height / 270 * 2) / 2);
+    p.show([view.hourOf().h === 'original' ? 'Loading' : 'Loading ray tracing', ' '], u); const w = p.w * u, h = p.h * u, d = 7 * u;   // (the menu's yellow and black stripes, in the sign's second line)
+    box.style.cssText = `width: ${w}px; height: ${h}px; left: ${Math.round(v.left + (v.width - w) / 2)}px; top: ${Math.round(v.top + (v.height - h) / 2)}px`;
+    bar.style.cssText = `left: ${d}px; right: ${d}px; top: ${17 * u}px; height: ${5 * u}px`;
+    run.style.cssText = `left: ${-16 * u}px; --s: ${16 * u}px; background: repeating-linear-gradient(115deg, #cec200 0 ${7.25 * u}px, #1c1c1c ${7.25 * u}px ${14.5 * u}px)`;
+    (dlg.open ? dlg : document.body).appendChild(box);
+  }
   let undo = null;   // (after Everything back: what it was, until another change)
   function set(r, v, all) {
     if (fixed(r) || (all ? FX[r.k] : val(r)) === v && !(v && held(r))) return false;   // (switched on again what is off by itself: the choice stays, it is tried anew)
     FX[r.k] = v; if (all) return true;
-    undo = null; FX.low = 0; save(); SU.chose(r.k, v); view.applyFx(); if (r.then) r.then(); return true;
+    undo = null; FX.low = 0; save(); SU.chose(r.k, v); apply(); if (r.then) r.then(); return true;
   }
   function back() {   // everything as the game comes; pressed again: as it was
     const to = undo || Object.fromEntries(ROWS.map(r => [r.k, r.def])), was = Object.fromEntries(ROWS.map(r => [r.k, FX[r.k]]));
     const ch = ROWS.filter(r => set(r, to[r.k], true)); undo = undo ? null : was;
-    FX.low = 0; save(); for (const r of ch) SU.chose(r.k, FX[r.k]); view.applyFx(); for (const r of ch) if (r.then) r.then();
+    FX.low = 0; save(); for (const r of ch) SU.chose(r.k, FX[r.k]); apply(); for (const r of ch) if (r.then) r.then();
   }
   const asCame = () => ROWS.every(r => fixed(r) || FX[r.k] === r.def);
 

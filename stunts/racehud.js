@@ -21,7 +21,7 @@
 //   StuntsRace.low           how high the plates at the bottom reach, in the page's px from the window's lower edge (qol.js: its driving buttons stand above)
 'use strict';
 const StuntsRace = (() => {
-  const UI = StuntsUI, { COL, ICON } = UI, DIM = '#062a2a', TEAL = '#00dcdc', KEEP = 4000, FIRST = 8;   // (the keys' plate: up for the race's first seconds; back for so long when something changes)
+  const UI = StuntsUI, { COL, ICON } = UI, DIM = '#062a2a', TEAL = '#00dcdc', KEEP = 4000, FIRST = 8, FAINT = .35;   // (the keys' plate: bright for the race's first seconds, then so faint; bright again for so long when something changes)
   const R = { low: 0 };
   let at = '', q = 2, dpr = 1, W = 0, H = 0, m = 0, small = false, finger = false, plates = {}, until = 0, lastKeys = '', arrow = false, hot = null, down = null;
 
@@ -60,7 +60,7 @@ const StuntsRace = (() => {
 
   // ---- the keys: a line each, the key as a little button, its name, what it is set to
   const line = (k, f) => 14 + UI.long(k[2], f) + (k[3] ? 7 + UI.long(k[3], f) : 0);
-  function keys(hc, list, x, y) {
+  function keys(hc, list, x, y, live = true) {   // (not live: seen, but nothing to press)
     const f = UI.slim();
     if (finger) {   // (a finger's: buttons with a picture and a word, as the menu's pages; a race has its own in the page, qol.js)
       const h = Math.max(31, Math.ceil(42 * dpr / q)), ws = list.map(k => Math.max(h, UI.long(k[4], f) + 10)), w = ws.reduce((a, b) => a + b + 6, -6);
@@ -76,7 +76,7 @@ const StuntsRace = (() => {
         p.text(k[2], 20, Y + 1, COL.teal, f); if (k[3]) p.text(k[3], w - 7, Y + 1, COL.yellow, f, 0, 'right');
       });
     });
-    hits(list.map((k, i) => [x + 4 * q, y + (4 + i * 13) * q, (w - 8) * q, 13 * q, k]));
+    hits(!live ? [] : list.map((k, i) => [x + 4 * q, y + (4 + i * 13) * q, (w - 8) * q, 13 * q, k]));
   }
   // a finger's button: a picture over a word (or either alone), on: green; pressed in while held. Also for qol.js
   function face(p, x, w, h, icon, word, on, dn) {
@@ -176,9 +176,9 @@ const StuntsRace = (() => {
       const z = !finger && W / q < 380 ? 1 : 2, l = UI.long('Wrong way', wd), w = z * l + 24, h = z * 8 + 14, x = (W - w * q) >> 1, y = Math.max(d.track && (W + w * q) / 2 > W - m - (UI.long(d.track, wd) + 22) * q ? top + 19 * q : top, Math.round(H * .1));   // (on a phone upright below the track's name)
       plate(hc, 'wrong', 'w' + lit, w, h, x, y, p => { frame(p, w, h); if (lit) p.mark({ x: 4, y: 4, w: w - 8, h: h - 8 }); p.c.setTransform(z, 0, 0, z, 0, 0); p.text('Wrong way', w / 2 / z - l / 2, z === 2 ? 4 : 7, lit ? '#ff3030' : '#500000', wd); });
     } else away('wrong');
-    // the keys, for the race's first seconds; back when one of them changes something or the mouse moves (a finger's: in the page)
+    // the keys, bright for the race's first seconds and when one of them changes something or the mouse moves, faint in between (a finger's: in the page)
     pointer(mouse && !finger);
-    if (!finger && up) keys(hc, d.keys, m, top); else { away('keys'); hits([]); }
+    if (!finger) { keys(hc, d.keys, m, top, up); const e = plates.keys.cv.style; e.transition = up ? 'opacity .12s' : 'opacity .8s'; e.opacity = up ? 1 : FAINT; } else { away('keys'); hits([]); }
     R.low = (m + Math.max(plates.time.h, plates.speed.h) * q) / dpr;
   };
   const gears = {};
@@ -186,7 +186,7 @@ const StuntsRace = (() => {
 
   R.menu = (hc, d) => {   // (the version bottom left, as words: nothing there but the menus; grey: over the score screens' panel, white, and past the panel's edge, clear; too long to end before the first button, room: above the buttons)
     start(hc, 'menu'); const sl = UI.slim(); hud.drawn = 'menu'; pointer(false); lastKeys = '';
-    if (d.keys.length) keys(hc, d.keys, m, m); else { away('keys'); hits([]); }
+    if (d.keys.length) keys(hc, d.keys, m + (d.inset | 0), m + (d.inset | 0)); else { away('keys'); hits([]); }
     const w = UI.long(d.ver, sl) + 2, x = Math.max(m, d.clear | 0); if (d.ver) plate(hc, 'ver', [d.ver, d.grey, d.clear, d.room].join(), w, 10, x, d.grey && x + w * q > d.room ? Math.round(H * .86) - 10 * q : H - m - 10 * q, p => p.text(d.ver, 0, 0, d.grey ? COL.white : COL.light, sl, COL.black));
   };
   R.hide = hc => { if (!hc.hidden) hc.hidden = true; hud.drawn = null; pointer(false); hits([]); };

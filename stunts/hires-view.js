@@ -331,11 +331,15 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
     }
 
     hourCan() { return LEAN; }
+    // (the hour and the weather chosen; and whether going over to them now means new shaders, so a wait before anything of it is seen (fx.js says so meanwhile), and whether that wait is over)
+    hourOf() { const S = root.StuntsSurprise, g = LEAN && S.wants(FX), w = g ? g.weather : 'clear', h = g ? g.hour : 'original'; return { h: h === 'original' && w !== 'clear' ? 'day' : h, w }; }
+    hourSlow() { if (!LEAN || this.r.domElement.hidden) return false; const L = root.StuntsLight, W = root.StuntsWeather, { h, w } = this.hourOf(); return (h === 'original') !== (L.name === 'original') || w !== 'clear' && !W.on; }
+    hourDone() { return !this.pvHold && this.early.done(); }
     // The time of day (hires-light.js), live: 'original' and the hours change every shader's text, two hours nothing but values. Only with
     // the original look's own shader (LEAN): the others have no such light
     // And the weather (hires-weather.js), which stands on it: with 'original' chosen, by midday's
     setHour() {
-      const L = root.StuntsLight, W = root.StuntsWeather, S = root.StuntsSurprise, g = LEAN && S.wants(FX), w = g ? g.weather : 'clear'; let h = g ? g.hour : 'original'; if (h === 'original' && w !== 'clear') h = 'day';
+      const L = root.StuntsLight, W = root.StuntsWeather, S = root.StuntsSurprise, { h, w } = this.hourOf();
       if (L.name === h && W.name === w) return;
       const was = L.writes; W.set(w); L.set(h);
       if (was !== L.writes && this.seq != null) this.prewarm(!S.racing());   // (at once, under the menu: not in the middle of a race)

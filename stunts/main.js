@@ -193,11 +193,11 @@ function stripeAt(x, y, right) {
   const e = Math.min(x, y, 199 - y), dark = y < x ? false : 199 - y < x || (y + (right ? x + 21 : 7 - x)) % 22 < 11;
   return e < 3 && e === x && (x === y || x === 199 - y) ? BLACK : e < 3 ? dark ? COAL : YELLOW : dark ? BLACK : OLIVE;
 }
-// Which of the two is on the game's screen: 1 the panels, 2 the folder, 0 neither; by its edges, dot by dot, all but a few (the
+// Which of them is on the game's screen: 1 the panels, 2 the folder, 3 the title, 4 the main menu (both: wide.js), 0 none; the first two by its edges, dot by dot, all but a few (the
 // mouse pointer may lie on them, there or half put back), and by what no pointer can hide at both ends: the line between the
 // panels, the black under the folder. drop: the panels' old ends, left out of the picture so that what goes on behind them
 // shows, but not where the pointer covers them
-const PANEL_X = [0, 1, 2, 3, 317, 318, 319], ends = { at: 0, drop: [], drawn: '', tip: '' };
+const PANEL_X = [0, 1, 2, 3, 317, 318, 319], ends = { at: 0, drop: [], drawn: '', tip: '', pic: null };
 function findEnds() {
   const at = (x, y) => rgb[scr[y * 320 + x]], all = (x0, x1, y0, y1, is) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (at(x, y) !== is(x, y)) return false; return true; };
   const most = (xs, is) => { let off = 0; for (const x of xs) for (let y = 0; y < 200; y++) if (at(x, y) !== is(x, y) && ++off > 100) return false; return true; };
@@ -210,7 +210,7 @@ function findEnds() {
   } else if ((all(0, 2, 178, 199, fold) || all(317, 319, 182, 199, fold)) && most([0, 1, 2], fold)) {
     let wood = 0; for (let y = 0; y < 182; y++) { const c = at(319, y); if (c !== FOLDER && c !== BLACK) wood++; }
     if (wood > 150) ends.at = 2;
-  }
+  } else if ((ends.pic = StuntsWide.find(scr))) ends.at = ends.pic.kind === 'title' ? 3 : 4;
 }
 // (in the screen's own pixels across, its rows the game's 200 like the picture's in front, whose edges it goes on under: no
 // seam at any size. Drawn once, and again only for another window. Where there is no room for the bands, the panels alone)
@@ -226,11 +226,29 @@ function drawEnds(kind) {
     for (let x = 0; x < b; x++) { fill(stripeAt(x, y), X(x), X(x + 1), y, y + 1); fill(stripeAt(x, y, true), W - X(x + 1), W - X(x), y, y + 1); }
   }
 }
+// The title and the main menu: the whole picture, the game's own dots in its middle, drawn here as wide as the window, and the game's
+// screen left clear in front of it (wide.js says which dot is what). The menu's striped frame stands at the window's own ends
+function drawWide(again) {
+  const m = sidesCanvas.side, dpr = devicePixelRatio || 1, W = Math.round(fit.wide * dpr), u = fit.dot * dpr, N = 320 + 2 * m, menu = ends.at === 4, sig = [ends.at, W, u].join();
+  if (again && ends.drawn === sig && rgb.every((c, i) => c === ends.rgb[i])) return; ends.drawn = sig; ends.tip = ''; ends.rgb = rgb.slice();
+  const p = menu ? pointerBox() : null, at = p ? (x, y) => x >= p[0] && x < p[2] && y >= p[1] && y < p[3] && mem[p[4] + (y - p[1]) * (p[2] - p[0]) + x - p[0]] !== 255 : null;
+  const pic = menu ? StuntsWide.menu(scr, m, at) : StuntsWide.title(scr, m, ends.pic), c = ends.grid || (ends.grid = document.createElement('canvas')), g2 = c.getContext('2d');
+  if (c.width !== N || c.height !== 200) { c.width = N; c.height = 200; }
+  const im = g2.createImageData(N, 200), q = new Uint32Array(im.data.buffer); for (let i = 0; i < q.length; i++) q[i] = rgb[pic[i]];
+  if (menu) for (let y = 0; y < 200; y++) if (y < 5 || y > 194) for (let x = -m; x < 320 + m; x++) if ((x < 5 || x > 314) && !(at && at(x, y))) q[y * N + m + x] = StuntsWide.band(x, y);
+  g2.putImageData(im, 0, 0);
+  if (endsCanvas.width !== W || endsCanvas.height !== 200) { endsCanvas.width = W; endsCanvas.height = 200; }
+  endsG.imageSmoothingEnabled = false; endsG.drawImage(c, (W - N * u) / 2, 0, N * u, 200);
+  if (!menu) return;
+  const X = x => Math.round(x * u), dot = (v, x0, x1, y) => { endsG.fillStyle = 'rgb(' + [v & 255, v >> 8 & 255, v >> 16 & 255] + ')'; endsG.fillRect(x0, y, x1 - x0, 1); };
+  for (let y = 0; y < 200; y++) for (let x = 0; x < 5; x++) { dot(stripeAt(x, y), X(x), X(x + 1), y); dot(stripeAt(x, y, true), W - X(x + 1), W - X(x), y); }
+  if (p) endsPointer(4);
+}
 // (the mouse pointer at the picture's right edge: what of it hangs over that edge, on what goes on there; else it was cut off in
 // the middle of the panel. Drawn again only when it is at another place)
 function endsPointer(kind) {
   const p = pointerBox(), key = p && p[2] > 320 ? p.slice(0, 2).join() : ''; if (key === ends.tip) return;
-  if (ends.tip) { ends.drawn = ''; drawEnds(kind); }
+  if (ends.tip && kind < 3) { ends.drawn = ''; drawEnds(kind); }
   if (!(ends.tip = key)) return;
   const w16 = a => mem[a] | mem[a + 1] << 8, far = a => ((w16(a + 2) << 4) + w16(a)) & 0xFFFFF, pic = far(far((StuntsCode.DSEG << 4) + StuntsCode.SYM.smouspriteptr)), w = w16(pic);
   if (w !== p[2] - p[0]) return;   // (its mask and its picture: of one size)
@@ -464,7 +482,7 @@ function drawHud(t, race, shown) {
     if (!hud.menuAt) hud.menuAt = t;
     if (t - hud.menuAt < 60) { StuntsRace.hide(hc); return; }   // (about a game frame: long enough for the last race picture to go)
     hc.hidden = false;
-    // (the version, bottom left: the newest in the changelog, and the site's build)
+    // (the version, bottom left: the newest in the changelog, and the site's build; not on the title in widescreen, where the fire burns on)
     // (not where it would lie on the replay's panel: a phone upright)
     let ver = window.StuntsSetup && StuntsSetup.version && !(view.raceView && mem[D + Sy.game_replay_mode] && hc.width < hc.height * 1.6) ? 'V' + StuntsSetup.version + (/^[0-9a-f]+$/.test(self.stuntsBuild) ? ' ' + self.stuntsBuild.slice(0, 6).toUpperCase() : '') : '';
     const back = OG_MODE && view.raceView && (mem[D + Sy.game_replay_mode] || window.stuntsPaused) && window.qolTouch && qolTouch.used();   // (the original's look over a stopped replay or a paused race: a finger has no H to come back with)
@@ -473,7 +491,7 @@ function drawHud(t, race, shown) {
     if (!grey && ver && hc.height * .032 + StuntsUI.long(ver, StuntsUI.slim()) * StuntsRace.dot(hc) > fit.out * (devicePixelRatio || 1)) ver = ver.split(' ')[0];
     // (nor where it would reach the game's left-hand button, 16 dots in at the least: a 4:3 or an upright window. The main menu, known by its striped edge, has none there. A space, not nothing: the words of the screen before go)
     const far = !grey && hc.height * .032 + StuntsUI.long(ver, StuntsUI.slim()) * StuntsRace.dot(hc) > fit.out * (devicePixelRatio || 1) + 16 * dot && [20, 60, 100, 140, 180].filter(y => rgb[scr[y * 320]] === stripeAt(0, y)).length < 4;
-    StuntsRace.menu(hc, { ver: far ? ' ' : ver, grey, clear, room, keys: shown ? [HD, LI, FX].filter(Boolean) : back ? [HD] : [] });
+    StuntsRace.menu(hc, { ver: far || ends.at === 3 && !OG_MODE && fit.out > 1 ? ' ' : ver, grey, clear, room, inset: ends.at === 4 && (!OG_MODE || fit.out < 20 * fit.dot) ? Math.round(5 * dot) : 0, keys: shown || ends.at === 4 ? [HD, LI, FX].filter(Boolean) : back ? [HD] : [] });   // (the main menu too, clear of its frame)
     return;
   }
   const rw = a => mem[a] | mem[a + 1] << 8;
@@ -756,9 +774,9 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   // (the score screens and the opponents' page out to the sides: looked for only in a new picture, or in new colours while neither
   // shows, and never where the 3D view shows; the original look stays 4:3)
   if (!WIDE || !view || keyed) ends.at = 0; else if (!again || !ends.at && !like(rgb, Z.rgb)) findEnds();
-  const out = !OG_MODE && fit.out * (devicePixelRatio || 1) >= 1 ? ends.at : 0;
+  const out = !OG_MODE && (fit.out * (devicePixelRatio || 1) >= 1 || ends.at === 3 && ends.pic.hd) ? ends.at : 0;   // (the title's HD in any window)
   if (endsCanvas.hidden !== !out) endsCanvas.hidden = !out;
-  if (out) { drawEnds(out); endsPointer(out); }
+  if (out > 2) drawWide(again); else if (out) { drawEnds(out); endsPointer(out); }
   // (an edge pixel made see-through that the game's pointer now covers still counts as see-through: issue 9 / PR 6)
   const pb = view && pointerBox();
   if (pb) for (let y = Math.max(0, pb[1]); y < Math.min(200, pb[3]); y++) for (const x of [0, 319]) {
@@ -907,7 +925,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   const lift = live && !og && view.raceView ? window.stuntsFxUnder : null, liftAll = lift && !mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.dashb_toggle];
   // (nor worked out again from the same picture, colours and kind of view: in a race, but for the rarer things that change it: a hole, a lift, a still)
   const how = out ? 'ends' + out : live && view.raceView && !lift && !ogStill && !holed && !view.stageShadow ? 'race' + og : ''; let pch = false;
-  if (!(again && how && how === Z.how && like(rgb, Z.rgb))) { Z.any = false; for (let i = 0; i < 64000; i++) { const c = lift && mk[i] && window.stuntsPaused ? lift[i] : scr[i], v = hole[i] && live && !og || lift && mk[i] && (liftAll || lift[i] === StuntsHires.KEY) ? 0 : c === StuntsHires.KEY && mk[i] ? (ogStill ? rgb[bgU8[192000 + i]] : live && !og ? 0 : rgb[c]) : rgb[c]; if (v) Z.any = true; if (px[i] !== v) { px[i] = v; pch = true; } } if (out === 1) for (const i of ends.drop) px[i] = 0; }
+  if (!(again && how && how === Z.how && like(rgb, Z.rgb))) { Z.any = false; for (let i = 0; i < 64000; i++) { const c = lift && mk[i] && window.stuntsPaused ? lift[i] : scr[i], v = out > 2 || hole[i] && live && !og || lift && mk[i] && (liftAll || lift[i] === StuntsHires.KEY) ? 0 : c === StuntsHires.KEY && mk[i] ? (ogStill ? rgb[bgU8[192000 + i]] : live && !og ? 0 : rgb[c]) : rgb[c]; if (v) Z.any = true; if (px[i] !== v) { px[i] = v; pch = true; } } if (out === 1) for (const i of ends.drop) px[i] = 0; }
   Z.how = how; Z.rgb.set(rgb);
   // (a race without the dashboard: nothing of the game's own picture to see, and it need not be laid over the 3D view. Not hidden: see OG mode above)
   if (!DEBUG) { const o = how && !Z.any ? '0' : ''; if (canvas.style.opacity !== o) canvas.style.opacity = o; }
@@ -932,7 +950,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
         el.style.visibility = 'visible';   // (measured as it lies)
         const r = el.getBoundingClientRect(), x = (r.left - g.left) * dpr, y = (r.top - g.top) * dpr, w = r.width * dpr, h = r.height * dpr;
         c2.imageSmoothingEnabled = getComputedStyle(el).imageRendering !== 'pixelated';
-        for (const half of [0, W / 2]) { c2.save(); c2.beginPath(); c2.rect(half, 0, W / 2, H); c2.clip(); c2.drawImage(el, half + x / 2, y, w / 2, h); c2.restore(); }   // (the dashboard's sides reach a little past the window: not into the other half)
+        for (const half of [0, W / 2]) { c2.save(); c2.globalAlpha = +getComputedStyle(el).opacity; c2.beginPath(); c2.rect(half, 0, W / 2, H); c2.clip(); c2.drawImage(el, half + x / 2, y, w / 2, h); c2.restore(); }   // (the dashboard's sides reach a little past the window: not into the other half)
         el.style.visibility = 'hidden';
       }
     } else { if (h2 && !h2.hidden) { h2.hidden = true; for (const el of over) el.style.visibility = ''; } } }
@@ -956,7 +974,7 @@ function screenshot() {
     // (the 3D view's clip, a polygon in % of its own box, as the page shows it)
     const m = /polygon\((.*)\)/.exec(st.clipPath || '');
     if (m) { c.beginPath(); m[1].split(',').forEach((pt, i) => { const [px, py] = pt.trim().split(/\s+/).map(parseFloat); const X = x + px / 100 * w, Y = y + py / 100 * h; i ? c.lineTo(X, Y) : c.moveTo(X, Y); }); c.closePath(); c.clip(); }
-    c.imageSmoothingEnabled = st.imageRendering !== 'pixelated';
+    c.imageSmoothingEnabled = st.imageRendering !== 'pixelated'; c.globalAlpha = +st.opacity;   // (the keys' plate, faint)
     try { c.drawImage(el, x, y, w, h); } catch (_) {}
     c.restore();
   }

@@ -173,6 +173,7 @@ and paints it again with WebGL at display resolution, interpolated between the g
 | `stunts/ui.js`, `fx.js` | the look of the page's own menus and panels (the drawing kit), the Effects menu |
 | `stunts/racehud.js` | the race display: the clock, the speed, revs and gear, the keys |
 | `stunts/cockpit.js` | the dashboard in widescreen: the cockpit painted on beside the game's picture |
+| `stunts/wide.js` | the title and the main menu in widescreen: the red car, the fire and the landscape painted on beside the game's own pictures |
 | `stunts/perflog.js` | the performance log and the speed test (`tools/perflog.mjs` reads their files) |
 | `stunts/lgffb.js` | Logitech wheels with force feedback |
 | `desktop/` | the same game as a desktop app (Electron) |
