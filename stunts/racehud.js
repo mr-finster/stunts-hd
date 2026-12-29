@@ -186,7 +186,7 @@ const StuntsRace = (() => {
 
   R.menu = (hc, d) => {   // (the version bottom left, as words: nothing there but the menus; grey: over the score screens' panel, white, and past the panel's edge, clear; too long to end before the first button, room: above the buttons)
     start(hc, 'menu'); const sl = UI.slim(); hud.drawn = 'menu'; pointer(false); lastKeys = '';
-    if (d.keys.length) keys(hc, d.keys, m + (d.inset | 0), m + (d.inset | 0)); else { away('keys'); hits([]); }
+    if (d.keys.length) keys(hc, d.keys, m, m); else { away('keys'); hits([]); }
     const w = UI.long(d.ver, sl) + 2, x = Math.max(m, d.clear | 0); if (d.ver) plate(hc, 'ver', [d.ver, d.grey, d.clear, d.room].join(), w, 10, x, d.grey && x + w * q > d.room ? Math.round(H * .86) - 10 * q : H - m - 10 * q, p => p.text(d.ver, 0, 0, d.grey ? COL.white : COL.light, sl, COL.black));
   };
   R.hide = hc => { if (!hc.hidden) hc.hidden = true; hud.drawn = null; pointer(false); hits([]); };

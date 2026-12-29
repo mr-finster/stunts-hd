@@ -491,7 +491,7 @@ function drawHud(t, race, shown) {
     if (!grey && ver && hc.height * .032 + StuntsUI.long(ver, StuntsUI.slim()) * StuntsRace.dot(hc) > fit.out * (devicePixelRatio || 1)) ver = ver.split(' ')[0];
     // (nor where it would reach the game's left-hand button, 16 dots in at the least: a 4:3 or an upright window. The main menu, known by its striped edge, has none there. A space, not nothing: the words of the screen before go)
     const far = !grey && hc.height * .032 + StuntsUI.long(ver, StuntsUI.slim()) * StuntsRace.dot(hc) > fit.out * (devicePixelRatio || 1) + 16 * dot && [20, 60, 100, 140, 180].filter(y => rgb[scr[y * 320]] === stripeAt(0, y)).length < 4;
-    StuntsRace.menu(hc, { ver: far || ends.at === 3 && !OG_MODE && fit.out > 1 ? ' ' : ver, grey, clear, room, inset: ends.at === 4 && (!OG_MODE || fit.out < 20 * fit.dot) ? Math.round(5 * dot) : 0, keys: shown || ends.at === 4 ? [HD, LI, FX].filter(Boolean) : back ? [HD] : [] });   // (the main menu too, clear of its frame)
+    StuntsRace.menu(hc, { ver: far || ends.at === 3 && !OG_MODE && fit.out > 1 ? ' ' : ver, grey, clear, room, keys: shown ? [HD, LI, FX].filter(Boolean) : back ? [HD] : [] });
     return;
   }
   const rw = a => mem[a] | mem[a + 1] << 8;
