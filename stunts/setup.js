@@ -280,6 +280,10 @@
   #setup .pop ol li { padding-left: 1.4rem; counter-increment: n; }
   #setup .pop ol li::before { content: counter(n); position: absolute; left: 0; top: 0; font: 800 .8rem/calc(.86rem * 1.5) var(--px); color: var(--yel); }
   #setup .pop code { font: 500 .78rem ui-monospace, Menlo, monospace; color: var(--ink); background: #05070f; border-radius: 3px; padding: .05rem .35rem; }
+  /* (keys and gamepad: one under the other, side by side where there is room; the gamepad's table all of it in the same two columns) */
+  #setup .pop #su-pads { margin-top: 1.1rem; }
+  #setup .keys.pad { grid-template-columns: 8.4rem 1fr; }
+  @media (min-width: 1100px) { #setup .pop.two { width: 880px; display: grid; grid-template-columns: 1fr 1fr; } #setup .pop #su-pads { margin: 0; box-shadow: inset 1px 0 0 rgba(255,255,255,.08); } }
   #setup .keys { display: grid; grid-template-columns: max-content 1fr; gap: .4rem .9rem; align-items: baseline; }
   #setup kbd { font: 700 .72rem ui-monospace, Menlo, monospace; background: #e9e4d6; color: #111; border-radius: 3px; padding: .05rem .4rem;
     box-shadow: 0 2px 0 #8c877a; white-space: nowrap; }
@@ -405,7 +409,7 @@
           <p>Your files are read here and kept in this browser for next time, never sent anywhere. Tracks you build and replays you save are kept here too.</p>
         </div></span>
       <span class="info"><button class="lnk" aria-expanded="false">${SIGN.opt}Keys</button>
-        <div class="pop wide">
+        <div class="pop wide two"><div>
           <h2>Keys</h2>
           <div class="keys">
             <span><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd></span><span>Accelerate, brake, steer</span>
@@ -426,9 +430,9 @@
             <span><kbd>F7</kbd> <kbd>F8</kbd> <kbd>F9</kbd></span><span>Volume down, up, sound off and on (not in the track editor)</span>
             <span><kbd>^</kbd> / <kbd>&#96;</kbd></span><span>How it runs: frames a second, slowest frame (the key left of 1)</span>
           </div>
-          <p style="margin-top:.7rem">Gamepad: stick or d-pad to steer, triggers to drive; press the right stick in for the Effects menu. In the track menu, Y opens Import / Export. In the track editor X hops between the map and the pieces, the shoulder buttons turn the pages, Y changes Track and Terrain.</p>
-          <p>Keys are named as on a US keyboard, by their place: on a French one gear up is the key marked Q, gear down W and rewind A; on a German one gear down is Y.</p>
+          <p style="margin-top:.7rem">Keys are named as on a US keyboard, by their place: on a French one gear up is the key marked Q, gear down W and rewind A; on a German one gear down is Y.</p>
           <p>Touch: buttons over the race, once the screen is touched. On a phone, <a href="?perf">add ?perf to the address</a> to see how it runs.</p>
+          </div><div id="su-pads"></div>
         </div></span>
       <span class="info"><button class="lnk" aria-expanded="false">${SIGN.opp}Known issues</button>
         <div class="pop">
@@ -465,6 +469,7 @@
             <li>Cars stand on the road: they hung a little over it, more after each landing, and their shadows began short of the tyres.</li>
             <li>Other versions of the game run too (thanks, brummilab!): Stunts 1.0 (October 1990) and 4D Sports Driving, the European release (December 1990 and February 1991). A first version, so tell me what goes wrong. Open the zip (in the app, or the folder) as you would Stunts 1.1's. Each plays as its original did, quirks included.</li>
             <li>3D for glasses, a first version: press V in a race for red and cyan, again for side by side (3D televisions and headsets), again for off.</li>
+            <li>Gamepads and the Steam Deck: the signs in the game are those of what you play with, the keyboard's letters or your own pad's buttons (Xbox, PlayStation, Nintendo, Steam Deck), and Controls, new under Options, lists what each one does. In the track editor a line of them stands below the pieces.</li>
             <li>Import / Export made anew: a map shows the track before you add it, and it works with a finger, the keys or a gamepad (I or Y in the track menu). A track file the game could not drive on is refused.</li>
             <li>Wide windows, dashboard on: the cockpit goes on to the sides in the game's own dots. A dial or a vent that the picture's edge cuts is finished, the dash ends, and where there is room a door follows (the Indy car keeps its open nose). The sides were stretched, bent bands of a few colours.</li>
             <li>Wide windows: the main menu and the title fill the screen, however wide it is. The menu's landscape goes on inside its striped frame, and the title's red car, cut off at the picture's edge since 1990, is all there. What is added was drawn dot by dot in the same style and colours. Stunts 1.1's title also has a small HD under the name. H still shows the originals.</li>
@@ -486,13 +491,16 @@
             <li>The track menu: Esc out of More Tracks left a black screen. A list of more than 127 tracks always has your own in it. Several files dropped at once all come in, also when their long names begin alike, and tracks with long names in your zip or folder are there. A track whose scenery your copy hasn't got, or a broken replay, is refused; it stopped the game.</li>
             <li>The track editor: F1 to F10 are its ten pages of pieces again (F6 to F10 were the page's own), a held arrow key goes on over the map, a click on Load held a moment too long no longer picks the first track, Esc in Save leaves the track's name as it was, and on a phone Save and Load have a Cancel button.</li>
             <li>Driving with the mouse, chosen in the game's Options, works.</li>
-            <li>Every menu works with the arrow keys alone, and so with a gamepad: up from the track menu's buttons to Import / Export, down past Done in the Options to Effects and Wheel, up from the track editor's pieces to its tabs. Your files and this welcome page too.</li>
+            <li>Every menu works with the arrow keys alone, and so with a gamepad: up from the track menu's buttons to Import / Export, down past Done in the Options to Effects, Wheel and Controls, up from the track editor's pieces to its tabs. Your files and this welcome page too.</li>
             <li>The replay of a crash shows the wreck where it lay: the HD look could throw it to another place than in the race.</li>
             <li>R starts the race again on a slow or busy computer too: a key pressed as the picture stood still was lost, or left you in the replay panel.</li>
             <li>The dashboard (D) stays as you set it when a race is started again; R turned it off, for the next races too.</li>
             <li>Cars close up: the Porsche 962 had a grey band across its nose, the Countach and the Ferrari GTO broken headlights, and the LM-002 a hard line through its windows.</li>
             <li>One whole screen follows the next: no more scattered dots of two at once, and a race begins with the cars on the line. The square tunnel has light inside at night.</li>
+            <li>Gamepads rumble: hard in a crash, a thump as you land, lightly on grass and kerbs. In Chrome, Edge, Safari and the app; Rumble in the Effects menu, on its Action page, switches it off.</li>
             <li>Gamepad: the gas still held on A as a race ends no longer skips the results, or saves your time without a name.</li>
+            <li>Gamepad: names can be typed with it. A small keyboard comes up on the screen for a high score and where you save a track or a replay, and Y puts it away and back.</li>
+            <li>Gamepad: B leads back on every screen (on the car's and the opponent's it pressed the button that was lit), any button ends a pause and does nothing else, and after a tap on the screen the finger's buttons go as soon as you drive on with the pad.</li>
             <li>A replay of a car your copy doesn't have is not taken in, and says so: the 1990 game stopped for good at Please Check Disk.</li>
             <li>The browser's own keys work: F5 and Ctrl+R load the page again, Ctrl and + or - make it larger or smaller.</li>
             <li>A browser without 3D graphics shows the game in its 1990 look, and says why; it was a black page.</li>
@@ -657,6 +665,7 @@
   function show(onReady, note, check, ready, kept) {   // (kept: there is a copy, only its map could not be fetched: no other is looked for)
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     const el = document.createElement('div'); el.id = 'setup'; el.innerHTML = HTML; document.body.appendChild(el);
+    if (window.StuntsControls) el.querySelector('#su-pads').innerHTML = '<h2>Gamepad</h2><p>The buttons as an Xbox pad names them. The game shows the signs of your own: Xbox, PlayStation, Nintendo or Steam Deck. This list is in the game too: Options, then Controls.</p>' + StuntsControls.table() + '<p style="margin-top:.7rem">The left stick steers, by how far you push it, and moves in the menus as the d-pad does. On other pads Menu is called Start, and View is Back or Select.</p>';   // (made from the very table the pad is read by: controls.js)
     // (issue 10: the other versions this site has a map for, boot.js: named where the page says which copies run)
     if (root.StuntsBoot && StuntsBoot.others) StuntsBoot.others().then(names => {
       if (!names.length) return;

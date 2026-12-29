@@ -136,6 +136,18 @@ onmessage = async e => {
     const f = StuntsCode.P[name];
     StuntsCode.P[name] = function (r, m, P, e) { const ret = f(r, m, P, e); tellPrefs(); return ret; };
   }
+  // back with a gamepad (k[1036]: its B is what pressed Esc, qol.js): the car's and the opponent's screens of 1990 take Esc for Enter, the button
+  // that is lit, Next too; the track editor and the results take it for nothing. A pad's goes to Done, and on the results to Main Menu: each of
+  // them asks for a key and, over and over, which of its buttons the mouse is on, and is told that one there (the editor, by the place too. The
+  // last two only light it: a second press leaves). last: the same screen as asked before the key, not one that came up with it
+  { const P0 = StuntsCode.P, D = StuntsCode.DSEG, S = StuntsCode.SYM, ic = P0.input_checking, mh = P0.mouse_multi_hittest; let out = false, last = '';
+    const HOME = { [S.carmenu_buttons_y1]: 0, [S.opponentmenu_buttons_x1]: 4, [S.trackmenu2_buttons_x1]: 4 }, ENDS = { [S.hiscore_buttons_y1]: 3, [S.hiscore_buttons_y1 + 2]: 2 };   // (by where its buttons' places lie: the results have them two ways, without the first button too)
+    P0.input_checking = function (r, m, P, e) { const ret = ic(r, m, P, e); out = r.ax === 0x1B && !!Atomics.load(k, 1036); return ret; };
+    P0.mouse_multi_hittest = function (r, m, P, e) {
+      const arg = i => pc.rw(r.ss, (r.sp + i) & 0xFFFF), x = arg(6), y = arg(10), ret = mh(r, m, P, e), same = last === x + ',' + y, go = out && same; last = x + ',' + y; out = false; if (!go) return ret;
+      const n = x in HOME ? HOME[x] : ENDS[y]; if (n == null) return ret;
+      r.ax = r.ax & 0xFF00 | n; if (x === S.trackmenu2_buttons_x1) { pc.ww(D, S.mouse_xpos, 292); pc.ww(D, S.mouse_ypos, 180); } return ret;
+    }; }
   // files dropped on the page arrive through a shared inbox (the worker never returns to its event loop):
   // Int32 [0] the page's count, [1] the worker's, [2] the data's length (-1: delete the file; -2: the track the track menu
   // takes next, see below; -3: restart, -4: rewind); the name (16 bytes) at 16, data at 32
@@ -330,6 +342,10 @@ onmessage = async e => {
   { const sf = StuntsCode.P.do_savefile_dialog; if (sf) StuntsCode.P.do_savefile_dialog = function (r, m, P, e) {
     if (!nameWas) nameWas = pc.mem.slice(nameAt(), nameAt() + 9);
     postMessage({ type: 'filebox', on: 'save' }); try { const ret = sf(r, m, P, e); if (!r.ax) nameBack(); return ret; } finally { postMessage({ type: 'filebox', on: '' }); }
+  }; }
+  // (a line of text being typed, as long as it is: where its letters lie, and how many it takes; for the pad's keyboard, qol.js)
+  { const rl = StuntsCode.P.call_read_line; if (rl) StuntsCode.P.call_read_line = function (r, m, P, e) {
+    postMessage({ type: 'line', line: { at: (StuntsCode.DSEG << 4) + pc.rw(r.ss, (r.sp + 4) & 0xFFFF), n: pc.rw(r.ss, (r.sp + 6) & 0xFFFF) } }); try { return rl(r, m, P, e); } finally { postMessage({ type: 'line', line: null }); }
   }; }
   { const sd = StuntsCode.P.show_dialog; if (sd) StuntsCode.P.show_dialog = function (r, m, P, e) { postMessage({ type: 'box', on: true }); try { return sd(r, m, P, e); } finally { postMessage({ type: 'box', on: false }); } }; }
   // Q on the page: the race back a second a press, the way the game's own Replay Menu does it: rewound in the replay

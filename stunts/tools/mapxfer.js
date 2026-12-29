@@ -48,7 +48,7 @@ const StuntsExe = require(path.join(ROOT, 'exefile.js')), translate = require(pa
 const dec = globalThis.X86Dec.decode;
 // (the procedures' own variables the page reads from their stack frames, by their [bp+-number] in 1.1:
 // hires-capture.js: transformed_shape_op's matrix, vector, drawn flag and the two cull masks; update_frame's camera)
-const FRAMES = { transformed_shape_op: [-1116, -1066, -20, -10, -4], update_frame: [-88] };
+const FRAMES = { transformed_shape_op: [-1116, -1066, -20, -10, -4], update_frame: [-88], load_tracks_menu_shapes: [-52, -383] };
 
 // ---------------------------------------------------------------- reading the programs
 // (a folder of the game's files, as the page gets them from the player's zip, or one GAME.EXE)

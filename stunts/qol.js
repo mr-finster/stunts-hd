@@ -6,8 +6,9 @@
 //   F6             your files (saved replays and tracks): download them (on a phone: Files, on the Options screen); drop .TRK / .RPL
 //                  files on the page
 //   gamepad        stick or d-pad steers (partly, by how far), RT/A accelerate, LT/B brake, RB/LB gear
-//                  up/down, X camera, Y dashboard, Start menu, Back restart, the right stick pressed in: the Effects menu (fx.js);
-//                  in menus: d-pad, A, B; Y on the track menu: Import / Export
+//                  up/down, X camera, Y rewind, Start menu, Back restart, d-pad up HD, down dashboard, a stick pressed in: the
+//                  ghost, the Effects menu (fx.js): all of them in UI.dev.PAD, ui.js; in menus: d-pad, A, B; Y on the track menu: Import / Export; where the game asks for a name a small keyboard
+//                  comes up on the screen: A types, X takes a letter away, Menu is Enter, Y puts it away and back
 //   touch          on a phone or tablet: buttons over the race (steer, gas, brake, gears, camera, rewind, restart,
 //                  menu, HD); menus and the replay are tapped; where the game asks for a name (a high score, saving or
 //                  loading a replay or track) a Keyboard button brings up the phone's own keyboard
@@ -17,7 +18,7 @@
 'use strict';
 (function () {
   const D = StuntsCode.DSEG << 4, S = StuntsCode.SYM, PS = S.state + 0x152;   // state.playerstate
-  const cs = StuntsOff(StuntsCode).cs;   // (issue 10: where another version has a field of the car's state; hires-capture.js)
+  const VO = StuntsOff(StuntsCode), cs = VO.cs, ED_SIDE = VO.bp('load_tracks_menu_shapes', -0x34), ED_LINE = VO.bp('load_tracks_menu_shapes', -0x17F);   // (issue 10: where another version has a field of the car's state; hires-capture.js. And the track editor's own: whether the keys are beside its map, and on which line there)
   const r8 = o => mem[D + (o & 0xFFFF)], r16 = o => r8(o) | (r8(o + 1) << 8);
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const store = (key, v) => { try { localStorage.setItem(key, v); return true; } catch (_) { return false; } };
@@ -187,9 +188,9 @@
   }
 
   // ---- rewind (Q, held): the race back a second a press, on while held; the worker winds it back the game's own way
-  // (see worker.js). The seconds rewound show in the race display (main.js: "(Q) REWOUND") until the race is left or
+  // (see worker.js). The seconds rewound show in the race display (racehud.js: "(Q) Rewound") until the race is left or
   // started again
-  const rw = window.qolRewind = { secs: 0 };
+  const rw = window.qolRewind = { secs: 0, get held() { return !!rwHeld; } };
   let rwHeld = 0;
   // (none with the wheel's 1:1 steering on, lgffb.js: the race wound back plays on from the recorded keys, which never
   // steered it)
@@ -367,7 +368,8 @@
     let at = -1, set = '', list = [], from = 0;   // (which of the buttons; whose they are; from: -1 come in from the list's first line, 1 from its last)
     const seen = e => e && e.getClientRects().length > 0, mark = () => list.forEach((e, i) => { if (i === at) e.dataset.on = '1'; else delete e.dataset.on; });
     const where = () => document.querySelector('dialog[open], #setup') || window.stuntsFilebox || files.up ? '' : window.stuntsOptions ? 'opt' : window.stuntsBox ? '' : window.stuntsEditor ? 'ed' : view && view.previewView ? 'map' : '';
-    const of = w => [...document.querySelectorAll(w === 'map' ? '#trkbtn' : w === 'opt' ? '#optmore button' : '#edtabs button')].filter(seen);
+    const of = w => [...document.querySelectorAll(w === 'map' ? '#trkbtn' : w === 'opt' ? '#optmore button' : '#edtabs button')].filter(seen).map(e => [e, e.getBoundingClientRect()]).sort(([, a], [, b]) => a.top - b.top || a.left - b.left).map(a => a[0]);   // (as they stand: line by line)
+    const next = d => { const r = list[at].getBoundingClientRect(), l = list.map((e, i) => [i, e.getBoundingClientRect()]).filter(([, q]) => (q.top - r.top) * d > 4).sort(([, a], [, b]) => (a.top - b.top) * d || Math.abs(a.left - r.left) - Math.abs(b.left - r.left)); return l.length ? l[0][0] : -1; };   // (the one below it, 1, or above, -1: the box can have two lines)
     const off = () => { at = -1; mark(); list = []; set = ''; };
     // (the Options list is a box of the game's itself: whether it is that one, and not another over it, line says)
     // (the line of the game's Options that is lit, white from its first letter on: 1 the last, -1 the first, 0 another or none)
@@ -376,8 +378,8 @@
       for (let y = b.y0 + 14; y < b.y1; y++) { let run = 0, all = 0; for (let x = b.x0 + 4; x < b.x1; x++) { run = (rgb[scr[y * 320 + x]] & 0xFFFFFF) === 0xFFFFFF ? run + 1 : 0; all = Math.max(all, run); } if (all > 16) { y0 = y0 || y; y1 = y; } }
       return !y0 ? 0 : y1 > b.y1 - 9 ? 1 : y0 < b.y0 + 22 ? -1 : 0;
     };
-    const beside = () => { const a = window.stuntsEditorAt; return !!a && mem[a - 0x34] === 1 && mem[a - 0x17F] === 0; };
-    const go = (w, i, f = 0) => { list = of(w); if (!list.length) return false; set = w; at = Math.min(i, list.length - 1); from = f; mark(); return true; };
+    const beside = () => { const a = window.stuntsEditorAt; return !!a && mem[a + ED_SIDE] === 1 && mem[a + ED_LINE] === 0; };
+    const go = (w, i, f = 0) => { list = of(w); if (!list.length) return false; set = w; at = Math.min(i, list.length - 1); from = f; if (f < 0) for (let n; (n = next(1)) >= 0;) at = n; mark(); return true; };   // (come into from below: its lowest line)
     addEventListener('pointermove', e => { if (at >= 0 && (e.movementX || e.movementY)) off(); }, true);
     return {
       get on() { if (at >= 0 && (where() !== set || !seen(list[at]))) off(); return at >= 0; }, off,
@@ -387,6 +389,7 @@
           if (/^(Enter|NumpadEnter|Space)$/.test(c)) { const e = list[at]; if (set === 'ed') { e.click(); at = list.indexOf(e); } else { off(); e.click(); } return true; }
           if (c === 'ArrowLeft' || c === 'ArrowRight') { at = Math.max(0, Math.min(list.length - 1, at + (c === 'ArrowLeft' ? -1 : 1))); mark(); return true; }
           if (c === 'Escape') { off(); return true; }
+          if (set === 'opt' && /^Arrow(Up|Down)$/.test(c)) { const n = next(c === 'ArrowDown' ? 1 : -1); if (n >= 0) { at = n; mark(); return true; } }
           if (c === 'ArrowUp' || c === 'ArrowDown') { const on = set === 'opt' && (c === 'ArrowDown' ? from > 0 : from < 0), up = c === 'ArrowUp' && set !== 'opt'; if (!up) off(); return !on; }   // (from the list's end on to its start: the game's own step)
           return false;
         }
@@ -443,16 +446,17 @@
   // is paused is known here only a little later)
   let awayAt = -1e4;
   const away = () => { letGo(); if (racing() && !window.stuntsPaused && performance.now() - awayAt > 1000) { awayAt = performance.now(); tap('KeyP'); } };
-  addEventListener('blur', away);
+  addEventListener('blur', away); addEventListener('blur', () => { gone = true; });
   document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
 
   // ---- gamepad (standard mapping)
   const pad = {
     down: new Map(),   // code -> pressed by the pad
     set(code, on) { if (!!this.down.get(code) === on) return; this.down.set(code, on); this.to(code, on); if (on) { touched = false; startAudio(); } },
-    to(code, on) { if (/^Key/.test(code)) StuntsRace.press(code, on); else send(code, on); },   // (a letter through the page's key handler: some are the page's own, H and Q, and D is remembered there)
+    to(code, on) { if (code === 'Escape' && on) Atomics.store(k, 1036, 1); if (/^Key/.test(code)) StuntsRace.press(code, on); else send(code, on); },   // (a letter through the page's key handler: some are the page's own, H and Q, and D is remembered there. k[1036]: Esc by its B, worker.js)
     release() { for (const [c, on] of this.down) if (on) this.to(c, false); this.down.clear(); },
   };
+  addEventListener('keydown', () => { k[1036] = 0; }, true);
   let padMode = null, hatAxis = -1; const eaten = new Set(), held9 = new Set(), stale = new Set();   // (in menus: the pad's buttons the page has taken; those the game got)
   // the d-pad: its buttons (the standard mapping), or one hat axis as a pad in DirectInput mode reports it (8BitDo's D
   // mode): -1 up, then 2/7 a step clockwise round to 1 up-left; at rest out past 1 (that is how its axis is found)
@@ -467,22 +471,33 @@
     return d;
   }
   const STEER_FULL = 200;   // the steering angle the stick's end stands for (it builds ~140 a second held)
-  let padN = 0, dSteer = -1e4, again8 = false;
+  let padN = 0, dSteer = -1e4, again8 = false, going = false, gone = false;   // (gone: the window left with something on the pad held)
   function pollPad(now) {
+    void reach.on;   // (a menu opened by its own button while one of the page's was marked: that mark goes, or there were two)
     const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null;
-    { const n = gp ? gp.buttons.reduce((a, b) => a + b.pressed, Math.abs(gp.axes[0]) > 0.6 || Math.abs(gp.axes[1]) > 0.6 ? 1 : 0) : 0; if (n > padN) { UI.by.keys(); UI.dev.use('pad', gp); StuntsArrow.away(); StuntsRace.cool(); if (touch.used()) touch.rest(); } padN = n; }   // (a press on it: the menus mark as for the keys, no longer as for the mouse)
+    { const n = gp ? gp.buttons.reduce((a, b) => a + b.pressed, Math.abs(gp.axes[0]) > 0.6 || Math.abs(gp.axes[1]) > 0.6 ? 1 : 0) : 0; if (n > padN) { UI.by.keys(); UI.dev.use('pad', gp); StuntsArrow.away(); StuntsRace.cool(); if (touch.used()) touch.rest(); } padN = n;
+      if (touch.used() && gp && now - touch.at > 1200 && (n || gp.mapping === 'standard' && Math.abs(gp.axes[0]) > 0.25)) touch.rest();   // (tapped with the gas held on the pad: driven on with that, no new press, and the finger's buttons stayed)
+      if (gone) { if (n && gp.mapping === 'standard') { if (pad.down.size) pad.release(); k[1033] = k[1034] = k[1035] = 0; return; } gone = false; } } padkeys.look(now);   // (a press on it: the menus mark as for the keys, no longer as for the mouse)
     if (!gp || (window.stuntsWheel && stuntsWheel.active)) { if (pad.down.size) pad.release(); k[1032] = 0; hatAxis = -1; return; }   // (a wheel on WebHID drives instead: lgffb.js)
-    if (document.querySelector('#fxmenu[open], #trkio[open], #whlmenu[open], #rsask.on')) { if (pad.down.size) pad.release(); return; }   // (the Effects menu, the track box, the Wheel menu the pad works it, fx.js, below and lgffb.js; or a question, answered by a finger, the mouse or the keys; none of its presses reach the game)
+    if (document.querySelector('#fxmenu[open], #trkio[open], #whlmenu[open], #ctlmenu[open], #rsask.on')) { if (pad.down.size) pad.release(); return; }   // (the Effects menu, the track box, the Wheel menu, the list of the controls: the pad works it, fx.js, below, lgffb.js and controls.js; or a question, answered by a finger, the mouse or the keys; none of its presses reach the game)
     const dp = dpad(gp);
     // (also the game's own joystick, on its game port: for its Joystick option and calibration, k[1032..1035]; a pad
     // without a stick, its d-pad)
     const jx = dp.l ? -1 : dp.r ? 1 : gp.axes[0] || 0, jy = dp.u ? -1 : dp.d ? 1 : gp.axes[1] || 0;
     k[1033] = Math.round(jx * 1000); k[1034] = Math.round(jy * 1000);
-    k[1035] = (gp.buttons[0] && gp.buttons[0].pressed ? 1 : 0) | (gp.buttons[1] && gp.buttons[1].pressed ? 2 : 0); k[1032] = 1;
+    // (its buttons while driving only: in the menus they are keys all the same, Enter and Esc, and as a joystick's too A chose twice, and B, a joystick's second, chose as well)
+    k[1035] = !driving() ? 0 : (gp.buttons[0] && gp.buttons[0].pressed ? 1 : 0) | (gp.buttons[1] && gp.buttons[1].pressed ? 2 : 0); k[1032] = 1;
     const b = i => { const on = !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.3)); if (!on) stale.delete(i); return on && !stale.has(i); };
     const x = gp.axes[0] || 0, y = gp.axes[1] || 0;
+    // (the keyboard for a name has all of the pad, and what is held as it goes is nothing for the game till it is let go of)
+    if (padkeys.pad(now, { l: dp.l || x < -0.6, r: dp.r || x > 0.6, u: dp.u || y < -0.6, d: dp.d || y > 0.6 }, gp.buttons)) {
+      if (pad.down.size) pad.release(); k[1033] = k[1034] = k[1035] = 0; for (let i = 0; i < 12; i++) if (gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.3)) stale.add(i); else stale.delete(i);
+      for (const [c, on] of [['ArrowLeft', dp.l || x < -0.6], ['ArrowRight', dp.r || x > 0.6], ['ArrowUp', dp.u || y < -0.6], ['ArrowDown', dp.d || y > 0.6]]) if (on) eaten.add(c); else eaten.delete(c);
+      return;
+    }
     const mode = driving() || rwHeld ? 'race' : 'menu';   // (Y held: winding back runs as a replay does)
-    if (mode !== padMode) { pad.release(); padMode = mode; stale.clear(); if (mode === 'menu') for (let i = 0; i < 9; i++) if (gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.3)) stale.add(i); }   // (the gas still held as the race ends is no Enter on the results; Start is: it opens the panel and its menu in one)
+    const PAD = UI.dev.PAD, on = (c, m = mode) => [].concat(PAD[m][c]).some(n => n > 11 ? [dp.u, dp.d, dp.l, dp.r][n - 12] : b(n));   // (which button is which key's: ui.js, for the signs too)
+    if (mode !== padMode) { pad.release(); padMode = mode; stale.clear(); for (const i of mode === 'menu' ? [0, 1, 2, 3, 4, 5, 6, 7, 8] : [2, 3, 4, 5, 8, 9, 10]) if (gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.3)) stale.add(i); }   // (the gas still held as the race ends is no Enter on the results; Start is: it opens the panel and its menu in one. And the button that ended a pause only did that: Start held on opened the race menu too, X took another camera. The pedals held on do drive)
     if (mode === 'race') {
       // steering by how far the stick is pushed: the game turns the wheel while a key is held and centres it
       // when let go, so the key is held until the car's steering angle (playerstate.car_steeringAngle) reaches
@@ -493,26 +508,29 @@
       const own = !!r8(S.byte_3FE00);   // (the game reading the joystick itself: steering and pedals are its, not keys as well)
       pad.set('ArrowRight', !own && steer > 0 && (full || ang < tgt - 6));
       pad.set('ArrowLeft', !own && steer < 0 && (full || ang > tgt + 6));
-      pad.set('ArrowUp', !own && (b(7) || b(0))); pad.set('ArrowDown', !own && (b(6) || b(1)));
-      pad.set('Space', b(5)); pad.set('Enter', b(4));
-      // (ui.js, PAD, has the same for the signs. Up and down of the cross not while it steers: a thumb rolls over them)
+      pad.set('ArrowUp', !own && on('ArrowUp')); pad.set('ArrowDown', !own && on('ArrowDown'));
+      for (const c of ['Space', 'Enter', 'KeyC', 'KeyQ', 'Escape', 'KeyG']) pad.set(c, on(c));
+      // (up and down of the cross not while it steers: a thumb rolls over them)
       if (dp.l || dp.r) dSteer = now; const free = now - dSteer > 1500;
-      pad.set('KeyC', b(2)); pad.set('KeyQ', b(3)); pad.set('Escape', b(9)); pad.set('KeyG', b(10)); pad.set('KeyH', dp.u && free); pad.set('KeyD', dp.d && free);
-      if (b(8) && !again8) restart(); again8 = b(8);
+      pad.set('KeyH', on('KeyH') && free); pad.set('KeyD', on('KeyD') && free);
+      if (on('KeyR') && !again8) restart(); again8 = on('KeyR');
     } else {
       const own = !!r8(S.byte_3FE00);   // (the game reading the joystick itself, in menus too: stick and d-pad are its, no keys as well)
-      const now = { ArrowLeft: dp.l || x < -0.6, ArrowRight: dp.r || x > 0.6, ArrowUp: dp.u || y < -0.6, ArrowDown: dp.d || y > 0.6, Enter: b(0) || b(9), Escape: b(1) }, ed = !!window.stuntsEditor && !window.stuntsBox && !window.stuntsFilebox;
+      const now = { ArrowLeft: dp.l || x < -0.6, ArrowRight: dp.r || x > 0.6, ArrowUp: dp.u || y < -0.6, ArrowDown: dp.d || y > 0.6, Enter: !window.stuntsPaused && on('Enter'), Escape: !window.stuntsPaused && on('Escape') }, ed = !!window.stuntsEditor && !window.stuntsBox && !window.stuntsFilebox;
       for (const c in now) {   // (first the page's own buttons and its box of files, see reach; what they take the game never sees)
         if (!now[c]) { eaten.delete(c); pad.set(c, false); continue; } if (eaten.has(c)) continue;
         if (!pad.down.get(c) && !held9.has(c) && (files.up ? files.byKey(c) : reach.press(c))) { eaten.add(c); continue; }
         held9.add(c); if (!own || !/^Arrow/.test(c)) pad.set(c, true);
       }
       for (const c of [...held9]) if (!now[c]) held9.delete(c);
-      if (own && (eaten.size || reach.on)) k[1033] = k[1034] = k[1035] = 0;
+      if (own && (eaten.size || reach.on)) k[1033] = k[1034] = 0;
+      const word = typing();   // (a name being typed: no letter of a button's in it)
       // (the track editor: X hops between the map and the pieces, the shoulder buttons turn the pages, Y changes Track and Terrain)
-      again8 = b(8); pad.set('KeyH', b(8)); pad.set('KeyC', !ed && !!view && view.raceView && !window.stuntsPaused && r8(S.game_replay_mode) !== 0 && b(2));   // (the other look; and the camera in a replay)
-      pad.set('Space', ed && b(2) || !!window.stuntsPaused && [2, 3, 4, 5, 6, 7].some(b)); pad.set('NumpadSubtract', ed && b(4)); pad.set('NumpadAdd', ed && b(5));
-      if (ed && b(3) && !eaten.has('Y')) { eaten.add('Y'); const t = document.querySelector('#edtabs button[aria-selected="false"]'); if (t) t.click(); } if (!b(3)) eaten.delete('Y');
+      again8 = on('KeyR', 'race'); pad.set('KeyH', !word && on('KeyH')); pad.set('KeyC', !word && !ed && !!view && view.raceView && !window.stuntsPaused && r8(S.game_replay_mode) !== 0 && on('KeyC'));   // (the other look; and the camera in a replay)
+      pad.set('Space', ed && on('Space', 'ed'));
+      // (a pause: any button goes on, as any key does, and does nothing else: B or Start, as Esc and Enter, opened the race menu with it. A short press: the game waits till the key is let go of, and the gas was held)
+      { const go = !!window.stuntsPaused && !word && [0, 1, 2, 3, 4, 5, 6, 7, 9].some(b); if (go && !going) tap('Space'); going = go; } for (const c of ['NumpadSubtract', 'NumpadAdd']) pad.set(c, ed && on(c, 'ed'));
+      const other = on('Terrain', 'ed'); if (ed && other && !eaten.has('Y')) { eaten.add('Y'); const t = document.querySelector('#edtabs button[aria-selected="false"]'); if (t) t.click(); } if (!other) eaten.delete('Y');
     }
   }
   addEventListener('gamepaddisconnected', () => { if (driving() && !window.stuntsPaused && UI.dev.kind === 'pad') { tap('KeyP'); say('The gamepad is gone: paused'); } });
@@ -610,10 +628,11 @@
     };
     for (const d of LEFT) add(d, groups[0]); for (const d of RIGHT) add(d, groups[1]); for (const d of DRIVE) add(d, root);
     document.body.appendChild(root);
-    let used = false; const api = window.qolTouch = { root, used: () => used, top: 0, letGo, rest() { used = false; } };   // (rest: a pad is played with now, till the next touch)
+    let used = false; const api = window.qolTouch = { root, used: () => used, top: 0, at: 0, letGo, rest() { used = false; } };   // (rest: a pad is played with now, till the next touch)
       // (top: how low the row along the top reaches while it shows, in the page's px)
     const use = e => {
-      if (e.pointerType !== 'touch' || used) return;
+      if (e.pointerType === 'touch') api.at = performance.now();
+      if (e.pointerType !== 'touch' || used || e.target.closest && e.target.closest('#padkeys')) return;   // (the pad's own keyboard tapped: still the pad's)
       used = true;
       document.documentElement.style.touchAction = 'none';   // (no scrolling or zooming the game by accident)
     };
@@ -645,7 +664,7 @@
   // keyboard sends no usable key presses for letters, only the text it puts in the box, so the box is compared with
   // what was sent before (letters added: sent; taken away: Backspace). A few spaces kept at its start let Backspace
   // reach the letters already in the game's field
-  (() => {
+  const padkeys = (() => {
     const PAD = '        ';
     const css = document.createElement('style');
     css.textContent = `
@@ -660,7 +679,8 @@
     const codeOf = c => /^[a-z]$/i.test(c) ? 'Key' + c.toUpperCase() : /^[0-9]$/.test(c) ? 'Digit' + c
       : { ' ': 'Space', '-': 'Minus', _: 'Minus', '.': 'Period', ',': 'Comma', '\'': 'Quote', '/': 'Slash', '!': 'Digit1', '+': 'Equal', '=': 'Equal' }[c];
     const tap = (code, k) => { if (typeof key !== 'function') return; const ev = { code, key: k, repeat: false, preventDefault() {} }; key(ev, true); key(ev, false); };
-    const sendChar = c => { const code = codeOf(c); if (code) tap(code, c); };
+    // (a capital, and what lies over another sign on a key, with Shift: the game goes by the key and by that, and had them small, and a dash for _)
+    const sendChar = c => { const code = codeOf(c), up = /[A-Z_!+]/.test(c), sh = on => key({ code: 'ShiftLeft', key: 'Shift', repeat: false, preventDefault() {} }, on); if (!code) return; if (up) sh(true); tap(code, c); if (up) sh(false); };
     let last = PAD;
     const reset = () => { box.value = PAD; last = PAD; try { box.setSelectionRange(PAD.length, PAD.length); } catch (_) {} };
     box.addEventListener('keydown', e => {
@@ -684,13 +704,101 @@
     no.addEventListener('click', e => { e.stopPropagation(); box.blur(); tap('Escape', 'Escape'); });
     let shown = false;
     setInterval(() => {
-      const on = touch.used() && typeof typing === 'function' && typing() && !document.getElementById('setup'), off = on && !!window.stuntsFilebox;
+      const on = touch.used() && !pads() && typeof typing === 'function' && typing() && !document.getElementById('setup'), off = on && !!window.stuntsFilebox;
       if (on) { const u = StuntsRace.px(), h = Math.max(18, Math.ceil(42 / u)); key1.at(key1.need, h, u); atTop(btn, key1.need * u, h * u, 10); no1.at(no1.need, h, u); const q = btn.getBoundingClientRect(); no.style.top = q.top + 'px'; no.style.left = q.left - no1.need * u - 8 + 'px'; no.style.right = 'auto'; }
       no.style.display = off && btn.offsetWidth ? 'block' : 'none';
       if (on === shown) return;
       shown = on; btn.style.display = on ? 'block' : 'none';
       if (!on) { box.blur(); reset(); }
     }, 150);
+
+    // ---- the same with a pad: a small keyboard of the page's under the game's box. It is there while a pad is what you play with
+    // (UI.dev), never for the keys, a mouse alone or a finger. The stick or the cross moves the red mark, A types, X takes a letter
+    // away, Menu is Enter, B Esc (at a high score it only puts the keyboard away), and Y puts it away and back: the game's own list
+    // and lines have the pad then. In the Load boxes it waits for Y; a letter goes to the first file with it there, as a key does.
+    // It is up before the game sees the press: none of what it is given reaches the game but as the key it stands for
+    const el = document.createElement('div'), pk = UI.sheet(); el.id = 'padkeys'; el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Keyboard for a gamepad');
+    el.style.cssText = 'position: fixed; z-index: 10; display: none; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent'; el.appendChild(pk.cv); document.body.appendChild(el);
+    const KW = 16, KH = 15, EDGE = 5;   // (a key and the dot to the next; the frame round them)
+    let what = '', gone = true, up = false, rows = [], at = null, col = 0, over = null, held1 = null, lit = null, litTill = 0, was = null, rep = 0, begun = false, line = null, sent = 0, spot = null, spotAt = 0, sig = '';
+    // (a Steam Deck has its buttons beside the screen: a tap there is no phone's)
+    const pads = () => UI.dev.kind === 'pad' && (!touch.used() || UI.dev.make === 'deck') && !(window.stuntsWheel && stuntsWheel.active);
+    // what is in the game's line now, and where its mark stands in it
+    const text = () => { let s = ''; for (let i = 0; i < line.n; i++) { const c = mem[line.at + i]; if (!c) break; s += String.fromCharCode(c); } return s.trimEnd(); };
+    // (the first letter takes the place of the name filled in; taking away starts at that name's end)
+    function type(c) { if (line && !begun && !r16(S.word_42A22)) for (let n = text().length; n > 0; n--) tap('Delete', 'Delete'); begun = true; sendChar(c); }
+    function less() { if (!line) return; if (!begun && !r16(S.word_42A22)) for (let n = text().length; n > 0; n--) tap('ArrowRight', 'ArrowRight'); begun = true; tap('Backspace', 'Backspace'); }
+    const hide = on => { gone = on; begun = false; };
+    const act = { Tab: () => hide(up), Backspace: less, Enter: () => { sent = performance.now(); tap('Enter', 'Enter'); }, Escape: () => { if (what === 'name') hide(true); else { sent = performance.now(); tap('Escape', 'Escape'); } } };
+    const press = q => { if (!q || q.k !== 'Tab' && performance.now() - sent < 700) return; lit = q; litTill = performance.now() + 130; if (act[q.k]) act[q.k](); else type(q.k); };   // (Enter or Esc on its way: nothing more till the game has gone on. Nor in its first moment: at a race's end it comes up by itself, perhaps under a thumb)
+    // (the keys: what each types or does, and its place. Without what would do nothing in a list of files)
+    function lay() {
+      const list = !line, out = [], row = (s, y, x = 0) => [...s].map((k, i) => ({ k, x: x + i * KW, y, w: KW - 1, h: KH - 1 }));
+      if (!up) return [[{ k: 'Tab', word: 'Keyboard', x: 0, y: 0, w: UI.long('Keyboard', UI.slim()) + 26, h: KH + 1 }]];
+      out.push(row('1234567890', 0), row('QWERTYUIOP', KH), row(list ? 'ASDFGHJKL' : 'ASDFGHJKL-', 2 * KH), row(list ? 'ZXCVBNM' : 'ZXCVBNM_', 3 * KH)); if (!list) out[3].push({ k: 'Backspace', x: 8 * KW, y: 3 * KH, w: 2 * KW - 1, h: KH - 1 });
+      out.push([['Tab', 'Hide', 3], what === 'name' ? [' ', 'Space', 4] : ['Escape', 'Cancel', 4], ['Enter', 'Done', 3]].map(([k, word, n], i) => ({ k, word, x: [0, 3, 7][i] * KW, y: 4 * KH, w: n * KW - 1, h: KH - 1 }))); return out;
+    }
+    const set = q => { at = q; if (q) col = q.x + q.w / 2; };
+    const first = () => { up = !gone; rows = lay(); set(up ? line && text() ? rows[4][2] : rows[1][0] : null); };   // (on Done where a name is filled in: A alone keeps it)
+    function step(dx, dy) {
+      const y = rows.findIndex(r => r.includes(at)), r = rows[y]; if (!r) return first();
+      if (dx) return set(r[(r.indexOf(at) + dx + r.length) % r.length]);
+      const to = rows[(y + dy + rows.length) % rows.length]; at = to.reduce((a, q) => { const d = q => Math.max(0, Math.abs(q.x + q.w / 2 - col) - q.w / 2); return d(q) < d(a) ? q : a; });
+    }
+    // where the game's box is on its screen, by its red frame (none found: where most of them are)
+    function box1() {
+      const red = (x, y) => (rgb[scr[y * 320 + x]] & 0xFFFFFF) === 0x0000AA; let x0 = 160, x1 = 160, y0 = 100, y1 = 100;
+      while (x0 > 20 && !red(x0, 100)) x0--; while (x1 < 300 && !red(x1, 100)) x1++; while (y0 > 0 && red(x0, y0 - 1)) y0--; while (y1 < 199 && red(x0, y1 + 1)) y1++;
+      return y1 - y0 > 20 ? [x0 - 4, y0 - 4, x1 + 5, y1 + 5] : [79, 66, 234, 134];
+    }
+    // (under the box, or beside it, from its red line on, where that leaves room for larger keys: the lists are tall)
+    function place() {
+      const r = document.getElementById('screen').getBoundingClientRect(), b = box1(), X = v => r.left + v * r.width / 320, Y = v => r.top + v * r.height / 200, all = rows.flat(), e = up ? EDGE : 0, w0 = Math.max(...all.map(q => q.x + q.w)) + 2 * e, h = Math.max(...all.map(q => q.y + q.h)) + 2 * e;
+      const under = [innerWidth - 8, innerHeight - Y(b[3]) - 8], edge = X(b[2] - 3), beside = [innerWidth - edge - 6, innerHeight - 8], size = ([W, H]) => { const g = UI.dots(u => w0 * u <= W && h * u <= H, 1, Math.max(3, r.height / 180)); return g ? g[0] : 0; };
+      const a = size(under), c = up ? size(beside) : 0, side = c > a * 1.12, u = up ? side ? c : a || 1 : StuntsRace.px(), d = devicePixelRatio || 1;
+      const w = up && !side && what === 'name' ? Math.max(w0, Math.min(Math.floor((X(b[2]) - X(b[0])) / u), Math.floor((innerWidth - 8) / u))) : w0;   // (at a high score as wide as the game's box and close under it: the speeds it lies over stuck out)
+      const x = !up ? X(b[2] - 9) - w * u : side ? edge + (beside[0] + 6 - w * u) / 2 : (X(b[0]) + X(b[2]) - w * u) / 2, y = !up ? Y(b[3] - 4.5) - h * u / 2 : side ? (Y(b[1]) + Y(b[3]) - h * u) / 2 : w > w0 ? Y(b[3] - 2) : Y(b[3]) + 2 * u;   // (put away: its sign on the box's lower edge, where none of the game's words are)
+      return { u, w, h, e, ex: e + ((w - w0) >> 1), x: Math.round(Math.max(4, Math.min(innerWidth - w * u - 4, x)) * d) / d, y: Math.round(Math.max(4, Math.min(innerHeight - h * u - 4, y)) * d) / d };
+    }
+    function draw(now) {
+      if (!UI.ready()) return; if (!spot || now - spotAt > 200) { spot = place(); spotAt = now; } const { u, w, h, e, ex, x, y } = spot;
+      if (lit && now > litTill) lit = null; const dn = held1 || lit, mouse = UI.by.mouse, s = [u, w, h, x, y, up, what, !!line, UI.dev.sig, at && at.k, mouse, mouse && over && over.k, dn && dn.k].join('|'); if (s === sig) return; sig = s;
+      el.style.display = 'block'; el.style.left = x + 'px'; el.style.top = y + 'px'; pk.size(w, h, u); if (up) { pk.button(0, 0, w, h); pk.display({ x: 3, y: 3, w: w - 6, h: h - 6 }); }
+      for (const q of rows.flat()) {
+        const b = { x: q.x + ex, y: q.y + e, w: q.w, h: q.h }, down = !!dn && dn.k === q.k, f = down ? 1 : 0, g = act[q.k] ? UI.dev.sign(q.k, '', 'type') : null, ty = b.y + ((q.h - 8) >> 1) + f; pk.button(b.x, b.y, b.w, b.h, q.k === 'Enter', down);
+        const sh = q.k === 'Enter' ? UI.COL.greenDark : UI.COL.black, words = q.k === 'Backspace' ? 11 : UI.long(q.word || q.k, UI.slim()), n = (g ? g.w + 4 : 0) + words; let tx = b.x + ((q.w - n - (g ? 0 : 1)) >> 1);
+        if (g) { UI.dev.draw(pk, g, tx, b.y + ((q.h - 11) >> 1), false, false); tx += g.w + 4; }
+        if (q.k === 'Backspace') pk.icon('less', tx, ty, UI.COL.white, sh); else pk.text(q.word || q.k, tx, ty, UI.COL.white, UI.slim(), sh);
+        if (up && !mouse && at && at.k === q.k) pk.ring(b); else if (mouse && over && over.k === q.k) pk.hover(b);
+      }
+    }
+    // by a tap or a click
+    const under1 = e => { const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / spot.u - spot.ex, y = (e.clientY - r.top) / spot.u - spot.e; return rows.flat().find(q => x >= q.x - .5 && x < q.x + q.w + .5 && y >= q.y - .5 && y < q.y + q.h + .5) || null; };
+    el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (e.button || !spot) return; held1 = under1(e); });
+    el.addEventListener('pointerup', e => { e.stopPropagation(); const q = held1; held1 = null; const o = q && under1(e); if (o && o.k === q.k) { if (up && q.k !== 'Tab') set(q); press(q); } });
+    el.addEventListener('pointermove', e => { e.stopPropagation(); if (spot) over = e.pointerType === 'touch' ? null : under1(e); });
+    el.addEventListener('pointerleave', () => { over = held1 = null; }); el.addEventListener('pointercancel', () => { held1 = null; });
+    for (const ev of ['click', 'contextmenu']) el.addEventListener(ev, e => { e.stopPropagation(); e.preventDefault(); });
+    // (a real key pressed while it is up: it goes (UI.dev), and an arrow, meant for its mark, not on to the game, where up and down end a name)
+    addEventListener('keydown', e => { if (up && /^Arrow/.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+    return {
+      // each picture: whether it is wanted, and by which of the game's boxes
+      look(now) {
+        const was1 = up, l = window.stuntsLine || null, f = window.stuntsFilebox || '', w = !typing() || document.querySelector('dialog[open], #setup, #rsask.on') ? '' : f === 'save' ? l ? 'save' : what === 'save' ? 'save' : '' : f ? 'load' : l ? 'name' : '';
+        if (w !== what || l !== line) { if (w !== what) { gone = w === 'load'; sent = now - 300; } what = w; line = l; begun = false; spot = null; if (w) first(); }
+        const on = !!w && pads(); up = on && !gone; if (up !== was1) { was = null; spot = null; rep = 0; if (on) first(); }
+        if (!on || w === 'save' && !l) { if (sig) { sig = ''; el.style.display = 'none'; over = held1 = null; } if (!on) was = null; return; }
+        draw(now);
+      },
+      // the pad's: true, it has it. (a button down as it comes up, the one that opened the box, is none pressed on it)
+      pad(now, d, bs) {
+        if (!what || !pads()) return false; const b = i => !!(bs[i] && bs[i].pressed), n = Object.assign({ a: b(0), b: b(1), x: b(2), y: b(3), m: b(9) }, d), p = was || { l: 1, r: 1, u: 1, d: 1, a: 1, b: 1, x: 1, y: 1, m: 1 }, hit = q => n[q] && !p[q]; was = n;
+        if (hit('y')) { press({ k: 'Tab' }); was = n; return true; } if (!up) return false;
+        const go = 'lrudx'.split('').find(q => n[q]); if (!go) rep = 0; else if (hit(go)) rep = now + 400; const again = !!go && !hit(go) && rep && now >= rep; if (again) rep = now + 110;
+        const q = again ? go : 'lrudx'.split('').find(hit); if (q === 'x') press({ k: 'Backspace' }); else if (q) step(q === 'l' ? -1 : q === 'r' ? 1 : 0, q === 'u' ? -1 : q === 'd' ? 1 : 0);
+        if (hit('a')) press(at); else if (hit('b')) press({ k: 'Escape' }); else if (hit('m')) press({ k: 'Enter' }); return true;
+      },
+    };
   })();
 
   // ---- the Replay Menu's Re-Start Driving picked by touch (its rows are small, next to Continue Driving): asked first; the game
@@ -729,9 +837,23 @@
     // (the title there, whole: no message of the game's over it, no other screen yet)
     const title = () => { for (let x = PX + 4; x < PX + PW - 4; x += 3) if (at(x, PY) !== WHITE || at(x, PY + 4) !== GREY || at(x, PY + PH - 4) !== GREY || at(x, PY + PH - 1) !== DARK) return false; return at(PX, PY + 9) === WHITE && at(PX + PW - 1, PY + 9) === DARK; };
     function shown() { let a = 221; while (a < 316 && at(a, 136) !== WHITE) a++; let b = a; while (b < 316 && at(b, 136) === WHITE) b++; return b - a > 60 ? 0 : b > a ? Math.max(1, Math.min(10, Math.round((a - 221) / 9.4) + 1)) : -1; }   // (0 the terrain, 1..10 a page of road; -1: can't be said)
+    // with a pad, its buttons for all this: a line of signs in the black under the box of pieces (the game's own line there, a piece's name, ends before it; if one
+    // does not, none are shown), or, where that is too small to read, under one another in the black beside the picture; else left out
+    const bar = UI.sheet(); let drawn = ''; bar.cv.id = 'edpad'; bar.cv.style.cssText += '; position: fixed; z-index: 4; display: none'; document.body.appendChild(bar.cv);
+    function signs(on) {   // (on: 1 the terrain shown, 0 the road; -1 none)
+      let free = on >= 0 && UI.dev.kind === 'pad' && !window.stuntsBox && !window.stuntsFilebox && !document.querySelector('dialog[open]'); if (free) for (let y = 192; free && y < 200; y++) for (let x = PX; x < PX + PW; x++) if (at(x, y)) { free = false; break; }
+      if (!free) { if (drawn) { drawn = ''; bar.cv.style.display = 'none'; } return; }
+      const a = window.stuntsEditorAt, there = !!a && mem[a + ED_SIDE] === 1, r = document.getElementById('screen').getBoundingClientRect(), k = [on, there, UI.dev.sig, r.left, r.top, r.width, r.height, innerWidth, devicePixelRatio].join(); if (k === drawn) return; drawn = k;
+      const f = UI.slim(), l = [[['Space'], there ? 'Map' : 'Pieces', 'Pieces'], [['NumpadSubtract', 'NumpadAdd'], 'Page', 'Page'], [['Terrain'], on ? 'Track' : 'Terrain', 'Terrain']].map(([c, word, most]) => { const s = UI.dev.signs(c, [], 'ed'), w = s.reduce((n, q) => n + q.w + 1, 2); return { s, word, w, all: w + UI.long(most, f) + 1 }; });   // (room for the longer word: nothing moves as it changes)
+      const W = l.reduce((n, q) => n + q.all + 7, -7), H = l.length * 14 - 3, w = Math.max(...l.map(q => q.all)), side = innerWidth - r.right, in1 = PW * r.width / 320, line = UI.dots(v => W * v <= in1 && 11 * v <= r.height * .045, 1.25, 4), col = line ? null : UI.dots(v => w * v <= side - 14, 1.25, 2);
+      if (!line && !col) { bar.cv.style.display = 'none'; return; }
+      const u = (line || col)[0], X = r.left + PX * r.width / 320, e = bar.cv.style; bar.size(line ? W : w, line ? 11 : H, u); let x = 0, y = 0;
+      for (const q of l) { let z = x; for (const s of q.s) { UI.dev.draw(bar, s, z, y); z += s.w + 1; } bar.text(q.word, x + q.w, y + 2, UI.COL.teal, f); if (line) x += q.all + 7; else y += 14; }
+      e.left = Math.round(line ? X : r.right + 8) + 'px'; e.top = Math.round(line ? r.top + r.height * .975 - 5.5 * u : r.top + r.height * .16) + 'px'; e.display = 'block';
+    }
     const loop = () => {
-      requestAnimationFrame(loop); if (!window.stuntsEditor || !UI.ready() || document.getElementById('setup') || !title()) { box.hide(); return; }
-      let p = shown(); if (p > 0) page = p; if (p < 0) p = was; was = p; const on = p === 0 ? 1 : 0;
+      requestAnimationFrame(loop); if (!window.stuntsEditor || !UI.ready() || document.getElementById('setup') || !title()) { box.hide(); signs(-1); return; }
+      let p = shown(); if (p > 0) page = p; if (p < 0) p = was; was = p; const on = p === 0 ? 1 : 0; signs(on);
       box.at(PX, PY, PW, PH, on, (fill, put) => {
         fill(0, 0, PW, PH, '#000');
         tabs.forEach((t, i) => {
@@ -795,7 +917,7 @@
       #trkask canvas { position: absolute !important; }
       #trkmsg { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }`;
     document.head.appendChild(css);
-    const opener = UI.opener('trkbtn', 'Import / Export', 'swap', 'Take this track out, or bring one in (I)');
+    const opener = UI.opener('trkbtn', 'Import / Export', 'swap', 'Take this track out, or bring one in (I)', 'KeyI');
     const dlg = document.createElement('dialog'); dlg.id = 'trkio'; dlg.setAttribute('aria-label', 'Import and export tracks');
     dlg.innerHTML = `<div class="in"><div role="tablist"><button id="trktab0" type="button" role="tab" aria-label="Export this track"></button><button id="trktab1" type="button" role="tab" aria-label="Import a track"></button></div>
       <textarea id="trkout" readonly spellcheck="false" aria-label="The code of this track"></textarea><button id="trkcopy" type="button">Copy code</button><button id="trkdl" type="button">Save as a file</button><button id="trkdel" type="button">Delete track</button>
@@ -1023,7 +1145,7 @@
       dlg.showModal(); turn(i, i ? 'trkpaste' : 'trkcopy');
     }
     const close = () => { if (dlg.open) dlg.close(); };
-    opener.el.addEventListener('click', () => open());
+    opener.el.addEventListener('click', () => { was = {}; open(); });   // (was: the pad's A that pressed it is no press in here, padIn)
     dlg.addEventListener('close', () => answered(false));
     dlg.addEventListener('cancel', e => { e.preventDefault(); if (ask.up) answered(false); else close(); });
     addEventListener('resize', () => {
@@ -1062,7 +1184,7 @@
       },
       async trkpaste() {
         let t = null; try { t = await navigator.clipboard.readText(); } catch (_) {}
-        if (t == null) { $('trkin').focus(); return tell(null, coarse.matches ? 'Hold a finger on the black box, then Paste.' : 'Now press Ctrl+V, or Cmd+V on a Mac.'); }
+        if (t == null) { $('trkin').focus(); return tell(null, UI.dev.kind === 'pad' ? 'A gamepad may not take what you copied: click or tap Paste code.' : coarse.matches ? 'Hold a finger on the black box, then Paste.' : 'Now press Ctrl+V, or Cmd+V on a Mac.'); }
         if (!t.trim()) return tell(false, 'You have not copied anything yet.');
         $('trkin').value = t; await read(); if (got.d) $('trknm').focus(); tell(!!got.d, got.bad || 'That is a track. Name it, then Add track.');
       },
@@ -1073,7 +1195,7 @@
         await bring([new File([got.d], n + '.TRK')]);
       },
       // (track files from the computer, checked as pasted codes are, added under their own names)
-      trkup() { if (navigator.userActivation && !navigator.userActivation.isActive) return tell(null, 'A gamepad may not open files: press Enter, or click it.'); $('trkfile').click(); },
+      trkup() { if (navigator.userActivation && !navigator.userActivation.isActive) return tell(null, 'A gamepad may not open files: click or tap it, or press Enter.'); $('trkfile').click(); },
     };
     for (const id in act) $(id).addEventListener('click', () => { if (!busy) act[id](); });
     $('trkfile').addEventListener('change', () => { const l = [...$('trkfile').files]; $('trkfile').value = ''; if (l.length) bring(l); });
@@ -1163,7 +1285,7 @@
     function padIn() {
       const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null; if (!gp) return;
       const dp = dpad(gp), b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), x = gp.axes[0] || 0, y = gp.axes[1] || 0;
-      const now = { u: dp.u || y < -0.6, d: dp.d || y > 0.6, l: dp.l || x < -0.6, r: dp.r || x > 0.6, a: b(0), x: b(1) || b(9), y: b(3), p: b(4) || b(5) }, hit = q => now[q] && was[q] === false;
+      const now = { u: dp.u || y < -0.6, d: dp.d || y > 0.6, l: dp.l || x < -0.6, r: dp.r || x > 0.6, a: b(0), x: b(1) || b(9), y: b(UI.dev.PAD.menu.KeyI), p: b(UI.dev.PAD.menu.PageUp) || b(UI.dev.PAD.menu.PageDown) }, hit = q => now[q] && was[q] === false;
       if (!dlg.open) { going = false; if (hit('y') && view && view.previewView && !window.stuntsPicker && !document.querySelector('dialog[open]')) open(); was = now; return; }
       const id = document.activeElement.id;
       if (ask.up) { if (hit('l') || hit('r') || hit('u') || hit('d')) $(id === 'trkno' ? 'trkyes' : 'trkno').focus(); if (hit('a')) answered(id === 'trkyes'); else if (hit('x')) answered(false); }

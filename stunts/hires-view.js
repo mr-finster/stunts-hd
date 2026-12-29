@@ -13,7 +13,7 @@
   const Q = root.location ? root.location.search : '';
   // (stuntsFxDef: each as the game comes, the one place for it. each: hires-surprise.js. refl: the water's reflections, road: the roads'; one switch
   // had both: kept from then, road is what refl was chosen as)
-  const FX = root.stuntsFx = Object.assign({}, root.stuntsFxDef = { shadows: true, refl: true, road: true, boom: true, crumple: true, grass: false, aa: true, full: false, auto: true, fast: true, dust: true, waves: true, sky3d: true, detail: true, hour: 'original', weather: 'clear', each: 'same', card: true, mt32: false, low: 0 },
+  const FX = root.stuntsFx = Object.assign({}, root.stuntsFxDef = { shadows: true, refl: true, road: true, boom: true, crumple: true, grass: false, aa: true, full: false, auto: true, fast: true, dust: true, waves: true, sky3d: true, detail: true, hour: 'original', weather: 'clear', each: 'same', card: true, mt32: false, rumble: true, low: 0 },
     (() => { try { const s = JSON.parse(root.localStorage.getItem('stunts-fx')) || {}; return 'refl' in s ? Object.assign({ road: s.refl }, s) : s; } catch (_) { return {}; } })());
   // (effects lowered by themselves on a computer that can't keep up, FX.low: 1 no reflections or grass, 2 no shadows
   // either; counted up by the page while pictures still come late at the lowest resolution (main.js, resTick), kept with
@@ -2168,6 +2168,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       };
       const first = X.head; let added = false;
       const kerb = [-1, -1, -1, -1], kerbFront = [1, 1, 0, 0], kerbSurf = [-1, -1, -1, -1];
+      const rim = !!(root.stuntsWheel && root.stuntsWheel.active), look = rim || !!(root.StuntsFeel && root.StuntsFeel.kerb) && gf !== this.kerbGf;   // (what is under the wheels: for a wheel in each picture; for a gamepad's rumble once a tick, and only under those on the grass)
       this.markFoot.footOn.value = 0;
       // (each car's wheels from its full shape, wherever it is: far off the game draws a car's low-detail shape, which has
       // none, and the car isn't drawn at all from the in-car camera; then its place comes from the game's state)
@@ -2197,7 +2198,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
           const idx = p.wheelAt;
           const surf = this.mem[D + ((st + this.O.cs(0xC2) + idx) & 0xFFFF)], key = ci + ':' + idx, fw = this.easeA < 0.5 && this.prev && this.prev.ws ? this.prev.ws : this.cur.ws, on = fw && fw[ci - 2] ? fw[ci - 2].surf[idx] : surf;   // (on: what it stands on in the picture; read from the game now, a mark began a frame or two before the grass)
           const side = new T.Vector3(M[0], M[4], M[8]).normalize().multiplyScalar(Math.min(p.wheelHalf || 4, 8));
-          if (ci === 2 && root.stuntsWheel && root.stuntsWheel.active) { kerb[idx] = this.matUnder(w); kerbFront[idx] = p.front ? 1 : 0; kerbSurf[idx] = surf; }   // (every wheel, whatever the game says it is on: a corner's kerb lies past the road's edge, and the physics there sees grass)
+          if (ci === 2 && look && (rim || surf === 4)) { kerb[idx] = this.matUnder(w); kerbFront[idx] = p.front ? 1 : 0; kerbSurf[idx] = surf; }   // (a wheel: all four, whatever the game says they are on: a corner's kerb lies past the road's edge, and the physics there sees grass)
           const prev = X.last.get(key);
           if (on < 2 || on > 4) { X.last.delete(key); continue; }
           if (prev && prev.p.distanceTo(w) < 6) continue;
@@ -2225,10 +2226,10 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // (only the new ones sent, with what was not sent yet, and all of it as the ring begins again: not the 6000 there is room for)
       const send = a => { const n = 6 * a.itemSize, R = a.updateRange, all = X.head <= first, was = R.count >= 0, from = all ? 0 : first * n, to = all ? a.array.length : X.head * n, end = was ? Math.max(to, R.offset + R.count) : to; R.offset = was ? Math.min(from, R.offset) : from; R.count = end - R.offset; a.needsUpdate = true; };
       if (added) { send(X.g.attributes.position); send(X.g.attributes.rank); if (ZSLICE) send(X.g.attributes.normal); X.g.setDrawRange(0, X.n * 6); X.mesh.visible = true; }
-      this.wheelMat = kerb; this.wheelFront = kerbFront; this.wheelSurf = kerbSurf; this.wheelMatAt = performance.now();
+      if (look) { this.kerbGf = gf; this.wheelMat = kerb; this.wheelFront = kerbFront; this.wheelSurf = kerbSurf; this.wheelMatAt = performance.now(); }
     }
 
-    // The game material under a wheel of your car (for the wheel's kerb rumble, lgffb.js): the physics doesn't see a kerb
+    // The game material under a wheel of your car (for the kerb's rumble in a wheel, lgffb.js, and a gamepad, carfeel.js): the physics doesn't see a kerb
     // (past the road's edge it sees grass), the kerb being paint (its own faces, laid over the ground's), so it is found here, a ray down onto the track
     // pieces as for the tyre marks, the topmost face (the paint over the road) at the nearest hit. -2: nothing in reach,
     // -3: something, but none of it with a material (the plain, or a face of the original's picture not known)

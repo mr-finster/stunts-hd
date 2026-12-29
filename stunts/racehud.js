@@ -12,7 +12,7 @@
 //
 //   StuntsRace.race(hc, d)   in a race; d: { time, rec, mph, gear, gears, revs (0 to 1, or null), top (the share from which to
 //                            change up), track, wrong, back (seconds rewound), keys: [[code, letter, name, value, a finger's word, picture]...], t, secs }
-//   StuntsRace.menu(hc, d)   outside one: { keys, ver, grey, clear, room }
+//   StuntsRace.menu(hc, d)   outside one: { keys, ver, grey, clear, room, race }
 //   StuntsRace.hide(hc)      nothing
 //   StuntsRace.dot(hc)       the dot's size, in the screen's pixels
 //   StuntsRace.px()          the same in the page's px, for what the page itself puts over the picture (qol.js, perflog.js)
@@ -75,7 +75,7 @@ const StuntsRace = (() => {
       list.forEach((k, i) => {
         const Y = 5 + i * 13, me = hot === k[0], dn = down === k[0]; if (me) p.box(4, Y - 1, w - 8, 13, COL.focus);
         UI.dev.draw(p, k.s, 6 + ((sw - k.s.w) >> 1), Y, me, dn);
-        p.text(k[2], 9 + sw, Y + 1, COL.teal, f); if (k[3]) p.text(k[3], w - 7, Y + 1, COL.yellow, f, 0, 'right');
+        p.text(k[2], 9 + sw, Y + 2, COL.teal, f); if (k[3]) p.text(k[3], w - 7, Y + 2, COL.yellow, f, 0, 'right');
       });
     });
     hits(!live ? [] : list.map((k, i) => [x + 4 * q, y + (4 + i * 13) * q, (w - 8) * q, 13 * q, k]));
@@ -144,14 +144,14 @@ const StuntsRace = (() => {
     // (a finger's buttons stand along the top, in the page: what is up there goes below them where they lie over the picture)
     const over = finger && T.top ? Math.round((T.top - (innerHeight - H / dpr) / 2) * dpr) : 0, top = Math.max(m, over > 0 ? over + 3 * q : 0);
     // the clock, the record under it (on a phone beside it: the driving buttons stand just above), and the seconds rewound
-    const tl = CLOCK.long(d.time), rl = UI.long('Record', sl), best = UI.long(d.rec, sl), rw = d.back ? (finger || small ? '' : '(Q) ') + 'Rewound' : '', rb = d.back + ' s', wl = rw ? UI.long(rw, sl) + 6 + UI.long(rb, sl) : 0;
+    const tl = CLOCK.long(d.time), rl = UI.long('Record', sl), best = UI.long(d.rec, sl), sg = d.back && !finger && !small && UI.dev.kind === 'pad' ? UI.dev.sign('KeyQ', '', true) : null, sw1 = sg ? sg.w + 3 : 0, rw = d.back ? (finger || small || sg ? '' : '(Q) ') + 'Rewound' : '', rb = d.back + ' s', wl = rw ? sw1 + UI.long(rw, sl) + 6 + UI.long(rb, sl) : 0;   // (sg: the button of a pad that does it)
     // (on a phone upright there is no room beside the speed for both of them: the seconds rewound then, not the record)
     const ex = rw ? UI.long('Rewound', sl) + 13 : 0, tight = small && rw && tl + 27 + Math.max(rl, best) + ex > (W - 2 * m) / q - speedW(d, sl) - 4;
-    { const w = small ? tl + (tight ? 14 : 27 + Math.max(rl, best)) + ex : Math.max(tl, rl + 8 + best, wl) + 16, h = small ? 27 : rw ? 50 : 39, x = w - 8;
-      plate(hc, 'time', [tl, d.rec, rw, rb, w, tight].join(), w, h, m, low - h * q, p => {
+    { const w = small ? tl + (tight ? 14 : 27 + Math.max(rl, best)) + ex : Math.max(tl, rl + 8 + best, wl) + 16, h = small ? 27 : sg ? 52 : rw ? 50 : 39, x = w - 8, r1 = sg ? 39 : 38;
+      plate(hc, 'time', [tl, d.rec, rw, rb, w, tight, sg && sg.t].join(), w, h, m, low - h * q, p => {
         frame(p, w, h);
         if (small) for (const [X, a, b, col] of [...(tight ? [] : [[tl + 19, 'Record', d.rec, COL.teal]]), ...(rw ? [[w - ex + 5, rw, rb, COL.yellow]] : [])]) { p.box(X - 6, 6, 1, h - 12, DIM); p.text(a, X, 5, col, sl); p.text(b, X, 14, COL.yellow, sl); }
-        else { p.text('Record', 8, 25, COL.teal, sl); p.text(d.rec, x, 25, COL.yellow, sl, 0, 'right'); if (rw) { p.box(7, 35, w - 14, 1, DIM); p.text(rw, 8, 38, COL.yellow, sl); p.text(rb, x, 38, COL.yellow, sl, 0, 'right'); } }
+        else { p.text('Record', 8, 25, COL.teal, sl); p.text(d.rec, x, 25, COL.yellow, sl, 0, 'right'); if (rw) { p.box(7, 35, w - 14, 1, DIM); if (sg) UI.dev.draw(p, sg, 7, 37, false, false); p.text(rw, 8 + sw1, r1, COL.yellow, sl); p.text(rb, x, r1, COL.yellow, sl, 0, 'right'); } }
       });
       figures('time', 't', CLOCK, d.time, small ? 8 : ((w - tl) >> 1), 7); }
     // the speed, the revs as a row of lights (red from where the game's own automatic gearbox would change up), the gears, the one in lit
@@ -190,7 +190,7 @@ const StuntsRace = (() => {
 
   R.menu = (hc, d) => {   // (the version bottom left, as words: nothing there but the menus; grey: over the score screens' panel, white, and past the panel's edge, clear; too long to end before the first button, room: above the buttons)
     start(hc, 'menu'); const sl = UI.slim(); hud.drawn = 'menu'; pointer(false); lastKeys = '';
-    if (d.keys.length) keys(hc, d.keys, m, m); else { away('keys'); hits([]); }
+    if (d.keys.length) keys(hc, d.keys, m, m, true, !!d.race); else { away('keys'); hits([]); }
     // (an upright screen: in the black under the picture. On it the letters are large against the art, and ran into a sign's grey post)
     const below = innerWidth < innerHeight * .8 && (innerHeight * dpr - H) / 2 >= 10 * q + 2 * m, grey = d.grey && !below;
     const w = UI.long(d.ver, sl) + 2, x = below ? m : Math.max(m, d.clear | 0); if (d.ver) plate(hc, 'ver', [d.ver, grey, d.clear, d.room, below].join(), w, 10, x, below ? H + m : grey && x + w * q > d.room ? Math.round(H * .86) - 10 * q : H - m - 10 * q, p => p.text(d.ver, 0, 0, grey ? COL.white : COL.light, sl, COL.black));

@@ -83,7 +83,9 @@
       ...(HAS_ROMS ? [{ label: 'MT-32 music', k: 'mt32', cost: 0, text: 'Roland MT-32 music and sounds, from your own ROMs.', url: /[?&]adlib\b/.test(Q) ? /[?&]adlib\b/ : /[?&]mt32\b/, forced: !/[?&]adlib\b/.test(Q), now: () => MT0 || MTNO && !!FX.mt32, held: () => MTNO || failed(), why: 'Can\'t play: files missing or bad.' }] : []),   // (?adlib wins over ?mt32: main.js)
     ] },
   ];
-  const ROWS = PAGES.flatMap(p => p.rows), SU = StuntsSurprise;
+  // (a gamepad's rumble, carfeel.js: there once a pad that has one was used)
+  const RUMBLE = { label: 'Rumble', k: 'rumble', cost: 0, text: 'The gamepad shakes in a crash, as you land, on grass and on kerbs.', brief: 'The gamepad shakes as you drive.' };
+  const ROWS = PAGES.flatMap(p => p.rows).concat(RUMBLE), SU = StuntsSurprise, feels = () => { const l = PAGES.find(p => p.name === 'Action').rows; return !!window.StuntsFeel && StuntsFeel.can && !l.includes(RUMBLE) && !!l.push(RUMBLE); };
   for (const r of ROWS) r.def = window.stuntsFxDef[r.k];
   const fixed = r => { const m = r.url && r.url.exec(Q) || r.lite && r.lite() && LITE_M; return !m ? null : r.of ? (r.of.some(o => o[0] === m[1]) ? m : null) : m; };
   const val = r => { const m = fixed(r); return !m ? (r.k === 'hour' ? StuntsLight : r.k === 'weather' ? StuntsWeather : { want: () => FX[r.k] }).want(FX) : r.of ? m[1] : r.forced; };
@@ -367,7 +369,7 @@
     window.stuntsFxUnder = window.stuntsPaused || mem.slice(0xA0000, 0xA0000 + 64000);   // (the screen without the game's PAUSE box, which would stand over the very thing looked at: main.js leaves it out while the menu is up)
     if (window.qolLetGo) qolLetGo();   // (the gas held as it opened: let go of for the game, whose keys end here; else the car drove off by itself afterwards)
     if (racing() && !window.stuntsPaused && performance.now() - pAt > 500) tapKey('KeyP');   // (a race waits under the menu: paused, as when the page loses the focus, qol.js; any key goes on, a second P too)
-    again = performance.now(); ran = -1; going = false; fitMenu(); dlg.showModal(); idx = 1; hot = over = null; down = -1; undo = null; show();
+    feels(); again = performance.now(); ran = -1; going = false; fitMenu(); dlg.showModal(); idx = 1; hot = over = null; down = -1; undo = null; show();
   }
   function close() { if (dlg.open) dlg.close(); window.stuntsFxUnder = null; hud.drawn = null; }
   addEventListener('resize', () => { if (dlg.open) { fitMenu(); built = ''; show(); } });
@@ -433,9 +435,10 @@
     opener.place(!!window.stuntsOptions && !document.getElementById('setup') && !OG_MODE);
     const gp = navigator.getGamepads && !(window.stuntsWheel && stuntsWheel.active) ? [...navigator.getGamepads()].find(g => g && g.connected) : null, std = !!gp && gp.mapping === 'standard';
     if (dlg.open) {
+      if (keep(feels)) show();   // (the pad first used in here)
       // (a stick and keys that repeat only of a standard pad: a wheel's pedal can lie on the same axis, down for good at rest)
       const b = i => !!(gp && gp.buttons[i] && gp.buttons[i].pressed), x = std && gp.axes[0] || 0, y = std && gp.axes[1] || 0;
-      const now = { u: b(12) || y < -0.6, d: b(13) || y > 0.6, l: b(14) || x < -0.6, r: b(15) || x > 0.6, a: b(0), x: b(1) || b(9) || b(11), p: b(4), n: b(5) }, was = pad; pad = now;
+      const now = { u: b(12) || y < -0.6, d: b(13) || y > 0.6, l: b(14) || x < -0.6, r: b(15) || x > 0.6, a: b(0), x: b(1) || b(9) || b(11), p: b(UI.dev.PAD.menu.PageUp), n: b(UI.dev.PAD.menu.PageDown) }, was = pad; pad = now;
       // (up and down: again and again after a moment while held, as a key repeats)
       const go = now.u !== now.d, first = go && !(now.u ? was.u : was.d); if (first) rep = t + 400;
       if (first || go && std && rep && t >= rep) { if (!first) rep = t + 110; move(now.u ? -1 : 1); } if (!go) rep = 0; if (now.l && !was.l) step(-1); if (now.r && !was.r) step(1);
@@ -450,7 +453,7 @@
       stick = true;
     } else {
       pad = { u: true, d: true, l: true, r: true, a: true, x: true, p: true, n: true }; rep = 0;   // (the press that opened something isn't taken for one in here)
-      const was = stick; stick = !!(gp && gp.buttons[11] && gp.buttons[11].pressed); if (stick && !was && std && may()) open();
+      const was = stick, b = gp && gp.buttons[UI.dev.PAD.menu.KeyE]; stick = !!(b && b.pressed); if (stick && !was && std && may()) open();
     }
   };
   requestAnimationFrame(loop);

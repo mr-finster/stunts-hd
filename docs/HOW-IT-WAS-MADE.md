@@ -110,10 +110,12 @@ for the other versions yet, so "plays its own replay to the finish" is the stron
 | `stunts/main.js` | puts the layers together each frame; HUD; keys |
 | `stunts/qol.js`, `setup.js` | ghost car, track sharing, settings, the welcome screen |
 | `stunts/ui.js`, `fx.js` | the look of the page's own menus and panels (the drawing kit), the Effects menu |
+| `stunts/controls.js` | the list of the controls, for the keyboard or the gamepad in use |
 | `stunts/racehud.js` | the race display: the clock, the speed, revs and gear, the keys |
 | `stunts/cockpit.js` | the dashboard in widescreen: the cockpit painted on beside the game's picture |
 | `stunts/wide.js` | the title, the main menu and the car showroom in widescreen: the red car, the fire, the landscape and the curtains carried on beside the game's own pictures |
 | `stunts/arrow.js` | the game's own mouse arrow, on a layer of its own over the whole window |
+| `stunts/lgffb.js`, `carfeel.js` | Logitech wheels with force feedback; what the car feels, read each tick, for them and a gamepad's rumble |
 | `stunts/perflog.js`, `tools/perflog.mjs` | the performance log and the speed test; prints a log in plain words |
 | `stunts/tools/qa.mjs`, `gaps.py` | headless play-testing; geometry gap checking |
 | `desktop/` | the desktop app (Electron) |

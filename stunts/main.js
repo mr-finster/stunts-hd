@@ -116,6 +116,7 @@ worker.onmessage = e => {
   if (m.type === 'pause') window.stuntsPaused = m.screen;   // (the race paused with P: the screen without the PAUSE box, else null; for the Effects menu, fx.js)
   if ((m.type === 'menu' || m.type === 'race') && window.StuntsSurprise && view && view.modern) m.type === 'menu' ? StuntsSurprise.menu(view) : StuntsSurprise.race(view, m.live);   // (out of a race; the race routine begins: hires-surprise.js)
   if (m.type === 'filebox') { window.stuntsFilebox = m.on; window.stuntsPicker = m.on === '.trk'; }   // (the game's Load or Save up; the list of tracks: no Import box over it, qol.js)
+  if (m.type === 'line') window.stuntsLine = m.line;   // (the game reads a line of text: { at, n }, else null; for the pad's keyboard, qol.js)
   if (m.type === 'box') window.stuntsBox = m.on;   // (a box of the game's up, a question or a message)
   if (m.type === 'options') window.stuntsOptions = m.on;   // (the game's Options screen up: the Wheel button, lgffb.js)
   if (m.type === 'card') stuntsCard.fail(m.error);   // (the score can't be had: the AdLib)
@@ -513,7 +514,7 @@ function drawHud(t, race, shown) {
     if (!grey && ver && hc.height * .032 + StuntsUI.long(ver, StuntsUI.slim()) * StuntsRace.dot(hc) > fit.out * (devicePixelRatio || 1)) ver = ver.split(' ')[0];
     // (nor where it would reach the game's left-hand button, 16 dots in at the least: a 4:3 or an upright window. The main menu, known by its striped edge, has none there. A space, not nothing: the words of the screen before go)
     const far = !grey && hc.height * .032 + StuntsUI.long(ver, StuntsUI.slim()) * StuntsRace.dot(hc) > fit.out * (devicePixelRatio || 1) + 16 * dot && [20, 60, 100, 140, 180].filter(y => rgb[scr[y * 320]] === stripeAt(0, y)).length < 4;
-    StuntsRace.menu(hc, { ver: far || ends.at === 3 && !OG_MODE && fit.out > 1 ? ' ' : ver, grey, clear, room, keys: shown ? [HD, LI, FX].filter(Boolean) : back ? [HD] : [] });
+    StuntsRace.menu(hc, { ver: far || ends.at === 3 && !OG_MODE && fit.out > 1 ? ' ' : ver, grey, clear, room, keys: shown ? [HD, LI, FX].filter(Boolean) : back ? [HD] : [], race: !!(window.qolRewind && qolRewind.held) });   // (race: wound back just now, a pad's buttons still those of a race)
     return;
   }
   const rw = a => mem[a] | mem[a + 1] << 8;

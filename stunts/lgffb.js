@@ -28,27 +28,21 @@
 //   - aligning torque: a pull to centre that grows with cornering load (the grip the corner demands against the grip
 //     the four tyres' surfaces give, car_demandedGrip / car_surfacegrip_sum) and goes light when the car slides
 //   - texture: a rumble on grass and dirt, a buzz while skidding, a hard rattle over the red and white kerbs (HD view
-//     only: the kerbs are paint, the physics sees grass there; the HD view finds the paint under each wheel, view.wheelMat)
+//     only: the kerbs are paint, the physics sees grass there; the HD view finds the paint under each wheel, view.wheelMat, carfeel.js)
 //   - jolts on the game's own per-tick events: wall contact, hard landings, crashes, roadside objects knocked down
 //   In the air: no force at all (the rim free; the centring spring and the damper stopped too), but for the landing's jolt on touchdown.
-// Uses the page's globals: mem, k, SCAN, view, StuntsCode (main.js), qolSay (qol.js) and the drawing kit StuntsUI (ui.js).
+// Uses the page's globals: mem, k, SCAN, view, StuntsCode (main.js), qolSay (qol.js), StuntsFeel (carfeel.js) and the drawing kit StuntsUI (ui.js).
 'use strict';
 (function () {
   if (!('hid' in navigator) || window.stuntsHost) return;   // (the desktop app has no list of devices to choose from: no Wheel menu there that finds none)
   const D = StuntsCode.DSEG << 4, S = StuntsCode.SYM;
   const PS = S.state + 0x152;                     // state.playerstate (struct CARSTATE, 208 bytes)
-  const GAME_FRAME = S.state + 320;               // state.game_frame
   // CARSTATE offsets (restunts gamestate.h)
   // (issue 10: 1.1's numbers; StuntsOff, hires-capture.js, says where another version has the same fields)
-  const VO = StuntsOff(StuntsCode), cs = VO.cs;
-  const C_STEER = cs(0x20), C_SPEED = cs(0x2C), C_SLIDEYAW = cs(0x3E), C_DEMAND = cs(0x44), C_GRIPSUM = cs(0x46);
-  const C_SUSP = cs(0x54), C_SURFALL = cs(0xC1), C_SURF = cs(0xC2), C_SLIDING = cs(0xC7), C_CRASH = cs(0xC9), C_SOUND = cs(0xCF);
-  const SND_SKID = 2 | 4, SND_WALL = 16, SND_LANDING = 32;
-  const SURF_DIRT = 2, SURF_ICE = 3, SURF_GRASS = 4;
-  const OBJ_FROM = VO.gs(0x2FE), OBJ_TO = VO.gs(0x3F4);           // GAMESTATE: the knocked-down objects' lists and their count
+  const cs = StuntsOff(StuntsCode).cs, C_STEER = cs(0x20), C_SPEED = cs(0x2C);
   const STEER_MAX = 240;                          // the game's steering angle limit
 
-  const r8 = o => mem[D + (o & 0xFFFF)], r16 = o => r8(o) | (r8(o + 1) << 8), s16 = v => (v << 16) >> 16, s8 = v => (v << 24) >> 24;
+  const r8 = o => mem[D + (o & 0xFFFF)], r16 = o => r8(o) | (r8(o + 1) << 8);
   // (what the wheel has to say: on the menu's display while that is up, else as the page's other messages. Not over the setup steps)
   const say = (t, ok) => { console.log('[wheel] ' + t); if (learn) return; if (dlg.open) tell(t, ok); else qolSay(t, 3000); };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -474,76 +468,14 @@
   addEventListener('keydown', e => onKey(e, true), true);
   addEventListener('keyup', e => onKey(e, false), true);
 
-  // ---- the car, read on each new game tick
-  const car = { frame: -1, steer: 0, center: 0, speed: 0, load: 0, sliding: false, air: false, ice: 0, rough: 0, skid: false, crashed: false, susp: [0, 0, 0, 0] };
+  // ---- the car, read on each new game tick (carfeel.js), and what jolts the rim
   const jolts = [];   // { t0, ms, amp, hz, land }: short shakes on events
   const jolt = (amp, ms, hz, land) => jolts.push({ t0: performance.now(), ms, amp, hz, land: !!land });
-  function readCar() {
-    const f = s16(r16(GAME_FRAME));
-    if (f === car.frame) return;
-    car.frame = f;
-    const sound = r8(PS + C_SOUND), crash = s8(r8(PS + C_CRASH));
-    car.steer = s16(r16(PS + C_STEER)) / STEER_MAX;
-    car.speed = r16(PS + C_SPEED) / 256;                 // about mph
-    const demand = s16(r16(PS + C_DEMAND)), grip = s16(r16(PS + C_GRIPSUM));
-    car.load = grip > 0 ? clamp(demand / grip, 0, 1.5) : 0;
-    car.sliding = r8(PS + C_SLIDING) !== 0 || s16(r16(PS + C_SLIDEYAW)) !== 0;
-    car.air = r8(PS + C_SURFALL) === 0;
-    let ice = 0, rough = 0;
-    for (let i = 0; i < 4; i++) { const s = r8(PS + C_SURF + i); if (s === SURF_ICE) ice++; else if (s === SURF_GRASS) rough += 1; else if (s === SURF_DIRT) rough += 0.6; }
-    car.ice = ice / 4; car.rough = rough / 4;
-    car.skid = (sound & SND_SKID) !== 0;
-    // suspension: a sudden change between the two sides kicks the rim (bumps, kerbs, landing on one side)
-    const susp = [0, 1, 2, 3].map(i => s16(r16(PS + C_SUSP + i * 2)));
-    const side = (susp[0] + susp[2]) - (susp[1] + susp[3]), prevSide = (car.susp[0] + car.susp[2]) - (car.susp[1] + car.susp[3]);
-    if (Math.abs(side - prevSide) > 60 && !car.air) jolt(clamp(Math.abs(side - prevSide) / 400, 0.1, 0.5) * Math.sign(side - prevSide), 60, 0);
-    car.susp = susp;
-    if (sound & SND_WALL) jolt(0.7, 120, 18);
-    if (sound & SND_LANDING) jolt(0.5, 90, 22, true);
-    if (crash !== 0 && !car.crashed) jolt(1, 350, 14);
-    car.crashed = crash !== 0;
-    // roadside objects knocked down: the game keeps them in state's 24-entry lists (field_2FE .. field_3BE) and a count
-    // (field_3F4); a change there, the race going on (not a restart), is a new one hit. The game goes on changing them
-    // tick after tick while the object falls: one short jolt for the first change, none until they have been still a while
-    let ob = 0; for (let a = S.state + OBJ_FROM; a <= S.state + OBJ_TO; a++) ob = (ob * 31 + r8(a)) >>> 0;
-    if (car.objSig != null && ob !== car.objSig && f > car.objFrame) {
-      if (!(f - car.objLast < 8)) jolt(0.5, 90, 22, true);   // (still for 0.4 s, 8 ticks: a new hit; the landing's jolt, kept as it is in the air: a hit can throw the car up)
-      car.objLast = f;
-    }
-    car.objSig = ob; car.objFrame = f;
-  }
-
-  // ---- kerbs: red and white paint over the road. A wheel is on a kerb when the HD view finds a red material under it,
-  // and stays on it over the white stripes that follow; white alone (a road's line, the start line) is not a kerb.
-  // A material counts by its colour in the game's own table, so a recoloured kerb still works if it stays red and white;
-  // or set the list yourself: localStorage['stunts-kerb-mats'] = '[n, n]' (the materials, view.wheelMat)
-  const kerbOwn = (() => { try { const v = JSON.parse(load('stunts-kerb-mats') || 'null'); return Array.isArray(v) ? new Set(v) : null; } catch (e) { return null; } })();
-  const matKind = new Map();   // material -> 0 other, 1 white, 2 red, 3 red and white in one (a two-colour pattern)
-  function kind(m) {
-    if (m < 0) return 0;
-    if (kerbOwn) return kerbOwn.has(m) ? 3 : 0;
-    if (matKind.has(m)) return matKind.get(m);
-    let k = 0;
-    try {
-      const c = view.color(m), red = q => q[0] > 0.55 && q[1] < 0.5 && q[2] < 0.5 && q[0] > 1.6 * Math.max(q[1], q[2]), white = q => q[0] > 0.75 && q[1] > 0.75 && q[2] > 0.75;
-      if (c.two) k = (red(c.two[0]) && white(c.two[1])) || (red(c.two[1]) && white(c.two[0])) ? 3 : 0;
-      else k = red(c) ? 2 : white(c) ? 1 : 0;
-    } catch (e) {}
-    matKind.set(m, k); return k;
-  }
-  const kerbUntil = [0, 0, 0, 0];
-  function kerbs(now) {   // 0..1: how much of the car is on a kerb (front wheels count double)
-    const v = typeof view !== 'undefined' && view, mats = v && v.wheelMat, fresh = mats && now - v.wheelMatAt < 150;
-    let on = 0;
-    for (let i = 0; i < 4; i++) {
-      const kd = fresh ? kind(mats[i]) : 0;
-      if (kd >= 2) kerbUntil[i] = now + 250;                         // red: on a kerb
-      else if (kd === 1 && kerbUntil[i] > now) kerbUntil[i] = now + 250;   // white right after red: still on it
-      else if (kd === 0) kerbUntil[i] = 0;
-      if (kerbUntil[i] > now) on += v.wheelFront && v.wheelFront[i] ? 2 : 1;
-    }
-    return Math.min(on / 3, 1);
-  }
+  const car = StuntsFeel.reader({
+    side(d) { jolt(clamp(Math.abs(d) / 400, 0.1, 0.5) * Math.sign(d), 60, 0); },
+    wall() { jolt(0.7, 120, 18); }, land() { jolt(0.5, 90, 22, true); }, crash() { jolt(1, 350, 14); },
+    hit() { jolt(0.5, 90, 22, true); },   // (the landing's jolt, kept as it is in the air: a hit can throw the car up)
+  }), kerbs = StuntsFeel.kerbs;
 
   // ---- the wheel's buttons and d-pad: through the page's own key handler (main.js key(), qol.js's keys first: R
   // restarts), as if pressed on the keyboard. Racing: Start and Back are Esc (the race menu), Camera C,
@@ -570,6 +502,7 @@
     for (const id of BTN) { const on = !!(map && map[id]) && button(map[id]); press[id] = on && !held[id]; held[id] = on; }
     const dir = hatDir();
     if (fxUp()) { releaseWheelKeys(); hatWas = dir; return; }   // (the Effects menu up: nothing for the game)
+    if (window.StuntsControls && StuntsControls.up) { releaseWheelKeys(); hatWas = dir; if (press.ok || press.back || press.start) StuntsControls.close(); return; }   // (the list of the controls, controls.js)
     if (dlg.open) {
       if (hatKey) { pageKey(hatKey, false); hatKey = null; }
       if (dir !== hatWas) { hatRep = now + 400; if (dir) { UI.by.keys(); menuDir(dir); } }   // (held: again and again after a moment, as a key repeats)
@@ -771,7 +704,7 @@
       keys.release();
       f = 0; setCentre(centreS(0), now); setDamper(0, now);   // the centring spring in menus and before the start too
     } else {
-      readCar();
+      car.read();
       // steering: hold an arrow key until the car's steering angle reaches the wheel's
       const sk = steerK(), w = clamp(wheelPos * sk, -1, 1), tgt = w * STEER_MAX, ang = car.steer * STEER_MAX, full = Math.abs(w) >= 0.97;
       if (direct && !car.crashed) steerDirect(tgt);

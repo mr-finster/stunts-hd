@@ -11,7 +11,7 @@
     html.arrow, html.arrow * { cursor: none !important; }`;
   if (!el.showPopover) css.textContent += ' html.arrow dialog, html.arrow dialog * { cursor: auto !important; }';   // (an older browser, where nothing gets above an open menu: the system's pointer there)
   document.head.appendChild(css); document.body.appendChild(el);
-  const PAGE = 'dialog, #hudkeys, #rsask, #files, #speedtest, #touch, button', SYSTEM = '#setup, #su-bmc, #su-vid, iframe';
+  const PAGE = 'dialog, #hudkeys, #rsask, #files, #speedtest, #touch, #padkeys, button', SYSTEM = '#setup, #su-bmc, #su-vid, iframe';
   const A = root.StuntsArrow = { race: false, el, inPage: false };   // (race: wanted while driving; inPage: over something of the page's, not the game's)
   let x = -1, y = -1, mouse = false, finger = false, sys = true, last = -1e4, moved = -1e4, drawn = '', up = 0, cls = false;
   const place = () => { const d = devicePixelRatio || 1; el.style.transform = `translate(${Math.round(x * d) / d}px, ${Math.round(y * d) / d}px)`; };

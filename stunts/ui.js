@@ -16,11 +16,11 @@
 //   StuntsUI.dots(fits, min, max)  the dot size rule, for a menu: the largest size (in the page's px) that fits; see there
 //   StuntsUI.whole(px)           the same for something small on the picture: that size, to the screen's nearest whole pixels
 //   StuntsUI.sheet()             a painter with a canvas of its own (cv, to put in the page) and size(w, h, u), in dots, u px a dot
-//   StuntsUI.opener(id, word, icon, tip)  a button that opens one of the page's menus, at the top right of the picture: { el, place(on,
+//   StuntsUI.opener(id, word, icon, tip, code)  a button that opens one of the page's menus, at the top right of the picture: { el, place(on,
 //                                y, n, least) }: on: whether it is there now; y: how far down, in the game's own pixels; n: how
 //                                many of its like come before it; least: its width at least, in dots, for a few of one size. Call place each frame; it draws only when something changed
 //   StuntsUI.button(word, o)     a button of the page's own, painting itself: raised, pressed in, yellow under the mouse, red with the keys on it;
-//                                o: { id, icon, green, tip }: { el, need: its least width in dots, at(w, h, u, x, y): so many dots large, u px a
+//                                o: { id, icon, green, tip, code }: { el, need: its least width in dots, at(w, h, u, x, y): so many dots large, u px a
 //                                dot, at x, y in dots of what it stands in (left out: placed by its own style); say(word): another word }
 //   StuntsUI.by                  what is in use: { mouse: true while it is the mouse, false for the keys, a pad, a finger; keys(): a pad or a wheel says it is; change(f): f
 //                                called when it is another one now }. One mark at a time, in every menu: yellow under the mouse, or red where the keys are
@@ -90,6 +90,7 @@ const StuntsUI = (() => {
     cam3: ['#.......#', '.#.....#.', '..#...#..', '#########', '#.......#', '#.......#', '#.......#', '#########', '.#.....#.'],
     ghost: ['...#####...', '..#######..', '.##..#..##.', '.##..#..##.', '.#########.', '.#########.', '.#########.', '.#########.', '.##.###.##.', '.#...#...#.'],
     glasses: ['#############', '##...###...##', '#.....#.....#', '#.....#.....#', '##...###...##', '.#####.#####.'],
+    less: ['...#.......', '..##.......', '.##########', '###########', '.##########', '..##.......', '...#.......'],   // (a letter taken away)
     keys: ['###############', '#.............#', '#.#.#.#.#.#.#.#', '#.............#', '#.#.#.#.#.#.#.#', '#.............#', '#.#.#######.#.#', '#.............#', '###############'],
     files: ['###########.', '#..#####.##.', '#..#####.###', '#..#####..##', '#.........##', '#.........##', '#.#######.##', '#.#.....#.##', '#.#######.##', '#.#.....#.##', '############'],
     up: ['....#....', '...###...', '..#####..', '.###.###.', '###...###', '##.....##'], down: ['##.....##', '###...###', '.###.###.', '..#####..', '...###...', '....#....'],
@@ -214,14 +215,18 @@ const StuntsUI = (() => {
 
   // ---- what you play with, the one used last: 'keys' or 'pad'. Of a pad its make too, for the signs on its buttons: they are named by
   // what is printed on them. (A mouse, or a tap on the screen, changes nothing: a Steam Deck has both beside its buttons)
-  // PAD: which of a pad's buttons does what a key does, in a race and in the menus (qol.js, pollPad, presses them; numbers of the standard mapping)
-  const host = window.stuntsHost, PAD = { race: { KeyC: 2, KeyQ: 3, KeyR: 8, Escape: 9, KeyE: 11, KeyG: 10, KeyH: 12, KeyD: 13, ArrowUp: 7, ArrowDown: 6, Space: 5, Enter: 4 }, menu: { Enter: 0, Escape: 1, KeyI: 3, KeyH: 8, KeyE: 11 } };
+  // PAD: which of a pad's buttons does what a key does, in a race, in the menus, in the track editor and on its keyboard for a name (numbers of the standard mapping; two: either).
+  // qol.js, pollPad, presses the keys by it, and the list of the controls is made from it (controls.js): changed here, it is changed in both
+  const host = window.stuntsHost, PAD = { race: { ArrowUp: [7, 0], ArrowDown: [6, 1], ArrowLeft: 14, ArrowRight: 15, Space: 5, Enter: 4, KeyC: 2, KeyQ: 3, KeyR: 8, Escape: 9, KeyE: 11, KeyG: 10, KeyH: 12, KeyD: 13 },
+    menu: { ArrowUp: 12, ArrowDown: 13, ArrowLeft: 14, ArrowRight: 15, Enter: [0, 9], Escape: 1, KeyI: 3, KeyC: 2, KeyH: 8, KeyE: 11, PageUp: 4, PageDown: 5 }, ed: { Space: 2, NumpadSubtract: 4, NumpadAdd: 5, Terrain: 3, Escape: 1 },
+    type: { Backspace: 2, Tab: 3, Enter: 9, Escape: 1 } };   // (PageUp, PageDown: the pages of the page's own menus. Terrain: the editor's other tab, no key of its own; its Escape: to its Done, worker.js; Tab: puts the keyboard for a name away, and back)
   const NAMES = { xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'view', 'menu', 'LS', 'RS', 'du', 'dd', 'dl', 'dr'], deck: ['A', 'B', 'X', 'Y', 'L1', 'R1', 'L2', 'R2', 'view', 'menu', 'L3', 'R3', 'du', 'dd', 'dl', 'dr'],
     ps: ['pcross', 'pround', 'psquare', 'ptri', 'L1', 'R1', 'L2', 'R2', 'view', 'menu', 'L3', 'R3', 'du', 'dd', 'dl', 'dr'], nintendo: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', 'minus', 'plus', 'LS', 'RS', 'du', 'dd', 'dl', 'dr'] };
   const MARK = {   // (the marks that are no letters, and their colours)
     pcross: ['#.....#', '.#...#.', '..#.#..', '...#...', '..#.#..', '.#...#.', '#.....#'], pround: ['..###..', '.#...#.', '#.....#', '#.....#', '#.....#', '.#...#.', '..###..'],
     psquare: ['#######', '#.....#', '#.....#', '#.....#', '#.....#', '#.....#', '#######'], ptri: ['...#...', '..#.#..', '..#.#..', '.#...#.', '.#...#.', '#.....#', '#######'],
     view: ['#####..', '#...#..', '#.#####', '#.#...#', '###...#', '..#...#', '..#####'], menu: ['#######', '.......', '.......', '#######', '.......', '.......', '#######'], minus: ['.......', '.......', '.......', '#######', '.......', '.......', '.......'], plus: ['...#...', '...#...', '...#...', '#######', '...#...', '...#...', '...#...'],
+    up: ['.......', '...#...', '..###..', '.#####.', '...#...', '...#...', '...#...'], down: ['.......', '...#...', '...#...', '...#...', '.#####.', '..###..', '...#...'], left: ['.......', '...#...', '..##...', '.######', '..##...', '...#...', '.......'], right: ['.......', '...#...', '...##..', '######.', '...##..', '...#...', '.......'],   // (the arrow keys)
   };
   const TINT = { A: GL, B: '#ff7a7a', X: '#7aa8ff', Y: COL.yellow, pcross: '#8ab4ff', pround: '#ff7a7a', psquare: '#ff9ad8', ptri: GL };
   const dev = { kind: host && host.deck ? 'pad' : 'keys', make: host && host.deck ? 'deck' : 'xbox', PAD, get sig() { return dev.kind + dev.make; },
@@ -230,14 +235,18 @@ const StuntsUI = (() => {
       if (kind === dev.kind && make === dev.make) return; dev.kind = kind; dev.make = make; for (const f of told) f();
     },
     // the sign of the key or the button that does `code`: { t: its letters or its mark, w: how wide } (null: a pad has none for it)
-    sign(code, letter, race) {
-      if (dev.kind !== 'pad') return { t: letter, w: Math.max(11, (slim() ? long(letter, slim()) : 5) + 6) }; const n = PAD[race ? 'race' : 'menu'][code]; if (n == null) return null;
-      const t = NAMES[dev.make][n]; return { t, w: t.length > 1 && !MARK[t] && t[0] !== 'd' ? 17 : 11, pad: true };
+    sign(code, letter, race) { return dev.signs([code], [letter], race === true ? 'race' : race || 'menu')[0] || null; },
+    // all the signs of these keys together, in PAD's race, menu or ed: letters, what is printed on the keyboard's; of a pad every button that does it, the
+    // cross's arms as one cross
+    signs(codes, letters, mode, kind = dev.kind, make = dev.make) {
+      if (kind !== 'pad') return letters.map(t => ({ t, w: MARK[t] ? 11 : Math.max(11, (slim() ? long(t, slim()) : 5) + 6) }));
+      const l = codes.flatMap(c => PAD[mode][c] == null ? [] : PAD[mode][c]).map(n => NAMES[make][n]), arms = l.filter(t => /^d.$/.test(t)).map(t => t[1]).join('');
+      return [...(arms ? ['d' + arms] : []), ...l.filter(t => !/^d.$/.test(t))].map(t => ({ t, w: t.length > 1 && !MARK[t] && t[0] !== 'd' ? 17 : 11, pad: true }));
     },
     draw(p, s, x, y, hot, dn) {
-      const f = dn ? 1 : 0; if (!s.pad) { p.button(x, y, s.w, 11, hot, dn, 1); p.text(s.t, x + s.w / 2 - 1.5, y + 1 + f, WH, slim(), hot ? GD : K, 'center'); return; }
-      if (/^d[udlr]$/.test(s.t)) {   // (the cross: the arm to press lit)
-        p.box(x + 4, y, 3, 11, LT); p.box(x, y + 4, 11, 3, LT); const c = hot ? GL : COL.yellow; if (s.t === 'du') p.box(x + 4, y, 3, 4, c); if (s.t === 'dd') p.box(x + 4, y + 7, 3, 4, c); if (s.t === 'dl') p.box(x, y + 4, 4, 3, c); if (s.t === 'dr') p.box(x + 7, y + 4, 4, 3, c); return;
+      if (!s.pad) { p.button(x, y, s.w, 11, hot, dn, 1); const m = MARK[s.t]; if (!m) p.text(s.t, x + s.w / 2 - 1.5, y + 2, WH, slim(), hot ? GD : K, 'center'); else for (const [o, c] of [[1, hot ? GD : K], [0, WH]]) m.forEach((r, j) => [...r].forEach((ch, i) => { if (ch === '#') p.box(x + 2 + i + o, y + 2 + j + o, 1, 1, c); })); return; }
+      if (/^d[udlr]+$/.test(s.t)) {   // (the cross: the arms to press lit)
+        p.box(x + 4, y, 3, 11, LT); p.box(x, y + 4, 11, 3, LT); const c = hot ? GL : COL.yellow, a = s.t.slice(1); if (a.includes('u')) p.box(x + 4, y, 3, 4, c); if (a.includes('d')) p.box(x + 4, y + 7, 3, 4, c); if (a.includes('l')) p.box(x, y + 4, 4, 3, c); if (a.includes('r')) p.box(x + 7, y + 4, 4, 3, c); return;
       }
       p.round(x, y, s.w, 11, hot ? GL : LT, 3); p.round(x + 1, y + 1, s.w - 2, 9, dn ? COL.focus : '#242424', 2); const m = MARK[s.t], c = TINT[s.t] || WH;
       if (m) m.forEach((r, j) => [...r].forEach((ch, i) => { if (ch === '#') p.box(x + 2 + i, y + 2 + j, 1, 1, c); })); else p.text(s.t, x + s.w / 2 - .5, y + 2, c, slim(), 0, 'center');
@@ -248,16 +257,16 @@ const StuntsUI = (() => {
   const coarse = matchMedia('(pointer: coarse)'), made = new Map(); by.change(() => made.forEach((f, el) => { if (el.isConnected) f(); else made.delete(el); }));
   // (the game's letters end at ~; a dash or a times sign from the page would be read out of the middle of another letter)
   const plain = s => String(s).replace(/\u00d7/g, 'x').replace(/\u00b0/g, ' degrees').replace(/[\u2018\u2019]/g, "'").replace(/[^\n -~]/g, '');
-  function button(word, { id, icon: ic, green, tip } = {}) {
+  function button(word, { id, icon: ic, green, tip, code } = {}) {
     const el = document.createElement('button'), a = sheet(), pic = ic && ICON[ic]; if (id) el.id = id; el.type = 'button'; if (tip) el.title = tip; el.setAttribute('aria-label', word); el.appendChild(a.cv);
     el.style.cssText = 'position: absolute; padding: 0; border: 0; background: none; outline: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent';
     let over = false, down = false, drawn = '', w = 0, h = 0, u = 0; made.set(el, draw);
     for (const [ev, f] of [['pointerenter', e => { over = e.pointerType !== 'touch'; }], ['pointerleave', () => { over = down = false; }], ['pointerdown', () => { down = true; }], ['pointerup', () => { down = false; }], ['pointercancel', () => { down = false; }], ['focus', () => {}], ['blur', () => {}]]) el.addEventListener(ev, e => { f(e); draw(); });
     for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) el.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
     function draw() {
-      if (!w || !ready()) return; const foc = !by.mouse && (el.matches(':focus-visible') || !!el.dataset.on), lit = by.mouse && over, k = [word, w, h, u, lit, down, foc].join(); if (k === drawn) return; drawn = k;
+      if (!w || !ready()) return; const foc = !by.mouse && (el.matches(':focus-visible') || !!el.dataset.on), lit = by.mouse && over, sg = code && dev.kind === 'pad' ? dev.sign(code) : null, k = [word, w, h, u, lit, down, foc, sg && sg.t].join(); if (k === drawn) return; drawn = k;
       a.size(w, h, u); const f = down ? 1 : 0, sh = green ? GD : K, n = pic ? 20 : 0;
-      if (pic) { a.button(0, 0, w, h, green, down); a.icon(ic, 7 + ((13 - pic[0].length) >> 1), ((h - pic.length) >> 1) + f, WH, sh); a.text(word, 6 + n, ((h - 8) >> 1) + f, WH, slim(), sh); } else a.press({ x: 0, y: 0, w, h }, word, { green, down });
+      if (pic) { a.button(0, 0, w, h, green, down); if (sg) dev.draw(a, sg, 7 + ((13 - sg.w) >> 1), ((h - 11) >> 1) + f, false, false); else a.icon(ic, 7 + ((13 - pic[0].length) >> 1), ((h - pic.length) >> 1) + f, WH, sh); a.text(word, 6 + n, ((h - 8) >> 1) + f, WH, slim(), sh); } else a.press({ x: 0, y: 0, w, h }, word, { green, down });
       if (foc) a.band({ x: 0, y: 0, w, h }, 0, 2, 2, 1, COL.red); else if (lit) a.hover({ x: 0, y: 0, w, h });
     }
     return { el, get need() { return long(word, slim()) + (pic ? 33 : 14); }, off() { over = down = false; }, say(s) { word = s; el.setAttribute('aria-label', s); draw(); },
@@ -280,8 +289,8 @@ const StuntsUI = (() => {
 
   // ---- the buttons that open the page's menus: stone, a picture and a word, one under the other at the top right of the
   // picture (its margin, 4% of the height, as the "(H) HD MODE" has at the top left); for a finger, 40 px high at least
-  function opener(id, word, ic, tip) {
-    const b = button(word, { id, icon: ic, tip }), el = b.el; el.style.position = 'fixed'; el.style.zIndex = 5; el.style.display = 'none'; document.body.appendChild(el);
+  function opener(id, word, ic, tip, code) {   // (code: the key that does the same; a pad's own sign for it stands in the picture's place while you play with one)
+    const b = button(word, { id, icon: ic, tip, code }), el = b.el; el.style.position = 'fixed'; el.style.zIndex = 5; el.style.display = 'none'; document.body.appendChild(el);
     let put = '';
     function place(on, y, n = 0, least = 0) {
       const d = on ? 'block' : 'none'; if (el.style.display !== d) { el.style.display = d; b.off(); }
@@ -314,8 +323,8 @@ const StuntsUI = (() => {
     cv.style.cssText = 'position: static; display: block; transform: none; pointer-events: none'; el.appendChild(cv); document.body.appendChild(el);
     const all = [];
     const b = { el, all, on: false,
-      button(word, tip, click) {   // (see-through, over what is painted; o.over: the mouse on it; o.lay(x, w): its place, in shares of the box)
-        const e = document.createElement('button'), o = { el: e, word, on: false, get over() { return o.on && by.mouse; }, get lit() { return o.over || !by.mouse && (!!e.dataset.on || e.matches(':focus-visible')); }, lay(x, w) { e.style.left = x * 100 + '%'; e.style.width = w * 100 + '%'; } }; e.type = 'button'; e.title = tip; e.setAttribute('aria-label', word);
+      button(word, tip, click) {   // (see-through, over what is painted; o.over: the mouse on it; o.lay(x, w, y, h): its place, in shares of the box)
+        const e = document.createElement('button'), o = { el: e, word, on: false, get over() { return o.on && by.mouse; }, get lit() { return o.over || !by.mouse && (!!e.dataset.on || e.matches(':focus-visible')); }, lay(x, w, y = 0, h = 1) { e.style.left = x * 100 + '%'; e.style.width = w * 100 + '%'; e.style.top = y * 100 + '%'; e.style.height = h * 100 + '%'; } }; e.type = 'button'; e.title = tip; e.setAttribute('aria-label', word);
         e.style.cssText = 'position: absolute; top: 0; height: 100%; padding: 0; border: 0; background: none; outline: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent';
         e.addEventListener('pointerenter', v => { o.on = v.pointerType !== 'touch'; }); e.addEventListener('pointerleave', () => { o.on = false; });
         for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) e.addEventListener(ev, v => v.stopPropagation());   // (not the game's mouse)
@@ -336,8 +345,8 @@ const StuntsUI = (() => {
     return b;
   }
 
-  // ---- the Options screen's second box, under the game's own and like it: the page's menus (Effects, Wheel, and on a phone
-  // Files), side by side. option(id, word, tip, order, click): its place(on), each picture, says whether it is there now
+  // ---- the Options screen's second box, under the game's own and like it: the page's menus (Effects, Wheel, Controls, and on a phone
+  // Files), side by side, or where that sets them too close two by two, under the game's own lines. option(id, word, tip, order, click): its place(on), each picture, says whether it is there now
   let more = null; const opts = [];
   const px = (x, y) => rgb[scr[y * 320 + x]] & 0xFFFFFF, RED = 0x0000AA;
   // (the game's box of them, whole: its red frame, looked for down the middle, and its name inside at the top; else null, as with another box over it)
@@ -347,16 +356,28 @@ const StuntsUI = (() => {
     const m = ink('Options'); let hit = 0; for (const [i, j] of m.l) { for (const dx of [2, 3, 4]) if (px(x0 + dx + i, y0 + 5 + j - m.y0) === 0xFFFFFF) { hit++; break; } }
     return hit > m.l.length * 0.95 && y1 < 175 ? { x0, x1, y0, y1 } : null;
   }
+  // (the line of it the game has lit, white with black letters: where; else null)
+  function litLine(b) {
+    let y0 = 0, y1 = 0, x0 = 320, x1 = 0; for (let y = b.y0 + 12; y < b.y1; y++) for (let x = b.x0 + 1, n = 0; x < b.x1; x++) { n = px(x, y) === 0xFFFFFF ? n + 1 : 0; if (n > 16) { y0 = y0 || y; y1 = y; x0 = Math.min(x0, x - n + 1); x1 = Math.max(x1, x); } }
+    return y0 ? { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 } : null;
+  }
   function option(id, word, tip, order, click) {
     if (!more) {
-      more = inlay('optmore'); const tick = () => {
-        requestAnimationFrame(tick); const l = opts.filter(o => o.on).sort((a, b) => a.order - b.order), b = l.length && ready() ? listBox() : null; if (!b) { more.hide(); return; }
-        const w = b.x1 - b.x0 + 8, ws = l.map(o => ink(o.word).w), gap = (w - 9 - ws.reduce((a, v) => a + v, 0)) / (l.length + 1), xs = []; let x = 4.5 + gap; for (const v of ws) { xs.push(x + v / 2); x += v + gap; }   // (the words spread evenly; each word's button to the middle of the gaps beside it)
-        for (const o of opts) { const d = o.on ? '' : 'none'; if (o.b.el.style.display !== d) o.b.el.style.display = d; } l.forEach((o, i) => { const a = i ? xs[i] - ws[i] / 2 - gap / 2 : 0, z = i < l.length - 1 ? xs[i] + ws[i] / 2 + gap / 2 : w; o.b.lay(a / w, (z - a) / w); });
-        more.at(b.x0 - 4, b.y1 + 8, w, 26, l.map(o => o.word).join(), (fill, put) => {
-          fill(0, 0, w, 26, '#000'); fill(4, 4, w - 7, 1, '#aa0000'); fill(4, 22, w - 7, 1, '#aa0000'); fill(4, 4, 1, 19, '#aa0000'); fill(w - 4, 4, 1, 19, '#aa0000');
-          l.forEach((o, i) => { if (o.b.lit) fill(xs[i] - ws[i] / 2 - 3, 8, ws[i] + 6, 11, '#fff'); put(o.word, xs[i], 13.5, o.b.lit ? '#000' : '#fff'); });
+      more = inlay('optmore'); const dim = inlay('optdim'); dim.el.style.pointerEvents = 'none';
+      const tick = () => {
+        requestAnimationFrame(tick); const l = opts.filter(o => o.on).sort((a, b) => a.order - b.order), b = l.length && ready() ? listBox() : null; if (!b) { more.hide(); dim.hide(); return; }
+        const w = b.x1 - b.x0 + 8, ws = l.map(o => ink(o.word).w), gap = (w - 9 - ws.reduce((a, v) => a + v, 0)) / (l.length + 1), two = gap < 11, h = two ? 40 : 26, at = []; let x = 4.5 + gap;   // (at: each word's middle and line, and its button: from, to)
+        // (the words spread evenly; each word's button to the middle of the gaps beside it. Closer than two words of a line: in two lines, two and two, from where the game's own begin)
+        if (two) { const x2 = Math.max(8 + Math.max(...ws.filter((_, i) => !(i & 1))) + 14, w >> 1); ws.forEach((v, i) => at.push({ x: (i & 1 ? x2 : 8) + v / 2, y: i >> 1, a: i & 1 ? x2 - 7 : 0, z: i & 1 ? w : x2 - 7 })); }
+        else ws.forEach((v, i) => { at.push({ x: x + v / 2, y: 0, a: i ? x - gap / 2 : 0, z: i < l.length - 1 ? x + v + gap / 2 : w }); x += v + gap; });
+        for (const o of opts) { const d = o.on ? '' : 'none'; if (o.b.el.style.display !== d) o.b.el.style.display = d; } l.forEach((o, i) => { const q = at[i]; o.b.lay(q.a / w, (q.z - q.a) / w, two ? q.y / 2 : 0, two ? .5 : 1); });
+        more.at(b.x0 - 4, b.y1 + 8, w, h, l.map(o => o.word).join(), (fill, put) => {
+          fill(0, 0, w, h, '#000'); fill(4, 4, w - 7, 1, '#aa0000'); fill(4, h - 4, w - 7, 1, '#aa0000'); fill(4, 4, 1, h - 7, '#aa0000'); fill(w - 4, 4, 1, h - 7, '#aa0000');
+          l.forEach((o, i) => { const q = at[i], y = 13.5 + 13 * q.y, e = two ? 2 : 3; if (o.b.lit) fill(q.x - ws[i] / 2 - e, y - 5.5, ws[i] + 2 * e, 11, '#fff'); put(o.word, q.x, y, o.b.lit ? '#000' : '#fff'); });
         });
+        // (one of these lit: the game's own line, lit as ever, is drawn as the others are, or two were marked at once)
+        const r = l.some(o => o.b.lit) && litLine(b); if (!r) { dim.hide(); return; }
+        dim.at(r.x - 1, r.y - 1, r.w + 2, r.h + 2, [r.x, r.y, r.w].join(), fill => { fill(0, 0, r.w + 2, r.h + 2, '#000'); for (let j = 0; j < r.h; j++) for (let i = 0; i < r.w; i++) if (px(r.x + i, r.y + j) !== 0xFFFFFF) fill(i + 1, j + 1, 1, 1, '#fff'); });
       }; requestAnimationFrame(tick);
     }
     const o = { on: false, order, word, b: more.button(word, tip, () => click()) }; o.b.el.id = id; opts.push(o);

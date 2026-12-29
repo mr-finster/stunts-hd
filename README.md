@@ -197,8 +197,29 @@ Keys are named as on a US keyboard, by their place: on a French one gear up is t
 The keys show at the race's start and dim after a few seconds; they light up again when one of them changes something, or
 when the mouse moves, and can be clicked.
 
-Gamepad: stick or d-pad to steer, triggers to drive; press the right stick in for the Effects menu.
-In the track menu, Y opens Import / Export (I on the keyboard).
+<kbd>I</kbd> in the track menu opens Import / Export.
+
+Gamepad, its buttons named as on an Xbox pad (the game shows the signs of your own: Xbox, PlayStation, Nintendo or Steam Deck):
+
+| Button | In a race | In the menus | In the track editor |
+| --- | --- | --- | --- |
+| Left stick, d-pad | Steer (left and right) | Move | Move |
+| RT or A | Accelerate | A: choose | A: choose, place |
+| LT or B | Brake | B: back | B: to Done |
+| RB, LB | Gear up, down (manual gearbox) | Pages of a menu | Page of pieces: next, back |
+| X | Camera | Camera, in a replay | To the map or to the pieces |
+| Y | Rewind (hold) | Import / Export, in the track menu | Track or Terrain |
+| View (Back, Select) | Start again | HD mode or OG mode | HD mode or OG mode |
+| Menu (Start) | Race menu | Choose | Choose |
+| D-pad up | HD mode or OG mode | | |
+| D-pad down | Dashboard on or off | | |
+| Left stick pressed in | Ghost car on or off | | |
+| Right stick pressed in | Effects menu | Effects menu | Effects menu |
+
+A gamepad rumbles in a crash, as you land, on grass and on kerbs (Chrome, Edge, Safari and the app; Rumble in the Effects menu
+switches it off).
+
+The same list, for the keyboard or your pad, is in the game: Options, then Controls.
 
 Touch (a phone or tablet): buttons over the race, shown once the screen is touched: steer, accelerate,
 brake, gears (manual gearbox), camera, opponent's view (when racing one), rewind (hold), restart (hold), race menu, HD, Effects,
@@ -234,12 +255,14 @@ and paints it again with WebGL at display resolution, interpolated between the g
 | `stunts/hires-edge.js` | the pale painted line along both edges of the roads |
 | `stunts/qol.js`, `setup.js` | ghosts, track sharing, settings, the welcome screen |
 | `stunts/ui.js`, `fx.js` | the look of the page's own menus and panels (the drawing kit), the Effects menu |
+| `stunts/controls.js` | the list of the controls, for the keyboard or the gamepad in use |
 | `stunts/racehud.js` | the race display: the clock, the speed, revs and gear, the keys |
 | `stunts/cockpit.js` | the dashboard in widescreen: the cockpit painted on beside the game's picture |
 | `stunts/wide.js` | the title, the main menu, the car showroom and the opponents' page in widescreen: the red car, the fire, the landscape, the curtains and the desk carried on beside the game's own pictures |
 | `stunts/arrow.js` | the game's own mouse arrow, on a layer of its own over the whole window |
 | `stunts/perflog.js` | the performance log and the speed test (`tools/perflog.mjs` reads their files) |
 | `stunts/lgffb.js` | Logitech wheels with force feedback |
+| `stunts/carfeel.js` | what the car feels, read from the game each tick: for the wheel, and a gamepad's rumble |
 | `desktop/` | the same game as a desktop app (Electron) |
 | `docs/` | how it was made, the address switches, release notes (`releases/`) |
 | `stunts/tools/` | headless test runner (`qa.mjs`), replay check against DOS (`repcheck.js`), geometry gap checker (`gaps.*`), site build (`site.py`) |
