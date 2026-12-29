@@ -122,12 +122,12 @@ onmessage = async e => {
   // (Save: the name goes straight into the race's set-up, and Esc left it there half typed, or, after the question whether to write over
   // another track, that one's. Kept from the first time the box opens in the editor till a track is written, and put back when none was; a replay's
   // Save uses the same box, and its name put back here gave the next track the last one's)
-  let nameWas = null; const nameAt = () => (StuntsCode.DSEG << 4) + StuntsCode.SYM.gameconfig + 13, nameBack = () => { if (nameWas) pc.mem.set(nameWas, nameAt()); nameWas = null; };
+  let nameWas = null, inEd = false; const nameAt = () => (StuntsCode.DSEG << 4) + StuntsCode.SYM.gameconfig + 13, nameBack = () => { if (nameWas) pc.mem.set(nameWas, nameAt()); nameWas = null; };
   { const kept = pc.onSave; pc.onSave = (n, d) => { if (/\.TRK$/i.test(n)) nameWas = null; return kept.call(pc, n, d); }; }
   // the track editor (load_tracks_menu_shapes is, in fact, the whole editor): the page shows its terrain button
   { const ed = StuntsCode.P.load_tracks_menu_shapes;
     // (at: its stack frame, where it keeps whether the keys are on the map or beside it, and on which line there: qol.js, reach)
-    StuntsCode.P.load_tracks_menu_shapes = function (r, m, P, e) { nameWas = null; postMessage({ type: 'editor', on: true, at: (r.ss << 4) + ((r.sp - 2) & 0xFFFF) }); try { return ed(r, m, P, e); } finally { nameBack(); postMessage({ type: 'editor', on: false }); } }; }
+    StuntsCode.P.load_tracks_menu_shapes = function (r, m, P, e) { nameWas = null; inEd = true; postMessage({ type: 'editor', on: true, at: (r.ss << 4) + ((r.sp - 2) & 0xFFFF) }); try { return ed(r, m, P, e); } finally { nameBack(); inEd = false; postMessage({ type: 'editor', on: false }); } }; }
   // the Options screen (run_option_menu, as long as it is up): the page shows its Wheel button there (lgffb.js)
   // (up: the same in the shared header (hires-capture.js), there as soon as the screen is: the message came a picture late, and the screen in 4:3)
   { const om = StuntsCode.P.run_option_menu, up = v => { if (scene) Atomics.store(new Int32Array(scene), 5, v); };
@@ -334,14 +334,14 @@ onmessage = async e => {
     let x = ''; for (let i = 0; i < 4; i++) x += String.fromCharCode(pc.mem[(D << 4) + ext + i] | 0x20);
     if (pick && Date.now() - pick.t < 3000 && x === '.trk' && /^[A-Z0-9_\-]{1,8}$/.test(pick.name)) {
       for (let i = 0; i < 9; i++) pc.wb(D, buf + i, i < pick.name.length ? pick.name.charCodeAt(i) : 0);
-      pick = null; m.ret(r, 4, 0); r.ax = 1; return;
+      pick = null; nameWas = null; m.ret(r, 4, 0); r.ax = 1; return;
     }
     // (the click that opened it, held a moment longer, chose the first line of the list before it was seen)
     pc.mouseHold = true;
-    postMessage({ type: 'filebox', on: x }); try { return fsd(r, m, P, e); } finally { postMessage({ type: 'filebox', on: '' }); }   // (for the page's Import box, the editor's tabs and a phone's Cancel, qol.js)
+    postMessage({ type: 'filebox', on: x }); try { const ret = fsd(r, m, P, e); if ((r.ax & 0xFF) && x === '.trk') nameWas = null; return ret; } finally { postMessage({ type: 'filebox', on: '' }); }   // (for the page's Import box, the editor's tabs and a phone's Cancel, qol.js)
   }; }
   { const sf = StuntsCode.P.do_savefile_dialog; if (sf) StuntsCode.P.do_savefile_dialog = function (r, m, P, e) {
-    if (!nameWas) nameWas = pc.mem.slice(nameAt(), nameAt() + 9);
+    if (inEd && !nameWas) nameWas = pc.mem.slice(nameAt(), nameAt() + 9);
     postMessage({ type: 'filebox', on: 'save' }); try { const ret = sf(r, m, P, e); if (!r.ax) nameBack(); return ret; } finally { postMessage({ type: 'filebox', on: '' }); }
   }; }
   // (a line of text being typed, as long as it is: where its letters lie, and how many it takes; for the pad's keyboard, qol.js)

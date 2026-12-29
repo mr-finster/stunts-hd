@@ -405,7 +405,7 @@
   window.qolKey = (e, down) => {
     if (ask.up && down) { if (!e.repeat) { if (e.code === 'KeyY' || ask.onYes && /^(Enter|NumpadEnter|Space)$/.test(e.code)) ask.answer(true); else if (/^(KeyN|Escape|Enter|NumpadEnter|Space)$/.test(e.code)) ask.answer(false); } return true; }   // (a question up: nothing reaches the game; keys let go do, the Enter that picked Re-Start Driving)
     if (down && !e.repeat) swallowed.delete(e.code);
-    if (!down && swallowed.has(e.code)) { swallowed.delete(e.code); if (e.code === 'KeyQ') rewindStop(); return true; }   // (Q let go: the rewind stops)
+    if (!down && swallowed.has(e.code)) { swallowed.delete(e.code); if (held.delete(e.code)) send(e.code, false); if (e.code === 'KeyQ') rewindStop(); return true; }   // (Q let go: the rewind stops. A key first pressed on the page's button and held on into the game went down there by its repeats: let go there too)
     let mine = false;
     if (window.stuntsEditor && /^F([6-9]|10)$/.test(e.code)) return false;   // (in the track editor F1 to F10 are its pages of pieces)
     if (e.code === 'KeyR' && !e.ctrlKey && !e.altKey && !e.metaKey && !(typeof typing === 'function' && typing()) && (driving() || restarting)) { if (down && !e.repeat) restart(); mine = true; }
@@ -492,7 +492,7 @@
     const x = gp.axes[0] || 0, y = gp.axes[1] || 0;
     // (the keyboard for a name has all of the pad, and what is held as it goes is nothing for the game till it is let go of)
     if (padkeys.pad(now, { l: dp.l || x < -0.6, r: dp.r || x > 0.6, u: dp.u || y < -0.6, d: dp.d || y > 0.6 }, gp.buttons)) {
-      if (pad.down.size) pad.release(); k[1033] = k[1034] = k[1035] = 0; for (let i = 0; i < 12; i++) if (gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.3)) stale.add(i); else stale.delete(i);
+      if (pad.down.size) pad.release(); padMode = 'menu'; k[1033] = k[1034] = k[1035] = 0; for (let i = 0; i < 12; i++) if (gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.3)) stale.add(i); else stale.delete(i);
       for (const [c, on] of [['ArrowLeft', dp.l || x < -0.6], ['ArrowRight', dp.r || x > 0.6], ['ArrowUp', dp.u || y < -0.6], ['ArrowDown', dp.d || y > 0.6]]) if (on) eaten.add(c); else eaten.delete(c);
       return;
     }
