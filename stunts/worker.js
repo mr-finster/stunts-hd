@@ -120,13 +120,14 @@ onmessage = async e => {
     return ret;
   };
   // (Save: the name goes straight into the race's set-up, and Esc left it there half typed, or, after the question whether to write over
-  // another track, that one's. Kept from the first time the box opens till a track is written, and put back when none was)
+  // another track, that one's. Kept from the first time the box opens in the editor till a track is written, and put back when none was; a replay's
+  // Save uses the same box, and its name put back here gave the next track the last one's)
   let nameWas = null; const nameAt = () => (StuntsCode.DSEG << 4) + StuntsCode.SYM.gameconfig + 13, nameBack = () => { if (nameWas) pc.mem.set(nameWas, nameAt()); nameWas = null; };
   { const kept = pc.onSave; pc.onSave = (n, d) => { if (/\.TRK$/i.test(n)) nameWas = null; return kept.call(pc, n, d); }; }
   // the track editor (load_tracks_menu_shapes is, in fact, the whole editor): the page shows its terrain button
   { const ed = StuntsCode.P.load_tracks_menu_shapes;
     // (at: its stack frame, where it keeps whether the keys are on the map or beside it, and on which line there: qol.js, reach)
-    StuntsCode.P.load_tracks_menu_shapes = function (r, m, P, e) { postMessage({ type: 'editor', on: true, at: (r.ss << 4) + ((r.sp - 2) & 0xFFFF) }); try { return ed(r, m, P, e); } finally { nameBack(); postMessage({ type: 'editor', on: false }); } }; }
+    StuntsCode.P.load_tracks_menu_shapes = function (r, m, P, e) { nameWas = null; postMessage({ type: 'editor', on: true, at: (r.ss << 4) + ((r.sp - 2) & 0xFFFF) }); try { return ed(r, m, P, e); } finally { nameBack(); postMessage({ type: 'editor', on: false }); } }; }
   // the Options screen (run_option_menu, as long as it is up): the page shows its Wheel button there (lgffb.js)
   // (up: the same in the shared header (hires-capture.js), there as soon as the screen is: the message came a picture late, and the screen in 4:3)
   { const om = StuntsCode.P.run_option_menu, up = v => { if (scene) Atomics.store(new Int32Array(scene), 5, v); };
@@ -136,13 +137,13 @@ onmessage = async e => {
     const f = StuntsCode.P[name];
     StuntsCode.P[name] = function (r, m, P, e) { const ret = f(r, m, P, e); tellPrefs(); return ret; };
   }
-  // back with a gamepad (k[1036]: its B is what pressed Esc, qol.js): the car's and the opponent's screens of 1990 take Esc for Enter, the button
+  // back with a gamepad (k[1038]: its B is what pressed Esc, qol.js): the car's and the opponent's screens of 1990 take Esc for Enter, the button
   // that is lit, Next too; the track editor and the results take it for nothing. A pad's goes to Done, and on the results to Main Menu: each of
   // them asks for a key and, over and over, which of its buttons the mouse is on, and is told that one there (the editor, by the place too. The
   // last two only light it: a second press leaves). last: the same screen as asked before the key, not one that came up with it
   { const P0 = StuntsCode.P, D = StuntsCode.DSEG, S = StuntsCode.SYM, ic = P0.input_checking, mh = P0.mouse_multi_hittest; let out = false, last = '';
     const HOME = { [S.carmenu_buttons_y1]: 0, [S.opponentmenu_buttons_x1]: 4, [S.trackmenu2_buttons_x1]: 4 }, ENDS = { [S.hiscore_buttons_y1]: 3, [S.hiscore_buttons_y1 + 2]: 2 };   // (by where its buttons' places lie: the results have them two ways, without the first button too)
-    P0.input_checking = function (r, m, P, e) { const ret = ic(r, m, P, e); out = r.ax === 0x1B && !!Atomics.load(k, 1036); return ret; };
+    P0.input_checking = function (r, m, P, e) { const ret = ic(r, m, P, e); out = r.ax === 0x1B && !!Atomics.load(k, 1038); return ret; };
     P0.mouse_multi_hittest = function (r, m, P, e) {
       const arg = i => pc.rw(r.ss, (r.sp + i) & 0xFFFF), x = arg(6), y = arg(10), ret = mh(r, m, P, e), same = last === x + ',' + y, go = out && same; last = x + ',' + y; out = false; if (!go) return ret;
       const n = x in HOME ? HOME[x] : ENDS[y]; if (n == null) return ret;
@@ -360,8 +361,8 @@ onmessage = async e => {
     rewind(r, m, P, back);
     m.ret(r, 4, 0);   // (this frame's update not made: the race carries on from the frame rewound to)
   }; }
-  { const rg = StuntsCode.P.run_game; if (rg) StuntsCode.P.run_game = function (r, m, P, e) { const was = runBp; runBp = (r.sp - 2) & 0xFFFF; inRun++; lastUF = null; postMessage({ type: 'race', live: !pc.rb(D, SY.idle_expired) && !pc.rw(D, SY.gameconfig + StuntsCode.STRUCTS.GAMEINFO.fields.game_recordedframes) }); try { return rg(r, m, P, e); } finally { inRun--; runBp = was; postMessage({ type: 'menu' }); } }; }   // (inside the race routine: the only place a picture may be drawn again, and only one of this race's)
-  { const rm = StuntsCode.P.run_menu; if (rm) StuntsCode.P.run_menu = function (r, m, P, e) { postMessage({ type: 'menu' }); return rm(r, m, P, e); }; }   // (out of a race: the next one is a new one; a restart never leaves the race routine: hires-surprise.js)
+  { const rg = StuntsCode.P.run_game; if (rg) StuntsCode.P.run_game = function (r, m, P, e) { const was = runBp; runBp = (r.sp - 2) & 0xFFFF; inRun++; lastUF = null; postMessage({ type: 'race', live: !pc.rb(D, SY.idle_expired) && !pc.rw(D, SY.gameconfig + StuntsCode.STRUCTS.GAMEINFO.fields.game_recordedframes) }); try { return rg(r, m, P, e); } finally { inRun--; runBp = was; restartAt = 0; postMessage({ type: 'menu' }); } }; }   // (inside the race routine: the only place a picture may be drawn again, and only one of this race's)
+  { const rm = StuntsCode.P.run_menu; if (rm) StuntsCode.P.run_menu = function (r, m, P, e) { pc.mouseHold = true; postMessage({ type: 'menu' }); return rm(r, m, P, e); }; }   // (out of a race: the next one is a new one; a restart never leaves the race routine: hires-surprise.js)
   // The game waits by asking, over and over, what the timer says (or whether the screen is in its retrace): a real PC had
   // nothing else to do, here it held a whole core at work, menus and pauses too, and a laptop slowed down all over (issue 37).
   // Asked over 200 times within a millisecond, which no real work does, the worker sleeps until the timer's next tick (4 ms at

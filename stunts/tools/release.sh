@@ -6,13 +6,13 @@
 # (npx) and gh, logged in. Stops at the first step that fails.
 set -e
 cd "$(git rev-parse --show-toplevel)"
-[ "$(git branch --show-current)" = main ] || { echo "main is not checked out (the site would only go up as a preview): git switch main"; exit 1; }
+[ "$(git branch --show-current)" = main ] || { echo "main is not checked out (the site would only go up as a preview). If the new version is on a branch, bring it into main first (git switch main, git merge --ff-only origin/THE-BRANCH), or the old one is released. Nothing released"; exit 1; }
 git pull --ff-only
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "changes that are not committed: commit them, then run this again. Nothing released"; git status --short --untracked-files=no; exit 1; }
 V=$(node -p "require('./desktop/package.json').version")
 NOTES=$(python3 stunts/tools/relnotes.py "$V")
 gh api repos/mr-finster/stunts-hd >/dev/null || { echo "gh can't reach the repository (gh auth login?): nothing released"; exit 1; }
-if gh api "repos/mr-finster/stunts-hd/releases/tags/v$V" >/dev/null 2>&1; then echo "v$V is already released: add a new changelog entry (stunts/setup.js) and set that version in desktop/package.json"; exit 1; fi
+if gh api "repos/mr-finster/stunts-hd/releases/tags/v$V" >/dev/null 2>&1; then echo "v$V is already released: add a new changelog entry (stunts/setup.js) and set that version in desktop/package.json. (If only the last step failed, main not pushed: git push origin main)"; exit 1; fi
 echo "== Stunts HD v$V"; echo "$NOTES"; echo
 # (pictures and film are kept out of git, in stunts/media: all that the pages show must be there)
 for p in trailer.mp4 poster.jpg og.jpg favicon.png apple-touch-icon.png $(cat README.md "docs/releases/v$V.md" 2>/dev/null | grep -o 'media/readme/[A-Za-z0-9._-]*' | sed 's#^media/##' | sort -u); do [ -f "stunts/media/$p" ] || { echo "stunts/media/$p is missing (the README, the release page or the welcome page shows it): nothing released"; exit 1; }; done
@@ -22,13 +22,17 @@ if [ -n "$SHOWN" ]; then
   git fetch -q origin media || { echo "the pictures' branch, media, is not on GitHub: nothing released"; exit 1; }
   for p in $SHOWN; do git cat-file -e "FETCH_HEAD:$p" 2>/dev/null || { echo "$p is not on the branch media (the README or the release page shows it): nothing released"; exit 1; }; done
 fi
+# (the welcome page's film is the file itself: the one of v1.6.0 has this sum; a newer film, its own)
+[ "$(shasum -a 256 stunts/media/trailer.mp4 | cut -c1-64)" = 3dc920fe7a007228a574a769735c4b75203ee4499d2bed96c25537a2d87b8983 ] || { echo "stunts/media/trailer.mp4 is not the film of v1.6.0: unpack stunts-media-1.6.0.zip into stunts/media (or, for a newer film, put its sum in here). Nothing released"; exit 1; }
 if grep -n WifwNFpG96o README.md stunts/setup.js; then echo "the trailer of v1.5.24 is still linked there: put the new one's address in, commit, and run this again. Nothing released"; exit 1; fi
 echo "== site"
 python3 stunts/tools/site.py
 [ "$(node -p "Object.keys(require('./stunts/maps.json')).length")" -ge 3 ] || { echo "fewer than three other versions of the game got a map (their copies belong in vendor/versions/, your Stunts 1.1 copy in vendor/restunts/stunts/), and the changelog says they run: nothing released"; exit 1; }
-npx wrangler pages deploy dist --project-name stunts-recomp
 echo "== desktop apps"
 (cd desktop && npm install --no-audit --no-fund && npm run dist)
+# (only now, with the apps built: the site leads to them)
+echo "== the site goes up"
+npx wrangler pages deploy dist --project-name stunts-recomp
 echo "== GitHub release"
 # (no release of this version yet, see above: a tag left by a try that failed moves on to what is released now)
 git tag -f "v$V"

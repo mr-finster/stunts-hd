@@ -128,8 +128,8 @@ worker.onmessage = e => {
 };
 // High-resolution 3D: the worker records what the original renderer was asked to draw each frame
 // (scene) and the sky it drew (bg); the page draws the polygons with WebGL between the two.
-// (no 3D graphics to be had, switched off or blocked: the 1990 picture, which needs none, and a word about it)
-const NOGL = (() => { try { const c = document.createElement('canvas'), g = c.getContext('webgl2') || c.getContext('webgl'); if (!g) return true; const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return false; } catch (_) { return true; } })();
+// (no 3D graphics to be had, too old (WebGL 1 alone: the race was black), switched off or blocked: the 1990 picture, which needs none, and a word about it)
+const NOGL = (() => { try { const c = document.createElement('canvas'), g = c.getContext('webgl2'); if (!g) return true; const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return false; } catch (_) { return true; } })();
 const HIRES = !NOGL && !/[?&]lowres/.test(location.search);
 const scene = new SharedArrayBuffer(StuntsHires.BYTES), bg = new SharedArrayBuffer(5 * 64000), world = new SharedArrayBuffer(StuntsHires.WBYTES);
 const MODERN = !/[?&]classic/.test(location.search);   // ?classic: the original's look (painter's order, flat colours, its view distance)

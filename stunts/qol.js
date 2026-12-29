@@ -404,6 +404,7 @@
   const swallowed = new Set();
   window.qolKey = (e, down) => {
     if (ask.up && down) { if (!e.repeat) { if (e.code === 'KeyY' || ask.onYes && /^(Enter|NumpadEnter|Space)$/.test(e.code)) ask.answer(true); else if (/^(KeyN|Escape|Enter|NumpadEnter|Space)$/.test(e.code)) ask.answer(false); } return true; }   // (a question up: nothing reaches the game; keys let go do, the Enter that picked Re-Start Driving)
+    if (down && !e.repeat) swallowed.delete(e.code);
     if (!down && swallowed.has(e.code)) { swallowed.delete(e.code); if (e.code === 'KeyQ') rewindStop(); return true; }   // (Q let go: the rewind stops)
     let mine = false;
     if (window.stuntsEditor && /^F([6-9]|10)$/.test(e.code)) return false;   // (in the track editor F1 to F10 are its pages of pieces)
@@ -428,7 +429,7 @@
     }
     else if (files.up && down && files.byKey(e.code) || reach.key(e, down)) mine = true;   // (your files, or a button of the page's reached from the game's: the arrows and Enter are theirs)
     else if (e.code === 'F6') { if (down && !e.repeat) files.show(); mine = true; }
-    if (mine) { e.preventDefault(); if (down) swallowed.add(e.code); return true; }
+    if (mine) { e.preventDefault(); if (down) { swallowed.add(e.code); if (held.delete(e.code)) send(e.code, false); } return true; }   // (held on from the game to the page's: let go in the game, or it stayed down there)
     if (down) held.add(e.code); else held.delete(e.code);
     return false;
   };
@@ -453,10 +454,10 @@
   const pad = {
     down: new Map(),   // code -> pressed by the pad
     set(code, on) { if (!!this.down.get(code) === on) return; this.down.set(code, on); this.to(code, on); if (on) { touched = false; startAudio(); } },
-    to(code, on) { if (code === 'Escape' && on) Atomics.store(k, 1036, 1); if (/^Key/.test(code)) StuntsRace.press(code, on); else send(code, on); },   // (a letter through the page's key handler: some are the page's own, H and Q, and D is remembered there. k[1036]: Esc by its B, worker.js)
+    to(code, on) { if (code === 'Escape' && on) Atomics.store(k, 1038, 1); if (/^Key/.test(code)) StuntsRace.press(code, on); else send(code, on); },   // (a letter through the page's key handler: some are the page's own, H and Q, and D is remembered there. k[1038]: Esc by its B, worker.js)
     release() { for (const [c, on] of this.down) if (on) this.to(c, false); this.down.clear(); },
   };
-  addEventListener('keydown', () => { k[1036] = 0; }, true);
+  addEventListener('keydown', () => { k[1038] = 0; }, true);
   let padMode = null, hatAxis = -1; const eaten = new Set(), held9 = new Set(), stale = new Set();   // (in menus: the pad's buttons the page has taken; those the game got)
   // the d-pad: its buttons (the standard mapping), or one hat axis as a pad in DirectInput mode reports it (8BitDo's D
   // mode): -1 up, then 2/7 a step clockwise round to 1 up-left; at rest out past 1 (that is how its axis is found)
@@ -497,7 +498,7 @@
     }
     const mode = driving() || rwHeld ? 'race' : 'menu';   // (Y held: winding back runs as a replay does)
     const PAD = UI.dev.PAD, on = (c, m = mode) => [].concat(PAD[m][c]).some(n => n > 11 ? [dp.u, dp.d, dp.l, dp.r][n - 12] : b(n));   // (which button is which key's: ui.js, for the signs too)
-    if (mode !== padMode) { pad.release(); padMode = mode; stale.clear(); for (const i of mode === 'menu' ? [0, 1, 2, 3, 4, 5, 6, 7, 8] : [2, 3, 4, 5, 8, 9, 10]) if (gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.3)) stale.add(i); }   // (the gas still held as the race ends is no Enter on the results; Start is: it opens the panel and its menu in one. And the button that ended a pause only did that: Start held on opened the race menu too, X took another camera. The pedals held on do drive)
+    if (mode !== padMode) { pad.release(); padMode = mode; stale.clear(); if (mode === 'race' && (dp.u || dp.d)) dSteer = 1 / 0; for (const i of mode === 'menu' ? [0, 1, 2, 3, 4, 5, 6, 7, 8] : [2, 3, 4, 5, 8, 9, 10]) if (gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.3)) stale.add(i); }   // (the gas still held as the race ends is no Enter on the results; Start is: it opens the panel and its menu in one. And the button that ended a pause only did that: Start held on opened the race menu too, X took another camera. The pedals held on do drive)
     if (mode === 'race') {
       // steering by how far the stick is pushed: the game turns the wheel while a key is held and centres it
       // when let go, so the key is held until the car's steering angle (playerstate.car_steeringAngle) reaches
@@ -511,7 +512,7 @@
       pad.set('ArrowUp', !own && on('ArrowUp')); pad.set('ArrowDown', !own && on('ArrowDown'));
       for (const c of ['Space', 'Enter', 'KeyC', 'KeyQ', 'Escape', 'KeyG']) pad.set(c, on(c));
       // (up and down of the cross not while it steers: a thumb rolls over them)
-      if (dp.l || dp.r) dSteer = now; const free = now - dSteer > 1500;
+      if (dp.l || dp.r) dSteer = now; else if (dSteer > now && !dp.u && !dp.d) dSteer = -1e4; const free = now - dSteer > 1500;
       pad.set('KeyH', on('KeyH') && free); pad.set('KeyD', on('KeyD') && free);
       if (on('KeyR') && !again8) restart(); again8 = on('KeyR');
     } else {
@@ -533,7 +534,7 @@
       const other = on('Terrain', 'ed'); if (ed && other && !eaten.has('Y')) { eaten.add('Y'); const t = document.querySelector('#edtabs button[aria-selected="false"]'); if (t) t.click(); } if (!other) eaten.delete('Y');
     }
   }
-  addEventListener('gamepaddisconnected', () => { if (driving() && !window.stuntsPaused && UI.dev.kind === 'pad') { tap('KeyP'); say('The gamepad is gone: paused'); } });
+  addEventListener('gamepaddisconnected', () => { if (driving() && !window.stuntsPaused && UI.dev.kind === 'pad' && performance.now() - awayAt > 1000) { awayAt = performance.now(); tap('KeyP'); say('The gamepad is gone: paused'); } });
   addEventListener('gamepadconnected', e => say('Gamepad: ' + e.gamepad.id.replace(/\s*\(.*$/, '')));
 
   // ---- touch: on a phone or tablet, buttons over the race (steer, accelerate, brake, gears; along the top the camera, the look,

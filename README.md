@@ -135,15 +135,20 @@ pick a zip of your Stunts folder.
 | Steam Deck | `Stunts-HD-linux-x64.tar.gz` |
 
 1. Unzip (Linux: make the AppImage executable) and open **Stunts HD**.
-2. Put your Stunts 1.1 files, or a zip of them, in the `Stunts` folder beside the app: it finds them by itself. It also looks for a Stunts folder or zip in your home folder and in Documents (not on a Mac), or pick one on the welcome screen.
+2. Put your Stunts 1.1 files, or a zip of them, in the `Stunts` folder beside the app: it finds them by itself. (Windows and the Linux `tar.gz` come with that folder. For the AppImage make it yourself; on a Mac just pick your folder or zip on the welcome screen.) It also looks for a Stunts folder or zip in your home folder and in Documents (not on a Mac), or pick one on the welcome screen.
 3. The first start, and the first after each update, needs an internet connection (the game's translation map is fetched from the site and kept).
 
 The app is portable on Windows and Linux: your settings, tracks, replays and records are kept in `Stunts HD Data` beside it. To update,
 unzip the new version over the old one, or beside it: the first start brings your data along. A Mac keeps them in its usual place, unless you put a folder
 named `Stunts HD Data` beside the app.
 
-**Steam Deck**, Game Mode too: in desktop mode take `Stunts-HD-linux-x64.tar.gz`, unpack it in your home folder, start
-`Stunts-HD.sh` once, then in Steam choose Games > Add a Non-Steam Game > Browse and pick that `Stunts-HD.sh`.
+**Steam Deck**, Game Mode too:
+
+1. In desktop mode, download `Stunts-HD-linux-x64.tar.gz` and unpack it in your home folder: you get a folder `Stunts-HD-linux-x64`.
+2. Put your Stunts files, or a zip of them, in the `Stunts` folder inside it.
+3. Double-click `Stunts-HD.sh`, choose Execute, and press Play once, with the internet on. (It opens as text instead? Right-click it, Properties, Permissions, and tick Is executable.)
+4. In Steam: Games > Add a Non-Steam Game > Browse, set File type to All Files, and pick `Stunts-HD.sh` (not `stunts-hd`).
+5. Back in Game Mode it is in your library, under Non-Steam.
 
 > [!NOTE]
 > The app isn't signed: on macOS, the first time, open it from System Settings > Privacy & Security > Open Anyway;
@@ -233,7 +238,7 @@ Gamepad, its buttons named as on an Xbox pad (the game shows the signs of your o
 A gamepad rumbles in a crash, as you land, on grass and on kerbs (Chrome, Edge, Safari and the app; Rumble in the Effects menu
 switches it off).
 
-The same list, for the keyboard or your pad, is in the game: Options, then Controls.
+The keys you need most, and all of your pad's buttons, are listed in the game too: Options, then Controls.
 
 Touch (a phone or tablet): buttons over the race, shown once the screen is touched: steer, accelerate,
 brake, gears (manual gearbox), camera, opponent's view (when racing one), rewind (hold), restart (hold), race menu, HD, Effects,

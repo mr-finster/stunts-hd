@@ -34,13 +34,18 @@
     let inFrame = false, loose = false, buf = 1, n = 0, camSeen = false;
     const skyOf = () => 16 + 2 * BUF + 18 + buf * SKY;
     function beginFrame() {
-      inFrame = true; camSeen = false; buf = Atomics.load(I, 0) ^ 1; n = 0; box = [1e9, 1e9, -1e9, -1e9];
+      inFrame = true; kept = false; camSeen = false; buf = Atomics.load(I, 0) ^ 1; n = 0; box = [1e9, 1e9, -1e9, -1e9];
       I[skyOf()] = -1; I[16 + buf * BUF + 13] = 0; I[16 + buf * BUF + 14] = 0; I[16 + buf * BUF + 15] = 255;
     }
     function publish() {
       // (the race's start, the drive out of the truck, which the HD look skips (worker.js): the truck left out of it, its car hung in the air
       // behind the line for a picture or two. Not handed over: the page keeps the screen before it till the car is on the line)
-      if (inRace && !opts.keepOriginal && !pc.inIrq && pc.rb(D, S.game_replay_mode) === 1 && pc.rb(D, S.byte_4393C) !== 0) { Atomics.store(I, 3, 1); Atomics.store(I, 13, 0); return; }
+      if (inRace && !opts.keepOriginal && !pc.inIrq && pc.rb(D, S.game_replay_mode) === 1 && pc.rb(D, S.byte_4393C) !== 0) { Atomics.store(I, 3, 1); Atomics.store(I, 13, 0); kept = true; return; }
+      hand();
+    }
+    // (Esc in that drive: the replay stands and no picture follows, so the one kept back is handed over after all)
+    let kept = false; { const h = pc.hook; pc.hook = (now, r) => { if (h) h(now, r); if (kept && !inFrame && pc.rb(D, S.game_replay_mode) === 2) { kept = false; hand(); } }; }
+    function hand() {
       const base = 16 + buf * BUF;
       I[base] = n;
       for (const [k, name] of [[1, 'projectiondata5'], [2, 'projectiondata8'], [3, 'projectiondata9'], [4, 'projectiondata10']]) I[base + k] = s16(pc.rw(D, S[name]));
@@ -247,6 +252,14 @@
       if (NOINS && inFrame && drawn && i !== undefined) { const idx = pc.rw(D, S.polyinfonumpolys); if (idx < ORD) polyMap[idx] = (n << 8) | i; }   // (the polygon it is about to put into the list)
     };
 
+    function seeCam(r) {
+      // camera rotation as the shapes see it (mat_temp); in the race also update_frame's cam_pos ([bp-88])
+      camSeen = true;
+      const base = 16 + buf * BUF;
+      if (!loose) { for (let i = 0; i < 3; i++) I[base + 10 + i] = s16(pc.rw(r.ss, (r.bp + F_CAM + i * 2) & 0xFFFF)); I[base + 13] = 1; }
+      I[base + 15] = pc.rb(D, S.cameramode) | (pc.rb(D, S.followOpponentFlag) ? 256 : 0);   // (the camera, and whose car (F), this frame is drawn with: the page plays a little behind, and a key may have changed it since)
+      for (let i = 0; i < 9; i++) Iw[buf * 9 + i] = s16(pc.rw(D, S.mat_temp + i * 2));
+    }
     const ts = P.transformed_shape_op;
     P.transformed_shape_op = function (r, m, PP, e) {
       const sp = r.sp, bp = (sp - 2) & 0xFFFF;
@@ -255,14 +268,7 @@
       // (the showroom starts its car anew when a button is pressed before the last one was painted: the same shape in the same place again takes
       // that one's place. Both kept, the car stood there in two paints at once)
       else if (loose && n === 1) { const a = pc.rw(r.ss, (sp + 4) & 0xFFFF), o = 16 + buf * BUF + HDR; if (I[o] === pc.rw(D, (a + 6) & 0xFFFF) && [0, 1, 2].every(i => I[o + 26 + i] === s16(pc.rw(D, (a + i * 2) & 0xFFFF)))) n = 0; }
-      if (!camSeen) {
-        // camera rotation as the shapes see it (mat_temp); in the race also update_frame's cam_pos ([bp-88])
-        camSeen = true;
-        const base = 16 + buf * BUF;
-        if (!loose) { for (let i = 0; i < 3; i++) I[base + 10 + i] = s16(pc.rw(r.ss, (r.bp + F_CAM + i * 2) & 0xFFFF)); I[base + 13] = 1; }
-        I[base + 15] = pc.rb(D, S.cameramode) | (pc.rb(D, S.followOpponentFlag) ? 256 : 0);   // (the camera, and whose car (F), this frame is drawn with: the page plays a little behind, and a key may have changed it since)
-        for (let i = 0; i < 9; i++) Iw[buf * 9 + i] = s16(pc.rw(D, S.mat_temp + i * 2));
-      }
+      if (!camSeen) seeCam(r);
       const tsp = pc.rw(r.ss, (sp + 4) & 0xFFFF);
       if (inFrame && n < MAX) {
         curO = 16 + buf * BUF + HDR + n * ENT; curShape = pc.rw(D, (tsp + 6) & 0xFFFF); matSeen = false;
@@ -368,6 +374,7 @@
     P.skybox_op = function (r, m, PP, e) {
       const rect = pc.rw(r.ss, (r.sp + 6) & 0xFFFF);           // arg 2: RECTANGLE*
       sky(r, m, PP, e);
+      if (inFrame && !loose && !camSeen) { seeCam(r); camSeen = false; }   // (for a picture with nothing in sight, open land without the clouds, as a slower computer has it: it was taken for a menu's. The first shape's, when there is one, takes its place)
       skyDone(rect);
     };
 

@@ -27,7 +27,7 @@
   body { cursor: none; }   /* (the game draws its own pointer) */
   canvas { position: absolute; display: block; left: 50%; top: 50%; transform: translate(-50%, -50%); image-rendering: pixelated; }
   #ends { left: 0; transform: translate(0, -50%); }   /* (as wide as the window, from its left edge: in the middle of an odd number of pixels its outermost ones were half black) */
-  #err { position: fixed; left: 12px; bottom: 12px; color: #f66; font: 12px ui-monospace, monospace; white-space: pre-wrap; }
+  #err { position: fixed; left: 12px; bottom: 44px; z-index: 61; color: #f66; font: 12px ui-monospace, monospace; white-space: pre-wrap; }
 </style>
 <canvas id="bg" width="320" height="200"></canvas>
 <canvas id="gl"></canvas>
@@ -120,6 +120,6 @@
   catch (e) { const el = document.getElementById('err'); el.hidden = false; el.textContent = e.message; }
   if (later && window.qolSay) qolSay(later);
   if (window.stuntsGo) stuntsGo();   // (the loading screen, then the game: main.js)
-  else if (!self.stuntsReloading) { const el = document.getElementById('err'); if (el.hidden) { el.hidden = false; el.textContent = 'This browser can\'t run the game: it needs shared memory. Try a current Chrome, Edge, Firefox or Safari.'; } }
+  else if (!self.stuntsReloading) { const el = document.getElementById('err'); if (el.hidden) { el.hidden = false; el.textContent = typeof SharedArrayBuffer === 'undefined' ? 'This browser can\'t run the game: it needs shared memory. Try a current Chrome, Edge, Firefox or Safari.' : 'A part of the page did not load: load it again.'; } }
 })();
 </script>

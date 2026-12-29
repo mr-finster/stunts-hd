@@ -444,7 +444,7 @@
       <span class="info"><button class="lnk" aria-expanded="false">${SIGN.log}Changelog</button>
         <div class="pop">
           <h2>Changelog</h2>
-          <p><b>v1.6.0</b> &middot; Dec 29 2026</p>
+          <p><b>v1.6.0</b> &middot; Dec 30 2026</p>
           <ul>
             <li>It runs on the Steam Deck, in Game Mode too, with the Deck's own buttons: take the app's Linux tar.gz and add its Stunts-HD.sh to Steam.</li>
             <li>Light by the time of day: midday, sunset, dusk or night, under Ray tracing in the Effects menu (E), seen at once. Long shadows and a pink sky at sunset; stars, lit windows and headlights at night. It is worked out by formula, made after ray traced pictures, so no special graphics chip is needed. Off, the plain HD look, is what you start with.</li>
@@ -783,7 +783,7 @@
       const me = ++latest;
       say('Reading…');
       let files;
-      try { files = await collect([...list]); } catch (err) { if (me === latest) say(where + `<span class="bad">${/^NotFound|^NotReadable/.test(err.name) ? 'A folder can\'t be opened here: zip it, and pick the zip.' : /Offset|bounds/.test(err.message) ? 'This zip could not be read (it may be a zip64 or damaged file): try making it again.' : err.message || err}</span>`); return false; }
+      try { files = await collect([...list]); } catch (err) { if (me === latest) say(where + `<span class="bad">${/^NotFound|^NotReadable/.test(err.name) ? 'A folder can\'t be opened here: zip it, and pick the zip.' : err.name === 'TypeError' || /Offset|bounds/.test(err.message) ? 'This zip could not be read (it may be a zip64 or damaged file): try making it again.' : err.message || err}</span>`); return false; }
       if (me !== latest) return 'newer';   // (a newer pick or drop since)
       const names = Object.keys(files), miss = missing(files);
       const tracks = names.filter(n => n.endsWith('.TRK')).length, replays = names.filter(n => n.endsWith('.RPL')).length;
@@ -809,7 +809,7 @@
         try { await check(files); } catch (err) { if (me === latest) say((err.offline ? '' : where) + `<span class="bad">${err.message || err}</span>${err.offline ? '' : which(files)}`); return err.offline ? 'offline' : false; }
         if (me !== latest) return 'newer';
       }
-      try { await store(files); } catch (_) {}
+      let lost = ''; try { await store(files); } catch (_) { lost = ' <small>It could not be kept here (is the storage full?): you will need it again next time.</small>'; }
       if (host) { app('from', found ? 'found' : 'hand'); app('found', found ? found.mark : ''); if (!found) host.findGame(false).then(l => app('told', l.map(g => g.mark).join())).catch(() => {}); }
       if (host) { const t = el.querySelector('#su-steps li .t'); t.querySelector('b').textContent = found ? 'Found your Stunts' : 'Your Stunts is in'; t.querySelector('small').textContent = (found ? found.path + '. ' : '') + 'To use another copy, pick it here.'; t.querySelector('small').style.overflowWrap = 'anywhere'; }
       // (issue 10: a track whose scenery the copy has no picture for stops the game when it is picked, as in the original
@@ -818,9 +818,9 @@
       const SCENERY = ['DESERT', 'TROPICAL', 'ALPINE', 'CITY', 'COUNTRY'], hasPic = n => ['PVS', 'VSH', 'XVS', 'PES', 'ESH'].some(x => files[n + '.' + x]);
       const noPic = names.filter(n => n.endsWith('.TRK') && files[n].length > 900 && SCENERY[files[n][900]] && !hasPic(SCENERY[files[n][900]]));
       const noPicNote = noPic.length ? ` <small>${noPic.slice(0, 4).map(n => n.slice(0, -4)).join(', ')}${noPic.length > 4 ? ' and others' : ''}: the scenery ${noPic.length === 1 ? 'it uses' : 'they use'} (${[...new Set(noPic.map(n => SCENERY[files[n][900]] + '.PVS'))].join(', ')}) is not in this copy, and the game stops when ${noPic.length === 1 ? 'it is' : 'one is'} picked.</small>` : '';
-      say(`<span class="ok">✓ Found the game: ${names.length} files, ${tracks} track${tracks === 1 ? '' : 's'}${replays ? `, ${replays} replay${replays === 1 ? '' : 's'}` : ''}.</span>${noPicNote}`);
+      say(`<span class="ok">✓ Found the game: ${names.length} files, ${tracks} track${tracks === 1 ? '' : 's'}${replays ? `, ${replays} replay${replays === 1 ? '' : 's'}` : ''}.</span>${noPicNote}${lost}`);
       armed(files); start.focus();
-      if (host) say(noPicNote);   // (the app says it in its own line: your game, under the button)
+      if (host) say(noPicNote + lost);   // (the app says it in its own line: your game, under the button)
       return true;
     }
     input.onchange = async () => { await take(input.files); input.value = ''; };
