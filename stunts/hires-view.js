@@ -821,13 +821,15 @@ void main() {
     // a horizon panorama on a cylinder fixed in the world round the camera, its bottom edge on the horizon,
     // ang radians high; mode: how the sky is see-through (0 the image's alpha, 1 a key colour, 2 fading out
     // towards the top, 3 the alpha of a pixel picture, smoothed into a clean outline); hazed like the distance
-    horizonMesh(tex, ang, mode, key, hazeAmt, foot = 0.85) {
+    // (lit: another picture of it for the light by the hour)
+    horizonMesh(tex, ang, mode, key, hazeAmt, foot = 0.85, lit = null) {
       const R = 150000, h = R * Math.tan(ang);
       const mat = new T.ShaderMaterial({
         transparent: true, depthTest: false, depthWrite: false, side: T.DoubleSide,
         uniforms: { map: { value: tex }, haze: { value: new T.Color() }, key: { value: new T.Vector3(...key) }, mode: { value: mode }, hazeAmt: { value: hazeAmt }, foot: { value: foot }, uvT: { value: new T.Vector2(tex.repeat.x, tex.offset.x) }, ...root.StuntsLight.U },
       });
-      root.StuntsLight.use(LIT => { mat.needsUpdate = true;
+      mat.addEventListener('dispose', () => { tex.dispose(); if (lit) lit.dispose(); });
+      root.StuntsLight.use(LIT => { mat.needsUpdate = true; mat.uniforms.map.value = LIT && lit || tex;
         // (the texture's repeat and offset round the circle: a ShaderMaterial does not apply them itself)
         mat.vertexShader = 'uniform vec2 uvT; varying vec2 vUv; ' + (LIT ? 'varying vec3 vDir; ' : '') + 'void main() { ' + (LIT ? 'vDir = mat3( modelMatrix ) * position; ' : '') + 'vUv = vec2(uv.x * uvT.x + uvT.y, uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
         mat.fragmentShader = `uniform sampler2D map; uniform vec3 haze; uniform vec3 key; uniform float mode; uniform float hazeAmt; uniform float foot; varying vec2 vUv;${LIT ? ' varying vec3 vDir; uniform vec3 liGround;' + LIT.SKY + LIT.MATTE + (LIT.HILLSU || '') : ''}
@@ -859,29 +861,46 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // flash away for a frame and be built again)
       if (this.natMesh && (sp.some(q => !q.a || !q.w || q.h > 64) || sp.reduce((t, q) => t + q.w, 0) !== 1024)) return this.natMesh;
       this.natKey = key;
-      if (this.natMesh) { this.domeScene.remove(this.natMesh); this.natMesh.geometry.dispose(); this.natMesh.material.uniforms.map.value.dispose(); this.natMesh = null; }
+      if (this.natMesh) { this.domeScene.remove(this.natMesh); this.natMesh.geometry.dispose(); this.natMesh.material.dispose(); this.natMesh = null; }
       if (sp.some(q => !q.a || !q.w || q.h > 64) || sp.reduce((t, q) => t + q.w, 0) !== 1024) { this.natIdx = null; return null; }
       const H = Math.max(...sp.map(q => q.h)), idx = new Int16Array(1024 * H).fill(-1);
       let x0 = 0;
       for (const q of sp) { for (let y = 0; y < q.h; y++) for (let x = 0; x < q.w; x++) idx[(H - q.h + y) * 1024 + x0 + x] = m[q.a + 16 + y * q.w + x]; x0 += q.w; }
-      // sky: from the top of each column down, the picture's top-row colours and other bright sky blues
+      // (the first picture's last column is spoilt in the game's files, half black in the mountains: a dark pole on the skyline. As the one before it)
+      const whole = idx.slice(); for (let y = 0; y < H; y++) idx[y * 1024 + sp[0].w - 1] = idx[y * 1024 + sp[0].w - 2];
+      // sky: from the top of each column down, the picture's top-row colours and other bright sky blues; and from there on to every side:
+      // under a rock tower's overhang and between a city's towers the original's cyan stayed, and glowed there at night
       const pal = this.pal, sky = new Uint8Array(256);
       const cnt = new Uint16Array(256);   // (the commonest colour at the tops of the sprites: their own sky)
       for (let x = 0; x < 1024; x++) for (let y = 0; y < H; y++) if (idx[y * 1024 + x] >= 0) { cnt[idx[y * 1024 + x]]++; break; }
       let top = 0; for (let i = 1; i < 256; i++) if (cnt[i] > cnt[top]) top = i;
       sky[top] = 1; sky[this.rw(S.skybox_sky_color) & 255] = 1;
       for (let i = 0; i < 256; i++) { const r = pal[i * 3] / 63, g = pal[i * 3 + 1] / 63, b = pal[i * 3 + 2] / 63; if (b >= g * 0.95 && b > r + 0.12 && (r + g + b) / 3 > 0.45) sky[i] = 1; }
-      const d = new Uint8Array(1024 * H * 4), skyM = this.natSky = new Uint8Array(1024 * H);
-      for (let x = 0; x < 1024; x++) {
-        let y = 0;
-        while (y < H && (idx[y * 1024 + x] < 0 || sky[idx[y * 1024 + x]])) y++;
-        for (let yy = 0; yy < H; yy++) {
-          const c = idx[Math.max(yy, Math.min(y, H - 1)) * 1024 + x], o = ((H - 1 - yy) * 1024 + x) * 4;   // (sky pixels take the colour below: no dark fringe)
-          if (c >= 0) { d[o] = pal[c * 3] * 255 / 63; d[o + 1] = pal[c * 3 + 1] * 255 / 63; d[o + 2] = pal[c * 3 + 2] * 255 / 63; }
-          d[o + 3] = yy >= y ? 255 : 0; skyM[yy * 1024 + x] = yy < y ? 1 : 0;
-        }
+      const skyM = this.natSky = new Uint8Array(1024 * H), open = [], air = i => idx[i] < 0 || !!sky[idx[i]];
+      for (let x = 0; x < 1024; x++) for (let i = x; i < 1024 * H && air(i); i += 1024) { skyM[i] = 1; open.push(i); }
+      while (open.length) { const i = open.pop(), x = i & 1023; for (const j of [i - 1024, i + 1024, i - x + (x + 1 & 1023), i - x + (x + 1023 & 1023)]) if (j >= 0 && j < 1024 * H && !skyM[j] && air(j)) { skyM[j] = 1; open.push(j); } }
+      // (for the light by the hour: what the original blended into its bright sky, the pale haze along a far plateau's top and the odd dot of
+      // sky colour on a tower's edge, in the colour of the land beside it: at night they stood out, white. Up to four dots in from the sky.
+      // Not a colour that is the land's own: pale on snow or in a town, blue-green on a town's hills)
+      const lit = idx.slice(), odd = new Uint8Array(256), near = i => { const x = i & 1023; return [i + 1024, i - x + (x + 1 & 1023), i - x + (x + 1023 & 1023), i - 1024].filter(j => j >= 0 && j < 1024 * H); };
+      { const kind = i => { const r = pal[i * 3], g = pal[i * 3 + 1], b = pal[i * 3 + 2]; return Math.min(g, b) > r + 6 ? 2 : r * 0.3 + g * 0.59 + b * 0.11 > 33 && Math.max(r, g, b) - Math.min(r, g, b) < 17 ? 1 : 0; }, n = [0, 0, 0];
+        for (let i = 0; i < idx.length; i++) if (!skyM[i]) n[kind(idx[i])]++;
+        for (let i = 0; i < 256; i++) { const k = kind(i); odd[i] = k && n[k] < (n[0] + n[1] + n[2]) * 0.05 ? 1 : 0; } }
+      const deep = new Uint8Array(1024 * H), rim = []; for (let i = 0; i < idx.length; i++) if (!skyM[i] && odd[idx[i]] && near(i).some(j => skyM[j])) { deep[i] = 1; rim.push(i); }
+      for (let k = 0; k < rim.length; k++) if (deep[rim[k]] < 4) for (const j of near(rim[k])) if (!skyM[j] && !deep[j] && odd[idx[j]]) { deep[j] = deep[rim[k]] + 1; rim.push(j); }
+      for (let on = true; on;) {   // (from the inside out, the land below first; what touches no land at all is sky)
+        on = false; const now = []; for (const i of rim) if (deep[i]) { const j = near(i).find(j => !skyM[j] && !deep[j]); if (j != null) { lit[i] = lit[j]; now.push(i); } }
+        for (const i of now) { deep[i] = 0; on = true; }
       }
-      this.natIdx = idx; this.natH = H;
+      for (const i of rim) if (deep[i]) lit[i] = -1;
+      const dots = v => {
+        const d = new Uint8Array(1024 * H * 4);
+        for (let x = 0; x < 1024; x++) { let c = -1; for (let y = H - 1; y >= 0 && c < 0; y--) if (!skyM[y * 1024 + x]) c = v[y * 1024 + x];
+          for (let y = H - 1; y >= 0; y--) { const i = y * 1024 + x, o = ((H - 1 - y) * 1024 + x) * 4, sky = skyM[i] || v[i] < 0; if (!sky) c = v[i];   // (sky pixels take the colour below: no dark fringe)
+            if (c >= 0) { d[o] = pal[c * 3] * 255 / 63; d[o + 1] = pal[c * 3 + 1] * 255 / 63; d[o + 2] = pal[c * 3 + 2] * 255 / 63; } d[o + 3] = sky ? 0 : 255; } }
+        return d;
+      };
+      this.natIdx = whole; this.natH = H;
       if (this.stripTex) this.stripTex.dispose();
       // the strip's texture: the sprites as they are (sky see-through), one texel per sprite pixel, drawn
       // sharp; ?smoothsky enlarges them 8 times with Scale2x first (smooth diagonals, the same colours)
@@ -895,18 +914,17 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         if (c >= 0) { big[o] = pal[c * 3] * 255 / 63; big[o + 1] = pal[c * 3 + 1] * 255 / 63; big[o + 2] = pal[c * 3 + 2] * 255 / 63; big[o + 3] = 255; }
       }
       this.stripTex = new T.DataTexture(big, w, h, T.RGBAFormat); this.stripTex.wrapS = T.RepeatWrapping; this.stripTex.needsUpdate = true;   // (nearest: crisp)
-      const tex = new T.DataTexture(d, 1024, H, T.RGBAFormat);
-      tex.wrapS = T.RepeatWrapping; tex.magFilter = T.LinearFilter; tex.minFilter = T.LinearFilter; tex.offset.x = HD_OFFSET; tex.needsUpdate = true;
       // on the cylinder: the pixels enlarged 4 times (sharp), then filtered with mipmaps: no crawling or
       // shimmer as the view turns; the panorama goes round SKY_WRAPS times (its pixels about 0.7 times the
       // original's size on screen, rows ROW_ASPECT times as tall as columns, as the original's 4:3 pixels)
+      const large = d => {
       const U = 4, W4 = 1024 * U, H4 = H * U, d4 = new Uint8Array(W4 * H4 * 4);
       for (let y = 0; y < H4; y++) { const sy = (y / U) | 0; for (let x = 0; x < W4; x++) { const so = (sy * 1024 + ((x / U) | 0)) * 4, o = (y * W4 + x) * 4; d4[o] = d[so]; d4[o + 1] = d[so + 1]; d4[o + 2] = d[so + 2]; d4[o + 3] = d[so + 3]; } }
       const t4 = new T.DataTexture(d4, W4, H4, T.RGBAFormat);
       t4.wrapS = T.RepeatWrapping; t4.magFilter = T.LinearFilter; t4.minFilter = T.LinearMipmapLinearFilter; t4.generateMipmaps = true;
       t4.anisotropy = this.r.capabilities.getMaxAnisotropy(); t4.repeat.x = SKY_WRAPS * SKY_NARROW; t4.offset.x = HD_OFFSET;   // (narrower than its rows' proportion: SKY_NARROW) t4.needsUpdate = true;
-      tex.dispose();
-      this.natMesh = this.horizonMesh(t4, H / (1024 * SKY_WRAPS) * 2 * Math.PI * ROW_ASPECT, 3, [0, 0, 0], 0.32);
+      t4.needsUpdate = true; return t4; };
+      this.natMesh = this.horizonMesh(large(dots(idx)), H / (1024 * SKY_WRAPS) * 2 * Math.PI * ROW_ASPECT, 3, [0, 0, 0], 0.32, undefined, large(dots(lit)));
       return this.natMesh;
     }
 
