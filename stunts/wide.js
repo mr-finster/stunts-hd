@@ -88,7 +88,7 @@
   // own. The grey panel below goes on, its raised rim round the window. All of it out of the picture's own dots.
   // Its colours' numbers by what they are: the blues, light to dark; the gold; the carpet
   const BLUES = [148, 149, 150, 151, 152, 153, 1, 155, 156, 157, 158], CLOTH = new Set([...BLUES, 72, 74, 75, 76, 77, 78]), HALF = 51, SHOW = 103, HEM = 94;
-  const isShow = at => { for (const x of [0, 319]) { for (let y = 4; y < 40; y += 5) if (at(y * 320 + x) !== 152) return false; for (let y = 46; y < 62; y += 3) if (!CLOTH.has(at(y * 320 + x))) return false; } return at(SHOW * 320) === 15 && at(SHOW * 320 + 319) === 15 && at(150 * 320 + 319) === 8 && at(150 * 320) === 15; };   // (at(i): the colour that shows at a dot)
+  const isShow = at => { for (let y = 4; y < 40; y += 5) if (at(y * 320) !== 152) return false; for (let y = 46; y < 62; y += 3) if (!CLOTH.has(at(y * 320))) return false; return at(SHOW * 320) === 15 && at(SHOW * 320 + 319) === 15 && at(150 * 320 + 319) === 8 && at(150 * 320) === 15; };   // (at(i): the colour that shows at a dot. By the left curtain: the opponent's picture can stand before the right one)
   // (the folds: how light the cloth is, 0 the crest to 10 the deepest, from the curtain in front outwards; the same every time)
   const folds = []; { let r = 1990; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647; while (folds.length < 1200) { const w = 5 + Math.floor(rnd() * 6), c = 2 + Math.floor(rnd() * 2), k = 1 + Math.floor(rnd() * (w - 3)); for (let i = 0; i < w; i++) folds.push(i === 0 ? 9 : i < k ? c + 3 : i === k ? c : i < w - 1 ? c + 2 + (i - k > 2 ? 1 : 0) : 8); } }
   const lose = (x, y) => [0, 12, 3, 15, 8, 4, 11, 7][(x & 3) + (y & 1) * 4] + (x * 5 + y * 3) % 5;   // (darker towards the floor, dot by dot)
@@ -98,11 +98,11 @@
       const o = y * W + m, r = y * 320; for (let x = 0; x < 320; x++) out[o + x] = s[r + x];
       for (const [e, d] of [[0, -1], [319, 1]]) {   // (the picture's edge, and which way out)
         for (let k = 1; k <= m; k++) {
-          const q = o + e + d * k, p = r + e - d * (k - 1); let c;
+          const q = o + e + d * k, p = r + k - 1; let c;   // (both sides from the left curtain, the right one is its mirror picture)
           if (y < SHOW) {
             const v = k <= HALF ? s[p] : 0, f = folds[k + (d > 0 ? 400 : 0)], hem = HEM + (f < 5 ? 2 : f < 8 ? 1 : 0);
             c = k <= HALF && CLOTH.has(v) ? v : y < hem ? BLUES[Math.min(10, f + (y + lose(k, y) > 74 ? 1 : 0) + (y + lose(k, y) > 92 ? 1 : 0) + (y === hem - 1 ? 2 : 0))]
-              : y === hem || y === hem + 1 && f > 6 ? 46 : s[r + (e ? 319 - (k * 7 + y * 3) % 26 : (k * 7 + y * 3) % 26)];
+              : y === hem || y === hem + 1 && f > 6 ? 46 : s[r + (k * 7 + y * 3) % 26];
           } else c = 7;
           out[q] = c;
         }
