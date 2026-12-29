@@ -59,21 +59,23 @@ const StuntsRace = (() => {
   const frame = (p, w, h) => { p.button(0, 0, w, h); p.display({ x: 3, y: 3, w: w - 6, h: h - 6 }); };   // (stone, as a raised button, thin enough for a small plate, and its display)
 
   // ---- the keys: a line each, the key as a little button, its name, what it is set to
-  const line = (k, f) => 14 + UI.long(k[2], f) + (k[3] ? 7 + UI.long(k[3], f) : 0);
-  function keys(hc, list, x, y, live = true) {   // (not live: seen, but nothing to press)
+  const line = (k, f, s) => s + 3 + UI.long(k[2], f) + (k[3] ? 7 + UI.long(k[3], f) : 0);
+  function keys(hc, list, x, y, live = true, race = false) {   // (not live: seen, but nothing to press)
     const f = UI.slim();
     if (finger) {   // (a finger's: buttons with a picture and a word, as the menu's pages; a race has its own in the page, qol.js)
       const h = Math.max(31, Math.ceil(42 * dpr / q)), ws = list.map(k => Math.max(h, UI.long(k[4], f) + 10)), w = ws.reduce((a, b) => a + b + 6, -6);
       plate(hc, 'keys', JSON.stringify([list, down, x, y]), w, h, x, y, p => { let X = 0; list.forEach((k, i) => { face(p, X, ws[i], h, k[5], k[4], k[3] === 'On', down === k[0]); X += ws[i] + 6; }); });
       let X = 0; hits(list.map((k, i) => { const b = [x + X * q, y, ws[i] * q, h * q, k]; X += ws[i] + 6; return b; })); return;
     }
-    const w = Math.max(...list.map(k => line(k, f))) + 14, h = list.length * 13 + 9;
-    plate(hc, 'keys', JSON.stringify([list, hot, down, x, y]), w, h, x, y, p => {
+    // (the sign of the key, or of the pad's button when you play with one; what a pad has no button for is left out)
+    list = list.map(k => Object.assign(k.slice(), { s: UI.dev.sign(k[0], k[1], race) })).filter(k => k.s); if (!list.length) { away('keys'); hits([]); return; }
+    const sw = Math.max(...list.map(k => k.s.w)), w = Math.max(...list.map(k => line(k, f, sw))) + 14, h = list.length * 13 + 9;
+    plate(hc, 'keys', JSON.stringify([list, hot, down, x, y, UI.dev.sig, race]), w, h, x, y, p => {
       frame(p, w, h);
       list.forEach((k, i) => {
         const Y = 5 + i * 13, me = hot === k[0], dn = down === k[0]; if (me) p.box(4, Y - 1, w - 8, 13, COL.focus);
-        p.button(6, Y, 11, 11, me, dn, 1); p.text(k[1], 10, Y + 1 + (dn ? 1 : 0), COL.white, f, me ? COL.greenDark : COL.black, 'center');
-        p.text(k[2], 20, Y + 1, COL.teal, f); if (k[3]) p.text(k[3], w - 7, Y + 1, COL.yellow, f, 0, 'right');
+        UI.dev.draw(p, k.s, 6 + ((sw - k.s.w) >> 1), Y, me, dn);
+        p.text(k[2], 9 + sw, Y + 1, COL.teal, f); if (k[3]) p.text(k[3], w - 7, Y + 1, COL.yellow, f, 0, 'right');
       });
     });
     hits(!live ? [] : list.map((k, i) => [x + 4 * q, y + (4 + i * 13) * q, (w - 8) * q, 13 * q, k]));
@@ -121,6 +123,7 @@ const StuntsRace = (() => {
   // game draws its own, and none while driving)
   const wake = () => { until = Math.max(until, performance.now() + KEEP * .75); };
   let mx = -1, my = -1; addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || Math.abs(e.clientX - mx) + Math.abs(e.clientY - my) < 4) return; if (mx >= 0) wake(); mx = e.clientX; my = e.clientY; }, true);
+  R.cool = () => { hot = null; until = 0; };   // (a pad is played with: nothing is under a mouse)
   const pointer = on => { StuntsArrow.race = on; };   // (arrow.js draws it)
 
   function start(hc, kind, d) {   // the picture's size, the dot's, a finger or not: another one, all of it afresh
@@ -133,7 +136,7 @@ const StuntsRace = (() => {
 
   const speedW = (d, sl) => CLOCK.long('888') + UI.long('mph', sl) + 25 + Math.max(1, d.gears | 0) * 9;   // (the speed's plate, the low one)
   R.race = (hc, d) => {
-    const ks = JSON.stringify(d.keys); if (ks !== lastKeys) { if (lastKeys) until = d.t + KEEP; lastKeys = ks; }
+    const ks = JSON.stringify(d.keys) + UI.dev.sig; if (ks !== lastKeys) { if (lastKeys) until = d.t + KEEP; lastKeys = ks; }
     const mouse = until > d.t, up = mouse || d.secs < FIRST || !!down, lit = d.t % 800 < 500, T = window.qolTouch;
     start(hc, 'race'); const sig = [d.time, d.rec, d.mph, d.gear, d.gears, d.revs == null ? '' : Math.ceil(d.revs * 24), d.top, d.track, d.wrong && lit, d.wrong, d.back, ks, up, mouse, hot, down].join('|');
     if (hud.drawn === sig) return; hud.drawn = sig;   // (the same picture: most of them, on a fast screen)
@@ -178,7 +181,7 @@ const StuntsRace = (() => {
     } else away('wrong');
     // the keys, bright for the race's first seconds and when one of them changes something or the mouse moves, faint in between (a finger's: in the page)
     pointer(mouse && !finger);
-    if (!finger) { keys(hc, d.keys, m, top, up && !(drivingNow() && !window.stuntsPaused && mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.byte_3B8F2]));   // (a race driven with the mouse: its buttons are the gas and the brake there too)
+    if (!finger) { keys(hc, d.keys, m, top, up && !(drivingNow() && !window.stuntsPaused && mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.byte_3B8F2]), true);   // (a race driven with the mouse: its buttons are the gas and the brake there too)
       const e = plates.keys.cv.style; e.transition = up ? 'opacity .12s' : 'opacity .8s'; e.opacity = up ? 1 : FAINT; } else { away('keys'); hits([]); }
     R.low = (m + Math.max(plates.time.h, plates.speed.h) * q) / dpr;
   };

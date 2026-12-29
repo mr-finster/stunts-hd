@@ -449,8 +449,9 @@
   // ---- gamepad (standard mapping)
   const pad = {
     down: new Map(),   // code -> pressed by the pad
-    set(code, on) { if (!!this.down.get(code) === on) return; this.down.set(code, on); send(code, on); if (on) { touched = false; startAudio(); } },
-    release() { for (const [c, on] of this.down) if (on) send(c, false); this.down.clear(); },
+    set(code, on) { if (!!this.down.get(code) === on) return; this.down.set(code, on); this.to(code, on); if (on) { touched = false; startAudio(); } },
+    to(code, on) { if (/^Key/.test(code)) StuntsRace.press(code, on); else send(code, on); },   // (a letter through the page's key handler: some are the page's own, H and Q, and D is remembered there)
+    release() { for (const [c, on] of this.down) if (on) this.to(c, false); this.down.clear(); },
   };
   let padMode = null, hatAxis = -1; const eaten = new Set(), held9 = new Set(), stale = new Set();   // (in menus: the pad's buttons the page has taken; those the game got)
   // the d-pad: its buttons (the standard mapping), or one hat axis as a pad in DirectInput mode reports it (8BitDo's D
@@ -466,10 +467,10 @@
     return d;
   }
   const STEER_FULL = 200;   // the steering angle the stick's end stands for (it builds ~140 a second held)
-  let padN = 0;
+  let padN = 0, dSteer = -1e4, again8 = false;
   function pollPad(now) {
     const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null;
-    { const n = gp ? gp.buttons.reduce((a, b) => a + b.pressed, Math.abs(gp.axes[0]) > 0.6 || Math.abs(gp.axes[1]) > 0.6 ? 1 : 0) : 0; if (n > padN) UI.by.keys(); padN = n; }   // (a press on it: the menus mark as for the keys, no longer as for the mouse)
+    { const n = gp ? gp.buttons.reduce((a, b) => a + b.pressed, Math.abs(gp.axes[0]) > 0.6 || Math.abs(gp.axes[1]) > 0.6 ? 1 : 0) : 0; if (n > padN) { UI.by.keys(); UI.dev.use('pad', gp); StuntsArrow.away(); StuntsRace.cool(); if (touch.used()) touch.rest(); } padN = n; }   // (a press on it: the menus mark as for the keys, no longer as for the mouse)
     if (!gp || (window.stuntsWheel && stuntsWheel.active)) { if (pad.down.size) pad.release(); k[1032] = 0; hatAxis = -1; return; }   // (a wheel on WebHID drives instead: lgffb.js)
     if (document.querySelector('#fxmenu[open], #trkio[open], #whlmenu[open], #rsask.on')) { if (pad.down.size) pad.release(); return; }   // (the Effects menu, the track box, the Wheel menu the pad works it, fx.js, below and lgffb.js; or a question, answered by a finger, the mouse or the keys; none of its presses reach the game)
     const dp = dpad(gp);
@@ -480,7 +481,7 @@
     k[1035] = (gp.buttons[0] && gp.buttons[0].pressed ? 1 : 0) | (gp.buttons[1] && gp.buttons[1].pressed ? 2 : 0); k[1032] = 1;
     const b = i => { const on = !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.3)); if (!on) stale.delete(i); return on && !stale.has(i); };
     const x = gp.axes[0] || 0, y = gp.axes[1] || 0;
-    const mode = driving() ? 'race' : 'menu';
+    const mode = driving() || rwHeld ? 'race' : 'menu';   // (Y held: winding back runs as a replay does)
     if (mode !== padMode) { pad.release(); padMode = mode; stale.clear(); if (mode === 'menu') for (let i = 0; i < 9; i++) if (gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.3)) stale.add(i); }   // (the gas still held as the race ends is no Enter on the results; Start is: it opens the panel and its menu in one)
     if (mode === 'race') {
       // steering by how far the stick is pushed: the game turns the wheel while a key is held and centres it
@@ -494,8 +495,10 @@
       pad.set('ArrowLeft', !own && steer < 0 && (full || ang > tgt + 6));
       pad.set('ArrowUp', !own && (b(7) || b(0))); pad.set('ArrowDown', !own && (b(6) || b(1)));
       pad.set('Space', b(5)); pad.set('Enter', b(4));
-      pad.set('KeyC', b(2)); pad.set('KeyD', b(3)); pad.set('Escape', b(9));
-      if (b(8)) restart();
+      // (ui.js, PAD, has the same for the signs. Up and down of the cross not while it steers: a thumb rolls over them)
+      if (dp.l || dp.r) dSteer = now; const free = now - dSteer > 1500;
+      pad.set('KeyC', b(2)); pad.set('KeyQ', b(3)); pad.set('Escape', b(9)); pad.set('KeyG', b(10)); pad.set('KeyH', dp.u && free); pad.set('KeyD', dp.d && free);
+      if (b(8) && !again8) restart(); again8 = b(8);
     } else {
       const own = !!r8(S.byte_3FE00);   // (the game reading the joystick itself, in menus too: stick and d-pad are its, no keys as well)
       const now = { ArrowLeft: dp.l || x < -0.6, ArrowRight: dp.r || x > 0.6, ArrowUp: dp.u || y < -0.6, ArrowDown: dp.d || y > 0.6, Enter: b(0) || b(9), Escape: b(1) }, ed = !!window.stuntsEditor && !window.stuntsBox && !window.stuntsFilebox;
@@ -507,10 +510,12 @@
       for (const c of [...held9]) if (!now[c]) held9.delete(c);
       if (own && (eaten.size || reach.on)) k[1033] = k[1034] = k[1035] = 0;
       // (the track editor: X hops between the map and the pieces, the shoulder buttons turn the pages, Y changes Track and Terrain)
-      pad.set('Space', ed && b(2)); pad.set('NumpadSubtract', ed && b(4)); pad.set('NumpadAdd', ed && b(5));
+      again8 = b(8); pad.set('KeyH', b(8)); pad.set('KeyC', !ed && !!view && view.raceView && !window.stuntsPaused && r8(S.game_replay_mode) !== 0 && b(2));   // (the other look; and the camera in a replay)
+      pad.set('Space', ed && b(2) || !!window.stuntsPaused && [2, 3, 4, 5, 6, 7].some(b)); pad.set('NumpadSubtract', ed && b(4)); pad.set('NumpadAdd', ed && b(5));
       if (ed && b(3) && !eaten.has('Y')) { eaten.add('Y'); const t = document.querySelector('#edtabs button[aria-selected="false"]'); if (t) t.click(); } if (!b(3)) eaten.delete('Y');
     }
   }
+  addEventListener('gamepaddisconnected', () => { if (driving() && !window.stuntsPaused && UI.dev.kind === 'pad') { tap('KeyP'); say('The gamepad is gone: paused'); } });
   addEventListener('gamepadconnected', e => say('Gamepad: ' + e.gamepad.id.replace(/\s*\(.*$/, '')));
 
   // ---- touch: on a phone or tablet, buttons over the race (steer, accelerate, brake, gears; along the top the camera, the look,
@@ -605,7 +610,8 @@
     };
     for (const d of LEFT) add(d, groups[0]); for (const d of RIGHT) add(d, groups[1]); for (const d of DRIVE) add(d, root);
     document.body.appendChild(root);
-    let used = false; const api = window.qolTouch = { root, used: () => used, top: 0, letGo };   // (top: how low the row along the top reaches while it shows, in the page's px)
+    let used = false; const api = window.qolTouch = { root, used: () => used, top: 0, letGo, rest() { used = false; } };   // (rest: a pad is played with now, till the next touch)
+      // (top: how low the row along the top reaches while it shows, in the page's px)
     const use = e => {
       if (e.pointerType !== 'touch' || used) return;
       used = true;

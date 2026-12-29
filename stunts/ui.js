@@ -212,6 +212,38 @@ const StuntsUI = (() => {
   addEventListener('pointermove', e => { if (e.pointerType === 'touch' || e.clientX === mx && e.clientY === my) return; mx = e.clientX; my = e.clientY; use(true); }, true);
   addEventListener('pointerdown', e => use(e.pointerType !== 'touch'), true); addEventListener('keydown', () => use(false), true);
 
+  // ---- what you play with, the one used last: 'keys' or 'pad'. Of a pad its make too, for the signs on its buttons: they are named by
+  // what is printed on them. (A mouse, or a tap on the screen, changes nothing: a Steam Deck has both beside its buttons)
+  // PAD: which of a pad's buttons does what a key does, in a race and in the menus (qol.js, pollPad, presses them; numbers of the standard mapping)
+  const host = window.stuntsHost, PAD = { race: { KeyC: 2, KeyQ: 3, KeyR: 8, Escape: 9, KeyE: 11, KeyG: 10, KeyH: 12, KeyD: 13, ArrowUp: 7, ArrowDown: 6, Space: 5, Enter: 4 }, menu: { Enter: 0, Escape: 1, KeyI: 3, KeyH: 8, KeyE: 11 } };
+  const NAMES = { xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'view', 'menu', 'LS', 'RS', 'du', 'dd', 'dl', 'dr'], deck: ['A', 'B', 'X', 'Y', 'L1', 'R1', 'L2', 'R2', 'view', 'menu', 'L3', 'R3', 'du', 'dd', 'dl', 'dr'],
+    ps: ['pcross', 'pround', 'psquare', 'ptri', 'L1', 'R1', 'L2', 'R2', 'view', 'menu', 'L3', 'R3', 'du', 'dd', 'dl', 'dr'], nintendo: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', 'minus', 'plus', 'LS', 'RS', 'du', 'dd', 'dl', 'dr'] };
+  const MARK = {   // (the marks that are no letters, and their colours)
+    pcross: ['#.....#', '.#...#.', '..#.#..', '...#...', '..#.#..', '.#...#.', '#.....#'], pround: ['..###..', '.#...#.', '#.....#', '#.....#', '#.....#', '.#...#.', '..###..'],
+    psquare: ['#######', '#.....#', '#.....#', '#.....#', '#.....#', '#.....#', '#######'], ptri: ['...#...', '..#.#..', '..#.#..', '.#...#.', '.#...#.', '#.....#', '#######'],
+    view: ['#####..', '#...#..', '#.#####', '#.#...#', '###...#', '..#...#', '..#####'], menu: ['#######', '.......', '.......', '#######', '.......', '.......', '#######'], minus: ['.......', '.......', '.......', '#######', '.......', '.......', '.......'], plus: ['...#...', '...#...', '...#...', '#######', '...#...', '...#...', '...#...'],
+  };
+  const TINT = { A: GL, B: '#ff7a7a', X: '#7aa8ff', Y: COL.yellow, pcross: '#8ab4ff', pround: '#ff7a7a', psquare: '#ff9ad8', ptri: GL };
+  const dev = { kind: host && host.deck ? 'pad' : 'keys', make: host && host.deck ? 'deck' : 'xbox', PAD, get sig() { return dev.kind + dev.make; },
+    use(kind, gp) {
+      let make = dev.make; if (kind === 'pad' && gp) { const id = String(gp.id).toLowerCase(); make = /054c|playstation|dualsense|dualshock|^wireless controller/.test(id) ? 'ps' : /057e|nintendo|switch|joy-con|pro controller/.test(id) ? 'nintendo' : /28de|steam|valve/.test(id) || host && host.deck ? 'deck' : 'xbox'; }
+      if (kind === dev.kind && make === dev.make) return; dev.kind = kind; dev.make = make; for (const f of told) f();
+    },
+    // the sign of the key or the button that does `code`: { t: its letters or its mark, w: how wide } (null: a pad has none for it)
+    sign(code, letter, race) {
+      if (dev.kind !== 'pad') return { t: letter, w: Math.max(11, (slim() ? long(letter, slim()) : 5) + 6) }; const n = PAD[race ? 'race' : 'menu'][code]; if (n == null) return null;
+      const t = NAMES[dev.make][n]; return { t, w: t.length > 1 && !MARK[t] && t[0] !== 'd' ? 17 : 11, pad: true };
+    },
+    draw(p, s, x, y, hot, dn) {
+      const f = dn ? 1 : 0; if (!s.pad) { p.button(x, y, s.w, 11, hot, dn, 1); p.text(s.t, x + s.w / 2 - 1.5, y + 1 + f, WH, slim(), hot ? GD : K, 'center'); return; }
+      if (/^d[udlr]$/.test(s.t)) {   // (the cross: the arm to press lit)
+        p.box(x + 4, y, 3, 11, LT); p.box(x, y + 4, 11, 3, LT); const c = hot ? GL : COL.yellow; if (s.t === 'du') p.box(x + 4, y, 3, 4, c); if (s.t === 'dd') p.box(x + 4, y + 7, 3, 4, c); if (s.t === 'dl') p.box(x, y + 4, 4, 3, c); if (s.t === 'dr') p.box(x + 7, y + 4, 4, 3, c); return;
+      }
+      p.round(x, y, s.w, 11, hot ? GL : LT, 3); p.round(x + 1, y + 1, s.w - 2, 9, dn ? COL.focus : '#242424', 2); const m = MARK[s.t], c = TINT[s.t] || WH;
+      if (m) m.forEach((r, j) => [...r].forEach((ch, i) => { if (ch === '#') p.box(x + 2 + i, y + 2 + j, 1, 1, c); })); else p.text(s.t, x + s.w / 2 - .5, y + 2, c, slim(), 0, 'center');
+    } };
+  addEventListener('keydown', () => dev.use('keys'), true);
+
   // ---- a button of the page's own, by itself (in a menu drawn in one piece: press): stone, a word, a picture before it
   const coarse = matchMedia('(pointer: coarse)'), made = new Map(); by.change(() => made.forEach((f, el) => { if (el.isConnected) f(); else made.delete(el); }));
   // (the game's letters end at ~; a dash or a times sign from the page would be read out of the middle of another letter)
@@ -369,5 +401,5 @@ const StuntsUI = (() => {
     } catch (_) {}
     return 'stunts-slim';
   }
-  return { COL, ICON, ready, wide, slim, long, lines, dots, whole, painter, sheet, by, button, sign, plain, opener, inlay, option, listBox, face };
+  return { COL, ICON, ready, wide, slim, long, lines, dots, whole, painter, sheet, by, button, sign, plain, opener, inlay, option, listBox, face, dev };
 })();

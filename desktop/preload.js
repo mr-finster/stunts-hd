@@ -9,4 +9,5 @@ contextBridge.exposeInMainWorld('stuntsHost', {
   version: () => ipcRenderer.invoke('version'),
   fullscreen: on => ipcRenderer.invoke('fullscreen', on),   // (true, false or 'toggle')
   quit: () => ipcRenderer.invoke('quit'),
+  deck: process.env.SteamDeck === '1',   // (a Steam Deck: its own buttons shown from the start)
 });
