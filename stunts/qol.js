@@ -620,16 +620,56 @@
     }, 50);
   })();
 
-  // ---- the page's other buttons: your files, on the Options screen of a phone (it has no F6); and in the track editor its
-  // terrain pieces, without the secret key (it sends the game Shift+F1)
+  // ---- the page's other buttons: your files, on the Options screen of a phone (it has no F6)
   {
-    const a = UI.opener('filesbtn', 'Files', 'files', 'Your saved replays and tracks (F6)'), b = UI.opener('terrain', 'Terrain', 'swap', 'The terrain pieces (water, hills, slopes): the game\'s Shift+F1. The bar under them goes back to the track\'s');
+    const a = UI.opener('filesbtn', 'Files', 'files', 'Your saved replays and tracks (F6)');
     a.el.addEventListener('click', () => { a.el.blur(); files.show(); });
-    b.el.addEventListener('click', async () => {
-      b.el.blur(); const k_ = (code, down) => key({ code, key: code === 'F1' ? 'F1' : 'Shift', repeat: false, preventDefault() {} }, down);
-      k_('ShiftLeft', true); await sleep(60); k_('F1', true); await sleep(90); k_('F1', false); await sleep(60); k_('ShiftLeft', false);
+    const loop = () => { requestAnimationFrame(loop); a.place(!!window.stuntsOptions && !document.getElementById('setup') && fingers(), 24, 'hid' in navigator ? 2 : 0, 74); }; requestAnimationFrame(loop);
+  }
+
+  // ---- the track editor: its title, right above the box of pieces, as two tabs in its place, Track and Terrain, the one shown
+  // lit. The game has the terrain's pieces (water, hills, slopes) under a secret key, Shift+F1, and its ten pages of track pieces
+  // under F1 to F10; Track goes back to the page it was on. Which is shown the game's own bar under the pieces says: as wide
+  // as the box for the terrain, else a tenth of it at the page's place
+  {
+    const PX = 217, PY = 3, PW = 103, PH = 23, SPLIT = 45, WHITE = 0xFFFFFF, GREY = 0xAAAAAA, DARK = 0x555555;   // (the title's plate in the game's picture; the first tab's width, a dot of black, the second)
+    const box = document.createElement('div'), cv = document.createElement('canvas'), g = cv.getContext('2d'); box.id = 'edtabs'; box.style.cssText = 'position: fixed; z-index: 5; display: none'; box.setAttribute('role', 'tablist');
+    cv.style.cssText = 'position: static; display: block; transform: none; pointer-events: none'; box.appendChild(cv); document.body.appendChild(box);
+    let page = 1, drawn = '', busy = false; const words = {};
+    const press = async (code, shift) => { const k_ = (c, down) => key({ code: c, key: c === code ? c : 'Shift', repeat: false, preventDefault() {} }, down); if (shift) { k_('ShiftLeft', true); await sleep(60); } k_(code, true); await sleep(90); k_(code, false); if (shift) { await sleep(60); k_('ShiftLeft', false); } };
+    const tabs = [['Track', 0, SPLIT, 'The pieces of road (the game\'s F1 to F10)'], ['Terrain', SPLIT + 1, PW - SPLIT - 1, 'Water, hills and slopes (the game\'s Shift+F1)']].map(([word, x, w, tip], i) => {
+      const el = document.createElement('button'), t = { word, x, w, el, over: false }; el.type = 'button'; el.title = tip; el.setAttribute('aria-label', word); el.setAttribute('role', 'tab');
+      el.style.cssText = `position: absolute; top: 0; height: 100%; left: ${x / PW * 100}%; width: ${w / PW * 100}%; padding: 0; border: 0; background: none; outline: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent`;
+      el.addEventListener('pointerenter', e => { t.over = e.pointerType !== 'touch'; }); el.addEventListener('pointerleave', () => { t.over = false; });
+      for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) el.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
+      el.addEventListener('click', async e => { if (e.detail) el.blur(); if (busy || (shown() === 0) === (i === 1)) return; busy = true; try { await (i ? press('F1', true) : press('F' + page)); } finally { busy = false; } });
+      box.appendChild(el); return t;
     });
-    const loop = () => { requestAnimationFrame(loop); const no = !!document.getElementById('setup'); a.place(!!window.stuntsOptions && !no && fingers(), 24, 'hid' in navigator ? 2 : 0, 74); b.place(!!window.stuntsEditor && !no, 0, 0, 0, true); }; requestAnimationFrame(loop);
+    const at = (x, y) => rgb[scr[y * 320 + x]] & 0xFFFFFF;
+    // (the title there, whole: no message of the game's over it, no other screen yet)
+    const title = () => { for (let x = PX + 4; x < PX + PW - 4; x += 3) if (at(x, PY) !== WHITE || at(x, PY + 4) !== GREY || at(x, PY + PH - 4) !== GREY || at(x, PY + PH - 1) !== DARK) return false; return at(PX, PY + 9) === WHITE && at(PX + PW - 1, PY + 9) === DARK; };
+    function shown() { let a = 221; while (a < 316 && at(a, 136) !== WHITE) a++; let b = a; while (b < 316 && at(b, 136) === WHITE) b++; return b - a > 60 ? 0 : b > a ? Math.max(1, Math.min(10, Math.round((a - 221) / 9.4) + 1)) : -1; }   // (0 the terrain, 1..10 a page of road; -1: can't be said)
+    // a word in the game's letters: which dots are ink
+    const ink = s => { if (words[s]) return words[s]; const c = document.createElement('canvas'), w = UI.long(s, UI.wide()); c.width = w; c.height = 8; const q = c.getContext('2d', { willReadFrequently: true }); hudText(q, UI.wide(), s, 0, 8, 1, 'left', 1, 0, '0,0,0', false); const d = q.getImageData(0, 0, w, 8).data, l = []; let y0 = 8, y1 = 0; for (let y = 0; y < 8; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 127) { l.push([x, y]); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return words[s] = { w, y0, h: y1 - y0 + 1, l }; };
+    function draw(r, on) {
+      const dpr = devicePixelRatio || 1, W = Math.round(PW * r.width / 320 * dpr), H = Math.round(PH * r.height / 200 * dpr), sig = [W, H, on, tabs.map(t => [t.over, t.el.matches(':focus-visible')].join())].join(); if (sig === drawn) return; drawn = sig;
+      cv.width = W; cv.height = H; cv.style.width = W / dpr + 'px'; cv.style.height = H / dpr + 'px'; const ux = W / PW, uy = H / PH, X = x => Math.round(x * ux), Y = y => Math.round(y * uy), fill = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(X(x), Y(y), X(x + w) - X(x), Y(y + h) - Y(y)); };
+      fill(0, 0, PW, PH, '#000');
+      tabs.forEach((t, i) => {
+        const lit = on === i, [face, hi, lo] = lit ? ['#00aa00', '#55ff55', '#005500'] : ['#aaaaaa', '#ffffff', '#555555']; t.el.setAttribute('aria-selected', String(lit));
+        fill(t.x, 0, t.w, PH, face); for (let k = 0; k < 3; k++) { fill(t.x, k, t.w - k, 1, hi); fill(t.x + k, 0, 1, PH - k, hi); } for (let k = 0; k < 3; k++) { fill(t.x + k + 1, PH - 1 - k, t.w - k - 1, 1, lo); fill(t.x + t.w - 1 - k, k + 1, 1, PH - k - 1, lo); }
+        // (the letters four fifths of the game's, on whole pixels where there are enough of them)
+        const m = ink(t.word), s = [ux, uy].map(u => { const p = Math.round(u * 0.8); return Math.abs(p / u - 0.8) < 0.08 ? p : u * 0.8; }), ox = Math.round(X(t.x + t.w / 2) - m.w * s[0] / 2), oy = Math.round(H / 2 - m.h * s[1] / 2); g.fillStyle = lit ? '#fff' : '#000';
+        for (const [x, y] of m.l) { const x0 = Math.round(x * s[0]), y0 = Math.round((y - m.y0) * s[1]); g.fillRect(ox + x0, oy + y0, Math.round((x + 1) * s[0]) - x0, Math.round((y - m.y0 + 1) * s[1]) - y0); }
+        if (t.over || t.el.matches(':focus-visible')) { const c = t.over ? '#ffff55' : '#ff5555'; fill(t.x, 0, t.w, 1, c); fill(t.x, PH - 1, t.w, 1, c); fill(t.x, 0, 1, PH, c); fill(t.x + t.w - 1, 0, 1, PH, c); }
+      });
+    }
+    const loop = () => {
+      requestAnimationFrame(loop); const now = !!window.stuntsEditor && UI.ready() && !document.getElementById('setup') && title(), d = now ? 'block' : 'none';
+      if (box.style.display !== d) { box.style.display = d; drawn = ''; for (const t of tabs) t.over = false; } if (!now) return;
+      const p = shown(); if (p > 0) page = p; const r = document.getElementById('screen').getBoundingClientRect(), l = r.left + PX * r.width / 320 + 'px', t = r.top + PY * r.height / 200 + 'px';
+      if (box.style.left !== l) box.style.left = l; if (box.style.top !== t) box.style.top = t; draw(r, p === 0 ? 1 : p > 0 ? 0 : tabs[1].el.getAttribute('aria-selected') === 'true' ? 1 : 0);
+    }; requestAnimationFrame(loop);
   }
 
   // ---- speed and gear while racing without the dashboard
