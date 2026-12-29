@@ -28,7 +28,7 @@ smooth at any refresh rate, the original game's own code and physics underneath.
 
 **The whole game runs on a Steam Deck, in Game Mode too.** Race, rewind, build tracks and type your name, all with the Deck's own buttons, which the game shows on the screen. It rumbles as well. [How to put it on yours](#play).
 
-<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/steam-deck.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/steam-deck.jpg" alt="Stunts HD on a Steam Deck: a race at sunset between the loops, with the Deck's buttons shown" width="100%"></a>
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/steam-deck.png"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/steam-deck.png" alt="Stunts HD on a Steam Deck: a race at sunset between the loops, with the Deck's buttons shown" width="100%"></a>
 
 > [!IMPORTANT]
 > No game files are included or hosted. You need your own copy of the game, best Stunts 1.1 (its folder, or a zip of it). Three other versions run too: see Status.
@@ -309,6 +309,7 @@ More in [How it was made](docs/HOW-IT-WAS-MADE.md).
 The reverse engineering this stands on is the Restunts project's disassembly of Stunts. Stunts / 4D Sports
 Driving was made by Distinctive Software and published by Broderbund / Mindscape; it is not affiliated with
 this project. three.js (MIT). The MT-32 emulator is mt32emu from the [Munt](https://github.com/munt/munt) project (LGPL 2.1 or later).
+Steam Deck is a trademark of Valve; the picture of it is theirs, the game on its screen is ours.
 
 ## Licence
 
