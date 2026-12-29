@@ -140,7 +140,7 @@
 
   // ---- the art: the kit's (ui.js), and the choices' little pictures ----
   const UI = StuntsUI, { COL, ICON, long, lines } = UI, { black: K, green: G, greenLight: GL, greenDark: GD, yellow: YEL, white: WH } = COL;
-  const art = UI.sheet(), { cv, c, box, round, panel, sunk, display, title, rule, press, tab, toggle, arrow, icon, faint, mark, ring, text } = art;
+  const art = UI.sheet(), { cv, c, box, round, panel, sunk, display, title, rule, press, tab, toggle, arrow, icon, faint, mark, ring, hover, text } = art;
   // the choices' pictures: one bit of country, the road into it, under each sky. (bands: the sky's colours, top to bottom,
   // each into the next in a pattern of dots, as pictures were in 256 colours)
   const PIC = {
@@ -226,7 +226,7 @@
     if (L.title) title(L.title, 'Effects');
     PAGES.forEach((p, i) => {
       const b = L.tabs[i], me = i === page; tab(b, p.name, p.icon, me);
-      if (hot && hot.t === 'tab' && hot.i === i && !me) mark({ x: b.x + 1, y: b.y + 1, w: b.w - 2, h: b.h - 2 }, YEL);
+      if (hot && hot.t === 'tab' && hot.i === i && !me) hover(b);
     });
     if (at.t === 'tabs') ring(L.tabs[page]);
     sunk({ x: L.body.x - 1, y: L.body.y - 1, w: L.body.w + 2, h: L.body.h + 2 }, COL.plate);
@@ -252,7 +252,7 @@
           picture(q[0], t.x + 1, t.y + 1, t.w - 2, ph);
           if (fx && !me) box(t.x + 1, t.y + 1, t.w - 2, ph, 'rgba(76, 76, 76, .62)');   // (fixed by the address: the others out of reach)
           text(q[1], t.x + t.w / 2 - (r.of.length > 5 ? 1 : 0), t.y + ph + 2, me ? WH : fx ? '#8c8c8c' : '#d4d4d4', sl, me ? GD : 0, 'center');
-          if (hot && hot.t === 'opt' && hot.i === i && hot.j === j && !me && !fx) mark(t, YEL);
+          if (hot && hot.t === 'opt' && hot.i === i && hot.j === j && !me && !fx) hover(t, 1);
         });
       } else {
         const y = b.y + ((b.h - 8) >> 1); text(r.label, b.x + 4, y, fx ? '#b8b8b8' : WH, def, K);

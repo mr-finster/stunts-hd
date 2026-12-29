@@ -39,7 +39,7 @@
       I[base] = n;
       for (const [k, name] of [[1, 'projectiondata5'], [2, 'projectiondata8'], [3, 'projectiondata9'], [4, 'projectiondata10']]) I[base + k] = s16(pc.rw(D, S[name]));
       I[base + 9] = pc.rw(D, S.select_rect_param) & 0xFF;
-      Atomics.store(I, 0, buf);
+      Atomics.store(I, 0, buf); Atomics.store(I, 14, 0);
       Atomics.add(I, 1, 1); lastPublish = performance.now();
       const kind = inRace ? 1 : 0; if (kind !== lastKind) { if (lastKind >= 0) session++; lastKind = kind; }   // (inside the race routine, or not)
       Atomics.store(I, 13, 0);
@@ -403,6 +403,9 @@
       }
       return idt(r, m, PP, e);
     };
+
+    // (header slot 14: the cars' models are being thrown away and read anew, until the next picture is drawn with them)
+    for (const nm of ['shape3d_free_car_shapes', 'shape3d_load_car_shapes']) { const f = P[nm]; if (f) P[nm] = function (r, m, PP, e) { Atomics.store(I, 14, 1); return f(r, m, PP, e); }; }
 
     // The intro's drive over the logo: its stars are places in space, a hundred of them, and the game puts a dot where each
     // is seen, in its 4:3 picture alone. The page gets the places (and the colour each has in this picture, they twinkle),

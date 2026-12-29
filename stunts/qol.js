@@ -875,12 +875,12 @@
         p.text(cur && cur.name || 'No track', x, y, YEL, def, '#000');
         if (L.side) { if (map) p.text(of.join(''), x, y + 13, WH, sl, '#000'); } else { of.forEach((s, i) => { if (y + 24 + i * 10 < b.trkdl.y - 1) p.text(s, x, y + 14 + i * 10, WH, sl, '#000'); }); if (map && y + 58 < b.trkdl.y) p.text(mine() ? 'One of your own' : 'From the game', x, y + 46, '#c8c8c8', sl, '#000'); }
       } else { if (!L.side && b.trknm.y > L.map.y) p.text('Name', x, y, WH, sl, '#000'); if (L.or) p.text('or from a file', x + w / 2, L.or, '#c8c8c8', sl, '#000', 'center'); }
-      const but = (id, words, green) => p.press(b[id], words, { green, down: down === id });
+      const dark = id => /^trk(in|out|nm)$/.test(id), but = (id, words, green) => p.press(b[id], words, { green, down: down === id });
       if (page) { but('trkpaste', ['Paste', 'code']); but('trkadd', 'Add track', true); but('trkup', 'Open a file'); }
       else { but('trkcopy', ['Copy', 'code'], true); but('trkdl', 'Save as a file'); but('trkdel', 'Delete track'); if (!mine()) p.text('Delete track', b.trkdel.x + b.trkdel.w / 2, b.trkdel.y + ((b.trkdel.h - 9) >> 1) + 1 + (down === 'trkdel' ? 1 : 0), '#a8a8a8', sl, 0, 'center'); }   // (greyed: not one of yours)
       but('trkx', L.side ? '' : 'Close'); if (L.side) p.icon('cross', b.trkx.x + ((b.trkx.w - 8) >> 1), b.trkx.y + ((b.trkx.h - 8) >> 1), WH, '#000');
-      if (hot && hot !== at && ids.includes(hot)) { const q = b[hot]; p.mark({ x: q.x + 1, y: q.y + 1, w: q.w - 2, h: q.h - 2 }, YEL); }
-      if (ids.includes(at)) p.ring(b[at]);
+      if (hot && hot !== at && ids.includes(hot)) { const q = b[hot]; p.hover(q, dark(hot) ? 1 : 2); }
+      if (ids.includes(at)) p.ring(b[at], dark(at) ? 1 : 2);
       // (the display: what became of the last deed, else what the thing chosen does and what is up with it)
       const q = L.lcd; p.display(q); let yy = q.y + 3;
       if (told) {

@@ -46,7 +46,8 @@
 //     icon(name, x, y, col, shade)       a picture, its shadow a dot down and right when shade is given
 //     faint(name, x, y, q)               a picture large and faint, q dots to each of its own, pressed into a plate
 //     mark(b, col)                       a box's edge, a dot wide: red round the row the keys are on, yellow under the mouse
-//     ring(b)                            the red box round a button, 2 dots wide, half of it outside
+//     ring(b, r)                         the red line round a button, 2 dots wide, half of it outside; hover(b, r): the yellow one under the mouse, a dot
+//                                        wide. Both follow its cut corners, r: 2 a button's, 1 a black box's, 0 square
 //     text(s, x, y, col, f, shade, align)  a line of text, y the letters' top, in alphabet f; shade: its shadow's colour, or
 //                                        0; align: x is its 'left' (as it comes), 'center' or 'right'
 //
@@ -153,7 +154,17 @@ const StuntsUI = (() => {
     const icon = (name, x, y, col, shade) => { if (shade) dotted(name, x + 1, y + 1, 1, shade); dotted(name, x, y, 1, col); };
     const faint = (name, x, y, q) => { dotted(name, x + 1, y + 1, q, '#7e7e7e'); dotted(name, x, y, q, '#5c5c5c'); };
     const mark = (b, col = COL.red) => { box(b.x, b.y, b.w, 1, col); box(b.x, b.y + b.h - 1, b.w, 1, col); box(b.x, b.y, 1, b.h, col); box(b.x + b.w - 1, b.y, 1, b.h, col); };
-    const ring = b => { mark({ x: b.x - 1, y: b.y - 1, w: b.w + 2, h: b.h + 2 }); mark(b); };
+    // (what lies between two of round's shapes, the outer one o dots out from b, its corners cut by r, the inner one n dots further in, cut by s: a
+    // line that goes round a button's stepped corners with it)
+    function band(b, o, r, n, s, col) {
+      const x = b.x - o, y = b.y - o, w = b.w + 2 * o, h = b.h + 2 * o, C = CUT[r], D = CUT[s]; c.fillStyle = col;
+      for (let i = 0; i < h; i++) {
+        const e = C[Math.min(i, h - 1 - i)] || 0, k = Math.min(i - n, h - 1 - n - i); if (k < 0) { c.fillRect(x + e, y + i, w - 2 * e, 1); continue; }
+        const q = n + (D[k] || 0); if (q > e) { c.fillRect(x + e, y + i, q - e, 1); c.fillRect(x + w - q, y + i, q - e, 1); }
+      }
+    }
+    // (r: how the thing's own corners are cut: 2 a button, 1 a black box, 0 square)
+    const ring = (b, r = 2, col = COL.red) => band(b, 1, r + 1, 2, Math.max(0, r - 1), col), hover = (b, r = 2, col = COL.yellow) => r === 2 ? band(b, -1, 1, 1, 1, col) : band(b, 0, r, 1, 0, col);
     const arrow = (x, y, d, col) => { for (let k = 0; k < 4; k++) box(d < 0 ? x + 6 - k * 2 : x + k * 2, y + k, 2, 8 - 2 * k, col); };
     function put(f, s, x, y, rgb) { if (f === slim()) run(c, f, s, x, y, rgb); else for (const q of s.split(' ')) x += run(c, f, q, x, y, rgb) + 2 + GAP; }
     function text(s, x, y, col, f, shade, align = 'left') {
@@ -183,7 +194,7 @@ const StuntsUI = (() => {
       round(kx, y, 13, 12, K, 2); if (fixed) round(kx + 1, y + 1, 11, 10, COL.plate, 1); else { round(kx + 1, y + 1, 11, 10, DK, 1); round(kx + 1, y + 1, 10, 9, '#f4f4f4', 1); round(kx + 2, y + 2, 9, 8, '#b4b4b4', 0); }
       for (const i of [4, 6, 8]) box(kx + i, y + 4, 1, 4, fixed ? '#505050' : '#6c6c6c');
     }
-    return { c, box, round, panel, sunk, display, title, rule, button, press, tab, toggle, arrow, icon, faint, mark, ring, text };
+    return { c, box, round, panel, sunk, display, title, rule, button, press, tab, toggle, arrow, icon, faint, mark, band, ring, hover, text };
   }
   // (its place in the page set here: index.html centres every canvas over the whole of it)
   function sheet() {
@@ -207,7 +218,7 @@ const StuntsUI = (() => {
       if (!w || !ready()) return; const foc = el.matches(':focus-visible'), k = [word, w, h, u, over, down, foc].join(); if (k === drawn) return; drawn = k;
       a.size(w, h, u); const f = down ? 1 : 0, sh = green ? GD : K, n = pic ? 20 : 0;
       if (pic) { a.button(0, 0, w, h, green, down); a.icon(ic, 7 + ((13 - pic[0].length) >> 1), ((h - pic.length) >> 1) + f, WH, sh); a.text(word, 6 + n, ((h - 8) >> 1) + f, WH, slim(), sh); } else a.press({ x: 0, y: 0, w, h }, word, { green, down });
-      if (foc) { a.mark({ x: 0, y: 0, w, h }); a.mark({ x: 1, y: 1, w: w - 2, h: h - 2 }); } else if (over) a.mark({ x: 1, y: 1, w: w - 2, h: h - 2 }, COL.yellow);
+      if (foc) a.band({ x: 0, y: 0, w, h }, 0, 2, 2, 1, COL.red); else if (over) a.hover({ x: 0, y: 0, w, h });
     }
     return { el, get need() { return long(word, slim()) + (pic ? 33 : 14); }, off() { over = down = false; }, say(s) { word = s; el.setAttribute('aria-label', s); draw(); },
       at(w2, h2, u2, x, y) { w = w2; h = h2; u = u2; if (x != null) { el.style.left = x * u + 'px'; el.style.top = y * u + 'px'; } draw(); } };

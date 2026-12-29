@@ -1753,7 +1753,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         const o = cars[0], M = ease(o), sh = this.shape(o.ptr, o.paint), bb = sh.bb;
         const Rr = 0.62 * Math.max(bb[3] - bb[0], bb[5] - bb[2]);
         const m = new T.Matrix4().set(M[0], M[1], M[2], M[3], M[4], M[5], M[6], M[7], M[8], M[9], M[10], M[11], 0, 0, 0, 1);
-        this.stage.matrix.copy(m).multiply(new T.Matrix4().makeTranslation(0, bb[1] + 0.5, 0)).multiply(new T.Matrix4().makeScale(Rr, 1, Rr));
+        this.stage.matrix.copy(m).multiply(new T.Matrix4().makeTranslation(0, this.footOf(sh), 0)).multiply(new T.Matrix4().makeScale(Rr, 1, Rr));
         this.stage.matrixWorldNeedsUpdate = true;
         this.stage.visible = true;
         this.stageUp = new T.Vector3(M[1], M[5], M[9]).normalize(); this.stageR = Rr * 1.6 * Math.hypot(M[0], M[4], M[8]);
@@ -2300,9 +2300,9 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // blob's centre and half-axes in the 320x200 frame (the sun's hard shadow only ever showed as a sliver
       // along the car's outline, flickering as it turned)
       if (!race && this.stageUp && cars.length && !this.previewView) {   // (not the track menu's overview: its blob covered the screen)
-        const o = cars[0], M = ease(o), bb = this.shape(o.ptr, o.paint).bb, b = this.blobs[0]; if (!bb) return;
+        const o = cars[0], M = ease(o), sh = this.shape(o.ptr, o.paint), bb = sh.bb, b = this.blobs[0]; if (!bb) return;
         const X = new T.Vector3(M[0], M[4], M[8]), Y = new T.Vector3(M[1], M[5], M[9]), Z = new T.Vector3(M[2], M[6], M[10]);
-        const c = new T.Vector3(M[3], M[7], M[11]).addScaledVector(X, (bb[0] + bb[3]) / 2).addScaledVector(Y, bb[1] + 0.5).addScaledVector(Z, -(bb[2] + bb[5]) / 2);
+        const c = new T.Vector3(M[3], M[7], M[11]).addScaledVector(X, (bb[0] + bb[3]) / 2).addScaledVector(Y, this.footOf(sh)).addScaledVector(Z, -(bb[2] + bb[5]) / 2);
         b.matrixAutoUpdate = false;
         b.matrix.makeBasis(X.multiplyScalar((bb[3] - bb[0]) * 1.7), Y.normalize(), Z.multiplyScalar((bb[5] - bb[2]) * 1.3)).setPosition(c);
         const px = v => { v.project(this.cam); return [(v.x * (this.wide || 1) + 1) * 160, (1 - v.y) * 100]; };
@@ -3138,6 +3138,12 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       if (!this._fence) { this._fence = new Set(); for (let i = 0; i < 8; i++) for (const k of [4, 6]) this._fence.add(this.rw(this.S.trkObjectList + this.mem[(this.D << 4) + this.S.fence_TrkObjCodes + i] * 14 + k)); }
       return this._fence.has(ptr);
     }
+    // where a car's tyres touch the ground, as drawn: its lowest point (the model's own box ends at the body, or at the points the wheels are
+    // made from, up to 118 over it: the turntable's shadow lay as high, and cut through the wheels)
+    footOf(sh) {
+      if (sh.foot === undefined) { let y = 1e9; for (const p of sh.prims) if (p.pat !== 0) for (let k = 1; k < p.tri.length; k += 3) y = Math.min(y, p.tri[k]); sh.foot = y < 1e8 ? y : sh.bb[1]; }
+      return sh.foot;
+    }
     shape(ptr, paint) {
       // (the same shapes are asked for some 200 times a frame, each time hashing their vertices for the key: within one
       // frame, the first answer stands)
@@ -3145,7 +3151,13 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       if (memo) return memo;
       // (the game leaves a race and throws its models away while the last moments of it are still drawn, a picture or two: a track shape whose
       // list of faces is no longer what it was is drawn as it was last read)
-      const sum = this.raceView && this.shapeName(ptr) ? this.facesSum(ptr) : null, good = sum != null && this.shapesGood.get(mk), r_ = good && good.sum !== sum ? good.sh : this.shapeOnce(ptr, paint);
+      const sum = this.raceView && this.shapeName(ptr) ? this.facesSum(ptr) : null, good = sum != null && this.shapesGood.get(mk);
+      // (the car select: the next car is read into the last one's place, and for that time what lies there is no car: the last whole one stands
+      // till the game draws the new one (hires-capture.js). It flashed over the whole screen, or in pieces)
+      const kept = !this.raceView && (this.carsGood || (this.carsGood = new Map())), last = kept && kept.get(mk);
+      if (last && Atomics.load(this.I, 14)) return last;
+      let r_ = good && good.sum !== sum ? good.sh : this.shapeOnce(ptr, paint);
+      if (kept) { if (last && Atomics.load(this.I, 14)) r_ = last; else kept.set(mk, r_); }
       if (sum != null && !good && r_) this.shapesGood.set(mk, { sum, sh: r_ });
       if (this.shapeMemo && r_) this.shapeMemo.set(mk, r_);
       return r_;
@@ -3287,9 +3299,9 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       const bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
       for (const v of V) for (let k = 0; k < 3; k++) { bb[k] = Math.min(bb[k], v[k]); bb[k + 3] = Math.max(bb[k + 3], v[k]); }
       // (the opening's road round the maker's logo: its four quarters run 10 past each other where they meet, two greys in one plane, and
-      // which showed changed with the view, at the sides of a wide window: each ends on the line between them)
+      // which showed changed with the view, at the sides of a wide window: each ends on the line between them. Two such logos: the whole ring, and, as the view draws back, the one with the letters, 15 pieces of it)
       const quarter = p => p.tri && p.tri.length === 18 && (p.mat === 19 || p.mat === 20) && p.tri.every((v, k) => k % 3 !== 1 || v === 0);
-      if (prims.length > 27 && prims.filter(quarter).length === 24) for (const p of prims) if (quarter(p)) for (let k = 0; k < 18; k += 3) for (const c of [0, 2]) if (Math.abs(p.tri[k + c]) === 10 && Math.abs(p.tri[k + 2 - c]) > 400) p.tri[k + c] = 0;
+      if (prims.length > 27 && prims.filter(quarter).length > 11) for (const p of prims) if (quarter(p)) for (let k = 0; k < 18; k += 3) for (const c of [0, 2]) if (Math.abs(p.tri[k + c]) === 10 && Math.abs(p.tri[k + 2 - c]) > 400) p.tri[k + c] = 0;
       // a face lying flat on an earlier one, inside it, without the decal flag (a traffic light's lamp on its box):
       // the original paints it after, over the other; here it is ranked over it as a decal is, so the two do not
       // fight for depth
