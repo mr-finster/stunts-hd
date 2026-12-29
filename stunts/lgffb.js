@@ -627,7 +627,7 @@
     #whlmenu .in { position: relative; }
     #whlmenu .hit { position: absolute; outline: 0; cursor: pointer; }`;
   document.head.appendChild(wcss);
-  const opener = UI.opener('whlbtn', 'Wheel', 'wheel', 'The steering wheel\'s settings');
+  const opener = UI.option('whlbtn', 'Wheel', 'The steering wheel\'s settings', 1, () => openMenu());
   const dlg = document.createElement('dialog'); dlg.id = 'whlmenu'; dlg.setAttribute('aria-label', 'Wheel');
   const art = UI.sheet(), inn = document.createElement('div'), hits = document.createElement('div'), heard = document.createElement('p'); inn.className = 'in'; inn.append(art.cv, hits, heard); dlg.appendChild(inn); document.body.appendChild(dlg);
   heard.setAttribute('role', 'status'); heard.style.cssText = 'position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0';
@@ -725,7 +725,6 @@
     fitMenu(); dlg.showModal(); menuIdx = 0; told = null; down = null; built = ''; renderMenu();
   }
   function closeMenu() { if (learn) learn.cancel = true; if (dlg.open) dlg.close(); }   // (closed under a setup, as when leaving Options: the setup cancelled)
-  opener.el.addEventListener('click', openMenu);
   addEventListener('resize', () => { if (dlg.open) { fitMenu(); built = ''; renderMenu(); } });
   const hitOf = e => { const h = e.target.closest && e.target.closest('.hit'); return h ? +h.dataset.i : null; };
   // (the mouse chooses by moving, not by lying where the menu opened, as in the Effects menu)
@@ -755,7 +754,7 @@
   }
   // the button: on the Options screen, at the right of the view, below the game's title (at the corner, where the track
   // menu's Import / Export is, it covered the title)
-  const wloop = () => { requestAnimationFrame(wloop); const on = !!window.stuntsOptions && !document.getElementById('setup'); opener.place(on, 24, 0, 74); if (!on && dlg.open) closeMenu(); padIn(); }; requestAnimationFrame(wloop);
+  const wloop = () => { requestAnimationFrame(wloop); const on = !!window.stuntsOptions && !document.getElementById('setup'); opener.place(on); if (!on && dlg.open) closeMenu(); padIn(); }; requestAnimationFrame(wloop);
 
   // ---- the force and the controls, a few hundred times a second
   let phase = 0, lastT = performance.now();

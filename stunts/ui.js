@@ -22,6 +22,8 @@
 //   StuntsUI.button(word, o)     a button of the page's own, painting itself: raised, pressed in, yellow under the mouse, red with the keys on it;
 //                                o: { id, icon, green, tip }: { el, need: its least width in dots, at(w, h, u, x, y): so many dots large, u px a
 //                                dot, at x, y in dots of what it stands in (left out: placed by its own style); say(word): another word }
+//   StuntsUI.inlay(id)           a piece laid over the game's own picture, in its dots and letters, with buttons in it (the track editor's tabs)
+//   StuntsUI.option(id, word, tip, order, click)  a word in the Options screen's second box, under the game's own: { el, place(on) }: call place each frame
 //   StuntsUI.sign()              a small framed black display with lines of text, for a message: { el, show(lines, u, w), w, h }: a line is a string (teal), or a
 //                                list of [string, colour, x] one after the other or from x on; its size in dots after; only a line that changed is drawn again
 //   StuntsUI.plain(s)            s in the letters the alphabets have
@@ -250,6 +252,66 @@ const StuntsUI = (() => {
     return { el, place };
   }
 
+  // ---- a piece of the page's laid over the game's own picture, in its dots (320 x 200 of them) and its letters, with buttons in
+  // it: the track editor's tabs (qol.js), the Options screen's second box (below). at(x, y, w, h, sig, paint): over those dots,
+  // painted again when sig or the size is another one; paint(fill, word): fill(x, y, w, h, colour) in dots from its corner,
+  // word(s, x, y, colour, size): its middle there, size 1 the game's own letters
+  const inks = {};
+  const ink = s => { if (inks[s]) return inks[s]; const f = wide(), c = document.createElement('canvas'), w = long(s, f); c.width = w; c.height = 8; const q = c.getContext('2d', { willReadFrequently: true }); run(q, f, s, 0, 8, '0,0,0'); const d = q.getImageData(0, 0, w, 8).data, l = []; let y0 = 8, y1 = 0; for (let y = 0; y < 8; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 127) { l.push([x, y]); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return inks[s] = { w, y0, h: y1 - y0 + 1, l }; };
+  function inlay(id) {
+    const el = document.createElement('div'), cv = document.createElement('canvas'), g = cv.getContext('2d'); let drawn = ''; el.id = id; el.style.cssText = 'position: fixed; z-index: 5; display: none';
+    cv.style.cssText = 'position: static; display: block; transform: none; pointer-events: none'; el.appendChild(cv); document.body.appendChild(el);
+    const all = [];
+    const b = { el, all, on: false,
+      button(word, tip, click) {   // (see-through, over what is painted; o.over: the mouse on it; o.lay(x, w): its place, in shares of the box)
+        const e = document.createElement('button'), o = { el: e, word, over: false, get lit() { return o.over || e.matches(':focus-visible'); }, lay(x, w) { e.style.left = x * 100 + '%'; e.style.width = w * 100 + '%'; } }; e.type = 'button'; e.title = tip; e.setAttribute('aria-label', word);
+        e.style.cssText = 'position: absolute; top: 0; height: 100%; padding: 0; border: 0; background: none; outline: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent';
+        e.addEventListener('pointerenter', v => { o.over = v.pointerType !== 'touch'; }); e.addEventListener('pointerleave', () => { o.over = false; });
+        for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) e.addEventListener(ev, v => v.stopPropagation());   // (not the game's mouse)
+        e.addEventListener('click', v => { if (v.detail) e.blur(); click(); }); el.appendChild(e); all.push(o); return o;
+      },
+      hide() { if (b.on) { b.on = false; el.style.display = 'none'; drawn = ''; for (const o of all) o.over = false; } },
+      at(x, y, w, h, sig, paint) {
+        const r = document.getElementById('screen').getBoundingClientRect(), dpr = devicePixelRatio || 1, W = Math.round(w * r.width / 320 * dpr), H = Math.round(h * r.height / 200 * dpr), l = r.left + x * r.width / 320 + 'px', t = r.top + y * r.height / 200 + 'px';
+        if (!b.on) { b.on = true; el.style.display = 'block'; } if (el.style.left !== l) el.style.left = l; if (el.style.top !== t) el.style.top = t;
+        const k = [W, H, sig, all.map(o => o.lit)].join(); if (k === drawn) return; drawn = k;
+        cv.width = W; cv.height = H; cv.style.width = W / dpr + 'px'; cv.style.height = H / dpr + 'px'; const ux = W / w, uy = H / h, X = v => Math.round(v * ux), Y = v => Math.round(v * uy);
+        paint((x, y, w, h, c) => { g.fillStyle = c; g.fillRect(X(x), Y(y), X(x + w) - X(x), Y(y + h) - Y(y)); }, (s, x, y, c, size = 1) => {
+          // (on whole pixels where there are enough of them)
+          const m = ink(s), k = [ux, uy].map(u => { const p = Math.round(u * size); return size === 1 ? u : Math.abs(p / u - size) < 0.08 ? p : u * size; }), ox = Math.round(X(x) - m.w * k[0] / 2), oy = Math.round(y * uy - m.h * k[1] / 2); g.fillStyle = c;
+          for (const [i, j] of m.l) { const x0 = Math.round(i * k[0]), y0 = Math.round((j - m.y0) * k[1]); g.fillRect(ox + x0, oy + y0, Math.round((i + 1) * k[0]) - x0, Math.round((j - m.y0 + 1) * k[1]) - y0); }
+        });
+      } };
+    return b;
+  }
+
+  // ---- the Options screen's second box, under the game's own and like it: the page's menus (Effects, Wheel, and on a phone
+  // Files), side by side. option(id, word, tip, order, click): its place(on), each picture, says whether it is there now
+  let more = null; const opts = [];
+  const px = (x, y) => rgb[scr[y * 320 + x]] & 0xFFFFFF, RED = 0x0000AA;
+  // (the game's box of them, whole: its red frame, looked for down the middle, and its name inside at the top; else null, as with another box over it)
+  function listBox() {
+    let y0 = 20; while (y0 < 100 && px(200, y0) !== RED) y0++; if (y0 === 100) return null; let y1 = y0 + 1; while (y1 < 190 && px(200, y1) !== RED) y1++;
+    let x0 = 200, x1 = 200; while (x0 > 1 && px(x0 - 1, y0) === RED) x0--; while (x1 < 318 && px(x1 + 1, y0) === RED) x1++;
+    const m = ink('Options'); let hit = 0; for (const [i, j] of m.l) { for (const dx of [2, 3, 4]) if (px(x0 + dx + i, y0 + 5 + j - m.y0) === 0xFFFFFF) { hit++; break; } }
+    return hit > m.l.length * 0.95 && y1 < 175 ? { x0, x1, y1 } : null;
+  }
+  function option(id, word, tip, order, click) {
+    if (!more) {
+      more = inlay('optmore'); const tick = () => {
+        requestAnimationFrame(tick); const l = opts.filter(o => o.on).sort((a, b) => a.order - b.order), b = l.length && ready() ? listBox() : null; if (!b) { more.hide(); return; }
+        const w = b.x1 - b.x0 + 8, ws = l.map(o => ink(o.word).w), gap = (w - 9 - ws.reduce((a, v) => a + v, 0)) / (l.length + 1), xs = []; let x = 4.5 + gap; for (const v of ws) { xs.push(x + v / 2); x += v + gap; }   // (the words spread evenly; each word's button to the middle of the gaps beside it)
+        for (const o of opts) { const d = o.on ? '' : 'none'; if (o.b.el.style.display !== d) o.b.el.style.display = d; } l.forEach((o, i) => { const a = i ? xs[i] - ws[i] / 2 - gap / 2 : 0, z = i < l.length - 1 ? xs[i] + ws[i] / 2 + gap / 2 : w; o.b.lay(a / w, (z - a) / w); });
+        more.at(b.x0 - 4, b.y1 + 8, w, 26, l.map(o => o.word).join(), (fill, put) => {
+          fill(0, 0, w, 26, '#000'); fill(4, 4, w - 7, 1, '#aa0000'); fill(4, 22, w - 7, 1, '#aa0000'); fill(4, 4, 1, 19, '#aa0000'); fill(w - 4, 4, 1, 19, '#aa0000');
+          l.forEach((o, i) => { if (o.b.lit) fill(xs[i] - ws[i] / 2 - 3, 8, ws[i] + 6, 11, '#fff'); put(o.word, xs[i], 13.5, o.b.lit ? '#000' : '#fff'); });
+        });
+      }; requestAnimationFrame(tick);
+    }
+    const o = { on: false, order, word, b: more.button(word, tip, () => click()) }; o.b.el.id = id; opts.push(o);
+    return { el: o.b.el, place(on) { o.on = on; } };
+  }
+
   // ---- the slim alphabet as a real font, made here from the game's own dots: in a text box the page's letters can be
   // chosen, copied and typed, and still be the game's. Each row of a letter's dots: its runs, as boxes. 128 units to a dot,
   // 8 dots to the font's size, a dot of it on the screen's own pixels wherever the page's dots are
@@ -288,5 +350,5 @@ const StuntsUI = (() => {
     } catch (_) {}
     return 'stunts-slim';
   }
-  return { COL, ICON, ready, wide, slim, long, lines, dots, whole, painter, sheet, button, sign, plain, opener, face };
+  return { COL, ICON, ready, wide, slim, long, lines, dots, whole, painter, sheet, button, sign, plain, opener, inlay, option, face };
 })();

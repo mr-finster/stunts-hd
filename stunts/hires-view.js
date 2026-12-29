@@ -3018,7 +3018,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       const sunDir = hr ? hr.dir.clone() : new T.Vector3(-0.36, 0.84, 0.4).normalize(), ext = Math.ceil(r * 1.05), sc = this.sun.shadow.camera, sh = this.sun.shadow;
       const focus = new T.Vector3(cx, 0, cz), look = eye.clone().lerp(target, 0.6).setY(0), far = eye.distanceTo(target);   // (look: the middle of the land seen)
       SUN_DIR.value.copy(sunDir);
-      if (hr) { this.farSun(hr); root.StuntsWeather.land(this); root.StuntsWeather.falls(this, now, now); hr.U.weT.value = now / 1000 % 3600; const w = this.rw(this.S.skybox_wat_color) & 255, p = this.pal; REFL.waterC.value.setRGB(...lin([p[w * 3] / 63, p[w * 3 + 1] / 63, p[w * 3 + 2] / 63])); }
+      if (hr) { this.farSun(hr); root.StuntsWeather.land(this); root.StuntsWeather.falls(this, now, now, true); hr.U.weT.value = now / 1000 % 3600; const w = this.rw(this.S.skybox_wat_color) & 255, p = this.pal; REFL.waterC.value.setRGB(...lin([p[w * 3] / 63, p[w * 3 + 1] / 63, p[w * 3 + 2] / 63])); }
       else { this.sun.target.position.copy(focus); this.sun.position.copy(focus).addScaledVector(sunDir, 3 * ext); sh.bias = -0.00012 * 4000 / ext; sh.normalBias = Math.max(NB, 0.7 * 2 * ext / sh.mapSize.x); }   // (the offsets for this map's own steps: with those of whatever was shown before, a hill shaded itself in stripes)
       if (!hr && sc.right !== ext) { sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.near = ext * 1.2; sc.far = ext * 4.8; sc.updateProjectionMatrix(); }
       SH_FADE.value.set(1e9, 2e9); SH_RANGE.value = sc.far - sc.near;

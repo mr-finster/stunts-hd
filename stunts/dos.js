@@ -245,7 +245,7 @@
         }
         case 0x04: R.ox = r.cx - px(); R.oy = r.dx - py(); return;
         // (a new range keeps the position where it is, clamped: no movement the player did not make)
-        case 0x07: { const cx = cl(px() + R.ox, R.x0, R.x1); R.x0 = Math.min(r.cx, r.dx); R.x1 = Math.max(r.cx, r.dx); R.ox = cl(cx, R.x0, R.x1) - px(); return; }
+        case 0x07: { const cx = cl(px() + R.ox, R.x0, R.x1); R.x0 = Math.min(r.cx, r.dx); R.x1 = Math.max(r.cx, r.dx); R.ox = cl(cx, R.x0, R.x1) - px(); if (!R.x0 && R.x1 >= 639) R.ox = R.oy = 0; return; }   // (the whole screen's range back, after a race steered with the mouse: the pointer where the mouse is again)
         case 0x08: { const cy = cl(py() + R.oy, R.y0, R.y1); R.y0 = Math.min(r.cx, r.dx); R.y1 = Math.max(r.cx, r.dx); R.oy = cl(cy, R.y0, R.y1) - py(); return; }
         default: return;   // (show / hide, speed: the page's own pointer)
       }

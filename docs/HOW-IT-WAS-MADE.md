@@ -112,7 +112,7 @@ for the other versions yet, so "plays its own replay to the finish" is the stron
 | `stunts/ui.js`, `fx.js` | the look of the page's own menus and panels (the drawing kit), the Effects menu |
 | `stunts/racehud.js` | the race display: the clock, the speed, revs and gear, the keys |
 | `stunts/cockpit.js` | the dashboard in widescreen: the cockpit painted on beside the game's picture |
-| `stunts/wide.js` | the title and the main menu in widescreen: the red car, the fire and the landscape painted on beside the game's own pictures |
+| `stunts/wide.js` | the title, the main menu and the car showroom in widescreen: the red car, the fire, the landscape and the curtains carried on beside the game's own pictures |
 | `stunts/arrow.js` | the game's own mouse arrow, on a layer of its own over the whole window |
 | `stunts/perflog.js`, `tools/perflog.mjs` | the performance log and the speed test; prints a log in plain words |
 | `stunts/tools/qa.mjs`, `gaps.py` | headless play-testing; geometry gap checking |

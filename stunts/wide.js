@@ -1,6 +1,6 @@
 // The title picture and the main menu in widescreen: each goes on to the window's two sides, whatever its width, as if it had been
 // painted that wide. The title's red car, cut off at the picture's edge, has the rest of itself, and the fire behind it burns on
-// (and a small HD stands under the name); the menu's landscape goes on, and its striped frame goes round the window.
+// (and a small HD stands under the name); the menu's landscape goes on, and its striped frame goes round the window. And the car showroom.
 // The game's own picture is taken from the screen, dot by dot, and stays as it is; what is added was drawn for it (ART, below), in the
 // same colours. Nothing of the game's is in here: the front wheel is the picture's own rear one, taken from the screen too.
 // The original look (H) stays 4:3, as it was.
@@ -83,5 +83,37 @@
   }
   // (a dot of the frame's top or bottom band: stripes of 11 dots, x counted from the picture's left edge, so they run on from the picture's own)
   const band = (x, y) => { const k = (((x + y + (y > 99 ? 10 : 0)) % 22) + 22) % 22 < 11; return y < 3 || y > 196 ? k ? YELLOW : COAL : k ? OLIVE : BLACK; };
-  root.StuntsWide = { find, title, menu, band, unpack, sum };
+  // The car showroom. The picture's edges cut its two curtains through the middle, at the gold tie: beside them each has its other
+  // half, the same turned round; and in a window wider than that a long curtain hangs behind, down to the carpet, in folds of its
+  // own. The grey panel below goes on, its raised rim round the window. All of it out of the picture's own dots.
+  // Its colours' numbers by what they are: the blues, light to dark; the gold; the carpet
+  const BLUES = [148, 149, 150, 151, 152, 153, 1, 155, 156, 157, 158], CLOTH = new Set([...BLUES, 72, 74, 75, 76, 77, 78]), HALF = 51, SHOW = 103, HEM = 94;
+  const isShow = at => { for (const x of [0, 319]) { for (let y = 4; y < 40; y += 5) if (at(y * 320 + x) !== 152) return false; for (let y = 46; y < 62; y += 3) if (!CLOTH.has(at(y * 320 + x))) return false; } return at(SHOW * 320) === 15 && at(SHOW * 320 + 319) === 15 && at(150 * 320 + 319) === 8 && at(150 * 320) === 15; };   // (at(i): the colour that shows at a dot)
+  // (the folds: how light the cloth is, 0 the crest to 10 the deepest, from the curtain in front outwards; the same every time)
+  const folds = []; { let r = 1990; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647; while (folds.length < 1200) { const w = 5 + Math.floor(rnd() * 6), c = 2 + Math.floor(rnd() * 2), k = 1 + Math.floor(rnd() * (w - 3)); for (let i = 0; i < w; i++) folds.push(i === 0 ? 9 : i < k ? c + 3 : i === k ? c : i < w - 1 ? c + 2 + (i - k > 2 ? 1 : 0) : 8); } }
+  const lose = (x, y) => [0, 12, 3, 15, 8, 4, 11, 7][(x & 3) + (y & 1) * 4] + (x * 5 + y * 3) % 5;   // (darker towards the floor, dot by dot)
+  function show(s, m) {
+    const W = 320 + 2 * m, out = new Uint8Array(W * 200);
+    for (let y = 0; y < 200; y++) {
+      const o = y * W + m, r = y * 320; for (let x = 0; x < 320; x++) out[o + x] = s[r + x];
+      for (const [e, d] of [[0, -1], [319, 1]]) {   // (the picture's edge, and which way out)
+        for (let k = 1; k <= m; k++) {
+          const q = o + e + d * k, p = r + e - d * (k - 1); let c;
+          if (y < SHOW) {
+            const v = k <= HALF ? s[p] : 0, f = folds[k + (d > 0 ? 400 : 0)], hem = HEM + (f < 5 ? 2 : f < 8 ? 1 : 0);
+            c = k <= HALF && CLOTH.has(v) ? v : y < hem ? BLUES[Math.min(10, f + (y + lose(k, y) > 74 ? 1 : 0) + (y + lose(k, y) > 92 ? 1 : 0) + (y === hem - 1 ? 2 : 0))]
+              : y === hem || y === hem + 1 && f > 6 ? 46 : s[r + (e ? 319 - (k * 7 + y * 3) % 26 : (k * 7 + y * 3) % 26)];
+          } else c = 7;
+          out[q] = c;
+        }
+      }
+      if (y >= SHOW) {   // (the panel's rim, taken from the picture's ends to the window's; where it was, plain grey)
+        for (let x = 0; x < 3; x++) { const a = s[r + x], b = s[r + 319 - x], top = y < SHOW + 3, low = y > 196; if (!top && !low) { out[o + x] = 7; out[o + 319 - x] = 7; } y * W + x < out.length && (out[y * W + x] = a); out[y * W + W - 1 - x] = b; }
+        if (y < SHOW + 3 || y > 196) for (let x = 3; x < W - 3; x++) out[y * W + x] = y < SHOW + 3 ? 15 : y === 197 ? 7 : 8;
+      }
+    }
+    return out;
+  }
+  const rim = i => { const y = i / 320 | 0, x = i % 320; return y >= SHOW && (x < 3 || x > 316); };   // (where the panel's rim was, at the picture's own ends)
+  root.StuntsWide = { find, title, menu, band, unpack, sum, isShow, show, rim };
 })(typeof window !== 'undefined' ? window : globalThis);

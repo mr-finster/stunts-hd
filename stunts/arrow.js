@@ -9,6 +9,7 @@
   css.textContent = `#arrow { position: fixed; inset: 0 auto auto 0; margin: 0; border: 0; padding: 0; background: none; overflow: visible; pointer-events: none; z-index: 2147483001; transform-origin: 0 0; will-change: transform }
     #arrow::backdrop { display: none }
     html.arrow, html.arrow * { cursor: none !important; }`;
+  if (!el.showPopover) css.textContent += ' html.arrow dialog, html.arrow dialog * { cursor: auto !important; }';   // (an older browser, where nothing gets above an open menu: the system's pointer there)
   document.head.appendChild(css); document.body.appendChild(el);
   const PAGE = 'dialog, #hudkeys, #rsask, #files, #speedtest, #touch, button', SYSTEM = '#setup, #su-bmc, #su-vid, iframe';
   const A = root.StuntsArrow = { race: false, el, inPage: false };   // (race: wanted while driving; inPage: over something of the page's, not the game's)
@@ -16,18 +17,22 @@
   const place = () => { const d = devicePixelRatio || 1; el.style.transform = `translate(${Math.round(x * d) / d}px, ${Math.round(y * d) / d}px)`; };
   const see = e => {
     const t = e.target && e.target.closest ? e.target : null, page = !!(t && t.closest(PAGE));
-    if (e.pointerType !== 'mouse' && page) return;   // (a finger on the page's buttons: the arrow stays where the game has it)
-    x = e.clientX; y = e.clientY; mouse = e.pointerType === 'mouse'; A.inPage = page; sys = !!(t && t.closest(SYSTEM)); if (!el.hidden) place();
+    if (e.pointerType === 'touch' && page) return;   // (a finger on the page's buttons: the arrow stays where the game has it)
+    x = e.clientX; y = e.clientY; mouse = e.pointerType !== 'touch'; A.inPage = page; sys = !!(t && t.closest(SYSTEM)); if (!el.hidden) place();
   };
   for (const ev of ['pointermove', 'pointerdown', 'pointerup']) addEventListener(ev, see, true);
-  document.documentElement.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { x = -1; mouse = false; } });
+  document.documentElement.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') { x = -1; mouse = false; } });
   addEventListener('keydown', () => { mouse = false; last = -1e4; }, true);
   // Each picture: shown or not, and its art. pic: { at, w, h, mask, art } of the game's arrow, bytes (mask: 255 lets the picture
   // through), or null before the game has it; on: the game shows it; racing: a race is being driven
   A.tick = (t, pic, on, racing, rgb, dot) => {
     const own = !!pic && !sys; if (own !== cls) { cls = own; document.documentElement.classList.toggle('arrow', own); }
     const page = A.inPage && mouse; if (on || page) last = t;
-    const show = own && x >= 0 && (racing ? A.race && mouse : page || on || t - last < 300);   // (300 ms: the game takes it off while it draws)
+    // (over an open menu of the page's, which lies above everything else on it: put there again each time one opens, the arrow showing or not)
+    const n = document.querySelectorAll('dialog[open]').length;
+    if (n !== up && el.showPopover) { if (el.matches(':popover-open')) el.hidePopover(); if (n) el.showPopover(); }
+    up = n;
+    const show = own && x >= 0 && (racing ? mouse && (A.race || page) : page || on || t - last < 300);   // (300 ms: the game takes it off while it draws)
     if (!show) { if (!el.hidden) el.hidden = true; return; }
     let s = dot + '|' + pic.w + '|'; for (let i = 0; i < pic.w * pic.h; i++) s += pic.mask[i] === 255 && !pic.art[i] ? '.' : (rgb[pic.art[i]] >>> 0) + ',';
     if (s !== drawn) {
@@ -37,9 +42,5 @@
       g.putImageData(im, 0, 0);
     }
     if (el.hidden) { el.hidden = false; place(); }
-    // (over an open menu of the page's, which lies above everything else on it: put there again each time one opens)
-    const n = document.querySelectorAll('dialog[open]').length;
-    if (n !== up && el.showPopover) { if (el.matches(':popover-open')) el.hidePopover(); if (n) el.showPopover(); }
-    up = n;
   };
 })(self);

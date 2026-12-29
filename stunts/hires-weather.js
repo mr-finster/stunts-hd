@@ -365,7 +365,8 @@ void main() {
     W.falls(view, now, clock);
   };
   // What falls round the camera, and the lightning: in a race, and on the track screen (its clock the display's)
-  W.falls = (view, now, clock) => {
+  // (map: the track screen, whose camera goes round a whole track, thousands of units a second: what falls keeps with it, straight down but for the wind)
+  W.falls = (view, now, clock, map) => {
     if (!W.on) return;
     const w = WX[W.name], cam = view.camPos; U.weT.value = now / 1000 % 3600; U.weEye.value.copy(cam);
     const dt = W.at == null ? 0 : Math.min(0.1, Math.max(0, now - W.at) / 1000); W.at = now;
@@ -373,10 +374,11 @@ void main() {
     // paused race slants as the car was going)
     if (!(clock - W.clock < 1000 || W.cam && W.cam.distanceToSquared(cam) < 1e5)) { W.cam = null; camV.set(0, 0, 0); } W.clock = clock;   // (a long gap forgets it; not one in a pause, the page hidden or shaders made: the camera stands, with HD off a little aside, and so does the drops' slant)
     if (W.cam && dt > 0) { v.copy(cam).sub(W.cam).divideScalar(dt); if (v.length() < 6000) camV.lerp(v, Math.min(1, dt * 8)); else camV.set(0, 0, 0); } (W.cam = W.cam || new T.Vector3()).copy(cam);
+    if (map) { W.cam = null; camV.set(0, 0, 0); }
     if (w.fall) {
       drops(view);
       const u = W.fall.material.uniforms, rain = w.fall === 1, k = rain ? 620 : 62; v.set(k * w.wind, -k, k * w.wind * 0.6);
-      slip.addScaledVector(v, dt); for (const a of ['x', 'y', 'z']) { slip[a] = (slip[a] / BOX[a] % 1) * BOX[a]; u.off.value[a] = ((slip[a] - cam[a]) / BOX[a] % 1 + 1) % 1; }
+      slip.addScaledVector(v, dt); for (const a of ['x', 'y', 'z']) { slip[a] = (slip[a] / BOX[a] % 1) * BOX[a]; u.off.value[a] = ((slip[a] - (map ? 0 : cam[a])) / BOX[a] % 1 + 1) % 1; }
       u.streak.value.copy(v).addScaledVector(camV, -0.45).multiplyScalar(1 / 26); u.kind.value = w.fall; u.px.value = 2 / (view.cam.projectionMatrix.elements[5] * Math.max(200, view.r.getContext().drawingBufferHeight));
     }
     if (W.fall) W.fall.visible = !!w.fall;

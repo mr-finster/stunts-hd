@@ -115,10 +115,12 @@
     (dlg.open ? dlg : document.body).appendChild(box);
   }
   // A weather needs an hour's light: Ray tracing off clears the weather, and a weather chosen with it off brings midday (its
-  // light was there all the same, with Off still marked). What follows a choice: [key, value], or null
+  // light was there all the same, with Off still marked). What follows a choice: [key, value, seen], or null; by what is saved
+  // as well as by what shows (Each race can show another); seen: what shows is to change too
   const pair = (k, v) => {
     const o = ROWS.find(r => r.k === (k === 'hour' ? 'weather' : 'hour')); if (fixed(o)) return null;
-    return k === 'hour' && v === 'original' && val(o) !== 'clear' ? ['weather', 'clear'] : k === 'weather' && v !== 'clear' && val(o) === 'original' ? ['hour', 'day'] : null;
+    if (k === 'hour' && v === 'original') return val(o) !== 'clear' || FX.weather !== 'clear' ? ['weather', 'clear', val(o) !== 'clear'] : null;
+    return k === 'weather' && v !== 'clear' && (val(o) === 'original' || !StuntsLight.HOURS[FX.hour]) ? ['hour', 'day', val(o) === 'original'] : null;
   };
   if (!StuntsLight.asked && !StuntsWeather.asked && !StuntsLight.HOURS[FX.hour] && StuntsWeather.WX[FX.weather] && FX.weather !== 'clear') { FX.hour = 'day'; save(); }   // (kept so from an earlier visit)
   let undo = null;   // (after Everything back: what it was, until another change)
@@ -126,7 +128,7 @@
     if (fixed(r) || (all ? FX[r.k] : val(r)) === v && !(v && held(r))) return false;   // (switched on again what is off by itself: the choice stays, it is tried anew)
     FX[r.k] = v; if (all) return true;
     const p = pair(r.k, v); if (p) FX[p[0]] = p[1];
-    undo = null; FX.low = 0; save(); SU.chose(r.k, v); if (p) SU.chose(...p); apply(); if (r.then) r.then(); return true;
+    undo = null; FX.low = 0; save(); SU.chose(r.k, v); if (p && p[2]) SU.chose(p[0], p[1]); apply(); if (r.then) r.then(); return true;
   }
   function back() {   // everything as the game comes; pressed again: as it was
     const to = undo || Object.fromEntries(ROWS.map(r => [r.k, r.def])), was = Object.fromEntries(ROWS.map(r => [r.k, FX[r.k]]));
@@ -304,7 +306,7 @@
     #fxmenu .hit { position: absolute; outline: 0; cursor: pointer; }
     #fxmenu .hit[aria-disabled=true] { cursor: default; }`;
   document.head.appendChild(css);
-  const opener = UI.opener('fxbtn', 'Effects', 'looks', 'The HD effects, one by one (E)');
+  const opener = UI.option('fxbtn', 'Effects', 'The HD effects, one by one (E)', 0, () => open());
   const dlg = document.createElement('dialog'); dlg.id = 'fxmenu'; dlg.setAttribute('aria-label', 'Effects');
   const inn = document.createElement('div'); inn.className = 'in'; const hits = document.createElement('div'); inn.append(cv, hits); dlg.appendChild(inn); document.body.appendChild(dlg);
   for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) dlg.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
@@ -363,7 +365,6 @@
     again = performance.now(); ran = -1; going = false; fitMenu(); dlg.showModal(); idx = 1; hot = null; down = -1; undo = null; show();
   }
   function close() { if (dlg.open) dlg.close(); window.stuntsFxUnder = null; hud.drawn = null; }
-  opener.el.addEventListener('click', open);
   addEventListener('resize', () => { if (dlg.open) { fitMenu(); built = ''; show(); } });
   const hitOf = e => e.target.closest && e.target.closest('.hit');
   // (the mouse chooses by moving, not by lying where the menu opened: the browser says 'over' for that too)
@@ -420,7 +421,7 @@
   let pad = {}, again = 0, ran = -1, going = false, stick = true, rep = 0;
   const loop = t => {
     requestAnimationFrame(loop);
-    opener.place(!!window.stuntsOptions && !document.getElementById('setup') && !OG_MODE, 24, 1, 74);
+    opener.place(!!window.stuntsOptions && !document.getElementById('setup') && !OG_MODE);
     const gp = navigator.getGamepads && !(window.stuntsWheel && stuntsWheel.active) ? [...navigator.getGamepads()].find(g => g && g.connected) : null, std = !!gp && gp.mapping === 'standard';
     if (dlg.open) {
       // (a stick and keys that repeat only of a standard pad: a wheel's pedal can lie on the same axis, down for good at rest)
