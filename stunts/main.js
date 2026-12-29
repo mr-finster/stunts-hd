@@ -103,6 +103,7 @@ addEventListener('wheel', e => {
 let wheelAcc = 0;
 addEventListener('contextmenu', e => e.preventDefault());
 const worker = new Worker('worker.js?v=__BUILD__');
+worker.onerror = () => { const el = document.getElementById('err'); if (el.hidden) { el.hidden = false; el.textContent = 'A part of the game did not load. Load the page again.'; } };
 worker.onmessage = e => {
   const m = e.data;
   if (m.type === 'prefs') { let s = ''; for (const b of m.data) s += String.fromCharCode(b); try { localStorage.setItem('stunts-prefs', btoa(s)); } catch (_) {} }
@@ -111,20 +112,24 @@ worker.onmessage = e => {
   if (m.type === 'error') { const el = document.getElementById('err'); el.hidden = false; el.textContent = m.message; }
   if (m.type === 'fatal') { try { sessionStorage.setItem('stunts-stopped', m.text); } catch (_) {} }   // (said on the welcome page after the reload)
   if (m.type === 'exit') { if (window.stuntsHost && stuntsHost.quit) stuntsHost.quit(); else location.reload(); }   // (the game's exit to DOS: in the app, the app closes; on the site, the game starts again)
-  if (m.type === 'editor') window.stuntsEditor = m.on;   // (the track editor up: its button for the terrain pieces, qol.js)
+  if (m.type === 'editor') { window.stuntsEditor = m.on; window.stuntsEditorAt = m.at; }   // (the track editor up: its button for the terrain pieces, qol.js)
   if (m.type === 'pause') window.stuntsPaused = m.screen;   // (the race paused with P: the screen without the PAUSE box, else null; for the Effects menu, fx.js)
   if ((m.type === 'menu' || m.type === 'race') && window.StuntsSurprise && view && view.modern) m.type === 'menu' ? StuntsSurprise.menu(view) : StuntsSurprise.race(view, m.live);   // (out of a race; the race routine begins: hires-surprise.js)
   if (m.type === 'filebox') { window.stuntsFilebox = m.on; window.stuntsPicker = m.on === '.trk'; }   // (the game's Load or Save up; the list of tracks: no Import box over it, qol.js)
   if (m.type === 'box') window.stuntsBox = m.on;   // (a box of the game's up, a question or a message)
   if (m.type === 'options') window.stuntsOptions = m.on;   // (the game's Options screen up: the Wheel button, lgffb.js)
   if (m.type === 'card') stuntsCard.fail(m.error);   // (the score can't be had: the AdLib)
+  if (m.type === 'menu' || m.type === 'race') window.stuntsRun = m.type === 'race';   // (inside the game's race routine: qol.js, driving)
+  if (m.type === 'restarted') window.stuntsRestarted = (window.stuntsRestarted || 0) + 1;   // (R got through: qol.js, restart)
   if (m.type === 'files') window.stockNames = new Set(m.names);
   if (m.type === 'font') { hud.def = m.def; hud.led = m.led; hud.slim = m.slim; }   // (slim: the narrow letters of the game's credits, for the Effects menu's longer lines, fx.js)
   if (m.type === 'hud') { hud.d = m; hud.at = performance.now(); }
 };
 // High-resolution 3D: the worker records what the original renderer was asked to draw each frame
 // (scene) and the sky it drew (bg); the page draws the polygons with WebGL between the two.
-const HIRES = !/[?&]lowres/.test(location.search);
+// (no 3D graphics to be had, switched off or blocked: the 1990 picture, which needs none, and a word about it)
+const NOGL = (() => { try { const c = document.createElement('canvas'), g = c.getContext('webgl2') || c.getContext('webgl'); if (!g) return true; const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return false; } catch (_) { return true; } })();
+const HIRES = !NOGL && !/[?&]lowres/.test(location.search);
 const scene = new SharedArrayBuffer(StuntsHires.BYTES), bg = new SharedArrayBuffer(5 * 64000), world = new SharedArrayBuffer(StuntsHires.WBYTES);
 const MODERN = !/[?&]classic/.test(location.search);   // ?classic: the original's look (painter's order, flat colours, its view distance)
 const bgU8 = new Uint8Array(bg), sceneI = new Int32Array(scene);
@@ -283,6 +288,7 @@ startGame(stuntsBoot.files);
 // The loading screen: what the HD view needs is made before the game shows, not behind its title, which stood still again and again for it on
 // a first visit. The logo, and a bar in the style of the page's menus. Called by index.html when all the page's parts are in
 window.stuntsGo = async () => {
+  if (NOGL && window.qolSay) qolSay('No 3D graphics in this browser: the 1990 picture is shown. Switch on graphics acceleration in its settings.', 9000);
   const go = () => { Atomics.store(gate, 0, 1); Atomics.notify(gate, 0); }; if (noLoad || !view || Atomics.load(gate, 0)) return go();
   const cover = document.createElement('div'), pic = new Image(), a = StuntsUI.sheet(), C = StuntsUI.COL, N = 20; cover.id = 'loading'; cover.setAttribute('role', 'progressbar'); cover.setAttribute('aria-label', 'Loading');
   cover.style.cssText = 'position: fixed; inset: 0; z-index: 60; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6vh; transition: opacity .25s'; pic.src = 'logo-hd.webp'; pic.alt = ''; pic.style.cssText = 'width: min(70vw, 560px); height: auto';
@@ -374,10 +380,11 @@ const SCAN = {
 function key(e, down) {
   if (document.getElementById('setup')) return;   // (the welcome screen: its keys are its own, none reach the game)
   if (document.querySelector('#trkio[open]')) return;   // (the track import / export box: typing there)
+  if (down && (e.metaKey || e.ctrlKey && /^(KeyR|Minus|Equal|Digit0|NumpadAdd|NumpadSubtract|Numpad0)$/.test(e.code) || e.code === 'F5' && !window.stuntsEditor)) return;   // (the browser's own: load again, larger, smaller)
   if (down) startAudio();
   if (window.qolKey && qolKey(e, down)) return;   // the page's own keys (qol.js)
   if (window.stuntsFilebox === 'save' && /^[\/\\:]$/.test(e.key)) { e.preventDefault(); return; }   // (no name of a file's in DOS, where they part folders: what came before one was lost)
-  if (!typing() && e.code === 'KeyG' && HIRES && view && view.ghostAvail && mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.game_replay_mode] === 0) {   // (G: the ghost car on or off, when there is one, not in a replay; no key of the game's in a race)
+  if (!typing() && e.code === 'KeyG' && !e.ctrlKey && !e.altKey && HIRES && view && view.ghostAvail && mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.game_replay_mode] === 0) {   // (G: the ghost car on or off, when there is one, not in a replay; no key of the game's in a race)
     e.preventDefault();
     if (down && !e.repeat) { view.ghostOn = !view.ghostOn; hud.drawn = null; try { localStorage.setItem('stunts-ghost-on', view.ghostOn ? '1' : '0'); } catch (_) {} }
     return;

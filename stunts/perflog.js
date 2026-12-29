@@ -344,7 +344,7 @@
     show(`Speed test done, the log is saved. All as it was; the race is paused.\n${chip ? 'On the graphics chip' : 'No clock on the graphics chip in this browser: time to finish'}, ms a picture: ${got.chip == null ? '-' : got.chip.toFixed(1)}\n` + got.table.filter(x => x.chip != null && x.sure !== 'too little to tell').slice(0, 8).map(x => '  ' + sg(x.chip).padStart(6) + '  ' + w(x)).join('\n'), ['Save it again', save], ['Close', shut]);
     return got;
   }
-  // for the box (qol.js): its two buttons
-  const buttons = say => row(['Save log', () => { const s = save(); say(s === false ? 'Nothing logged yet' : 'Performance log saved: the last ' + s + ' seconds'); }], ['Speed test', () => speed(say)]);
+  // for the box (qol.js): its buttons (Close: a phone has no key for it)
+  const buttons = (say, shut) => row(['Save log', () => { const s = save(); say(s === false ? 'Nothing logged yet' : 'Performance log saved: the last ' + s + ' seconds'); }], ['Speed test', () => speed(say)], ...(shut ? [['Close', shut]] : []));
   root.stuntsPerfLog = { on, save, data, recent, speed, buttons, judge, sure, get testing() { return !!T; } };
 })(window);

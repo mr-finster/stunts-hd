@@ -77,7 +77,7 @@ await send('Runtime.enable'); await send('Page.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
 await send('Page.navigate', { url });
 // (until the game's page is running: the game's code is made from the game's files first, see boot.js)
-const ready = async () => { for (let i = 0; i < 150; i++) { await sleep(200); if (await evaluate("typeof view !== 'undefined'")) break; } await sleep(6000); };
+const ready = async () => { for (let i = 0; i < 150; i++) { await sleep(200); if (await evaluate("typeof view !== 'undefined'")) break; } for (let i = 0; i < 300 && !(await evaluate("typeof gate === 'undefined' || Atomics.load(gate, 0) === 1")); i++) await sleep(200); await sleep(6000); };   // (the loading screen gone too)
 await ready();
 const helpers = `
 window.__kd = (c, d) => dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c, key: /^Key[A-Z]$/.test(c) ? c.slice(3).toLowerCase() : /^Digit\d$/.test(c) ? c.slice(5) : c === 'Space' ? ' ' : c }));

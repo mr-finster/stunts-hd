@@ -37,10 +37,12 @@
   // first visit it stopped the title and the menus again and again. tell(how far, 0 to 1); true when all is made. (at most 20 seconds: the rest in the menus then, as ever)
   let boot = null;
   SU.boot = (v, tell) => new Promise(ok => {
-    const t0 = performance.now(), end = all => { boot = null; if (!all) { SU.begin(v); } try { if (all) v.prewarm(false); } catch (_) {} ok(all); };
+    // (another tab looked at meanwhile: that time is not counted)
+    let t0 = performance.now(), away = 0; const seen = () => { const t = performance.now(); if (document.hidden) away = t; else if (away) { t0 += t - away; away = 0; } }; document.addEventListener('visibilitychange', seen); if (document.hidden) away = t0;
+    const end = all => { document.removeEventListener('visibilitychange', seen); boot = null; if (!all) { SU.begin(v); } try { if (all) v.prewarm(false); } catch (_) {} ok(all); };
     stop(); view = v; boot = { todo: 0, took: 0, late: 0, drawn: 0 }; const it = going = steps(v); let far = 0;
     const turn = () => {
-      if (going !== it) return end(false); if (performance.now() - t0 > 20000) { stop(); return end(false); }
+      if (going !== it) return end(false); if (!away && performance.now() - t0 > 20000) { stop(); return end(false); }
       const t = performance.now(); let r; try { do r = it.next(); while (!r.done && !r.value && performance.now() - t < 24); } catch (_) { going = null; return end(false); }
       const b = boot, [left, of] = v.early.left(); far = Math.max(far, r.done ? 1 : b.late ? 0.6 + 0.4 * b.drawn / b.late : b.took ? 0.5 + 0.1 * b.took / (2 * b.todo) : of ? 0.1 + 0.4 * (of - left) / of * Math.min(1, b.todo / 20) : 0.02); tell(far);
       if (r.done) { going = null; return end(true); } requestAnimationFrame(turn);

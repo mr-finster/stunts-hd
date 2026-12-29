@@ -3,6 +3,8 @@
 'use strict';
 importScripts('cpu.js?v=__BUILD__', 'drv86.js?v=__BUILD__', 'dos.js?v=__BUILD__', 'hires-capture.js?v=__BUILD__');   // (the site's version in each address: see index.html)
 
+// (a part that did not load: said, not a black page after the loading bar)
+if (self.addEventListener) self.addEventListener('unhandledrejection', e => { if (typeof HostExit !== 'undefined' && e.reason instanceof HostExit) return; console.error(e.reason); postMessage({ type: 'error', message: 'A part of the game did not load. Load the page again.' }); });
 onmessage = async e => {
   const { memory, palette, keys, saved, scene, bg, world, keepOriginal, audio, card, args, prefs, inbox, mouse, gate, gameFiles, code, og, holdCalc: HOLDCALC } = e.data;
   importScripts(code);   // the game's code, made by the page from your copy (boot.js)
@@ -123,7 +125,8 @@ onmessage = async e => {
   { const kept = pc.onSave; pc.onSave = (n, d) => { if (/\.TRK$/i.test(n)) nameWas = null; return kept.call(pc, n, d); }; }
   // the track editor (load_tracks_menu_shapes is, in fact, the whole editor): the page shows its terrain button
   { const ed = StuntsCode.P.load_tracks_menu_shapes;
-    StuntsCode.P.load_tracks_menu_shapes = function (r, m, P, e) { postMessage({ type: 'editor', on: true }); try { return ed(r, m, P, e); } finally { nameBack(); postMessage({ type: 'editor', on: false }); } }; }
+    // (at: its stack frame, where it keeps whether the keys are on the map or beside it, and on which line there: qol.js, reach)
+    StuntsCode.P.load_tracks_menu_shapes = function (r, m, P, e) { postMessage({ type: 'editor', on: true, at: (r.ss << 4) + ((r.sp - 2) & 0xFFFF) }); try { return ed(r, m, P, e); } finally { nameBack(); postMessage({ type: 'editor', on: false }); } }; }
   // the Options screen (run_option_menu, as long as it is up): the page shows its Wheel button there (lgffb.js)
   { const om = StuntsCode.P.run_option_menu;
     if (om) StuntsCode.P.run_option_menu = function (r, m, P, e) { postMessage({ type: 'options', on: true }); try { return om(r, m, P, e); } finally { postMessage({ type: 'options', on: false }); } }; }
@@ -166,7 +169,7 @@ onmessage = async e => {
       hook1(now, r);
       const rq = Atomics.load(oI, 2);
       if (rq === done || !r || inUF || !inRun) { if (rq !== done && !inRun) done = rq; return; }   // (only inside the race routine, never inside a frame being drawn: between them, the game waiting; elsewhere the request is dropped)
-      done = rq;
+      done = rq; if (!pausedScr && pc.rb(StuntsCode.DSEG, StuntsCode.SYM.game_replay_mode) === 0) return;   // (driving: the next picture comes in the new look by itself; drawn here, in the middle of the dashboard's, it could end the race)
       const save = { ax: r.ax, bx: r.bx, cx: r.cx, dx: r.dx, si: r.si, di: r.di, bp: r.bp, sp: r.sp, ds: r.ds, es: r.es, f: pc.flagsWord(r) };
       pc.inIrq = true;
       // (the mouse arrow taken off first and put on again after, as the game does round its own drawing: what it keeps of the screen under it was of the other look)
@@ -293,7 +296,7 @@ onmessage = async e => {
   // R on the page: Esc pauses the race into its replay, Esc again asks for the Replay Menu, and the menu answers
   // "Re-Start Driving" (2) at once, unseen: the game starts the race again as from the menu
   { const sd = StuntsCode.P.show_dialog; if (sd) StuntsCode.P.show_dialog = function (r, m, P, e) {
-    if (restartAt && Date.now() - restartAt < 3000 && pc.mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.game_replay_mode] !== 0) { restartAt = 0; m.ret(r, 4, 0); r.ax = 2; return; }
+    if (restartAt && Date.now() - restartAt < 12000 && pc.mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.game_replay_mode] !== 0) { restartAt = 0; postMessage({ type: 'restarted' }); m.ret(r, 4, 0); r.ax = 2; return; }
     // (?holdcalc=ms, to look at it: the Calculating Opponent Time box kept up that long; a fast machine has the time worked
     // out before the box is seen, issue 37)
     if (HOLDCALC) { const sp = r.sp, off = pc.rw(r.ss, (sp + 8) & 0xFFFF), seg = pc.rw(r.ss, (sp + 10) & 0xFFFF);

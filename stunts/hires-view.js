@@ -227,7 +227,7 @@ float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowBias, floa
       this.skyScene = new T.Scene(); this.skyCam = new T.OrthographicCamera(-1, 1, 1, -1, -1, 1);
       // (the outline of hills and buildings against the sky: the filtered mask, sharpened into a smooth edge
       // instead of the picture's pixel steps)
-      this.skyQuad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
+      this.skyQuad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ extensions: { derivatives: true },
         transparent: true, depthTest: false, depthWrite: false, uniforms: { map: { value: this.skyTex }, haze: { value: new T.Color() } },
         vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: 'uniform sampler2D map; uniform vec3 haze; varying vec2 vUv; void main() { vec4 t = texture2D(map, vUv); float w = fwidth(t.a) * 0.7 + 0.02; gl_FragColor = vec4(mix(t.rgb, haze, 0.32), smoothstep(0.5 - w, 0.5 + w, t.a)); }',   // (distant: in the haze)
@@ -825,7 +825,7 @@ void main() {
     // (lit: another picture of it for the light by the hour)
     horizonMesh(tex, ang, mode, key, hazeAmt, foot = 0.85, lit = null) {
       const R = 150000, h = R * Math.tan(ang);
-      const mat = new T.ShaderMaterial({
+      const mat = new T.ShaderMaterial({ extensions: { derivatives: true },
         transparent: true, depthTest: false, depthWrite: false, side: T.DoubleSide,
         uniforms: { map: { value: tex }, haze: { value: new T.Color() }, key: { value: new T.Vector3(...key) }, mode: { value: mode }, hazeAmt: { value: hazeAmt }, foot: { value: foot }, uvT: { value: new T.Vector2(tex.repeat.x, tex.offset.x) }, ...root.StuntsLight.U },
       });
@@ -1090,7 +1090,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         return on[k] * (t ? (g > 0 ? 4.5 : -8) * (1 - t) + ROAD_Y * t : g) + (1 - on[k]) * Math.min(g, ROAD_Y);
       });
       // (the body: down by what its wheels are on the whole, tilted with them front to back and side to side, the rest each wheel's own)
-      const w = R.w; let tz = (c[0] + c[1] - c[2] - c[3]) / (w[0][2] + w[1][2] - w[2][2] - w[3][2]), tx = (c[1] + c[2] - c[0] - c[3]) / (w[1][0] + w[2][0] - w[0][0] - w[3][0]);
+      const w = R.w; let tz = (c[0] + c[1] - c[2] - c[3]) / (w[0][2] + w[1][2] - w[2][2] - w[3][2] || 1), tx = (c[1] + c[2] - c[0] - c[3]) / (w[1][0] + w[2][0] - w[0][0] - w[3][0] || 1);   // (|| 1: an add-on car with its wheels in one line)
       let mid = (c[0] + c[1] + c[2] + c[3]) / 4 - tz * (w[0][2] + w[1][2] + w[2][2] + w[3][2]) / 4; const up_ = () => w.map((v, k) => mid + tx * v[0] + tz * v[2] - c[k] - out[k] + R.lo - v[1]);
       mid -= Math.max(0, Math.max(...up_().map((y, k) => y + w[k][1])) - R.max);   // (never so low that the body goes into the road: a hard landing pushes the wheels up past where the shape has room for them)
       // (the body follows its wheels a little late: the road under a wheel can step from one picture to the next, the edge of a bank or a
@@ -3158,7 +3158,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       const sum = this.raceView && this.shapeName(ptr) ? this.facesSum(ptr) : null, good = sum != null && this.shapesGood.get(mk);
       // (the car select: the next car is read into the last one's place, and for that time what lies there is no car: the last whole one stands
       // till the game draws the new one (hires-capture.js). It flashed over the whole screen, or in pieces)
-      const kept = !this.raceView && (this.carsGood || (this.carsGood = new Map())), last = kept && kept.get(mk);
+      const kept = !this.raceView && !(ptr >= this.S.game3dshapes && ptr < this.S.game3dshapes + 0x74 * 22) && (this.carsGood || (this.carsGood = new Map())), last = kept && kept.get(mk);
       if (last && Atomics.load(this.I, 14)) return last;
       let r_ = good && good.sum !== sum ? good.sh : this.shapeOnce(ptr, paint);
       if (kept) { if (last && Atomics.load(this.I, 14)) r_ = last; else kept.set(mk, r_); }

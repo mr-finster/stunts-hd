@@ -8,6 +8,7 @@ set -e
 cd "$(git rev-parse --show-toplevel)"
 [ "$(git branch --show-current)" = main ] || { echo "main is not checked out (the site would only go up as a preview): git switch main"; exit 1; }
 git pull --ff-only
+[ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "changes that are not committed: commit them, then run this again. Nothing released"; git status --short --untracked-files=no; exit 1; }
 V=$(node -p "require('./desktop/package.json').version")
 NOTES=$(python3 stunts/tools/relnotes.py "$V")
 gh api repos/mr-finster/stunts-hd >/dev/null || { echo "gh can't reach the repository (gh auth login?): nothing released"; exit 1; }

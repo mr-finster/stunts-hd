@@ -24,10 +24,10 @@ Some notes on reading the tables:
 | `classic` | none | Draws the original's look in high resolution: its drawing order, flat colours and view distance. Not widescreen, and no Effects menu. | main.js |
 | `lowres` | none | Turns the high-resolution 3D view off altogether: the game's own 320x200 picture, as in 1990. | main.js |
 | `realistic` | none | The "realistic" look in place of the default original colours: lighting, textures, glossy cars and haze. | hires-view.js |
-| `narrow` | none | Keeps the 3D view, the score screens and the opponents' page at 4:3 instead of as wide as the window. | main.js |
+| `narrow` | none | Keeps the 3D view, the main menu, the car showroom, the Options, the score screens and the opponents' page at 4:3 instead of as wide as the window. | main.js |
 | `dash` | `curve` (default), `flat` | How the dashboard is carried out to the sides in widescreen. `curve` paints the cockpit on in the game's own dots: the dash finished, then a door; `flat` is the older flat colours. | main.js |
 | `full` | none | Draws the 3D view at every pixel of the screen, always, with no automatic lowering when the computer falls behind. Same as Full resolution in the Effects menu, which it locks on. With `realistic` it also turns on the `ao` pass. | main.js, fx.js, hires-view.js |
-| `lite` | none | For slow graphics chips: the 3D view is held to about 0.6 million pixels (normally up to about 5.2 million), with no reflections, in water or on roads. | main.js, hires-view.js |
+| `lite` | none | For slow graphics chips: the 3D view is held to about 0.6 million pixels (normally about 5.2 million, more on a strong chip), with no reflections, in water or on roads. | main.js, hires-view.js |
 | `grass` | none | Turns grass on: an experiment, no longer in the Effects menu. | hires-view.js |
 | `ao` | none | Adds soft shading in corners and creases (ambient occlusion). Only with `realistic`. Off by default: it costs a pass over the whole picture each frame. | hires-view.js |
 | `aor` | a number, default `16` | The reach of the corner shading used by the baked light. | hires-view.js |
@@ -47,17 +47,17 @@ Some notes on reading the tables:
 | `reflall` | none | Makes water a full mirror at every angle, instead of reflecting mostly at shallow angles. | hires-view.js |
 | `pv` | three numbers: `tilt,shift,zoom`, default `0.19,-0.1,0.96` | Tries another camera framing for the track preview. | hires-view.js |
 | `nohud` | none | Hides the page's race display (the clock, the speed, revs and gear, the track's name and the keys, in the screen's corners). | main.js |
-| `pagehud` | none | Shows an older speed and gear readout drawn by the page while driving without the dashboard. | qol.js |
+| `pagehud` | none | Shows an older speed and gear readout drawn by the page while driving without the dashboard. It lies over the new race display: add `nohud`. | qol.js |
 
 ## Performance testing
 
 | Switch | Values | What it does | Where |
 | --- | --- | --- | --- |
-| `perf` | none | Shows the performance readout from the start: frames a second, the slowest frame, the game's own frame rate and the 3D view's size. Meant for phones, which have no key for it. See below for its log and speed test. It stays on for later visits until turned off with its key. | qol.js |
+| `perf` | none | Shows the performance readout from the start: frames a second, the slowest frame, the game's own frame rate and the 3D view's size. Meant for phones, which have no key for it. See below for its log and speed test. It stays on for later visits until its Close button or its key. | qol.js |
 | `fps120` | none | On screens faster than 100 Hz the page draws every refresh while the computer keeps up, else every other one. This always draws them all. | main.js |
 | `noshadow` | none | Turns shadows off and locks them off in the Effects menu. | hires-view.js, fx.js |
 | `norefl` | none | Turns the reflections in water and on roads off and locks both switches (Road reflections, Water reflections) off in the Effects menu. | hires-view.js, fx.js |
-| `flat` | none | Draws everything in plain colours with no lighting or shadow work, to measure what the rest of the picture costs. | hires-view.js |
+| `flat` | none | One plain material for everything, to measure what the rest of the picture costs. Its colours come out wrong, and shadow maps are still drawn: add `noshadow` for a true measure. | hires-view.js |
 | `noclouds3d` | none | The game's own flat clouds in races, in place of the solid ones with depth (`stunts/hires-clouds.js`). The Effects menu's "Clouds with depth" does the same without a reload; the switch locks it off there. | hires-view.js, fx.js |
 | `zslice` | a whole number; `?zslice` alone means `4` | How the HD view sorts near from far. Default (no switch): one plain depth range. `zslice=K`: the view drawn in K depth ranges, farthest first. **`zslice=0` is the old path**: the logarithmic depth written for every pixel, as before the default changed. | hires-view.js |
 | `fullshader` | none | **Old path.** Draws the HD view with the renderer's standard, film-grade material, patched, as up to 1.5.24, instead of the original look's own short shader. The picture should be the same: for comparing, or if something looks wrong. | hires-view.js, hires-material.js |
@@ -69,7 +69,7 @@ Some notes on reading the tables:
 
 The box shows with `?perf` or the key left of 1. It has two buttons, for a phone or a mouse; the keys do the same:
 
-- **Shift and that key, or "Save log"**: saves the last 75 seconds as a file (`stunts-perf-….json`, format version 2). In it, for
+- **Shift and that key, or "Save log"**: saves the last 9,000 refreshes (150 seconds at 60 Hz, 75 at 120, 37 at 240) as a file (`stunts-perf-….json`, format version 2). In it, for
   every picture: the page's time, the graphics chip's time (where the browser has a clock for it: Chrome on most computers) for each
   part by name (each shadow map, the headlights' depth picture, the mirror picture of the water or of the roads, the two small passes for far things on a
   road, sky, scene; one picture in 33 with the scene and the sky taken apart: clouds, rain or snow, smoke, cars, stars),
@@ -109,7 +109,7 @@ cost, the parts by cost, the drive split by what ran (rain against clear, say), 
 | `nosound` | none | Starts the game with no sound at all. | main.js |
 | `adlib` | none | The original AdLib (Sound Blaster FM) sound in place of the new sound card. Same as New sound card switched off in the Effects menu, which it locks. Wins over `mt32`. | main.js |
 | `mt32` | none | Roland MT-32 music and sounds in place of the sound card's: the game's own MT-32 driver, played by an MT-32 emulator. Same as MT-32 music in the Effects menu, which shows once the ROMs are kept. Needs your own two MT-32 ROM files, dropped on the game's page once (they are kept in the browser), and the MT-32 files in your copy of the game. Without them: the sound card as usual (with the ROMs kept but the game's files missing, the Effects menu's row says why). | index.html, main.js |
-| `pcspeaker` | none | Uses the game's PC speaker sound instead of the sound card's music and effects. `nosound` wins if both are given. | main.js |
+| `pcspeaker` | none | The game's PC speaker driver instead of the sound card's. The speaker is not played, so there is no sound. `nosound` wins if both are given. | main.js |
 | `vol` | `0.1` to `1` | Sets the sound volume at the start, in place of the volume remembered from last time. | main.js, qol.js |
 | `nomouse` | none | Tells the game no mouse is connected. | main.js |
 
@@ -132,9 +132,9 @@ check whether a new picture or speed problem comes from one of those changes:
 
 ## Not sure
 
-- `dash=hood`, `dash=open`, `dash=both`: the code also checks for these three values (main.js,
-  around lines 630 to 670, where `DM` is compared), but no comment says what they are meant to
-  look like. Only `curve` and `flat` are described in the source.
+- `dash=open`, `dash=tex`, `dash=both`, `dash=hood`: ways of continuing the cockpit that were tried before `curve`, still there
+  to look at (a comment in main.js, where `DM` is compared, says what each does).
+- `eye=`, `eyeat=`: the distance between the eyes in 3D for glasses, and the distance it is right for (hires-view.js, `STEREO_AT`).
 - `full` on a phone: a comment in main.js (around line 133) says it also lifts a phone's lower
   drawing limits. It does: pictures sharper than the phone's normal size, every refresh drawn, and
   the larger shadow map for the track.

@@ -215,7 +215,7 @@ const StuntsUI = (() => {
     for (const [ev, f] of [['pointerenter', e => { over = e.pointerType !== 'touch'; }], ['pointerleave', () => { over = down = false; }], ['pointerdown', () => { down = true; }], ['pointerup', () => { down = false; }], ['pointercancel', () => { down = false; }], ['focus', () => {}], ['blur', () => {}]]) el.addEventListener(ev, e => { f(e); draw(); });
     for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) el.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
     function draw() {
-      if (!w || !ready()) return; const foc = el.matches(':focus-visible'), k = [word, w, h, u, over, down, foc].join(); if (k === drawn) return; drawn = k;
+      if (!w || !ready()) return; const foc = el.matches(':focus-visible') || !!el.dataset.on, k = [word, w, h, u, over, down, foc].join(); if (k === drawn) return; drawn = k;
       a.size(w, h, u); const f = down ? 1 : 0, sh = green ? GD : K, n = pic ? 20 : 0;
       if (pic) { a.button(0, 0, w, h, green, down); a.icon(ic, 7 + ((13 - pic[0].length) >> 1), ((h - pic.length) >> 1) + f, WH, sh); a.text(word, 6 + n, ((h - 8) >> 1) + f, WH, slim(), sh); } else a.press({ x: 0, y: 0, w, h }, word, { green, down });
       if (foc) a.band({ x: 0, y: 0, w, h }, 0, 2, 2, 1, COL.red); else if (over) a.hover({ x: 0, y: 0, w, h });
@@ -275,7 +275,7 @@ const StuntsUI = (() => {
     const all = [];
     const b = { el, all, on: false,
       button(word, tip, click) {   // (see-through, over what is painted; o.over: the mouse on it; o.lay(x, w): its place, in shares of the box)
-        const e = document.createElement('button'), o = { el: e, word, over: false, get lit() { return o.over || e.matches(':focus-visible'); }, lay(x, w) { e.style.left = x * 100 + '%'; e.style.width = w * 100 + '%'; } }; e.type = 'button'; e.title = tip; e.setAttribute('aria-label', word);
+        const e = document.createElement('button'), o = { el: e, word, over: false, get lit() { return o.over || !!e.dataset.on || e.matches(':focus-visible'); }, lay(x, w) { e.style.left = x * 100 + '%'; e.style.width = w * 100 + '%'; } }; e.type = 'button'; e.title = tip; e.setAttribute('aria-label', word);
         e.style.cssText = 'position: absolute; top: 0; height: 100%; padding: 0; border: 0; background: none; outline: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent';
         e.addEventListener('pointerenter', v => { o.over = v.pointerType !== 'touch'; }); e.addEventListener('pointerleave', () => { o.over = false; });
         for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) e.addEventListener(ev, v => v.stopPropagation());   // (not the game's mouse)
@@ -305,7 +305,7 @@ const StuntsUI = (() => {
     let y0 = 20; while (y0 < 100 && px(200, y0) !== RED) y0++; if (y0 === 100) return null; let y1 = y0 + 1; while (y1 < 190 && px(200, y1) !== RED) y1++;
     let x0 = 200, x1 = 200; while (x0 > 1 && px(x0 - 1, y0) === RED) x0--; while (x1 < 318 && px(x1 + 1, y0) === RED) x1++;
     const m = ink('Options'); let hit = 0; for (const [i, j] of m.l) { for (const dx of [2, 3, 4]) if (px(x0 + dx + i, y0 + 5 + j - m.y0) === 0xFFFFFF) { hit++; break; } }
-    return hit > m.l.length * 0.95 && y1 < 175 ? { x0, x1, y1 } : null;
+    return hit > m.l.length * 0.95 && y1 < 175 ? { x0, x1, y0, y1 } : null;
   }
   function option(id, word, tip, order, click) {
     if (!more) {
@@ -361,5 +361,5 @@ const StuntsUI = (() => {
     } catch (_) {}
     return 'stunts-slim';
   }
-  return { COL, ICON, ready, wide, slim, long, lines, dots, whole, painter, sheet, button, sign, plain, opener, inlay, option, face };
+  return { COL, ICON, ready, wide, slim, long, lines, dots, whole, painter, sheet, button, sign, plain, opener, inlay, option, listBox, face };
 })();

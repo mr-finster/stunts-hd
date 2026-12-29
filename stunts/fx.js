@@ -79,7 +79,7 @@
     { name: 'Sound', icon: 'sound', text: 'The music and the sounds.', rows: [
       // (which sound card plays: our own, or the AdLib as it was; at once, no reload: main.js, stuntsCard)
       { label: 'New sound card', k: 'card', cost: 1, text: 'Fuller music and sounds, made from the game\'s own notes. Off: the AdLib sound of 1990.', brief: 'Off: the AdLib of 1990.', url: /[?&]adlib\b/, forced: false,
-        then: () => { if (SOUND === 'ad' && actx) stuntsCard.play(); }, held: () => SOUND === 'ad' && !!stuntsCard.error, why: 'It could not play here: the AdLib does.', note: () => failed() ? 'The MT-32 could not play.' : MT0 ? 'Not used: the MT-32 plays.' : SOUND === 'pc' ? 'Not used: the PC speaker plays.' : !SOUND ? 'Not used: no sound at all.' : '' },
+        then: () => { if (SOUND === 'ad' && actx) stuntsCard.play(); }, held: () => SOUND === 'ad' && !!stuntsCard.error, why: 'It could not play here: the AdLib does.', note: () => failed() ? 'The MT-32 could not play.' : MT0 ? 'Not used: the MT-32 plays.' : !SOUND || SOUND === 'pc' ? 'Not used: no sound at all.' : '' },
       ...(HAS_ROMS ? [{ label: 'MT-32 music', k: 'mt32', cost: 0, text: 'Roland MT-32 music and sounds, from your own ROMs.', url: /[?&]adlib\b/.test(Q) ? /[?&]adlib\b/ : /[?&]mt32\b/, forced: !/[?&]adlib\b/.test(Q), now: () => MT0 || MTNO && !!FX.mt32, held: () => MTNO || failed(), why: 'Can\'t play: files missing or bad.' }] : []),   // (?adlib wins over ?mt32: main.js)
     ] },
   ];
@@ -203,7 +203,7 @@
     const ww = innerWidth, wh = innerHeight, dpr = devicePixelRatio || 1, tall = ww < wh * 0.8, touch = matchMedia('(pointer: coarse)').matches;
     let best = null; finger = touch;
     // (a finger's 40 of the page's pixels for everything, with a row less where the screen is very low; only then smaller)
-    for (const [tap, rows] of touch ? [[40, 6], [40, 5], [34, 6], [30, 6]] : [[0, 6]]) best = best || UI.dots(v => {
+    for (const [tap, rows] of touch ? [[40, 6], [40, 5], [34, 6], [30, 6], [30, 5]] : [[0, 6]]) best = best || UI.dots(v => {
       const most = tall ? ww - 12 : v > (dpr > 1.5 ? 1.5 : 2) ? ww * (ww >= 1900 ? 1 / 3 : 0.415) : Math.max(ww * 0.415, Math.min(ww - 16, 416)), t = Math.ceil(tap / v);
       return [false, true].map(small => layout(Math.max(15, t), small, t, rows)).find(l => l.w * v <= most && l.h * v <= wh - (l.small ? 8 : 16));
     });
@@ -391,7 +391,7 @@
   dlg.addEventListener('click', e => { const out = downOut; downOut = false; if (e.target === dlg && out) close(); });   // (forgotten each time: a finger's tap that opens the menu ends in a click on it, and that closed it again after one like that)
   dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
   // keys: E opens it; while it's up, its keys, and none reach the game (nor their releases)
-  const swallow = new Set(), may = () => !OG_MODE && !typing() && !document.getElementById('setup') && !document.querySelector('dialog[open], #rsask.on');
+  const swallow = new Set(), may = () => !document.getElementById('loading') && !OG_MODE && !typing() && !document.getElementById('setup') && !document.querySelector('dialog[open], #rsask.on');
   function onKey(e, down) {
     if (!down && swallow.has(e.code)) { swallow.delete(e.code); e.stopImmediatePropagation(); e.preventDefault(); return; }
     if (dlg.open) {

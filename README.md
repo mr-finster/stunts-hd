@@ -75,7 +75,7 @@ Left, version 1.5.24. Right, version 1.5.25. The same screens in the same window
 
 <a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-import.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-import.jpg" alt="Import and Export, before and now" width="100%"></a>
 
-**The menus.** Every effect has its own switch and its own little picture.
+**The menus.** Nearly every effect has its own switch, and the hours and weathers a little picture each.
 
 <a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-effects.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-effects.jpg" alt="The Effects menu, before and now" width="100%"></a>
 
@@ -110,7 +110,7 @@ Left, version 1.5.24. Right, version 1.5.25. The same screens in the same window
 ## Play
 
 **In your browser:** open [stunts-recomp.pages.dev](https://stunts-recomp.pages.dev/) in Chrome, Edge or Firefox and
-pick your Stunts folder or zip.
+pick a zip of your Stunts folder.
 
 **Desktop app:** from the [latest release](https://github.com/mr-finster/stunts-hd/releases/latest):
 
@@ -121,8 +121,15 @@ pick your Stunts folder or zip.
 | Linux | `Stunts-HD-linux-x86_64.AppImage` (ARM: `linux-arm64`) |
 
 1. Unzip (Linux: make the AppImage executable) and open **Stunts HD**.
-2. Pick your Stunts 1.1 folder or zip on the welcome screen.
-3. The first start needs an internet connection once (the game's translation map is fetched from the site and kept).
+2. Put your Stunts 1.1 files, or a zip of them, in the `Stunts` folder beside the app: it finds them by itself. It also looks for a Stunts folder or zip in your home folder and in Documents (not on a Mac), or pick one on the welcome screen.
+3. The first start, and the first after each update, needs an internet connection (the game's translation map is fetched from the site and kept).
+
+The app is portable on Windows and Linux: your settings, tracks, replays and records are kept in `Stunts HD Data` beside it. To update,
+unzip the new version over the old one, or beside it: the first start brings your data along. A Mac keeps them in its usual place, unless you put a folder
+named `Stunts HD Data` beside the app.
+
+**Steam Deck** (Game Mode is being tested, tell me how it goes): in desktop mode take `Stunts-HD-linux-x64.tar.gz`, unpack it in your home folder, start
+`Stunts-HD.sh` once, then in Steam choose Games > Add a Non-Steam Game > Browse and pick that `Stunts-HD.sh`.
 
 > [!NOTE]
 > The app isn't signed: on macOS, the first time, open it from System Settings > Privacy & Security > Open Anyway;
@@ -133,7 +140,7 @@ pick your Stunts folder or zip.
 ## Accuracy
 
 The game you play is the original's own code: your GAME.EXE, translated instruction by instruction, with nothing
-rewritten by hand. So the handling, the opponents, the crashes and the scoring are the original's, bugs included.
+of the driving rewritten by hand. So the handling, the opponents, the crashes and the scoring are the original's, bugs included.
 
 | Check | Result |
 | --- | --- |
@@ -144,6 +151,7 @@ rewritten by hand. So the handling, the opponents, the crashes and the scoring a
 
 Known differences from DOS:
 
+- A race starts in the chase camera, the demo does not start by itself, and a few faults around the game are mended. None of it touches the driving.
 - The HD view is a new renderer, so what you see differs on purpose. It never changes what the game does.
 - The new sound card plays the game's own notes with other instruments. The AdLib's sound is one switch away in the Effects menu.
 - The other DOS versions (Stunts 1.0, 4D Sports Driving of December 1990 and February 1991) are a first version, less tested than Stunts 1.1.
@@ -181,7 +189,10 @@ Stunts has a lively community, and other projects take different routes. All but
 | <kbd>F</kbd> | Fullscreen |
 | <kbd>F10</kbd> | Screenshot: a PNG at your display's resolution |
 | <kbd>F6</kbd> | Your saved tracks and replays, to save a copy |
-| <kbd>^</kbd> / <kbd>`</kbd> | How it runs: frames a second, the slowest frame, the game's own frames (the key left of 1); with Shift a log of the last minute, with Alt a speed test |
+| <kbd>F7</kbd> <kbd>F8</kbd> / <kbd>F9</kbd> | Volume down, up / sound off and on (not in the track editor, where <kbd>F1</kbd> to <kbd>F10</kbd> are its pages) |
+| <kbd>^</kbd> / <kbd>`</kbd> | How it runs: frames a second, the slowest frame, the game's own frames (the key left of 1); with Shift a log of the last minute or so, kept while the box is shown, with Alt a speed test |
+
+Keys are named as on a US keyboard, by their place: on a French one gear up is the key marked Q, gear down W and rewind A, on a German one gear down is Y.
 
 The keys show at the race's start and dim after a few seconds; they light up again when one of them changes something, or
 when the mouse moves, and can be clicked.
@@ -197,8 +208,8 @@ address: [stunts-recomp.pages.dev/stunts/?perf](https://stunts-recomp.pages.dev/
 
 ## How it works
 
-The original DOS executable from your own copy is translated, instruction by instruction, into JavaScript and run
-unmodified on a small emulated PC: DOS file and memory services, BIOS, VGA mode 13h, the PIT timer, the keyboard
+The original DOS executable from your own copy is translated, instruction by instruction, into JavaScript and run,
+its driving code unmodified, on a small emulated PC: DOS file and memory services, BIOS, VGA mode 13h, the PIT timer, the keyboard
 controller, an AdLib (OPL2) synth and a sound card of its own. A renderer then picks up what the game draws each frame
 and paints it again with WebGL at display resolution, interpolated between the game's own frames.
 

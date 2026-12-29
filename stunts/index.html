@@ -74,9 +74,23 @@
 // (boot.js), then the page (main.js) and its extras (qol.js). ?setup shows the welcome screen again.
 (async () => {
   const load = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('could not load ' + src)); document.body.appendChild(s); });
-  const again = /[?&]setup\b/.test(location.search), mine = again ? null : await StuntsSetup.load();
-  let files = null, code = null, note = '';
-  if (mine && StuntsSetup.complete(mine)) try { code = await StuntsBoot.code(mine); files = mine; } catch (e) { note = `<span class="bad">${e.message}</span>`; }
+  const again = /[?&]setup\b/.test(location.search), host = window.stuntsHost;
+  let mine = again ? null : await StuntsSetup.load();
+  let files = null, code = null, note = '', later = '', offline = false;
+  // (the desktop app: a copy it found by itself is taken in again when your Stunts folder beside it changed. One you picked by hand is
+  // never replaced: a folder new beside the app is only told of, once. With no copy yet the welcome screen looks for it, setup.js)
+  if (host && host.findGame && mine && StuntsSetup.complete(mine)) try {
+    let again1 = false; const l = await host.findGame(false), a = StuntsSetup.app, news = l.filter(g => g.mark !== a('found') && !a('told').includes(g.mark));
+    if (news.length && !l.some(g => g.mark === a('found'))) {
+      if (a('from') !== 'found') later = 'There is a Stunts folder beside the app now. To play that copy: Welcome Screen in the Game menu, then Folder';
+      else for (const g of news) try {
+        const got = await StuntsSetup.collect((await host.readFound(g.mark) || []).map(q => new File([q.data], q.name))); if (!StuntsSetup.complete(got)) throw new Error('some of the game\'s files are missing');
+        await StuntsBoot.code(got); await StuntsSetup.store(got); mine = got; a('found', g.mark); later = 'Your Stunts folder has changed: taken in again'; break;
+      } catch (e) { later = 'Your Stunts folder has changed, but was not taken in: ' + e.message; console.warn(later); if (e.offline || e.full) { again1 = true; break; } }
+      if (a('from') !== 'found' || /not taken/.test(later) && !again1) a('told', l.map(g => g.mark).join());
+    }
+  } catch (e) { console.warn('looking for your copy: ' + e.message); }
+  if (mine && StuntsSetup.complete(mine)) try { code = await StuntsBoot.code(mine); files = mine; } catch (e) { offline = !!e.offline; note = `<span class="bad">${e.message}</span>`; }
   else if (mine) note = '<span class="bad">The game files kept in this browser are incomplete: please load your stunts.zip again.</span>';
   // (a copy of the game next to the page, for development; a host answering every path with its page is not one)
   if (!code && !again && !mine) try {
@@ -89,11 +103,11 @@
   let restart = false; try { restart = sessionStorage.getItem('stunts-restart-go') === '1'; sessionStorage.removeItem('stunts-restart-go'); } catch (_) {}
   // (the desktop app: straight into the game when you asked to skip this screen, unless its Welcome Screen menu brought
   // you here (?welcome); fullscreen at the start when you asked for that too)
-  const host = window.stuntsHost, welcome = /[?&]welcome\b/.test(location.search);
+  const welcome = /[?&]welcome\b/.test(location.search);
   let pref = k => { try { return localStorage.getItem('stunts-app-' + k) !== '0'; } catch (_) { return true; } };   // (both on unless turned off)
   if (host && code && files && !again && !welcome && pref('skip')) restart = true;
   if ((!code || files) && !(restart && code && files)) {
-    files = await new Promise(res => StuntsSetup.show(res, note, StuntsBoot.code, files));
+    files = await new Promise(res => StuntsSetup.show(res, note, StuntsBoot.code, files, offline));
     code = await StuntsBoot.code(files);
     if (again) history.replaceState(null, '', location.pathname + location.search.replace(/[?&]setup\b/, '').replace(/^&/, '?') + location.hash);
   }
@@ -103,6 +117,8 @@
   window.stuntsBoot = { files, code, mt32: /[?&]mt32\b/.test(location.search) || (() => { try { return !!JSON.parse(localStorage.getItem('stunts-fx')).mt32; } catch (_) { return false; } })() ? await StuntsSetup.loadRoms() : null };   // (or the Effects menu's MT-32 music switch, fx.js)
   try { await load(code.url); await load('main.js?v=' + self.stuntsBuild); if (!self.stuntsReloading) { await load('perflog.js?v=' + self.stuntsBuild); await load('qol.js?v=' + self.stuntsBuild); await load('fx.js?v=' + self.stuntsBuild); await load('lgffb.js?v=' + self.stuntsBuild); } }
   catch (e) { const el = document.getElementById('err'); el.hidden = false; el.textContent = e.message; }
+  if (later && window.qolSay) qolSay(later);
   if (window.stuntsGo) stuntsGo();   // (the loading screen, then the game: main.js)
+  else if (!self.stuntsReloading) { const el = document.getElementById('err'); if (el.hidden) { el.hidden = false; el.textContent = 'This browser can\'t run the game: it needs shared memory. Try a current Chrome, Edge, Firefox or Safari.'; } }
 })();
 </script>

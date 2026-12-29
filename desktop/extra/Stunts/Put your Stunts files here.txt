@@ -1,0 +1,7 @@
+Put your own copy of Stunts (1990) in this folder: its files, its folder or a zip of it.
+Stunts HD looks here first and finds it by itself.
+
+Tracks (.TRK), replays (.RPL) and add-on cars you put here later are found at the next start.
+
+What the game saves is kept beside it, in the folder "Stunts HD Data". To take the game to another
+computer, or to a new version, bring these two folders along.

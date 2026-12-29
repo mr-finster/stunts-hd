@@ -27,6 +27,7 @@
     },
     "files": [
       "main.js",
+      "places.js",
       "preload.js",
       "package.json"
     ],
@@ -58,14 +59,30 @@
       "target": [
         "zip"
       ],
-      "signExecutable": false
+      "signExecutable": false,
+      "extraFiles": [
+        {
+          "from": "extra/Stunts",
+          "to": "Stunts"
+        }
+      ]
     },
     "linux": {
       "target": [
         "AppImage",
         "tar.gz"
       ],
-      "category": "Game"
+      "category": "Game",
+      "extraFiles": [
+        {
+          "from": "extra/Stunts",
+          "to": "Stunts"
+        },
+        {
+          "from": "extra/Stunts-HD.sh",
+          "to": "Stunts-HD.sh"
+        }
+      ]
     },
     "publish": null,
     "icon": "build/icon.png"

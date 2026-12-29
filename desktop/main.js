@@ -7,7 +7,7 @@
 //   npm run dist                the downloads for macOS, Windows and Linux into out/ (dist/ built first; map.json left out)
 'use strict';
 const { app, BrowserWindow, protocol, ipcMain, dialog, shell, Menu } = require('electron');
-const path = require('path'), fs = require('fs');
+const path = require('path'), fs = require('fs'), places = require('./places.js');
 
 const SITE = app.isPackaged ? path.join(process.resourcesPath, 'site') : path.join(__dirname, '..', 'dist');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png',
@@ -24,13 +24,23 @@ if (GAMESCOPE) { app.commandLine.appendSwitch('disable-gpu-sandbox'); app.comman
 // (Linux: a long frame mustn't get the GPU process killed, which froze gamescope; as an NW.js game does that runs there)
 if (process.platform === 'linux') { app.commandLine.appendSwitch('disable-gpu-watchdog'); app.commandLine.appendSwitch('disable-gpu-process-crash-limit'); }
 
+// portable: settings, saves and the app's copy of your game in "Stunts HD Data" beside the app, places.js (run from the source: the system's place)
+let cannot = ''; const notes = [], BASE = app.isPackaged ? places.base({ platform: process.platform, execPath: process.execPath, appimage: process.env.APPIMAGE, appdir: process.env.APPDIR }) : null;
+// (the system's place put together here: asking for 'userData' makes the folder there)
+if (BASE && !app.commandLine.hasSwitch('user-data-dir')) {
+  const standard = path.join(app.getPath('appData'), app.getName()), d = places.data({ base: BASE, platform: process.platform, standard, temp: app.getPath('temp'), log: (...a) => notes.push(a), warn: p => { cannot = p; } });
+  if (d !== standard) { app.setPath('userData', d); app.setPath('sessionData', d); app.setPath('crashDumps', path.join(d, 'Crashpad')); }
+}
+
 // a log of the starts, kept beside the app's settings (log.txt, the last 300 lines): for a start that fails where it can't be
 // watched (Steam's Game Mode), read later from elsewhere; added to, not started afresh, so a later start doesn't hide it
 let logF = null;
+const HOME = require('os').homedir(), bare = s => (HOME.length > 3 ? s.split(HOME).join('~').split(JSON.stringify(HOME).slice(1, -1)).join('~') : s);   // (no name of yours in it: your home folder is ~)
 const log = (...a) => { try { if (!logF) { logF = path.join(app.getPath('userData'), 'log.txt'); fs.mkdirSync(path.dirname(logF), { recursive: true });
     let old = ''; try { old = fs.readFileSync(logF, 'utf8').split('\n').slice(-300).join('\n'); } catch (_) {} fs.writeFileSync(logF, old + (old && !old.endsWith('\n') ? '\n' : '') + '---\n'); }
-  fs.appendFileSync(logF, new Date().toISOString() + ' ' + a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ') + '\n'); } catch (_) {} };
-log('start', app.getVersion(), process.platform, process.arch, 'electron', process.versions.electron, { gamescope: GAMESCOPE, env: Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(Steam|STEAM_COMPAT|GAMESCOPE|WAYLAND_DISPLAY|DISPLAY|XDG_SESSION|XDG_CURRENT|container|PRESSURE_VESSEL|APPIMAGE|SDL_VIDEO)/.test(k)).map(([k, v]) => [k, String(v).slice(0, 80)])) });
+  fs.appendFileSync(logF, new Date().toISOString() + ' ' + bare(a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ')) + '\n'); } catch (_) {} };
+log('start', app.getVersion(), process.platform, process.arch, 'electron', process.versions.electron, { gamescope: GAMESCOPE, env: Object.fromEntries(Object.entries(process.env).filter(([k]) => !/user/i.test(k) && /^(Steam|STEAM_COMPAT|GAMESCOPE|WAYLAND_DISPLAY|DISPLAY|XDG_SESSION|XDG_CURRENT|container|PRESSURE_VESSEL|APPIMAGE|SDL_VIDEO)/.test(k)).map(([k, v]) => [k, String(v).slice(0, 80)])) });
+for (const n of notes) log(...n);
 app.on('child-process-gone', (e, d) => log('child process gone', d));
 process.on('uncaughtException', err => log('error', String(err && err.stack || err)));
 
@@ -40,30 +50,38 @@ const args = process.argv.slice(app.isPackaged ? 1 : 2);
 const selftest = args.includes('--selftest') ? path.resolve(args[args.indexOf('--selftest') + 1] || '') : null;
 
 // the game's files from a folder (any depth, as a zip of one would have them) or a zip, for the welcome screen to read
-const GAME_FILE = /\.(RES|P3S|3SH|PVS|VSH|XVS|PES|ESH|PRE|FNT|TRK|RPL|DRV|VCE|SFX|KMS|PLB|TD|HIG|EXE|CMN|HDR|DIF|COD|ZIP)$/i;
 function readGame(p) {
-  const out = [];
-  const walk = (d, depth) => {
-    let l = []; try { l = fs.readdirSync(d, { withFileTypes: true }); } catch (err) { if (!depth) throw err; log('left out', d, String(err)); }   // (one that can't be read, or is too large: left out, not the whole pick given up)
-    for (const e of l) {
-      const f = path.join(d, e.name);
-      if (e.isDirectory() && depth < 4 && !e.name.startsWith('.')) walk(f, depth + 1);
-      else if (e.isFile() && GAME_FILE.test(e.name) && out.length < 2000) { try { out.push({ name: e.name, data: fs.readFileSync(f) }); } catch (err) { log('left out', f, String(err)); } }
-    }
-  };
-  if (fs.statSync(p).isDirectory()) walk(p, 0); else out.push({ name: path.basename(p), data: fs.readFileSync(p) });
+  if (!fs.statSync(p).isDirectory()) { if (!places.fits(p, fs.statSync(p).size)) throw new Error('too large'); return [{ name: path.basename(p), data: fs.readFileSync(p) }]; }
+  fs.readdirSync(p);   // (one that can't be read: said; one inside it: left out)
+  const out = []; for (const f of places.files(p, log)) try { out.push({ name: path.basename(f.path), data: fs.readFileSync(f.path) }); } catch (err) { log('left out', f.path, String(err)); }
   return out;
 }
 
 // (a folder or a zip, as asked: on Windows and Linux one dialog can't pick either, it showed folders only)
+let picking = false;
 ipcMain.handle('pick-game', async (e, kind) => {
   if (selftest) return readGame(selftest);
+  if (picking) return null; picking = true;   // (one at a time)
+  try {
   const win = BrowserWindow.fromWebContents(e.sender), zip = kind === 'zip';
   const r = await dialog.showOpenDialog(win, zip
     ? { title: 'Open your Stunts zip', buttonLabel: 'Open', properties: ['openFile'], filters: [{ name: 'Stunts zip', extensions: ['zip'] }] }
     : { title: 'Open your Stunts folder', buttonLabel: 'Open', properties: ['openDirectory'] });
   return r.canceled || !r.filePaths.length ? null : readGame(r.filePaths[0]);
+  } finally { picking = false; }
 });
+
+// your copies where the app looks first (places.js), so that you needn't pick one: [{ path, mark }], and the files of one of them by its
+// mark. all: in your home folder and Documents too (not on a Mac, which asks you first)
+const foundBy = new Map();
+ipcMain.handle('find-game', (e, all) => {
+  if (selftest) return [];
+  const mac = process.platform === 'darwin', h = app.getPath('home'), at = n => { try { return app.getPath(n); } catch (_) { return null; } };
+  const l = places.game({ base: BASE, data: app.getPath('userData'), home: mac ? null : h, documents: mac ? [] : [at('documents'), path.join(h, 'Documents')],   // (a Linux without its folders set up says home for both)
+    all: !!all, quiet: mac ? ['Desktop', 'Downloads', 'Documents'].map(n => path.join(h, n)) : [] });
+  for (const g of l) { if (!foundBy.has(g.mark)) log('found a copy', g.path); foundBy.set(g.mark, g.path); } return l;
+});
+ipcMain.handle('read-found', (e, mark) => (foundBy.has(mark) ? readGame(foundBy.get(mark)) : null));
 
 // map.json (the names and places the game's code is translated by, from the Restunts disassembly) isn't in the app's
 // download: the first time, it comes from the site, as it does for the website, and is kept beside the app's settings
@@ -71,11 +89,12 @@ const MAP_URL = 'https://stunts-recomp.pages.dev/stunts/';
 // (name: map.json, or, issue 10, maps.json, the list of the other versions' maps, and one of those, map-<id>.json)
 async function mapJson(name) {
   const keep = path.join(app.getPath('userData'), name.replace(/\.json$/, '') + '-' + app.getVersion() + '.json');
-  if (fs.existsSync(keep) && fs.statSync(keep).size > 4) return fs.readFileSync(keep);   // (an empty list, {}, is asked for again)
+  if (fs.existsSync(keep) && fs.statSync(keep).size > 4) try { const b = fs.readFileSync(keep); JSON.parse(b); return b; } catch (_) {}   // (an empty list, {}, or a file cut short is asked for again)
   const r = await fetch(MAP_URL + name);
   if (!r.ok) throw new Error(name + ': ' + r.status);
   const b = Buffer.from(await r.arrayBuffer());
-  if (b.length > 4) try { fs.writeFileSync(keep, b); } catch (_) {}
+  JSON.parse(b);   // (a network's own page in its place: not kept)
+  if (b.length > 4) try { fs.writeFileSync(keep + '.tmp', b); fs.renameSync(keep + '.tmp', keep); } catch (_) {}
   return b;
 }
 
@@ -155,6 +174,7 @@ function open() {
   win.webContents.on('console-message', (e, level, msg) => { if (level >= 2) log('page', msg.slice(0, 400)); });
   app.getGPUInfo('basic').then(g => log('gpu', g.gpuDevice || g)).catch(() => {});
   win.loadURL('app://stunts/stunts/' + (selftest ? '?welcome' : ''));   // (the selftest: always the front page, whatever its Skip says)
+  if (cannot) dialog.showMessageBox(win, { type: 'warning', title: 'Stunts HD', message: 'Your saves can\'t be opened', detail: 'The app can\'t write to its folder\n' + cannot + '\n\nYour settings, tracks and replays are safe in it, but are not shown now, and what you save now is kept in another place. Allow writing to that folder, then start again.', buttons: ['OK'] });
   if (selftest) runSelftest(win);
 }
 
@@ -181,6 +201,7 @@ async function runSelftest(win) {
     await js('document.getElementById("su-start").click()');
     for (let i = 0; i < 60 && !await js('typeof view !== "undefined" && typeof mem !== "undefined"'); i++) await sleep(500);
     await js(`window.__kd = (c, d) => dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c, key: c })); window.__tap = async c => { __kd(c, 1); await new Promise(r => setTimeout(r, 90)); __kd(c, 0); }; 1`);
+    for (let i = 0; i < 120 && await js('!!document.getElementById("loading") || !scr.some(c => c)'); i++) await sleep(250);   // (the loading screen)
     await sleep(3000); await js('__tap("Enter")'); await sleep(4500); await js('__tap("Enter")');
     for (let i = 0; i < 120 && !await js('!!(view.cur && view.cur.cam)'); i++) await sleep(250);
     const racing = await js('!!(view.cur && view.cur.cam)');

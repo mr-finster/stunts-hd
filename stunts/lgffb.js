@@ -34,7 +34,7 @@
 // Uses the page's globals: mem, k, SCAN, view, StuntsCode (main.js), qolSay (qol.js) and the drawing kit StuntsUI (ui.js).
 'use strict';
 (function () {
-  if (!('hid' in navigator)) return;
+  if (!('hid' in navigator) || window.stuntsHost) return;   // (the desktop app has no list of devices to choose from: no Wheel menu there that finds none)
   const D = StuntsCode.DSEG << 4, S = StuntsCode.SYM;
   const PS = S.state + 0x152;                     // state.playerstate (struct CARSTATE, 208 bytes)
   const GAME_FRAME = S.state + 320;               // state.game_frame

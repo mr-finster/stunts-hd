@@ -385,10 +385,11 @@
     };
 
     // a crash's explosion: in the modern view the page draws its own (hires-view.js, explosions); the
-    // original's 2D animation is left out (its caller pops the arguments); kept with the HD explosions off in the page's
+    // original's 2D animation is left out (its caller pops the arguments, and it the way back: without that the caller's own
+    // registers came off the stack one place out, and a crash's replay threw the wreck somewhere else than in 1990); kept with the HD explosions off in the page's
     // Effects menu (og[3] 1, fx.js)
     const soe = P.shape_op_explosion, fxI = opts.og ? new Int32Array(opts.og) : null;
-    if (opts.world) P.shape_op_explosion = function (r, m, PP, e) { if (opts.keepOriginal || fxI && Atomics.load(fxI, 3) === 1) return soe(r, m, PP, e); };
+    if (opts.world) P.shape_op_explosion = function (r, m, PP, e) { if (opts.keepOriginal || fxI && Atomics.load(fxI, 3) === 1) return soe(r, m, PP, e); pc.ret(r, 4, 0); };
 
     // The race clock, speed and camera for the page's own display (opts.hud({ frame, fps, mph, gear, cam }), the page draws
     // them in the screen's corners): the game's clock (intro_draw_text with the clock's string at x 140) is
@@ -399,7 +400,7 @@
       if (str === S.resID_byte1 && x === 0x8C && !pc.rb(D, S.dashb_toggle) && !pc.rb(D, S.game_replay_mode)) {
         const st = S.state + 0x152;
         opts.hud({ frame: pc.rw(D, S.state + 320), fps: (S.framespersec != null && pc.rw(D, S.framespersec)) || 20, mph: Math.round(pc.rw(D, st + VO.cs(0x2C)) / 256), gear: pc.rb(D, st + VO.cs(0xBE)), cam: pc.rb(D, S.cameramode) });   // (issue 10: a version without the frame-rate choice runs 20 a second)
-        return;
+        pc.ret(r, 4, 0); return;
       }
       return idt(r, m, PP, e);
     };

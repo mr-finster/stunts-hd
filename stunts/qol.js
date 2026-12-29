@@ -24,7 +24,7 @@
   const load = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
 
   // ---- keys into the game, as the keyboard sends them
-  const ASCII = { Enter: 13, Escape: 27, Backspace: 8, Space: 32 };
+  const ASCII = { Enter: 13, Escape: 27, Backspace: 8, Space: 32, NumpadAdd: 43, NumpadSubtract: 45 };
   const held = new Set();
   let touched = false;   // (what was last used was a finger: see the Restart question below)
   function send(code, down) {
@@ -37,6 +37,8 @@
   }
   const tap = async (code, ms = 80) => { send(code, true); await sleep(ms); send(code, false); };
   const racing = () => view && view.raceView && performance.now() - (view.lastFrame || 0) < 400 && r8(S.game_replay_mode) === 0;
+  // (the same, through a hitch too: R, Q and a gamepad's buttons pressed while the picture stood were lost, or went to the game as a menu's)
+  const driving = () => racing() || !!window.stuntsRun && !window.stuntsPaused && view && view.raceView && performance.now() - (view.lastFrame || 0) < 4000 && r8(S.game_replay_mode) === 0;
 
   // ---- messages on screen for a moment, at the top in the middle: a small framed display (ui.js), as the race's own are
   const UI = StuntsUI, coarse = matchMedia('(pointer: coarse)');
@@ -51,7 +53,7 @@
   Object.assign(osd.style, { position: 'fixed', opacity: 0, transition: 'opacity .25s', zIndex: 10 }); document.body.appendChild(osd);
   let osdT = 0;
   const say = window.qolSay = (t, ms) => {
-    clearTimeout(osdT); t = UI.plain(t); if (!UI.ready()) { osdT = setTimeout(() => say(t, ms), 250); return; }   // (before the game has sent its letters)
+    clearTimeout(osdT); t = UI.plain(t); if (!UI.ready() || document.getElementById('loading')) { osdT = setTimeout(() => say(t, ms), 250); return; }   // (before the game has sent its letters, or behind the loading screen)
     // (what it is set to now, at the end: yellow, as on the race's keys)
     const u = StuntsRace.px(), sl = UI.slim(), ls = UI.lines(t, Math.min(300, Math.floor((innerWidth - 24) / u) - 14), sl), m = ls.length === 1 && /^(.*\S) (on|off|\d+%)$/i.exec(t);
     osdS.show(m ? [[[m[1], UI.COL.teal], [m[2], UI.COL.yellow]]] : ls, u); osd.setAttribute('aria-label', t);
@@ -87,7 +89,7 @@
   // a second (20 in a race, as in 1990) and the 3D view's size; kept on or off from visit to visit. At the top in the middle:
   // clear of a phone's rounded corners and notch, and of the touch buttons and the track's name on the right
   // (drawn with the page's kit, twice a second and only the lines that changed: it measures speed, and must take none)
-  const perf = document.createElement('div'), perfS = UI.sign(), perfB = window.stuntsPerfLog && stuntsPerfLog.buttons(t => say(t));   // (and two buttons, for a phone, or the mouse: the log saved, the speed test: perflog.js)
+  const perf = document.createElement('div'), perfS = UI.sign(), perfB = window.stuntsPerfLog && stuntsPerfLog.buttons(t => say(t), () => perfShow(false));   // (and its buttons, for a phone, or the mouse: the log saved, the speed test: perflog.js)
   perf.style.cssText = 'position:fixed;pointer-events:none;z-index:10;display:none'; perf.append(perfS.el); if (perfB) perf.append(perfB);
   document.body.appendChild(perf);
   let perfAt = '';
@@ -171,15 +173,16 @@
   // and Esc ends the race as the game's own Esc does (twice: the panel, then out of it)
   let restarting = false;
   async function restart() {
-    if (restarting || !racing() || !IB) return;
-    restarting = true; rw.secs = 0;
+    if (restarting || !driving() || !IB) return;
+    restarting = true; rw.secs = 0; const was = window.stuntsRestarted || 0, through = () => (window.stuntsRestarted || 0) !== was, till = async (ms, f) => { for (const t = performance.now(); performance.now() - t < ms && !f();) await sleep(10); return f(); };
     try {
       queue.push({ name: 'RESTART', data: 'restart' }); pump();
       while (queue.length || sending || Atomics.load(IB, 0) !== Atomics.load(IB, 1)) await sleep(10);
       // (the first Esc pauses into the replay panel; the second leaves it for the results routine, as soon as the game is there)
-      await tap('Escape', 40);
-      for (let t = 0; t < 100 && r8(S.game_replay_mode) === 0; t++) await sleep(10);
-      await sleep(30); await tap('Escape', 40); await sleep(300);
+      await tap('Escape', 40); await till(1000, () => r8(S.game_replay_mode) !== 0); await sleep(30);
+      // (a slow or busy computer's game may not be looking yet: the key again, till the worker says it went through, or the race stood in the panel)
+      for (let n = 0; n < 8 && !through() && view && view.raceView; n++) { await tap('Escape', 40); await till(900, through); }
+      await sleep(300);
     } finally { restarting = false; }
   }
 
@@ -192,7 +195,7 @@
   // steered it)
   const noRewind = () => !!(window.stuntsWheel && stuntsWheel.noRewind);
   const rewindOnce = () => {
-    if (!racing() || !IB || !r16(S.state + 320) || noRewind()) return;   // (not on the line, before the clock runs: nothing to wind back)
+    if (!driving() || !IB || !r16(S.state + 320) || noRewind()) return;   // (not on the line, before the clock runs: nothing to wind back)
     queue.push({ name: 'REWIND', data: 'rewind' }); pump();
     rw.secs++;
   };
@@ -238,13 +241,21 @@
   function forget(name) { try { localStorage.removeItem('stunts:' + name); } catch (_) {} delete saved[name]; queue.push({ name, data: null }); }
   // adds files to the game (and this browser): { added, bad, full, taken }. A name already in use is replaced only when
   // replace() agrees; a new track's name loses the high scores kept under it (another track's times)
+  // (the cars a replay is driven in, its own at byte 0 and an opponent's at 7 when byte 6 names one: a car your copy doesn't have
+  // stops the 1990 game at "Please Check Disk" for good. Its name, or '')
+  function noCar(d) {
+    if (!window.stockNames || !stockNames.size) return '';
+    for (const at of d[6] ? [0, 7] : [0]) { const c = String.fromCharCode(...d.subarray(at, at + 4)).toUpperCase(); if (/^[A-Z0-9_$~!#%&'(){}^@`\-]{1,4}$/.test(c) && ![...stockNames].some(n => n.startsWith('CAR' + c + '.'))) return c; }
+    return '';
+  }
   async function addFiles(list, replace = async names => { held.forEach(c => send(c, false)); held.clear(); const q = 'You already have ' + names.join(', ') + '. The new one takes its place.', a = await ask.put('Replace?', q, 'Replace'); return a == null ? confirm(q) : a; }, quiet = false) {
-    const items = [], bad = [], bare = [], here = new Set();
+    const items = [], bad = [], bare = [], carless = [], here = new Set();
     for (const f of list) {
       if (!/\.(trk|rpl)$/i.test(f.name) || f.size > 200000) { bad.push(f.name); continue; }
       let name = dosName(f.name); const data = new Uint8Array(await f.arrayBuffer()), trk = /trk$/i.test(f.name);
       if (trk ? !validTrk(data) : !validRpl(data)) { bad.push(f.name); continue; }
       const no = noScenery(trk ? data : data.subarray(RPL(), RPL() + TRK)); if (no) { bare.push(no); continue; }
+      if (!trk) { const car = noCar(data); if (car) { carless.push(car); continue; } }
       // (a name with no letter DOS knows: the first free number; one that another file of this lot has already, shortened: a number at its end)
       const x = trk ? '.TRK' : '.RPL', free = (b, i) => { for (; ; i++) { const n = b.slice(0, 8 - String(i).length) + i + x; if (!here.has(n) && !exists(n)) return n; } };
       if (!/^[A-Z0-9_\-]{1,8}\.(TRK|RPL)$/.test(name)) name = free(trk ? 'TRACK' : 'REPLAY', 1);
@@ -272,7 +283,7 @@
       }
     }
     pump();
-    if (!quiet) say(full.length ? 'Browser storage full: ' + full.join(', ') + ' not added' : added.length ? 'Added ' + added.join(', ') + (bare.length ? '. ' + bare.length + ' left out: scenery not in your copy' : bad.length ? '. ' + bad.length + ' not valid' : ': see the track and replay menus') + (kept ? '' : '. Gone when you close the page') : bare.length ? 'Its scenery, ' + bare[0] + ', is not in your copy of the game' : bad.length ? 'Only valid .TRK and .RPL files can be added' : 'Nothing added');
+    if (!quiet) say(full.length ? 'Browser storage full: ' + full.join(', ') + ' not added' : added.length ? 'Added ' + added.join(', ') + (bare.length ? '. ' + bare.length + ' left out: scenery not in your copy' : carless.length ? '. ' + carless.length + ' left out: car not in your copy' : bad.length ? '. ' + bad.length + ' not valid' : ': see the track and replay menus') + (kept ? '' : '. Gone when you close the page') : carless.length ? 'Its car, ' + carless[0] + ', is not in your copy of the game' : bare.length ? 'Its scenery, ' + bare[0] + ', is not in your copy of the game' : bad.length ? 'Only valid .TRK and .RPL files can be added' : 'Nothing added');
     files.list();
     return { added, bad, full, bare, kept, taken: go ? [] : taken };
   }
@@ -330,7 +341,10 @@
     });
     roll.addEventListener('scroll', scrolled, { passive: true });
     for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click', 'wheel']) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });   // (not the game's mouse)
-    const api = { get up() { return on; }, show(yes = !on) { if (yes && !UI.ready()) return; on = yes; told = null; box.style.display = on ? 'block' : 'none'; if (on) { roll.scrollTop = 0; api.list(); } },
+    // (by the keys or a pad: up and down through them, Enter saves, Esc closes)
+    const step = d => { if (!names.length) return; const i = hot < 0 ? d > 0 ? 0 : names.length - 1 : Math.max(0, Math.min(names.length - 1, hot + d)), y = i * L.rh * L.u, h = L.rh * L.u; set(i, -1); if (y < roll.scrollTop) roll.scrollTop = y; else if (y + h > roll.scrollTop + roll.clientHeight) roll.scrollTop = y + h - roll.clientHeight; };
+    const byKey = c => { const g = { ArrowUp: -1, ArrowDown: 1, PageUp: -8, PageDown: 8, Home: -1e4, End: 1e4 }[c]; if (g) step(g); else if (c === 'Escape') api.show(false); else if (/^(Enter|NumpadEnter|Space)$/.test(c)) { const b = hits.children[hot]; if (b) b.click(); } else return /^Arrow/.test(c); return true; };
+    const api = { byKey, get up() { return on; }, show(yes = !on) { if (yes && !UI.ready()) return; on = yes; told = null; box.style.display = on ? 'block' : 'none'; if (on) { roll.scrollTop = 0; api.list(); } },
       list() { if (!on) return; names = []; try { for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (key.startsWith('stunts:')) names.push(key.slice(7)); } } catch (_) {} names.sort(); hot = down = -1; fitList(); } };
     shut.el.addEventListener('click', () => { shut.el.blur(); api.show(false); });
     addEventListener('resize', () => { if (on) fitList(); });
@@ -344,13 +358,51 @@
     if (window.stuntsHost && stuntsHost.fullscreen) { if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); stuntsHost.fullscreen(false); } else stuntsHost.fullscreen('toggle'); }
     else if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {});
   };
+  // ---- the page's own buttons on the game's screens, by the arrows and Enter, or a pad, as the game's: the game knows only its own, and its
+  // highlight never came to them. On the track menu up goes to Import / Export; on the Options screen the second box lies between the list's
+  // last line and its first; in the editor the tabs lie over the top row of pieces. Down (or Esc) goes back; any move of the mouse too
+  const reach = (() => {
+    let at = -1, set = '', list = [], from = 0;   // (which of the buttons; whose they are; from: -1 come in from the list's first line, 1 from its last)
+    const seen = e => e && e.getClientRects().length > 0, mark = () => list.forEach((e, i) => { if (i === at) e.dataset.on = '1'; else delete e.dataset.on; });
+    const where = () => document.querySelector('dialog[open], #setup') || window.stuntsFilebox || files.up ? '' : window.stuntsOptions ? 'opt' : window.stuntsBox ? '' : window.stuntsEditor ? 'ed' : view && view.previewView ? 'map' : '';
+    const of = w => [...document.querySelectorAll(w === 'map' ? '#trkbtn' : w === 'opt' ? '#optmore button' : '#edtabs button')].filter(seen);
+    const off = () => { at = -1; mark(); list = []; set = ''; };
+    // (the Options list is a box of the game's itself: whether it is that one, and not another over it, line says)
+    // (the line of the game's Options that is lit, white from its first letter on: 1 the last, -1 the first, 0 another or none)
+    const line = () => {
+      const b = StuntsUI.listBox(); if (!b) return 0; let y0 = 0, y1 = 0;
+      for (let y = b.y0 + 14; y < b.y1; y++) { let run = 0, all = 0; for (let x = b.x0 + 4; x < b.x1; x++) { run = (rgb[scr[y * 320 + x]] & 0xFFFFFF) === 0xFFFFFF ? run + 1 : 0; all = Math.max(all, run); } if (all > 16) { y0 = y0 || y; y1 = y; } }
+      return !y0 ? 0 : y1 > b.y1 - 9 ? 1 : y0 < b.y0 + 22 ? -1 : 0;
+    };
+    const beside = () => { const a = window.stuntsEditorAt; return !!a && mem[a - 0x34] === 1 && mem[a - 0x17F] === 0; };
+    const go = (w, i, f = 0) => { list = of(w); if (!list.length) return false; set = w; at = Math.min(i, list.length - 1); from = f; mark(); return true; };
+    addEventListener('pointermove', e => { if (at >= 0 && (e.movementX || e.movementY)) off(); }, true);
+    return {
+      get on() { if (at >= 0 && (where() !== set || !seen(list[at]))) off(); return at >= 0; }, off,
+      press(c) {   // (true: taken)
+        const w = where();
+        if (this.on) {
+          if (/^(Enter|NumpadEnter|Space)$/.test(c)) { const e = list[at]; if (set === 'ed') { e.click(); at = list.indexOf(e); } else { off(); e.click(); } return true; }
+          if (c === 'ArrowLeft' || c === 'ArrowRight') { at = Math.max(0, Math.min(list.length - 1, at + (c === 'ArrowLeft' ? -1 : 1))); mark(); return true; }
+          if (c === 'Escape') { off(); return true; }
+          if (c === 'ArrowUp' || c === 'ArrowDown') { const on = set === 'opt' && (c === 'ArrowDown' ? from > 0 : from < 0), up = c === 'ArrowUp' && set !== 'opt'; if (!up) off(); return !on; }   // (from the list's end on to its start: the game's own step)
+          return false;
+        }
+        if (w === 'map') return c === 'ArrowUp' && go(w, 0);
+        if (w === 'ed') return c === 'ArrowUp' && beside() && go(w, 0);
+        if (w === 'opt' && (c === 'ArrowDown' || c === 'ArrowUp')) { const l = line(); return c === 'ArrowDown' ? l > 0 && go(w, 0, 1) : l < 0 && go(w, 0, -1); }
+        return false;
+      },
+      key(e, down) { return down && !e.altKey && !e.ctrlKey && !e.metaKey && !(typeof typing === 'function' && typing()) && (e.repeat && this.on && !/^Arrow/.test(e.code) || this.press(e.code)); },
+    };
+  })();
   const swallowed = new Set();
   window.qolKey = (e, down) => {
     if (ask.up && down) { if (!e.repeat) { if (e.code === 'KeyY' || ask.onYes && /^(Enter|NumpadEnter|Space)$/.test(e.code)) ask.answer(true); else if (/^(KeyN|Escape|Enter|NumpadEnter|Space)$/.test(e.code)) ask.answer(false); } return true; }   // (a question up: nothing reaches the game; keys let go do, the Enter that picked Re-Start Driving)
     if (!down && swallowed.has(e.code)) { swallowed.delete(e.code); if (e.code === 'KeyQ') rewindStop(); return true; }   // (Q let go: the rewind stops)
     let mine = false;
     if (window.stuntsEditor && /^F([6-9]|10)$/.test(e.code)) return false;   // (in the track editor F1 to F10 are its pages of pieces)
-    if (e.code === 'KeyR' && !(typeof typing === 'function' && typing()) && racing()) { if (down && !e.repeat) restart(); mine = true; }
+    if (e.code === 'KeyR' && !e.ctrlKey && !e.altKey && !e.metaKey && !(typeof typing === 'function' && typing()) && (driving() || restarting)) { if (down && !e.repeat) restart(); mine = true; }
     else if (e.code === 'Enter' && e.altKey) { if (down && !e.repeat) { fullscreen(); } mine = true; }
     else if (e.code === 'KeyF' && !(typeof typing === 'function' && typing()) && !e.altKey && !e.ctrlKey && !e.metaKey && !(e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) && !document.querySelector('#trkio[open]') && !document.getElementById('setup')) {   // (F: fullscreen anywhere in the game; not while a name or a code is being typed, in the game or in the page's boxes)
       if (down && !e.repeat) { fullscreen(); } mine = true;
@@ -364,12 +416,12 @@
     else if (e.code === 'Backquote' && !(typeof typing === 'function' && typing())) {   // (with Shift: the log of the last minute saved, the box turned on first when it wasn't; with Alt: the speed test)
       if (down && !e.repeat) { if (e.altKey) { if (!perfOn) perfShow(true); if (window.stuntsPerfLog) stuntsPerfLog.speed(say); } else if (!e.shiftKey) perfShow(!perfOn); else if (!perfOn) { perfShow(true); say('Performance log on: Shift and this key again to save it'); } else { const s = window.stuntsPerfLog && stuntsPerfLog.save(); say(s === false ? 'Nothing logged yet' : 'Performance log saved: the last ' + s + ' seconds'); } }
       mine = true; }   // (the key left of 1: how it runs)
-    else if (e.code === 'KeyQ' && !(typeof typing === 'function' && typing()) && (racing() || rwHeld)) {   // (Q: rewind, see above)
+    else if (e.code === 'KeyQ' && !e.ctrlKey && !e.altKey && !e.metaKey && !(typeof typing === 'function' && typing()) && (driving() || rwHeld)) {   // (Q: rewind, see above)
       if (down && !e.repeat && noRewind()) say('Rewind is off with 1:1 steering');
       else if (down && !e.repeat) { rewindStop(); rewindOnce(); rwHeld = setInterval(rewindOnce, 300); } else if (!down) rewindStop();
       mine = true;
     }
-    else if (e.code === 'Escape' && files.up) { if (down) files.show(false); mine = true; }
+    else if (files.up && down && files.byKey(e.code) || reach.key(e, down)) mine = true;   // (your files, or a button of the page's reached from the game's: the arrows and Enter are theirs)
     else if (e.code === 'F6') { if (down && !e.repeat) files.show(); mine = true; }
     if (mine) { e.preventDefault(); if (down) swallowed.add(e.code); return true; }
     if (down) held.add(e.code); else held.delete(e.code);
@@ -398,7 +450,7 @@
     set(code, on) { if (!!this.down.get(code) === on) return; this.down.set(code, on); send(code, on); if (on) { touched = false; startAudio(); } },
     release() { for (const [c, on] of this.down) if (on) send(c, false); this.down.clear(); },
   };
-  let padMode = null, hatAxis = -1;
+  let padMode = null, hatAxis = -1; const eaten = new Set(), held9 = new Set(), stale = new Set();   // (in menus: the pad's buttons the page has taken; those the game got)
   // the d-pad: its buttons (the standard mapping), or one hat axis as a pad in DirectInput mode reports it (8BitDo's D
   // mode): -1 up, then 2/7 a step clockwise round to 1 up-left; at rest out past 1 (that is how its axis is found)
   function dpad(gp) {
@@ -422,10 +474,10 @@
     const jx = dp.l ? -1 : dp.r ? 1 : gp.axes[0] || 0, jy = dp.u ? -1 : dp.d ? 1 : gp.axes[1] || 0;
     k[1033] = Math.round(jx * 1000); k[1034] = Math.round(jy * 1000);
     k[1035] = (gp.buttons[0] && gp.buttons[0].pressed ? 1 : 0) | (gp.buttons[1] && gp.buttons[1].pressed ? 2 : 0); k[1032] = 1;
-    const b = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.3));
+    const b = i => { const on = !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.3)); if (!on) stale.delete(i); return on && !stale.has(i); };
     const x = gp.axes[0] || 0, y = gp.axes[1] || 0;
-    const mode = racing() ? 'race' : 'menu';
-    if (mode !== padMode) { pad.release(); padMode = mode; }
+    const mode = driving() ? 'race' : 'menu';
+    if (mode !== padMode) { pad.release(); padMode = mode; stale.clear(); if (mode === 'menu') for (let i = 0; i < 9; i++) if (gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.3)) stale.add(i); }   // (the gas still held as the race ends is no Enter on the results; Start is: it opens the panel and its menu in one)
     if (mode === 'race') {
       // steering by how far the stick is pushed: the game turns the wheel while a key is held and centres it
       // when let go, so the key is held until the car's steering angle (playerstate.car_steeringAngle) reaches
@@ -442,9 +494,17 @@
       if (b(8)) restart();
     } else {
       const own = !!r8(S.byte_3FE00);   // (the game reading the joystick itself, in menus too: stick and d-pad are its, no keys as well)
-      pad.set('ArrowLeft', !own && (dp.l || x < -0.6)); pad.set('ArrowRight', !own && (dp.r || x > 0.6));
-      pad.set('ArrowUp', !own && (dp.u || y < -0.6)); pad.set('ArrowDown', !own && (dp.d || y > 0.6));
-      pad.set('Enter', b(0) || b(9)); pad.set('Escape', b(1));
+      const now = { ArrowLeft: dp.l || x < -0.6, ArrowRight: dp.r || x > 0.6, ArrowUp: dp.u || y < -0.6, ArrowDown: dp.d || y > 0.6, Enter: b(0) || b(9), Escape: b(1) }, ed = !!window.stuntsEditor && !window.stuntsBox && !window.stuntsFilebox;
+      for (const c in now) {   // (first the page's own buttons and its box of files, see reach; what they take the game never sees)
+        if (!now[c]) { eaten.delete(c); pad.set(c, false); continue; } if (eaten.has(c)) continue;
+        if (!pad.down.get(c) && !held9.has(c) && (files.up ? files.byKey(c) : reach.press(c))) { eaten.add(c); continue; }
+        held9.add(c); if (!own || !/^Arrow/.test(c)) pad.set(c, true);
+      }
+      for (const c of [...held9]) if (!now[c]) held9.delete(c);
+      if (own && (eaten.size || reach.on)) k[1033] = k[1034] = k[1035] = 0;
+      // (the track editor: X hops between the map and the pieces, the shoulder buttons turn the pages, Y changes Track and Terrain)
+      pad.set('Space', ed && b(2)); pad.set('NumpadSubtract', ed && b(4)); pad.set('NumpadAdd', ed && b(5));
+      if (ed && b(3) && !eaten.has('Y')) { eaten.add('Y'); const t = document.querySelector('#edtabs button[aria-selected="false"]'); if (t) t.click(); } if (!b(3)) eaten.delete('Y');
     }
   }
   addEventListener('gamepadconnected', e => say('Gamepad: ' + e.gamepad.id.replace(/\s*\(.*$/, '')));

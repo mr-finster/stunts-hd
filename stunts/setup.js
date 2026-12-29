@@ -27,7 +27,7 @@
     try { const d = await db(); return await new Promise(res => { const r = d.transaction('files').objectStore('files').get('game'); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); }
     catch (_) { return null; }
   }
-  async function store(files) { const d = await db(); await new Promise((res, rej) => { const t = d.transaction('files', 'readwrite'); t.objectStore('files').put(files, 'game'); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+  async function store(files) { const d = await db(); await new Promise((res, rej) => { const t = d.transaction('files', 'readwrite'); t.objectStore('files').put(files, 'game'); t.oncomplete = res; t.onerror = t.onabort = () => rej(Object.assign(new Error('it could not be kept: is the disk full?'), { full: true })); }); }
   async function forget() { const d = await db(); await new Promise(res => { const t = d.transaction('files', 'readwrite'); t.objectStore('files').delete('game'); t.oncomplete = res; t.onerror = res; }); }
 
   // ---- the MT-32's ROMs (issue 13): your own two files, kept beside the game's (the same store, their own key) and never
@@ -42,7 +42,7 @@
     const got = {}; for (const f of files) { if (f.data.length === 65536) got.control = f.data; else if (f.data.length === 524288) got.pcm = f.data; }
     if (!got.control && !got.pcm) return null;
     const d = await db(), old = await new Promise(res => { const r = d.transaction('files').objectStore('files').get('mt32'); r.onsuccess = () => res(r.result || {}); r.onerror = () => res({}); }), now = Object.assign({}, old, got);
-    await new Promise((res, rej) => { const t = d.transaction('files', 'readwrite'); t.objectStore('files').put(now, 'mt32'); t.oncomplete = res; t.onerror = () => rej(t.error); });
+    await new Promise((res, rej) => { const t = d.transaction('files', 'readwrite'); t.objectStore('files').put(now, 'mt32'); t.oncomplete = res; t.onerror = t.onabort = () => rej(t.error); });
     if (now.control && now.pcm) try { localStorage.setItem('stunts-mt32-roms', '1'); } catch (_) {}   // (for the Effects menu: its MT-32 switch shows once both are kept)
     return now;
   }
@@ -421,9 +421,11 @@
             <span><kbd>Esc</kbd></span><span>Race menu: replays, restart, quit</span>
             <span><kbd>F</kbd></span><span>Fullscreen</span>
             <span><kbd>F10</kbd></span><span>Screenshot (PNG at your display's resolution)</span>
+            <span><kbd>F7</kbd> <kbd>F8</kbd> <kbd>F9</kbd></span><span>Volume down, up, sound off and on (not in the track editor)</span>
             <span><kbd>^</kbd> / <kbd>&#96;</kbd></span><span>How it runs: frames a second, slowest frame (the key left of 1)</span>
           </div>
-          <p style="margin-top:.7rem">Gamepad: stick or d-pad to steer, triggers to drive; press the right stick in for the Effects menu. In the track menu, Y opens Import / Export.</p>
+          <p style="margin-top:.7rem">Gamepad: stick or d-pad to steer, triggers to drive; press the right stick in for the Effects menu. In the track menu, Y opens Import / Export. In the track editor X hops between the map and the pieces, the shoulder buttons turn the pages, Y changes Track and Terrain.</p>
+          <p>Keys are named as on a US keyboard, by their place: on a French one gear up is the key marked Q, gear down W and rewind A; on a German one gear down is Y.</p>
           <p>Touch: buttons over the race, once the screen is touched. On a phone, <a href="?perf">add ?perf to the address</a> to see how it runs.</p>
         </div></span>
       <span class="info"><button class="lnk" aria-expanded="false">${SIGN.opp}Known issues</button>
@@ -444,7 +446,7 @@
             <li>Each race its own: with Each race in the Effects menu every race can have another hour and other weather, or a day passes, from midday to night, an hour on with each. The track screen shows the light of the hour and the weather too, rain, snow and lightning included, with fine, clean shadows when you zoom in.</li>
             <li>A new sound card: the game's own notes, engines and crashes, played by fuller instruments made in code, nothing to download. The AdLib's sound of 1990 is one choice away in the Effects menu, at once.</li>
             <li>Roland MT-32 music, a first version (thanks, vrbandwagon!): drop your own two MT-32 ROM files (MT32_CONTROL.ROM, MT32_PCM.ROM) on the game once and reload. MT-32 music is then a switch on the Effects menu's Sound page, and plays after one more reload. The ROMs stay in your browser. The game's own MT-32 driver plays, through the Munt emulator.</li>
-            <li>The Effects menu (E, or the right stick pressed in) made anew, in the style of the game's replay panel: pages, real switches, little pictures to choose by, and a line on what each does and costs. It stands beside the race, so nearly every change shows at once, and fits a phone. A small sign shows while ray tracing loads. Grass is gone from it.</li>
+            <li>The Effects menu (E, or the right stick pressed in) made anew, in the style of the game's replay panel: pages, real switches, little pictures to choose by, and a line on what each does, and for most switches what it costs. It stands beside the race, so nearly every change shows at once, and fits a phone. A small sign shows while ray tracing loads. Grass is gone from it.</li>
             <li>The race display made anew: small instruments in the corners for the clock, the speed, the revs and the gear, easy to read over anything. Its keys can be clicked, and on a phone each is a button. A few seconds into a race the list of keys dims, and lights up again when the mouse moves.</li>
             <li>Detailed models: more to see on the track's buildings and pieces (offices, barns, gas stations, bridges, loops and more), in the game's own flat colours. Detailed models in the Effects menu switches them off, for the game's plain ones.</li>
             <li>Roads have a pale painted line along each edge, as real ones do, on ramps, bridges and banked corners too. It goes with Detailed models.</li>
@@ -459,7 +461,7 @@
             <li>A loading screen before the game shows: what the 3D view needs is made then, all at once, and the title and the menus run smoothly from the start; they stood still again and again for it on a first visit. The first race starts with less of a wait too.</li>
             <li>The chase camera holds steady: the car no longer slides from side to side at each touch of the wheel, and in a loop the camera swings smoothly round with it. After a crash against a ramp it no longer stands inside the ramp.</li>
             <li>Cars stand on the road: they hung a little over it, more after each landing, and their shadows began short of the tyres.</li>
-            <li>Other versions of the game run too (thanks, brummilab!): Stunts 1.0 (October 1990) and 4D Sports Driving, the European release (December 1990 and February 1991). A first version, so tell me what goes wrong. Open the folder or zip as you would Stunts 1.1's. Each plays as its original did, quirks included.</li>
+            <li>Other versions of the game run too (thanks, brummilab!): Stunts 1.0 (October 1990) and 4D Sports Driving, the European release (December 1990 and February 1991). A first version, so tell me what goes wrong. Open the zip (in the app, or the folder) as you would Stunts 1.1's. Each plays as its original did, quirks included.</li>
             <li>3D for glasses, a first version: press V in a race for red and cyan, again for side by side (3D televisions and headsets), again for off.</li>
             <li>Import / Export made anew: a map shows the track before you add it, and it works with a finger, the keys or a gamepad (I or Y in the track menu). A track file the game could not drive on is refused.</li>
             <li>Wide windows, dashboard on: the cockpit goes on to the sides in the game's own dots. A dial or a vent that the picture's edge cuts is finished, the dash ends, and where there is room a door follows (the Indy car keeps its open nose). The sides were stretched, bent bands of a few colours.</li>
@@ -471,7 +473,7 @@
             <li>The track editor: its title is now two tabs, Track and Terrain, right above the pieces. Water, hills and slopes were behind a secret key, or a button off to the side.</li>
             <li>Wide windows: the mouse arrow goes everywhere, over the sides, the corners and the menus. It stopped at the edge of the old 4:3 picture, and cut black bars into a paused race there. A track can be turned and zoomed from the sides too.</li>
             <li>The wheel's settings, your files (F6, or Files on a phone's Options screen), the messages and the performance box made anew in the same style, and large enough for a finger. A wheel's setup can be stopped with a tap.</li>
-            <li>The performance box (the key left of 1) counts pictures, not the screen's refreshes; Shift and that key save a log of the last minute, to send with a report; Alt and that key, in a race, measure what each setting costs.</li>
+            <li>The performance box (the key left of 1) counts pictures, not the screen's refreshes; Shift and that key save a log of the last minute or so, to send with a report; Alt and that key, in a race, measure what each setting costs.</li>
             <li>Effects chosen on the track screen: Detailed models shows there at once, and what you only see in a race says so.</li>
             <li>Paused means paused: dust, smoke, fire, rain, water and clouds stand still with the race, and go on from there. Leaving the window pauses a race once; it could set it going again.</li>
             <li>Cleaner picture: windows, signs and road lines far off no longer flicker through what they lie on, a wall or a road's end that was missing from some angles is back, and the last faint dashed seams down the joints of long elevated-road walls are gone.</li>
@@ -482,6 +484,14 @@
             <li>The track menu: Esc out of More Tracks left a black screen. A list of more than 127 tracks always has your own in it. Several files dropped at once all come in, also when their long names begin alike, and tracks with long names in your zip or folder are there. A track whose scenery your copy hasn't got, or a broken replay, is refused; it stopped the game.</li>
             <li>The track editor: F1 to F10 are its ten pages of pieces again (F6 to F10 were the page's own), a held arrow key goes on over the map, a click on Load held a moment too long no longer picks the first track, Esc in Save leaves the track's name as it was, and on a phone Save and Load have a Cancel button.</li>
             <li>Driving with the mouse, chosen in the game's Options, works.</li>
+            <li>Every menu works with the arrow keys alone, and so with a gamepad: up from the track menu's buttons to Import / Export, down past Done in the Options to Effects and Wheel, up from the track editor's pieces to its tabs. Your files and this welcome page too.</li>
+            <li>The replay of a crash shows the wreck where it lay: the HD look could throw it to another place than in the race.</li>
+            <li>R starts the race again on a slow or busy computer too: a key pressed as the picture stood still was lost, or left you in the replay panel.</li>
+            <li>Gamepad: the gas still held on A as a race ends no longer skips the results, or saves your time without a name.</li>
+            <li>A replay of a car your copy doesn't have is not taken in, and says so: the 1990 game stopped for good at Please Check Disk.</li>
+            <li>The browser's own keys work: F5 and Ctrl+R load the page again, Ctrl and + or - make it larger or smaller.</li>
+            <li>A browser without 3D graphics shows the game in its 1990 look, and says why; it was a black page.</li>
+            <li>The desktop app finds your copy by itself, in the Stunts folder beside it, in your home folder or in Documents, and on Windows and Linux it is portable: all it keeps lies beside it. What you have already comes along.</li>
             <li>The original look: the drive out of the truck at the start is seen from the driver's seat, as in 1990, and the truck stays where it is, in every camera but the chase one (thanks, sebastian926!).</li>
             <li>The game starts even when the browser's storage is blocked or one of your saved files can't be read.</li>
           </ul>
@@ -639,7 +649,7 @@
   </main>
 `;
 
-  function show(onReady, note, check, ready) {
+  function show(onReady, note, check, ready, kept) {   // (kept: there is a copy, only its map could not be fetched: no other is looked for)
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     const el = document.createElement('div'); el.id = 'setup'; el.innerHTML = HTML; document.body.appendChild(el);
     // (issue 10: the other versions this site has a map for, boot.js: named where the page says which copies run)
@@ -672,7 +682,9 @@
     const start = el.querySelector('#su-start'), up = el.querySelector('.cta label.btn'), again = el.querySelector('.cta .again');
     // (in the desktop app: the system's own dialog for your Stunts folder or zip, in place of the browser button)
     const open = el.querySelector('#su-open'), host = root.stuntsHost;
-    const pickBy = kind => async () => { let list; try { list = await host.pickGame(kind); } catch (_) { say('<span class="bad">That could not be read. Try another folder, or a zip.</span>'); return; } if (list) take(list.map(f => new File([f.data], f.name))); };
+    let byHand = 0;   // (you are picking one: the app's own search keeps out of it)
+    const pickBy = kind => async () => { if (byHand) return; byHand++; try { await pickOne(kind); } finally { byHand--; } };
+    const pickOne = async kind => { let list; try { list = await host.pickGame(kind); } catch (_) { say('<span class="bad">That could not be read. Try another folder, or a zip.</span>'); return; } if (list) await take(list.map(f => new File([f.data], f.name))); };
     if (host) { open.hidden = false; up.hidden = true; open.onclick = pickBy('folder'); again.onclick = e => { e.preventDefault(); open.onclick(); }; }
     // the desktop app's own front page (see the CSS): your game in a line, its two options (kept in this app's storage:
     // index.html reads them at the next start), About with the links the page leaves out, and its own wording
@@ -684,14 +696,15 @@
       const zip = open.cloneNode(true); zip.id = 'su-zip'; zip.classList.add('alt'); zip.onclick = pickBy('zip');
       zip.innerHTML = zip.innerHTML.replace(/<path[^>]*>/, '<path d="M5 2.5h7l3.5 3.5v11.5H5zM9 4.5h2M9 7h2M9 9.5h2M8.5 12h3v3h-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>');
       li[0].querySelector('.pick').append(open, zip); li[1].appendChild(start); start.hidden = false;
-      open.lastChild.textContent = 'Folder'; zip.lastChild.textContent = 'Zip';
+      li[0].querySelector('small').textContent = navigator.platform.startsWith('Mac') ? "Your copy of Stunts 1.1. It's read here, never uploaded." : "Put it in a folder called Stunts beside this app and it's found by itself, or pick it here. It's never uploaded.";
+      start.lastChild.textContent = 'Play'; open.lastChild.textContent = 'Folder'; zip.lastChild.textContent = 'Zip';
       for (const i of el.querySelectorAll('.more .info')) if (/Keys/.test(i.firstElementChild.textContent)) i.classList.add('keep');
       for (const k of ['full', 'skip']) {
         const box = el.querySelector('#su-' + k);
         box.checked = true; try { box.checked = localStorage.getItem('stunts-app-' + k) !== '0'; } catch (_) {}   // (both on unless turned off)
         box.onchange = () => { try { localStorage.setItem('stunts-app-' + k, box.checked ? '1' : '0'); } catch (_) {} };
       }
-      el.querySelector('#su-skip').parentElement.title = 'Ctrl+Shift+H (the Welcome Screen item in the Game menu) brings this screen back';
+      el.querySelector('#su-skip').parentElement.title = (/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl') + '+Shift+H (the Welcome Screen item in the Game menu) brings this screen back';
       const ab = document.createElement('span'); ab.className = 'info keep';
       ab.innerHTML = `<button class="lnk" aria-expanded="false">${SIGN.log}About</button><div class="pop"><h2>About</h2>`
         + '<p><b>Stunts HD <span id="su-version"></span></b>: Stunts / 4D Sports Driving (1990), recompiled and redrawn in HD. Your own copy of the game is needed: none of it is included.</p>'
@@ -720,6 +733,23 @@
         if (closeWatch) closeWatch(); tv.pause(); if (tvUrl) URL.revokeObjectURL(tvUrl); el.remove(); st.remove(); onReady(files); };
     };
     if (ready) armed(ready);
+    // (the desktop app looks for your copy itself, at the start and when you come back to its window from putting it there: each place in
+    // turn till one holds a whole game. Never while you pick one yourself)
+    if (host && host.findGame && !ready && !kept) {
+      let busy = false; const tried = new Set();
+      const find = async () => {
+        let was = latest, first = ''; const off = () => byHand || was !== latest || !el.isConnected || el.classList.contains('armed');
+        if (busy || off()) return; busy = true;
+        try {
+          for (const g of await host.findGame(true)) {
+            if (tried.has(g.mark)) continue; if (off()) break; const l = await host.readFound(g.mark); if (off()) break; if (!l || !l.length) continue;
+            const r = await take(l.map(q => new File([q.data], q.name)), g); if (r === true || r === 'newer') break; if (r === 'offline') break; tried.add(g.mark); was = latest; first = first || status.innerHTML;
+          }
+          if (first && !off()) say(first);
+        } catch (err) { console.warn('looking for your copy: ' + err.message); } busy = false;
+      };
+      addEventListener('focus', function again() { if (el.isConnected) find(); else removeEventListener('focus', again); }); setTimeout(find, 0);
+    }
     // (a hint at which copy it was, when the program is not the one this page knows: 4D Sports Driving, the game's
     // European release, has a different program; the size of MCGA.COD tells the versions apart)
     const which = files => {
@@ -731,13 +761,15 @@
       return `<br><small>${eu ? 'This looks like <b>4D Sports Driving</b>, the European release: its program is different and does not run here yet. ' : ''}`
         + `You need an original <b>Stunts 1.1</b>${sz}.</small>`;
     };
-    async function take(list) {
-      if (!list || !list.length) return;
+    async function take(list, found) { if (found) return takeIn(list, found); byHand++; try { return await takeIn(list); } finally { byHand--; } }
+    async function takeIn(list, found) {   // (found: { path, mark }, when the desktop app found it itself. Answers true: it is in; 'newer': another pick came since; 'offline'; else false)
+      const where = found ? 'In ' + found.path.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c]) + ': ' : '';
+      if (!list || !list.length) return false;
       const me = ++latest;
       say('Reading…');
       let files;
-      try { files = await collect([...list]); } catch (err) { if (me === latest) say(`<span class="bad">${/Offset|bounds/.test(err.message) ? 'This zip could not be read (it may be a zip64 or damaged file): try making it again.' : err.message || err}</span>`); return; }
-      if (me !== latest) return;   // (a newer pick or drop since)
+      try { files = await collect([...list]); } catch (err) { if (me === latest) say(where + `<span class="bad">${/^NotFound|^NotReadable/.test(err.name) ? 'A folder can\'t be opened here: zip it, and pick the zip.' : /Offset|bounds/.test(err.message) ? 'This zip could not be read (it may be a zip64 or damaged file): try making it again.' : err.message || err}</span>`); return false; }
+      if (me !== latest) return 'newer';   // (a newer pick or drop since)
       const names = Object.keys(files), miss = missing(files);
       const tracks = names.filter(n => n.endsWith('.TRK')).length, replays = names.filter(n => n.endsWith('.RPL')).length;
       // (another release named first: Stunts 1.0 has other file names, and the list of what's missing told nothing)
@@ -746,23 +778,25 @@
         let ok = false;
         // (issue 10: a copy of a version that does run here with a file missing is told which file, as a 1.1 copy is,
         // not that its version does not run: the program alone says whether this site has its map)
-        if (check && (files['GAME.EXE'] || PROGRAM.every(n => files[n]))) { say('Building the game from your copy…'); let off = null; try { await check(files); ok = true; } catch (err) { if (err && err.offline) off = err; } if (me !== latest) return; if (off) { say(`<span class="bad">${off.message}</span>`); return; } }
+        if (check && (files['GAME.EXE'] || PROGRAM.every(n => files[n]))) { say('Building the game from your copy…'); let off = null; try { await check(files); ok = true; } catch (err) { if (err && err.offline) off = err; } if (me !== latest) return 'newer'; if (off) { say(`<span class="bad">${off.message}</span>`); return 'offline'; } }
         // (and one with a part of its program missing, which cannot be built to see: told what is missing when this
         // site has that version on offer, StuntsBoot.others)
         let offered = false;
-        if (!ok && miss.length && root.StuntsBoot && root.StuntsBoot.others) { try { offered = (await root.StuntsBoot.others()).includes(OTHER[files['MCGA.COD'].length]); } catch (_) {} if (me !== latest) return; }
-        if (!ok && !offered) { say(`<span class="bad">This copy is another version of the game.</span>${which(files)}`); return; }
+        if (!ok && miss.length && root.StuntsBoot && root.StuntsBoot.others) { try { offered = (await root.StuntsBoot.others()).includes(OTHER[files['MCGA.COD'].length]); } catch (_) {} if (me !== latest) return 'newer'; }
+        if (!ok && !offered) { say(where + `<span class="bad">This copy is another version of the game.</span>${which(files)}`); return false; }
       }
       if (miss.length) {
-        say(`<span class="bad">That doesn't look like the whole game: missing ${miss.slice(0, 6).join(', ')}${miss.length > 6 ? ` and ${miss.length - 6} more` : ''}.</span> Zip the full ${(files['MCGA.COD'] && OTHER[files['MCGA.COD'].length]) || 'Stunts 1.1'} folder and try again.</span>${collect.names && collect.names.some(k => k.endsWith('.D4D') || /4D[ _-]?SPORTS/.test(k)) ? which(files) : ''}`);
-        return;
+        say(where + `<span class="bad">That doesn't look like the whole game: missing ${miss.slice(0, 6).join(', ')}${miss.length > 6 ? ` and ${miss.length - 6} more` : ''}.</span> ${found ? 'Put all of it there, or pick another copy here.' : `Zip the full ${(files['MCGA.COD'] && OTHER[files['MCGA.COD'].length]) || 'Stunts 1.1'} folder and try again.`}</span>${collect.names && collect.names.some(k => k.endsWith('.D4D') || /4D[ _-]?SPORTS/.test(k)) ? which(files) : ''}`);
+        return false;
       }
       if (check) {
         say('Building the game from your copy…');
-        try { await check(files); } catch (err) { if (me === latest) say(`<span class="bad">${err.message || err}</span>${err.offline ? '' : which(files)}`); return; }
-        if (me !== latest) return;
+        try { await check(files); } catch (err) { if (me === latest) say((err.offline ? '' : where) + `<span class="bad">${err.message || err}</span>${err.offline ? '' : which(files)}`); return err.offline ? 'offline' : false; }
+        if (me !== latest) return 'newer';
       }
       try { await store(files); } catch (_) {}
+      if (host) { app('from', found ? 'found' : 'hand'); app('found', found ? found.mark : ''); if (!found) host.findGame(false).then(l => app('told', l.map(g => g.mark).join())).catch(() => {}); }
+      if (host) { const t = el.querySelector('#su-steps li .t'); t.querySelector('b').textContent = found ? 'Found your Stunts' : 'Your Stunts is in'; t.querySelector('small').textContent = (found ? found.path + '. ' : '') + 'To use another copy, pick it here.'; t.querySelector('small').style.overflowWrap = 'anywhere'; }
       // (issue 10: a track whose scenery the copy has no picture for stops the game when it is picked, as in the original
       // ("alpine FILE ERROR"). The Stunts 1.0 download has no ALPINE.PVS, and its own SKIDS track asks for it: said here,
       // before it is met. A track's scenery is its byte 900: desert, tropical, alpine, city, country)
@@ -772,6 +806,7 @@
       say(`<span class="ok">✓ Found the game: ${names.length} files, ${tracks} track${tracks === 1 ? '' : 's'}${replays ? `, ${replays} replay${replays === 1 ? '' : 's'}` : ''}.</span>${noPicNote}`);
       armed(files); start.focus();
       if (host) say(noPicNote);   // (the app says it in its own line: your game, under the button)
+      return true;
     }
     input.onchange = async () => { await take(input.files); input.value = ''; };
     // a drop anywhere on the page (the TV says where)
@@ -789,6 +824,25 @@
     };
     el.addEventListener('click', e => { if (!e.target.closest('.pop')) shut(); });
     el.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
+    // the arrows and a gamepad (a couch, a Steam Deck): from button to button by where they stand, Enter or A presses, Esc or B closes
+    const spots = () => [...el.querySelectorAll('a[href], button, input[type=checkbox], label.btn')].filter(e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && s.pointerEvents !== 'none' && !e.disabled && r.bottom > 0; });
+    const walk = (dx, dy) => {
+      const pop = dy && [...el.querySelectorAll('.info.open .pop')].find(p => p.scrollHeight > p.clientHeight + 4); if (pop) { pop.scrollTop += dy * 80; return; }   // (a panel longer than its room: read on)
+      const l = spots(), a = document.activeElement, mid = e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }; let to = null, best = 1e9;
+      if (!l.includes(a)) to = l.includes(start) ? start : l.find(e => e.matches('.btn')) || l[0];
+      else { const [x, y] = mid(a); for (const e of l) if (e !== a) { const [u, v] = mid(e), along = (u - x) * dx + (v - y) * dy, off = Math.abs((u - x) * dy) + Math.abs((v - y) * dx); if (along > 4 && along + off * 2.5 < best) { best = along + off * 2.5; to = e; } } }
+      if (to) { if (to.tabIndex < 0 || to.tagName === 'LABEL') to.tabIndex = 0; to.focus({ focusVisible: true }); to.scrollIntoView({ block: 'nearest' }); }
+    };
+    if (host) addEventListener('keydown', function arrows(e) {   // (in a browser the arrows scroll the page, as anywhere)
+      if (!el.isConnected) return removeEventListener('keydown', arrows); const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (d && !e.altKey && !e.ctrlKey && !e.metaKey && !/^(TEXTAREA|VIDEO)$/.test(e.target.tagName)) { e.preventDefault(); walk(...d); } else if (e.key === 'Enter' && document.activeElement.tagName === 'LABEL') document.activeElement.click();
+    });
+    { let was = null; const look = () => {
+      if (!el.isConnected) return; requestAnimationFrame(look); const g = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null; if (!g) { was = null; return; }
+      const b = i => !!(g.buttons[i] && g.buttons[i].pressed), x = g.axes[0] || 0, y = g.axes[1] || 0, now = { l: b(14) || x < -0.6, r: b(15) || x > 0.6, u: b(12) || y < -0.6, d: b(13) || y > 0.6, a: b(0) || b(9), b: b(1) }, hit = k => was && now[k] && !was[k];
+      if (hit('l')) walk(-1, 0); if (hit('r')) walk(1, 0); if (hit('u')) walk(0, -1); if (hit('d')) walk(0, 1);
+      if (hit('a')) { const a = document.activeElement; if (el.contains(a) && spots().includes(a)) a.click(); else walk(0, 1); } if (hit('b')) shut(); was = now;
+    }; requestAnimationFrame(look); }
     // Watch: the trailer with sound, from YouTube, over the page, the TV paused meanwhile (a credentialless iframe, as Support
     // me's below; where there's none, the link itself opens YouTube in a tab of its own)
     let closeWatch = null;
@@ -867,6 +921,9 @@
       addEventListener('keydown', esc);
     });
   }
-  root.StuntsSetup = { load, store, forget, show, collect, loadRoms, storeRoms, complete: files => !missing(files).length,
+  // (the desktop app's own notes on the copy kept: from, 'hand' or 'found'; found, the mark of the one it found (desktop/places.js); told, one it told of)
+  const app = (k, v) => { try { if (v != null) localStorage.setItem('stunts-app-copy-' + k, v); return localStorage.getItem('stunts-app-copy-' + k) || ''; } catch (_) { return ''; } };
+
+  root.StuntsSetup = { app, load, store, forget, show, collect, loadRoms, storeRoms, complete: files => !missing(files).length,
     version: (/<b>v([\d.]+)<\/b>/.exec(HTML) || [])[1] || '' };   // (the newest in the changelog)
 })(self);
