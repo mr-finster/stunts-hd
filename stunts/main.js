@@ -384,7 +384,7 @@ function key(e, down) {
   if (document.getElementById('setup')) return;   // (the welcome screen: its keys are its own, none reach the game)
   if (document.querySelector('#trkio[open]')) return;   // (the track import / export box: typing there)
   if (down && (e.metaKey || e.ctrlKey && /^(KeyR|Minus|Equal|Digit0|NumpadAdd|NumpadSubtract|Numpad0)$/.test(e.code) || e.code === 'F5' && !window.stuntsEditor)) return;   // (the browser's own: load again, larger, smaller)
-  if (down) startAudio();
+  if (down) startAudio(); if (down && e.code === 'KeyD') frame.dashKey = performance.now();   // (the dashboard: yours, see frame)
   if (window.qolKey && qolKey(e, down)) return;   // the page's own keys (qol.js)
   if (window.stuntsFilebox === 'save' && /^[\/\\:]$/.test(e.key)) { e.preventDefault(); return; }   // (no name of a file's in DOS, where they part folders: what came before one was lost)
   if (!typing() && e.code === 'KeyG' && !e.ctrlKey && !e.altKey && HIRES && view && view.ghostAvail && mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.game_replay_mode] === 0) {   // (G: the ghost car on or off, when there is one, not in a replay; no key of the game's in a race)
@@ -794,12 +794,15 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   // the race view goes past the 4:3 frame on the rows where the screen shows it edge to edge (not the
   // dashboard, D: the cockpit is only that wide); menus, dialogs, panels and the results keep to the frame,
   // from the moment they are on screen
-  // (the dashboard on or off (D) kept from race to race: saved when it changes in a race, put back as each race starts)
+  // (the dashboard on or off (D) kept from race to race: saved when you change it in a race, put back as each race starts, also one started
+  // again (R, or the menu): the game turns it off by itself there, and that was taken for your choice)
   if (view) { const a = (StuntsCode.DSEG << 4) + StuntsCode.SYM.dashb_toggle, inRace = !!((live || OG_MODE || ogUp) && view.raceView);   // (OG mode: the 3D view is drawn hidden, not live, in a race too)
-    if (inRace && !frame.wasRace) { try { const v = localStorage.getItem('stunts-dash'); if (v != null) mem[a] = +v; } catch (_) {} }
-    else if (inRace && frame.dashWas != null && mem[a] !== frame.dashWas) { try { localStorage.setItem('stunts-dash', String(mem[a])); } catch (_) {} }
+    const at = (StuntsCode.DSEG << 4) + StuntsCode.SYM.state + 320, clock = mem[at] | mem[at + 1] << 8, again = inRace && frame.clockWas != null && clock < frame.clockWas && !mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.game_replay_mode];
+    if (inRace && !frame.wasRace) Atomics.store(ogI, 4, 0);   // (what the last race's Replay Menu left is no business of this one)
+    if (inRace && !frame.wasRace || again) { try { const v = localStorage.getItem('stunts-dash'); if (v != null) mem[a] = +v; } catch (_) {} }
+    else if (inRace && frame.dashWas != null && mem[a] !== frame.dashWas && performance.now() - (frame.dashKey || -1e9) < 1500) { try { localStorage.setItem('stunts-dash', String(mem[a])); } catch (_) {} }
     // (back from the Replay Menu, once the race's clock runs again: what its Display Options left, kept and saved)
-    const clock = mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.state + 320] | mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.state + 321] << 8, left = Atomics.load(ogI, 4);
+    const left = Atomics.load(ogI, 4);
     if (inRace && left && frame.clockWas != null && clock !== frame.clockWas) { Atomics.store(ogI, 4, 0); mem[a] = left - 1; try { localStorage.setItem('stunts-dash', String(mem[a])); } catch (_) {} }
     frame.clockWas = inRace ? clock : null;
     frame.wasRace = inRace; frame.dashWas = inRace ? mem[a] : null; }

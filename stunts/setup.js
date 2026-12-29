@@ -489,6 +489,9 @@
             <li>Every menu works with the arrow keys alone, and so with a gamepad: up from the track menu's buttons to Import / Export, down past Done in the Options to Effects and Wheel, up from the track editor's pieces to its tabs. Your files and this welcome page too.</li>
             <li>The replay of a crash shows the wreck where it lay: the HD look could throw it to another place than in the race.</li>
             <li>R starts the race again on a slow or busy computer too: a key pressed as the picture stood still was lost, or left you in the replay panel.</li>
+            <li>The dashboard (D) stays as you set it when a race is started again; R turned it off, for the next races too.</li>
+            <li>Cars close up: the Porsche 962 had a grey band across its nose, the Countach and the Ferrari GTO broken headlights, and the LM-002 a hard line through its windows.</li>
+            <li>One whole screen follows the next: no more scattered dots of two at once, and a race begins with the cars on the line. The square tunnel has light inside at night.</li>
             <li>Gamepad: the gas still held on A as a race ends no longer skips the results, or saves your time without a name.</li>
             <li>A replay of a car your copy doesn't have is not taken in, and says so: the 1990 game stopped for good at Please Check Disk.</li>
             <li>The browser's own keys work: F5 and Ctrl+R load the page again, Ctrl and + or - make it larger or smaller.</li>
