@@ -151,7 +151,10 @@
   {
     let on = false, lastF = 0, applyUntil = 0;
     // (a camera key pressed in that moment: the player's choice wins at once, it is not put back)
-    addEventListener('keydown', e => { if (/^(KeyC|F[1-4])$/.test(e.code)) applyUntil = 0; }, true);
+    addEventListener('keydown', e => {
+      if (!/^(KeyC|F[1-4])$/.test(e.code)) return; applyUntil = 0;
+      if (view && view.raceView && r8(S.game_replay_mode) === 1 && r8(S.byte_4393C)) setTimeout(() => { const c = e.code === 'KeyC' ? r8(S.cameramode) : e.code[1] - 1; if (c < 4) store('stunts-cam', String(c)); }, 150);   // (in the original look's drive out of the truck: kept for the line)
+    }, true);
     setInterval(() => {
       if (!racing()) { on = false; return; }
       const f = r16(S.state + 320), now = performance.now();
@@ -226,8 +229,9 @@
   // (the last byte is padding, not checked: tracks with any value there load in the game, ZakStunts' ZCT211 has 152)
   // (pieces: the game's list of them ends at 0xD6, a number past it reads other memory and stops the game; 0xFD to 0xFF are a large piece's other squares)
   const TRK = 1802, validTrk = d => d.length === TRK && d[900] <= 4 && !d.subarray(0, 900).some(e => e > 0xD6 && e < 0xFD) && !d.subarray(901, TRK - 1).some(t => t > 0x12);
-  // (a replay: a header of 26 bytes, 24 in the 1990 versions, its last number how many moves were recorded; the track; the moves)
-  const validRpl = d => [26, 24].some(h => { const n = h + TRK + (d[h - 2] | d[h - 1] << 8); return (d.length === n || h === 26 && d.length > n) && validTrk(d.subarray(h, h + TRK)); });
+  // (a replay: a header, 26 bytes in the versions of 1991 and 24 in those of 1990, which can't play each other's, its last number how many moves were recorded; the track; the moves)
+  const RPL = () => StuntsCode.STRUCTS.GAMEINFO.size;
+  const validRpl = d => [RPL()].some(h => { const n = h + TRK + (d[h - 2] | d[h - 1] << 8); return d.length >= n && validTrk(d.subarray(h, h + TRK)); });
   // (the picture behind a track's scenery is not in every copy: the Stunts 1.0 download has no Alpine, and the game stops at it)
   const SCENERY = ['DESERT', 'TROPICAL', 'ALPINE', 'CITY', 'COUNTRY'], noScenery = d => window.stockNames && stockNames.size && !['PVS', 'VSH', 'XVS', 'PES', 'ESH'].some(x => stockNames.has(SCENERY[d[900]] + '.' + x)) ? SCENERY[d[900]][0] + SCENERY[d[900]].slice(1).toLowerCase() : '';
   const exists = name => load('stunts:' + name) != null || !!saved[name] || !!(window.stockNames && stockNames.has(name));
@@ -240,7 +244,7 @@
       if (!/\.(trk|rpl)$/i.test(f.name) || f.size > 200000) { bad.push(f.name); continue; }
       let name = dosName(f.name); const data = new Uint8Array(await f.arrayBuffer()), trk = /trk$/i.test(f.name);
       if (trk ? !validTrk(data) : !validRpl(data)) { bad.push(f.name); continue; }
-      if (trk && noScenery(data)) { bare.push(noScenery(data)); continue; }
+      const no = noScenery(trk ? data : data.subarray(RPL(), RPL() + TRK)); if (no) { bare.push(no); continue; }
       // (a name with no letter DOS knows: the first free number; one that another file of this lot has already, shortened: a number at its end)
       const x = trk ? '.TRK' : '.RPL', free = (b, i) => { for (; ; i++) { const n = b.slice(0, 8 - String(i).length) + i + x; if (!here.has(n) && !exists(n)) return n; } };
       if (!/^[A-Z0-9_\-]{1,8}\.(TRK|RPL)$/.test(name)) name = free(trk ? 'TRACK' : 'REPLAY', 1);
@@ -268,7 +272,7 @@
       }
     }
     pump();
-    if (!quiet) say(full.length ? 'Browser storage full: ' + full.join(', ') + ' not added' : added.length ? 'Added ' + added.join(', ') + ': see the track and replay menus' : bare.length ? 'Its scenery, ' + bare[0] + ', is not in your copy of the game' : bad.length ? 'Only valid .TRK and .RPL files can be added' : 'Nothing added');
+    if (!quiet) say(full.length ? 'Browser storage full: ' + full.join(', ') + ' not added' : added.length ? 'Added ' + added.join(', ') + (bare.length ? '. ' + bare.length + ' left out: scenery not in your copy' : bad.length ? '. ' + bad.length + ' not valid' : ': see the track and replay menus') + (kept ? '' : '. Gone when you close the page') : bare.length ? 'Its scenery, ' + bare[0] + ', is not in your copy of the game' : bad.length ? 'Only valid .TRK and .RPL files can be added' : 'Nothing added');
     files.list();
     return { added, bad, full, bare, kept, taken: go ? [] : taken };
   }
@@ -1011,7 +1015,7 @@
         if (t) { got = {}; $('trkin').value = ''; $('trknm').value = ''; }
         $(r.added.length ? 'trkx' : page ? 'trkadd' : 'trkcopy').focus();
         if (r.full.length) tell(false, 'No room for it: this browser\'s store is full.');
-        else if (r.added.length) tell(true, 'Added ' + nm + '.' + (r.bad.length ? ' ' + no : !r.kept ? ' This browser keeps nothing: it is gone when you close the page.' : t ? ' It is on the menu now.' : ''));
+        else if (r.added.length) tell(true, 'Added ' + nm + '.' + (r.bare.length ? ' ' + r.bare.length + ' left out: its scenery is not in your copy.' : r.bad.length ? ' ' + no : !r.kept ? ' This browser keeps nothing: it is gone when you close the page.' : t ? ' It is on the menu now.' : ''));
         else if (r.bare.length) tell(false, 'Its scenery, ' + r.bare[0] + ', is not in your copy of the game.');
         else if (r.taken.length) tell(null, 'Nothing changed. Your ' + names(r.taken) + ' is as it was.');
         else tell(false, list.length > 1 ? 'None of these files is a track.' : 'That file is not a track of the game.');

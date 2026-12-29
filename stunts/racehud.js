@@ -178,7 +178,8 @@ const StuntsRace = (() => {
     } else away('wrong');
     // the keys, bright for the race's first seconds and when one of them changes something or the mouse moves, faint in between (a finger's: in the page)
     pointer(mouse && !finger);
-    if (!finger) { keys(hc, d.keys, m, top, up); const e = plates.keys.cv.style; e.transition = up ? 'opacity .12s' : 'opacity .8s'; e.opacity = up ? 1 : FAINT; } else { away('keys'); hits([]); }
+    if (!finger) { keys(hc, d.keys, m, top, up && !(drivingNow() && !window.stuntsPaused && mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.byte_3B8F2]));   // (a race driven with the mouse: its buttons are the gas and the brake there too)
+      const e = plates.keys.cv.style; e.transition = up ? 'opacity .12s' : 'opacity .8s'; e.opacity = up ? 1 : FAINT; } else { away('keys'); hits([]); }
     R.low = (m + Math.max(plates.time.h, plates.speed.h) * q) / dpr;
   };
   const gears = {};

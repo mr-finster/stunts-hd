@@ -49,7 +49,7 @@ Left, version 1.5.24. Right, version 1.5.25. The same screens in the same window
 
 **Midday, sunset, dusk, night**, and cloudy, rain, fog, snow or storm at any of them.
 
-<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/times.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/times.jpg" alt="The same place at five times of day" width="100%"></a>
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/times.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/times.jpg" alt="The same place with ray tracing off, and at midday, sunset, dusk and night" width="100%"></a>
 
 <a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/weather.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/weather.jpg" alt="Six kinds of weather" width="100%"></a>
 

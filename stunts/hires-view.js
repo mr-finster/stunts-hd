@@ -2635,6 +2635,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       const replay = this.mem[D + S.game_replay_mode] !== 0;
       if (!race) { G.run = null; this.ghostAvail = false; return; }
       // (the replay screen, after a crash or Esc: the run so far is kept, and taken up again where driving goes on)
+      if (replay && S.byte_43966 != null && this.mem[D + S.byte_43966] === 0) G.run = null;   // (another race's replay, loaded)
       if (replay || !cur.gf && cur.gf !== 0) return;
       let track = ''; for (let i = 0; i < 8; i++) { const c = this.mem[D + S.gameconfig + 13 + i]; if (!c) break; track += String.fromCharCode(c); }
       // (a ghost belongs to the track as it is, not its name: one built again or brought in under the same name has its
@@ -2665,7 +2666,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // this run: started again (the clock went back), recorded tick by tick, kept if it finished fastest
       // (a restart (the clock back near 0): a new run; driving on from an earlier moment in the replay screen: the run
       // cut back to there and recorded on from it)
-      if (!G.run || gf < G.run.last && gf < 3) G.run = { m: [], last: gf, done: false };
+      if (!G.run || gf < G.run.last && gf < 3) G.run = { m: [], last: gf, done: gf > 40 };   // (begun late: a replay loaded and driven on from its end)
       else if (gf < G.run.last) { G.run.m.length = gf + 1; G.run.last = gf; G.run.done = false; }
       // (no ghost of a race at the slow simulation speed, whose steps are twice as long, nor of one taken up from a loaded replay's end, whose way there was never seen)
       const slow = S.framespersec != null && this.rw(S.framespersec) !== 20;

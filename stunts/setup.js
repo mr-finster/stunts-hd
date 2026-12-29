@@ -80,7 +80,11 @@
         if (z) for (const [k, b] of Object.entries(z)) await add(k, b);
         return;
       }
-      if (KEEP.test(base) && (base.length <= 12 || /\.(TRK|RPL)$/.test(base))) files[base] = bytes;   // (a track or replay may have a longer name: dos.js shortens it as DOS would)
+      if (!KEEP.test(base)) return;
+      // (a track or replay with a longer name than DOS had: shortened as DOS did, MONZAGRANDPRIX.TRK is MONZAG~1.TRK)
+      const long = /^(.*)(\.(?:TRK|RPL))$/.exec(base);
+      if (long && !/^[A-Z0-9_$~!#%&'(){}^@`\-]{1,8}$/.test(long[1])) { const b = long[1].replace(/[^A-Z0-9_]/g, '') || 'TRACK'; for (let i = 1; i < 1000; i++) { const n = b.slice(0, 7 - String(i).length) + '~' + i + long[2]; if (!files[n]) { files[n] = bytes; break; } } }
+      else if (base.length <= 12) files[base] = bytes;
     };
     for (const f of list) await add(f.name, new Uint8Array(await f.arrayBuffer()), list.length === 1);   // (one zip chosen, and it can't be read: said so)
     return files;
@@ -476,7 +480,7 @@
             <li>The track menu: Esc out of More Tracks left a black screen. A list of more than 127 tracks always has your own in it. Several files dropped at once all come in, also when their long names begin alike, and tracks with long names in your zip or folder are there. A track whose scenery your copy hasn't got, or a broken replay, is refused; it stopped the game.</li>
             <li>The track editor: F1 to F10 are its ten pages of pieces again (F6 to F10 were the page's own), a held arrow key goes on over the map, a click on Load held a moment too long no longer picks the first track, Esc in Save leaves the track's name as it was, and on a phone Save and Load have a Cancel button.</li>
             <li>Driving with the mouse, chosen in the game's Options, works.</li>
-            <li>The original look: the drive out of the truck at the start is seen from the driver's seat, as in 1990, and the truck stays where it is (thanks, sebastian926!).</li>
+            <li>The original look: the drive out of the truck at the start is seen from the driver's seat, as in 1990, and the truck stays where it is, in every camera but the chase one (thanks, sebastian926!).</li>
             <li>The game starts even when the browser's storage is blocked or one of your saved files can't be read.</li>
           </ul>
           <details><summary>v1.5.24 &middot; Dec 11 2026</summary><ul>

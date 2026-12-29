@@ -379,13 +379,15 @@ function key(e, down) {
   }
   if (!typing() && e.code === 'KeyH' && HIRES) {   // (H: no key of the game's)
     e.preventDefault();
+    if (window.stuntsBox && view && view.raceView && !window.stuntsPaused && !ends.at) return;   // (the Replay Menu or a question up over the race: the picture drawn again would wipe it off)
     if (down && !e.repeat) { OG_MODE = !OG_MODE; Atomics.store(ogI, 0, OG_MODE ? 1 : 0); try { localStorage.setItem('stunts-og', OG_MODE ? '1' : '0'); } catch (_) {} hud.drawn = null; if (view && view.raceView && performance.now() - (view.lastFrame || 0) > 250) Atomics.add(ogI, 2, 1); }
     return;
   }
   const sc = SCAN[e.code];
   if (sc == null) return;
   e.preventDefault();
-  if (down && e.repeat && (view && view.raceView || !/^(Arrow|Backspace)/.test(e.code) && e.code !== 'Delete')) return;   // (in a race the game asks which keys are down; in its menus, the editor and a name, a held arrow or Backspace goes on, as a PC's keyboard had it)
+  const driving = view && view.raceView && !ends.at && !typing() && !window.stuntsFilebox && !window.stuntsBox;
+  if (down && e.repeat && (driving || !/^(Arrow|Backspace)/.test(e.code) && e.code !== 'Delete')) return;   // (in a race the game asks which keys are down; in its menus, the editor and a name, a held arrow or Backspace goes on, as a PC's keyboard had it)
   const ascii = e.key.length === 1 ? e.key.charCodeAt(0) & 0xFF : { Enter: 13, Escape: 27, Backspace: 8, Tab: 9 }[e.key] || 0;
   const wr = Atomics.load(k, 0);
   k[2 + wr] = (sc & 0xFFFF) | (down ? 1 << 16 : 0) | (ascii << 17);

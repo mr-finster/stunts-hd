@@ -29,8 +29,9 @@ npx wrangler pages deploy dist --project-name stunts-recomp
 echo "== desktop apps"
 (cd desktop && npm install --no-audit --no-fund && npm run dist)
 echo "== GitHub release"
-git rev-parse -q --verify "refs/tags/v$V" >/dev/null || git tag "v$V"
-git push origin "v$V"
+# (no release of this version yet, see above: a tag left by a try that failed moves on to what is released now)
+git tag -f "v$V"
+git push -f origin "v$V"
 gh release create "v$V" desktop/out/*.zip desktop/out/*.tar.gz desktop/out/*.AppImage \
   --repo mr-finster/stunts-hd --title "Stunts HD v$V" --latest --notes "$NOTES"
 git push origin main   # (the README with the site it shows pictures from)
