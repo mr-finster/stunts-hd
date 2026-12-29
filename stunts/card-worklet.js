@@ -87,13 +87,40 @@ const shots = {};
   const s = noise(0.4, t => Math.min(1, t / 0.008) * (t < 0.2 ? 1 : E(-(t - 0.2) / 0.05)) * (0.55 + 0.45 * Math.sin(TAU * (83 * t + 60 * t * t)))), y = buf(0.4);
   for (const [f, q, g] of [[540, 6, .9], [890, 9, 1], [1430, 10, .9], [2210, 11, .7], [3370, 9, .45]]) add(y, filt(s.slice(), f, q, 'b'), g * q / 6); add(y, filt(s.slice(), 420, 0.7, 'l'), 1.2);
   shots[SCRA] = done(soft(y), 0.7);
-  // the crash: the blow, the body folding in bursts (thick at first, then thinning), its panels ringing, glass, and bits falling
-  const c = sweep(1.75, t => 38 + 62 * E(-t / 0.05), t => 0.85 * Math.min(1, t / 0.001) * E(-t / 0.14));
-  for (let i = 0, t = 0; i < 17; i++) { const f = 260 * Math.pow(9, 0.5 + rnd() / 2), g = (1.5 * E(-t / 0.4)) * (0.75 + rnd() * 0.25), d = 0.02 + 0.03 * (1 + rnd()); add(c, filt(noise(0.35, u => Math.min(1, u / 0.001) * E(-u / d)), f, 1.1, 'b'), g * 3.4, t);
-    for (let j = 0; j < 4; j++) mode(c, 170 * Math.pow(15, 0.5 + rnd() / 2), 0.05 + 0.07 * (1 + rnd()), g * 0.2, t); t += 0.022 + 0.05 * (1 + rnd()) * (0.5 + i / 9); }
-  for (let i = 0; i < 46; i++) { const t = 0.06 + 0.95 * Math.pow(0.5 + rnd() / 2, 1.6); mode(c, 3100 * Math.pow(3, 0.5 + rnd() / 2), 0.012 + 0.012 * (1 + rnd()), 0.3 * E(-t / 0.6), t); }
-  add(c, filt(noise(1.7, t => E(-t / 0.33)), 620, 0.6, 'l'), 1.3); add(c, filt(noise(1.7, t => E(-t / 0.2)), 2600, 0.6, 'b'), 1.2);
-  shots[CRAS] = done(soft(c), 0.98);
+  // the crash, three at once. Metal and glass: the blow, the body folding in bursts (thick at first, then thinning), its panels ringing, and bits falling
+  const x3 = sweep(1.75, t => 38 + 62 * E(-t / 0.05), t => 0.85 * Math.min(1, t / 0.001) * E(-t / 0.14));
+  for (let i = 0, t = 0; i < 17; i++) { const f = 260 * Math.pow(9, 0.5 + rnd() / 2), g = (1.5 * E(-t / 0.4)) * (0.75 + rnd() * 0.25), d = 0.02 + 0.03 * (1 + rnd()); add(x3, filt(noise(0.35, u => Math.min(1, u / 0.001) * E(-u / d)), f, 1.1, 'b'), g * 3.4, t);
+    for (let j = 0; j < 4; j++) mode(x3, 170 * Math.pow(15, 0.5 + rnd() / 2), 0.05 + 0.07 * (1 + rnd()), g * 0.2, t); t += 0.022 + 0.05 * (1 + rnd()) * (0.5 + i / 9); }
+  for (let i = 0; i < 46; i++) { const t = 0.06 + 0.95 * Math.pow(0.5 + rnd() / 2, 1.6); mode(x3, 3100 * Math.pow(3, 0.5 + rnd() / 2), 0.012 + 0.012 * (1 + rnd()), 0.3 * E(-t / 0.6), t); }
+  add(x3, filt(noise(1.7, t => E(-t / 0.33)), 620, 0.6, 'l'), 1.3); add(x3, filt(noise(1.7, t => E(-t / 0.2)), 2600, 0.6, 'b'), 1.2);
+  const was = seed, loud = Math.sqrt(SR / 48000); seed = 1990;   // (numbers of its own, the noise as strong at any rate)
+  let x1, x2;
+  {
+    // a tank of petrol going up. The crack; the boom, its pitch falling, driven until its overtones carry it on small speakers
+    // too, its upper half torn by noise so that it is no drum; the fire's roar, swelling after the blow and rolling, its brightness closing
+    // from 5 kHz to 200 Hz as it dies; a rumble under it that lasts longest; and a few heavy pieces coming down, low and dull
+    const c = noise(2.2, t => loud), roll = done(filt(noise(2.2, t => 1), 8, 0.7, 'l'), 1);
+    for (let i = 0, x = 0, y = 0, z = 0, k = 0, l = 1 - E(-TAU * 95 / SR), g = 0, h = 0, p = 0, q = 0; i < c.length; i++) { const t = i / SR, r = roll[i] * Math.min(1, t / 0.15), end = Math.min(1, t / 0.002, (2.2 - t) / 0.5);
+      if (i % B === 0) { const f = 200 + 4000 * E(-t / 0.16) + 1900 * E(-t / 0.62); k = 1 - E(-TAU * f / SR); g = (0.35 + 0.65 * Math.min(1, t / 0.05)) * E(-t / 0.5) * 150 / Math.sqrt(f); h = 7 * Math.min(1, t / 0.03) * E(-t / 0.7); q = (96 + 170 * E(-t / 0.08)) / SR; }
+      x += (c[i] - x) * k; y += (x - y) * k; z += (y - z) * l; p += q;   // (two gentle filters, and a third for the rumble)
+      c[i] = end * (y * g * (1 + 0.55 * r) + z * h * (1 + 0.5 * r) + (t < 0.9 ? 0.75 * E(-t / 0.15) * Math.tanh(2.5 * Math.sin(TAU * p + 22 * z)) : 0)); }
+    add(c, soft(sweep(0.9, t => 46 + 95 * E(-t / 0.06) + 240 * E(-t / 0.01), t => 3 * Math.min(1, t / 0.0008) * E(-t / 0.15))), 0.7); add(c, filt(noise(0.06, t => loud * Math.min(1, t / 0.0004) * E(-t / 0.007)), 3800, 0.6, 'l'), 1.8);
+    for (const [t, f, g] of [[0.54, 131, 0.5], [0.73, 187, 0.3], [1.0, 109, 0.24], [1.16, 163, 0.14], [1.52, 142, 0.07]]) { for (const [k, d, a] of [[1, 0.04, 1], [1.83, 0.03, 0.6], [2.71, 0.024, 0.4], [4.2, 0.012, 0.2]]) mode(c, f * k, d, g * a, t); add(c, filt(noise(0.12, u => loud * E(-u / 0.014)), 700, 0.7, 'l'), g * 1.6, t); }
+    x1 = done(soft(c), 1);
+  }
+  {
+    // the crash as the AdLib of 1990 makes it: a thud of 110 Hz, and 18 ms into it one note of 81 Hz shaken by noise so hard that it
+    // bursts into a roar, fluttering 16 times a second and dying slowly (11 dB in 1.3 s) until the game cuts it. Here the shaking is slower
+    // and eases off, so that the roar is deep where the AdLib's is a hiss; the blow stands out, a note an octave lower is under it, and it
+    // closes by itself just before the cut
+    const c = buf(1.29), w1 = filt(noise(1.29, t => loud), 420, 0.7, 'l'), w2 = filt(noise(1.29, t => loud), 1500, 0.7, 'l');
+    for (let i = 0, p = 0; i < c.length; i++) { const t = i / SR, u = Math.max(0, t - 0.018), on = Math.min(1, u / 0.003), e = 0.75 * Math.min(1, t / 0.0015) * (E(-t / 1.02) + 0.7 * E(-t / 0.07)) * (1 + 0.17 * Math.sin(TAU * 16.2 * t)) * Math.min(1, (1.29 - t) / 0.2); p += (81 + 45 * E(-t / 0.03)) / SR;
+      c[i] = e * (Math.sin(TAU * p + on * (20 + 24 * E(-u / 0.4)) * w1[i]) + on * 0.65 * Math.sin(TAU * p * 3 + (8 + 22 * E(-u / 0.35)) * w2[i]) + 1.1 * E(-t / 0.25) * Math.sin(TAU * p / 2)); }
+    add(c, filt(noise(0.2, t => loud * Math.min(1, t / 0.0008) * E(-t / 0.018)), 1900, 0.6, 'l'), 1.8, 0.018); add(c, filt(noise(1.2, t => loud * E(-t / 0.5) * Math.min(1, (1.2 - t) / 0.2)), 4500, 0.6, 'l'), 0.25, 0.018);
+    x2 = done(soft(c), 1);
+  }
+  shots[CRAS] = done(soft(add(add(add(buf(2.2), x1, 0.9), x2, 0.45), done(soft(x3), 1), 0.22)), 0.9);
+  seed = was;
   // (the starter: the game loads one but, as far as was seen, never calls for it)
   const m = sweep(0.95, t => 88 + 14 * Math.sin(TAU * 7.5 * t), t => 0.5 * (0.6 + 0.4 * Math.sin(TAU * 7.5 * t)) * Math.min(1, t / 0.02, (0.95 - t) / 0.1)); add(m, filt(noise(0.95, t => 0.5 * Math.max(0, Math.sin(TAU * 7.5 * t)) * Math.min(1, t / 0.02, (0.95 - t) / 0.1)), 700, 1.2, 'b'));
   shots[STAR] = done(soft(m), 0.5);
@@ -172,7 +199,7 @@ class Card extends AudioWorkletProcessor {
       if (b > 0) { if (e.q[EF] <= 0 || e.q[ET] <= 0) { e.q[EF] = e.q[ET] = b; e.n = 0; e.q[ESLOW] = b; } else { e.q[ED] = (b - e.q[EF]) / GL; e.q[ET] = b; e.n = GL; } } else e.q[ET] = 0; }   // (GL steps: 10 ms, the time to the game's next value)
     else if (k === ON) { if (!late || (b >> 5 & 31) === SKID || (b >> 5 & 31) === SKI2) this.note(a, b & 31, b >> 5 & 31, b >> 10 & 127, b >> 17 & 127); }
     else if (k === OFF) { for (let i = 0; i < VS.length; i++) { const v = VS[i]; if (v.on && v.held && v.id === a && v.k !== SKID && v.k !== SKI2) v.held = false; } }
-    else if (k === CUT) { for (let i = 0; i < VS.length; i++) { const v = VS[i]; if (v.on && v.ch >= a && v.ch <= b) { if (v.k === SKI2 && a === b) v.held = false; else this.stop(v); } } for (let i = 0; i < 2; i++) { const e = this.eng[i]; if (e.ch >= a && e.ch <= b) e.q[ET] = 0; }   // (a race's end stops its engines this way only)
+    else if (k === CUT) { for (let i = 0; i < VS.length; i++) { const v = VS[i]; if (v.on && v.ch >= a && v.ch <= b) { if (a === b && (v.k === SKI2 || v.k === CRAS && v.age > SR)) v.held = false; else this.stop(v); } } for (let i = 0; i < 2; i++) { const e = this.eng[i]; if (e.ch >= a && e.ch <= b) e.q[ET] = 0; }   // (a race's end stops its engines this way only)
       if (a === 0 && b > 5) this.ecr = Math.ceil(this.ecn / B) + 2; }
     else if (k === VOL) this.chv[a] = b;
     else if (k === BEND) this.bend[a] = b;
