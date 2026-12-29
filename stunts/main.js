@@ -46,7 +46,10 @@ function pointer(e) {
   if (!over && e.type === 'pointerdown' && e.pointerType === 'touch' && window.stuntsPaused && (e.target === glCanvas || e.target === sidesCanvas)) Atomics.store(mouseI, 3, 1);
   if (driving || !over && e.pointerType !== 'mouse') return;
   if (e.type === 'pointerdown') pointer.out = !over && !(window.stuntsPaused && [glCanvas, sidesCanvas, document.body, document.documentElement].includes(e.target));
-  Atomics.store(mouseI, 1, Math.max(0, Math.min(65535, Math.round((e.clientX - r.left) / r.width * 65535))));
+  // (the game at its keys sees the mouse again by its place changing, which beside the picture it need not: a dot or two to and fro then)
+  pointer.nudge = e.type === 'pointermove' && !mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.kbormouse] && !pointer.nudge;
+  const mx = Math.max(0, Math.min(65535, Math.round((e.clientX - r.left) / r.width * 65535)));
+  Atomics.store(mouseI, 1, pointer.nudge ? mx < 32768 ? mx + 420 : mx - 420 : mx);
   Atomics.store(mouseI, 2, Math.max(0, Math.min(65535, Math.round((e.clientY - r.top) / r.height * 65535))));
   // (the track menu's 3D overview is turned by dragging: presses over it, between the title and the buttons, are not
   // the game's, which would open the track picker)
