@@ -30,50 +30,45 @@ try { const p = localStorage.getItem('stunts-prefs'); if (p) prefs = Uint8Array.
 const inbox = new SharedArrayBuffer(32 + 256 * 1024);
 // the mouse, for the game's mouse driver (int 33h in dos.js): [0] present, [1] x, [2] y (0..65535 across the
 // 4:3 screen), [3] buttons
-const mouse = new SharedArrayBuffer(40), mouseI = new Int32Array(mouse);   // ([4..9]: the game's mouse range and offset, from the worker)
+const mouse = new SharedArrayBuffer(16), mouseI = new Int32Array(mouse);
 Atomics.store(mouseI, 0, /[?&]nomouse/.test(location.search) ? 0 : 1);
 function pointer(e) {
   if (pointer.fake) return;   // (a press the page is making on the game's behalf: see afterDelete in qol.js)
   const r = canvas.getBoundingClientRect();
-  // only over the 4:3 picture, and not while driving: the game's pointer at the picture's edge would make those
-  // rows narrow (see the clip in frame()), showing black boxes beside the picture
+  // (beside the 4:3 picture, where the arrow goes too, arrow.js, the game has it at the picture's edge, and a press there is none of the game's)
   const over = e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom;
   // (let go outside the picture: the drag and the game's button end all the same)
   if (!over && e.type === 'pointerup') { pointer.drag = pointer.downInMenu = false; Atomics.store(mouseI, 3, 0); if (typeof view !== 'undefined' && view && view.pointer) view.pointer = { ...view.pointer, b: 0, t: performance.now() }; return; }
   // (a replay playing is a race view too, but its panel is worked with the mouse: the pointer stays the game's there)
   const driving = typeof view !== 'undefined' && view && view.raceView && performance.now() - (view.lastFrame || 0) < 300
     && !mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.game_replay_mode];
-  // (paused, a finger beside the picture, on the 3D view: any press goes on, as one on the picture; not a button of the page's, nor a menu)
+  // (paused, a press beside the picture, on the 3D view: any press goes on, as one on the picture; not a button of the page's, nor a menu)
   if (!over && e.type === 'pointerdown' && e.pointerType === 'touch' && window.stuntsPaused && (e.target === glCanvas || e.target === sidesCanvas)) Atomics.store(mouseI, 3, 1);
-  if (!over || driving) return;
+  if (driving || !over && e.pointerType !== 'mouse') return;
+  if (e.type === 'pointerdown') pointer.out = !over && !(window.stuntsPaused && [glCanvas, sidesCanvas, document.body, document.documentElement].includes(e.target));
   Atomics.store(mouseI, 1, Math.max(0, Math.min(65535, Math.round((e.clientX - r.left) / r.width * 65535))));
   Atomics.store(mouseI, 2, Math.max(0, Math.min(65535, Math.round((e.clientY - r.top) / r.height * 65535))));
   // (the track menu's 3D overview is turned by dragging: presses over it, between the title and the buttons, are not
   // the game's, which would open the track picker)
   // (only where the overview itself shows: the track picker or any dialog over it takes its clicks as before)
   const rx = (e.clientX - r.left) / r.width, ry = (e.clientY - r.top) / r.height;
-  let onPreview = typeof view !== 'undefined' && view && view.previewView && ry > 0.1 && ry < 0.82 && overviewAt(rx, ry);
+  let onPreview = typeof view !== 'undefined' && view && view.previewView && ry > 0.1 && ry < 0.82 && overviewAt(rx, ry);   // (beside the picture too)
   // (a drag that began on the overview stays the overview's until let go, wherever it passes: not a press on a button)
   if (e.type === 'pointerdown') pointer.drag = !!onPreview; else if (!e.buttons) pointer.drag = false;
   if (pointer.drag && e.buttons) onPreview = true;
   // (and a press that began before the track menu came up, as the click on the main menu's Track sign: not a click in it)
   const inMenu = typeof view !== 'undefined' && view && view.previewView;
   if (e.type === 'pointerdown') pointer.downInMenu = inMenu; else if (!e.buttons) pointer.downInMenu = false;
-  if (e.buttons != null) Atomics.store(mouseI, 3, onPreview || (inMenu && !pointer.downInMenu) ? 0 : (e.buttons & 1 ? 1 : 0) | (e.buttons & 2 ? 2 : 0));
+  if (e.buttons != null) Atomics.store(mouseI, 3, onPreview || pointer.out || (inMenu && !pointer.downInMenu) ? 0 : (e.buttons & 1 ? 1 : 0) | (e.buttons & 2 ? 2 : 0));
   // (and for the track menu's 3D overview, turned by dragging: 0..1 across the picture, and the buttons held)
   if (typeof view !== 'undefined' && view) view.pointer = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, t: performance.now(), b: onPreview ? e.buttons || 0 : 0 };
 }
 addEventListener('pointermove', pointer); addEventListener('pointerdown', pointer); addEventListener('pointerup', pointer);
-// is the track menu's 3D overview showing at this point (0..1 across the picture)? The game's own cursor is drawn at the
-// pointer, its arrow down and to the right of the tip, so the pixel there is the cursor's: the ones just up and left of
-// it tell (over the track picker or a dialog, those are the box's own)
+// is the track menu's 3D overview showing at this point (0..1 across the picture; beside it, what is at its edge)? (over
+// the track picker or a dialog, those are the box's own)
 function overviewAt(rx, ry) {
-  const x = Math.min(319, Math.floor(rx * 320)), y = Math.min(199, Math.floor(ry * 200));
-  for (const [dx, dy] of [[-2, -2], [-3, 0], [0, -3]]) {
-    const px = x + dx, py = y + dy; if (px < 0 || py < 0) continue;
-    const i = py * 320 + px; if (scr[i] === StuntsHires.KEY && mk[i]) return true;
-  }
-  return false;
+  const i = Math.max(0, Math.min(199, Math.floor(ry * 200))) * 320 + Math.max(0, Math.min(319, Math.floor(rx * 320)));
+  return scr[i] === StuntsHires.KEY && !!mk[i];
 }
 // (the button still held from a click before the track menu came up: let go for the game at once)
 setInterval(() => { if (typeof view !== 'undefined' && view && view.previewView && !pointer.downInMenu && Atomics.load(mouseI, 3)) Atomics.store(mouseI, 3, 0); }, 15);
@@ -82,7 +77,7 @@ addEventListener('wheel', e => {
   const r = canvas.getBoundingClientRect();
   if (typeof view === 'undefined' || !view || view.pvT0 == null) return;
   if (document.querySelector('dialog[open]')) return;   // (a menu or the import / export box over it: the wheel is theirs)
-  if (e.clientX < r.left || e.clientX >= r.right || e.clientY < r.top || e.clientY >= r.bottom) return;
+  if (e.clientY < r.top || e.clientY >= r.bottom) return;
   const d = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
   e.preventDefault();
   // over a dialog on the overview (the track picker): the wheel scrolls its list, a step per notch, as the arrow keys do
@@ -194,19 +189,19 @@ function stripeAt(x, y, right) {
   return e < 3 && e === x && (x === y || x === 199 - y) ? BLACK : e < 3 ? dark ? COAL : YELLOW : dark ? BLACK : OLIVE;
 }
 // Which of them is on the game's screen: 1 the panels, 2 the folder, 3 the title, 4 the main menu (both: wide.js), 0 none; the first two by its edges, dot by dot, all but a few (the
-// mouse pointer may lie on them, there or half put back), and by what no pointer can hide at both ends: the line between the
+// mouse pointer's place may be half put back on them), and by what no pointer can hide at both ends: the line between the
 // panels, the black under the folder. drop: the panels' old ends, left out of the picture so that what goes on behind them
-// shows, but not where the pointer covers them
-const PANEL_X = [0, 1, 2, 3, 317, 318, 319], ends = { at: 0, drop: [], drawn: '', tip: '', pic: null };
+// shows
+const PANEL_X = [0, 1, 2, 3, 317, 318, 319], ends = { at: 0, drop: [], drawn: '', pic: null };
 function findEnds() {
   const at = (x, y) => rgb[scr[y * 320 + x]], all = (x0, x1, y0, y1, is) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (at(x, y) !== is(x, y)) return false; return true; };
   const most = (xs, is) => { let off = 0; for (const x of xs) for (let y = 0; y < 200; y++) if (at(x, y) !== is(x, y) && ++off > 100) return false; return true; };
   const panel = (x, y) => panelAt(x, 319 - x, y), fold = (x, y) => y < 182 ? FOLDER : BLACK;
   ends.at = 0; ends.drop.length = 0;
   if ((all(0, 2, 97, 103, panel) || all(317, 319, 97, 103, panel)) && most(PANEL_X, panel)) {
-    ends.at = 1; const p = pointerBox();
+    ends.at = 1;
     for (const x of PANEL_X) if (x < 3 || x > 317) for (let y = 0; y < 200; y++)
-      if (at(x, y) === panel(x, y) && !(p && x >= p[0] && x < p[2] && y >= p[1] && y < p[3] && mem[p[4] + (y - p[1]) * (p[2] - p[0]) + x - p[0]] !== 255)) ends.drop.push(y * 320 + x);
+      if (at(x, y) === panel(x, y)) ends.drop.push(y * 320 + x);
   } else if ((all(0, 2, 178, 199, fold) || all(317, 319, 182, 199, fold)) && most([0, 1, 2], fold)) {
     let wood = 0; for (let y = 0; y < 182; y++) { const c = at(319, y); if (c !== FOLDER && c !== BLACK) wood++; }
     if (wood > 150) ends.at = 2;
@@ -216,7 +211,7 @@ function findEnds() {
 // seam at any size. Drawn once, and again only for another window. Where there is no room for the bands, the panels alone)
 function drawEnds(kind) {
   const dpr = devicePixelRatio || 1, W = Math.round(fit.wide * dpr), u = fit.dot * dpr, b = fit.out / fit.dot >= BAND ? BAND : 0, sig = [kind, W, u].join();
-  if (ends.drawn === sig) return; ends.drawn = sig; ends.tip = '';
+  if (ends.drawn === sig) return; ends.drawn = sig;
   endsCanvas.width = W; endsCanvas.height = 200;
   const X = x => Math.round(x * u), fill = (c, x0, x1, y0, y1) => { endsG.fillStyle = 'rgb(' + [c & 255, c >> 8 & 255, c >> 16 & 255] + ')'; endsG.fillRect(x0, y0, x1 - x0, y1 - y0); };
   if (kind === 2) { fill(BLACK, 0, W, 0, 200); fill(FOLDER, 0, W, 0, 182); fill(RIM, W >> 1, Math.round(W / 2 + 161 * u), 0, 182); return; }   // (one dot of its lit edge where the wood ends)
@@ -230,33 +225,17 @@ function drawEnds(kind) {
 // screen left clear in front of it (wide.js says which dot is what). The menu's striped frame stands at the window's own ends
 function drawWide(again) {
   const m = sidesCanvas.side, dpr = devicePixelRatio || 1, W = Math.round(fit.wide * dpr), u = fit.dot * dpr, N = 320 + 2 * m, menu = ends.at === 4, sig = [ends.at, W, u].join();
-  if (again && ends.drawn === sig && rgb.every((c, i) => c === ends.rgb[i])) return; ends.drawn = sig; ends.tip = ''; ends.rgb = rgb.slice();
-  const p = menu ? pointerBox() : null, at = p ? (x, y) => x >= p[0] && x < p[2] && y >= p[1] && y < p[3] && mem[p[4] + (y - p[1]) * (p[2] - p[0]) + x - p[0]] !== 255 : null;
-  const pic = menu ? StuntsWide.menu(scr, m, at) : StuntsWide.title(scr, m, ends.pic), c = ends.grid || (ends.grid = document.createElement('canvas')), g2 = c.getContext('2d');
+  if (again && ends.drawn === sig && rgb.every((c, i) => c === ends.rgb[i])) return; ends.drawn = sig; ends.rgb = rgb.slice();
+  const pic = menu ? StuntsWide.menu(scr, m) : StuntsWide.title(scr, m, ends.pic), c = ends.grid || (ends.grid = document.createElement('canvas')), g2 = c.getContext('2d');
   if (c.width !== N || c.height !== 200) { c.width = N; c.height = 200; }
   const im = g2.createImageData(N, 200), q = new Uint32Array(im.data.buffer); for (let i = 0; i < q.length; i++) q[i] = rgb[pic[i]];
-  if (menu) for (let y = 0; y < 200; y++) if (y < 5 || y > 194) for (let x = -m; x < 320 + m; x++) if ((x < 5 || x > 314) && !(at && at(x, y))) q[y * N + m + x] = StuntsWide.band(x, y);
+  if (menu) for (let y = 0; y < 200; y++) if (y < 5 || y > 194) for (let x = -m; x < 320 + m; x++) if (x < 5 || x > 314) q[y * N + m + x] = StuntsWide.band(x, y);
   g2.putImageData(im, 0, 0);
   if (endsCanvas.width !== W || endsCanvas.height !== 200) { endsCanvas.width = W; endsCanvas.height = 200; }
   endsG.imageSmoothingEnabled = false; endsG.drawImage(c, (W - N * u) / 2, 0, N * u, 200);
   if (!menu) return;
   const X = x => Math.round(x * u), dot = (v, x0, x1, y) => { endsG.fillStyle = 'rgb(' + [v & 255, v >> 8 & 255, v >> 16 & 255] + ')'; endsG.fillRect(x0, y, x1 - x0, 1); };
   for (let y = 0; y < 200; y++) for (let x = 0; x < 5; x++) { dot(stripeAt(x, y), X(x), X(x + 1), y); dot(stripeAt(x, y, true), W - X(x + 1), W - X(x), y); }
-  if (p) endsPointer(4);
-}
-// (the mouse pointer at the picture's right edge: what of it hangs over that edge, on what goes on there; else it was cut off in
-// the middle of the panel. Drawn again only when it is at another place)
-function endsPointer(kind) {
-  const p = pointerBox(), key = p && p[2] > 320 ? p.slice(0, 2).join() : ''; if (key === ends.tip) return;
-  if (ends.tip && kind < 3) { ends.drawn = ''; drawEnds(kind); }
-  if (!(ends.tip = key)) return;
-  const w16 = a => mem[a] | mem[a + 1] << 8, far = a => ((w16(a + 2) << 4) + w16(a)) & 0xFFFFF, pic = far(far((StuntsCode.DSEG << 4) + StuntsCode.SYM.smouspriteptr)), w = w16(pic);
-  if (w !== p[2] - p[0]) return;   // (its mask and its picture: of one size)
-  const u = fit.dot * (devicePixelRatio || 1), X = x => Math.round(endsCanvas.width / 2 + (x - 160) * u);
-  for (let y = Math.max(0, p[1]); y < Math.min(200, p[3]); y++) for (let x = 320; x < p[2]; x++) {
-    const i = (y - p[1]) * w + x - p[0]; if (mem[p[4] + i] === 255) continue;
-    const c = rgb[mem[pic + 16 + i]]; endsG.fillStyle = 'rgb(' + [c & 255, c >> 8 & 255, c >> 16 & 255] + ')'; endsG.fillRect(X(x), y, X(x + 1) - X(x), 1);
-  }
 }
 const DASH_COLS = { ANSX: { l: 5, r: 243 }, AUDI: { l: 33, r: 317 }, COUN: { l: 46, r: 314 }, FGTO: { l: 10, r: 301 }, JAGU: { l: 68, r: 294 },
   LANC: { l: 32, r: 269 }, LM02: { l: 7, r: 316 }, P962: { l: 1, r: 318 }, PC04: { l: 0, r: 244 }, PMIN: { l: 0, r: 310 }, VETT: { l: 42, r: 318 } };
@@ -557,69 +536,23 @@ function dissolving(a, b) {   // the pixels changed since the last look: many, a
 }
 // The game draws its mouse pointer into the screen itself, and takes it off (mouse_draw_opaque, mouse_isdirty 0)
 // while it draws under it, putting it back after (mouse_draw_transparent, 1). The screen is copied at the display's
-// pace, so a copy in between had no pointer: it flickered in the menus and the editor (mr-finster/stunts-hd#9).
-// While it is off, the copy gets it here as the game draws it (the mask ANDed, the picture ORed); only for a moment
-// (a longer while is the game hiding it on purpose), and never while driving (a replay, yes).
-// It is drawn where the game would read the mouse now, not where it last did: the game moves its pointer only when
-// it next looks, which in the editor is a while, so it trailed the mouse in steps. While the game's own is on, it is
-// taken off the copy first, with the screen under it as the game saved it to put back (mouseunkspriteptr).
-let pointerOffSince = 0, pointerAt = null;   // (pointerAt: where a pointer is on the copy after pointerOver, or null)
+// rate, often in between; and in the picture it can't leave the 4:3 nor lie over the 3D view without cutting it. So it is
+// taken off the copy here, by what the game kept of what was under it, and the page draws it itself, over everything (arrow.js)
 const drivingNow = () => !!(view && view.raceView) && !ends.at && !mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.game_replay_mode];   // (a replay is a race view too, but with the pointer in use; so are the score screens after a race)
-// where int 33h function 3 would put the pointer now, as mouse_get_state scales it, from the range and offset the
-// worker publishes (mouseI[4..9]); null before the game has set the mouse up
-function pointerLive() {
-  const M = mouseI, x0 = M[4], x1 = M[5], y0 = M[6], y1 = M[7];
-  if (!M[0] || x1 <= x0 || y1 <= y0) return null;
-  const cl = (v, a, b) => Math.max(a, Math.min(b, Math.round(v)));
-  const x = cl(x0 + M[1] / 65535 * (x1 - x0) + M[8] / 65536, x0, x1), y = cl(y0 + M[2] / 65535 * (y1 - y0) + M[9] / 65536, y0, y1);
-  return [x >> (mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.mousehorscale] & 15), y];
-}
-function pointerOver(px, t) {
-  const D = StuntsCode.DSEG << 4, S = StuntsCode.SYM;
-  pointerAt = null;
-  if (!mem[D + S.kbormouse] || drivingNow()) { pointerOffSince = 0; return; }
-  const w16 = a => mem[a] | mem[a + 1] << 8, s16 = v => v << 16 >> 16;
+function pointerOff(px, t) {
+  const D = StuntsCode.DSEG << 4, S = StuntsCode.SYM, w16 = a => mem[a] | mem[a + 1] << 8, s16 = v => v << 16 >> 16;
   const far = a => ((w16(a + 2) << 4) + w16(a)) & 0xFFFFF;   // (a far pointer in memory, as an address)
-  const shape = sp => far(far(D + S[sp]));   // (the sprite's bitmap: width, height, ..., x and y at 8 and 10, pixels from byte 16)
-  const ok = b => { const w = w16(b), h = w16(b + 2); return w && h && w <= 64 && h <= 64; };
-  const on = mem[D + S.mouse_isdirty], game = [s16(w16(D + S.mouse_xpos)), s16(w16(D + S.mouse_ypos))];
-  if (on) pointerOffSince = 0;
-  else { if (!pointerOffSince) pointerOffSince = t; if (t - pointerOffSince > 300) return; }
-  const live = pointerLive() || game;
+  const shape = sp => { const b = far(far(D + S[sp])), w = w16(b), h = w16(b + 2); return w && h && w <= 64 && h <= 64 ? { b, w, h } : null; };   // (the sprite's bitmap: width, height, ..., x and y at 8 and 10, pixels from byte 16)
+  const racing = drivingNow() && !window.stuntsPaused && t - (view.lastFrame || 0) < 300, on = !!mem[D + S.kbormouse] && !!mem[D + S.mouse_isdirty] && !racing;
   if (on) {
     const u = shape('mouseunkspriteptr');
-    if (!ok(u)) { pointerAt = game; return; }   // (taken off even where the mouse hasn't moved: mouse_xpos can be newer than the drawing)
-    const w = w16(u), h = w16(u + 2), ux = s16(w16(u + 8)), uy = s16(w16(u + 10));
-    for (let y = 0; y < h; y++) {
-      const sy = uy + y; if (sy < 0 || sy >= 200) continue;
-      for (let x = 0; x < w; x++) { const sx = ux + x; if (sx >= 0 && sx < 320) px[sy * 320 + sx] = mem[u + 16 + y * w + x]; }
+    if (u) for (let y = 0, X = s16(w16(u.b + 8)), Y = s16(w16(u.b + 10)); y < u.h; y++) {
+      const sy = Y + y; if (sy < 0 || sy >= 200) continue;
+      for (let x = 0; x < u.w; x++) { const sx = X + x; if (sx >= 0 && sx < 320) px[sy * 320 + sx] = mem[u.b + 16 + y * u.w + x]; }
     }
   }
-  const mask = shape('mmouspriteptr'), pic = shape('smouspriteptr');
-  if (!ok(mask) || !ok(pic)) return;
-  for (const [b, or] of [[mask, false], [pic, true]]) {
-    const w = w16(b), h = w16(b + 2);
-    for (let y = 0; y < h; y++) {
-      const sy = live[1] + y; if (sy < 0 || sy >= 200) continue;
-      for (let x = 0; x < w; x++) {
-        const sx = live[0] + x; if (sx < 0 || sx >= 320) continue;
-        const v = mem[b + 16 + y * w + x], i = sy * 320 + sx;
-        px[i] = or ? px[i] | v : px[i] & v;
-      }
-    }
-  }
-  pointerAt = live;
-}
-// where the pointer is on the copy (its mask's box, and that mask's place in memory), or null: kept see-through at the picture's left and right edges
-// below, so a pointer there (in a replay, where it moves over the 3D view) doesn't make its rows narrow
-function pointerBox() {
-  if (!pointerAt) return null;
-  const D = StuntsCode.DSEG << 4, S = StuntsCode.SYM;
-  const w16 = a => mem[a] | mem[a + 1] << 8, far = a => ((w16(a + 2) << 4) + w16(a)) & 0xFFFFF;
-  const b = far(far(D + S.mmouspriteptr)), w = w16(b), h = w16(b + 2);
-  if (!w || !h || w > 64 || h > 64) return null;
-  const [x, y] = pointerAt;
-  return [x, y, x + w, y + h, b + 16];
+  const m = shape('mmouspriteptr'), a = shape('smouspriteptr'), n = m && a && m.w === a.w && m.h === a.h ? m.w * m.h : 0;
+  StuntsArrow.tick(t, n ? { w: m.w, h: m.h, mask: mem.subarray(m.b + 16, m.b + 16 + n), art: mem.subarray(a.b + 16, a.b + 16 + n) } : null, on, racing, rgb, fit.dot);
 }
 // The 3D view's resolution, to what the graphics chip keeps up with: in a race, the pictures that came late (over 1.4 times the
 // screen's interval apart) counted each second; a tenth or more late, 15% fewer pixels' worth; none late for 2 seconds, 15% more,
@@ -740,7 +673,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   // one snapshot of the screen and the see-through marks for this whole frame: the game runs on meanwhile,
   // and two layers built from different moments leave holes where pixels turned see-through in between
   rawNow.set(mem.subarray(0xA0000, 0xA0000 + 64000));
-  pointerOver(rawNow, t);
+  pointerOff(rawNow, t);
   const hold = !OG_MODE && (!(view && view.raceView) || ends.at) && dissolving(rawNow, rawPrev);   // (and from the score screens, though a race was the last 3D picture: what they reach out to goes with them)
   rawPrev.set(rawNow);
   if (hold && !dissolveSince) dissolveSince = t;
@@ -776,13 +709,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   if (!WIDE || !view || keyed) ends.at = 0; else if (!again || !ends.at && !like(rgb, Z.rgb)) findEnds();
   const out = !OG_MODE && (fit.out * (devicePixelRatio || 1) >= 1 || ends.at === 3 && ends.pic.hd) ? ends.at : 0;   // (the title's HD in any window)
   if (endsCanvas.hidden !== !out) endsCanvas.hidden = !out;
-  if (out > 2) drawWide(again); else if (out) { drawEnds(out); endsPointer(out); }
-  // (an edge pixel made see-through that the game's pointer now covers still counts as see-through: issue 9 / PR 6)
-  const pb = view && pointerBox();
-  if (pb) for (let y = Math.max(0, pb[1]); y < Math.min(200, pb[3]); y++) for (const x of [0, 319]) {
-    const i = y * 320 + x;
-    if (x >= pb[0] && x < pb[2] && mk[i] && scr[i] !== StuntsHires.KEY) edge[y]++;
-  }
+  if (out > 2) drawWide(again); else if (out) drawEnds(out);
   // once 3D frames stop, marks are dropped where the screen changed, but only when the 3D view has mostly
   // gone (a menu or picture over it): a dialog or message over a paused view keeps its marks, so the view
   // shows again when it closes
@@ -937,7 +864,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   // (3D side by side, V: what lies over the 3D view (the dashboard and the game's own picture, the side fills, the race
   // display) once in each half, squeezed as the 3D picture is, on a canvas of its own laid over them; they are hidden
   // meanwhile. A 3D screen stretches each half back to full width)
-  { const over = [sidesCanvas, endsCanvas, canvas, ...document.querySelectorAll('#hud canvas')]; let h2 = document.getElementById('hud2');
+  { const over = [sidesCanvas, endsCanvas, canvas, ...document.querySelectorAll('#hud canvas'), StuntsArrow.el]; let h2 = document.getElementById('hud2');
     const sbs = window.stuntsStereo === 2 && !OG_MODE && live && view.raceView;
     if (sbs) {
       const g = glCanvas.getBoundingClientRect(), dpr = devicePixelRatio || 1, W = Math.round(g.width * dpr), H = Math.round(g.height * dpr);
@@ -946,6 +873,7 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
       h2.style.width = g.width + 'px'; h2.style.height = g.height + 'px'; h2.hidden = false;
       const c2 = h2.getContext('2d'); c2.clearRect(0, 0, W, H);
       for (const el of over) {
+        if (el === StuntsArrow.el && StuntsArrow.inPage) { el.style.visibility = ''; continue; }   // (over a button or a menu of the page's: as it is)
         if (el.hidden || el.parentNode.hidden || !el.width || !el.height || getComputedStyle(el).display === 'none') continue;
         el.style.visibility = 'visible';   // (measured as it lies)
         const r = el.getBoundingClientRect(), x = (r.left - g.left) * dpr, y = (r.top - g.top) * dpr, w = r.width * dpr, h = r.height * dpr;

@@ -68,8 +68,7 @@
 
   // The menu, the same: between the picture and the frame the landscape goes on; wider than it was painted, a stretch of it without trees or
   // anything else that would be known again comes over and over, each side its own.
-  // own(x, y): this dot in the old frame's place is the mouse pointer's
-  function menu(s, m, own) {
+  function menu(s, m) {
     const W = 320 + 2 * m, out = new Uint8Array(W * 200), R = unpack('right'), L = unpack('left'), FR = m > MENU - 5 && unpack('farRight'), FL = m > MENU - 5 && unpack('farLeft');
     for (let y = 0; y < 200; y++) {
       const o = y * W + m, r = y * 320, land = y >= 5 && y < 195;
@@ -79,7 +78,6 @@
         out[o + 4 - x] = f < 0 ? L.px[(y - 5) * MENU + MENU - 1 - x] : FL.px[(y - 5) * FL.w + FL.w - 1 - f % FL.w];
         out[o + 315 + x] = f < 0 ? R.px[(y - 5) * MENU + x] : FR.px[(y - 5) * FR.w + f % FR.w];
       }
-      if (own) for (const x of [0, 1, 2, 3, 4, 315, 316, 317, 318, 319]) if (own(x, y)) out[o + x] = s[r + x];
     }
     return out;
   }

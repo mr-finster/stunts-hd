@@ -23,7 +23,7 @@
 const StuntsRace = (() => {
   const UI = StuntsUI, { COL, ICON } = UI, DIM = '#062a2a', TEAL = '#00dcdc', KEEP = 4000, FIRST = 8, FAINT = .35;   // (the keys' plate: bright for the race's first seconds, then so faint; bright again for so long when something changes)
   const R = { low: 0 };
-  let at = '', q = 2, dpr = 1, W = 0, H = 0, m = 0, small = false, finger = false, plates = {}, until = 0, lastKeys = '', arrow = false, hot = null, down = null;
+  let at = '', q = 2, dpr = 1, W = 0, H = 0, m = 0, small = false, finger = false, plates = {}, until = 0, lastKeys = '', hot = null, down = null;
 
   // ---- the dot: two of a plain screen's pixels, more on a large one (about as large as the words here always were), at least 1.4 of the page's on a phone's fine one
   const dot = hc => { const p = devicePixelRatio || 1, h = hc.height; return Math.max(1, Math.round(h / 420), p > 1 ? Math.round(p * 1.4) : h >= 330 ? 2 : 1); };
@@ -121,7 +121,7 @@ const StuntsRace = (() => {
   // game draws its own, and none while driving)
   const wake = () => { until = Math.max(until, performance.now() + KEEP * .75); };
   let mx = -1, my = -1; addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || Math.abs(e.clientX - mx) + Math.abs(e.clientY - my) < 4) return; if (mx >= 0) wake(); mx = e.clientX; my = e.clientY; }, true);
-  const pointer = on => { if (on !== arrow) { arrow = on; document.body.style.cursor = on ? 'default' : ''; } };
+  const pointer = on => { StuntsArrow.race = on; };   // (arrow.js draws it)
 
   function start(hc, kind, d) {   // the picture's size, the dot's, a finger or not: another one, all of it afresh
     const T = window.qolTouch, f = !!(T && T.used()), k = [kind, hc.width, hc.height, devicePixelRatio, f, T && T.top].join();
