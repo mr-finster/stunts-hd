@@ -15,6 +15,7 @@
   const ORD = 4096;            // paint order: count, then (shape index << 8 | primitive) per polygon
   const PTS = 21;              // per ordered polygon: vertex count + up to 10 screen points (the original's)
   const BUF = HDR + MAX * ENT + 1 + ORD + ORD * PTS;
+  const STARS = 100, SKY = 1 + STARS * 4;   // the intro's stars, after both buffers and their rotations: how many are in view, each one's place from the middle of the logo and its colour
 
   function install(pc, C, scene, bg, opts = {}) {
     const P = C.P, D = C.DSEG, S = C.SYM, VO = root.StuntsOff(C);
@@ -28,9 +29,10 @@
     const [sseg, soff] = C.CSYM.sprite1;
     let box = null, pbox = [1e9, 1e9, -1e9, -1e9];   // the screen area the original marks as drawn this frame (rect_adjust_from_point)
     let inFrame = false, loose = false, buf = 1, n = 0, camSeen = false;
+    const skyOf = () => 16 + 2 * BUF + 18 + buf * SKY;
     function beginFrame() {
       inFrame = true; camSeen = false; buf = Atomics.load(I, 0) ^ 1; n = 0; box = [1e9, 1e9, -1e9, -1e9];
-      I[16 + buf * BUF + 13] = 0; I[16 + buf * BUF + 14] = 0; I[16 + buf * BUF + 15] = 255;
+      I[skyOf()] = -1; I[16 + buf * BUF + 13] = 0; I[16 + buf * BUF + 14] = 0; I[16 + buf * BUF + 15] = 255;
     }
     function publish() {
       const base = 16 + buf * BUF;
@@ -399,6 +401,23 @@
       return idt(r, m, PP, e);
     };
 
+    // The intro's drive over the logo: its stars are places in space, a hundred of them, and the game puts a dot where each
+    // is seen, in its 4:3 picture alone. The page gets the places (and the colour each has in this picture, they twinkle),
+    // to show them all the way out to the window's sides, moving as smoothly as the logo
+    let vecs = -1;
+    const io = P.intro_op, pp = P.putpixel_single_maybe;
+    if (io && pp) {
+      P.intro_op = function (r, m, PP, e) { vecs = pc.rw(r.ss, (r.sp + 18) & 0xFFFF); try { return io(r, m, PP, e); } finally { vecs = -1; } };
+      P.putpixel_single_maybe = function (r, m, PP, e) {
+        const c = pc.rw(r.ss, (r.sp + 8) & 0xFFFF) & 255;
+        if (c && vecs >= 0 && inFrame && loose && r.si < STARS) {   // (si: which star; the last picture's dots wiped out, in black, are none)
+          const o = skyOf(), k = Math.max(0, I[o]);
+          if (k < STARS) { const v = vecs + r.si * 6; for (let i = 0; i < 3; i++) I[o + 1 + k * 4 + i] = s16(pc.rw(D, (v + i * 2) & 0xFFFF)) - (i === 1 ? 0 : 0x400); I[o + 4 + k * 4] = c; I[o] = k + 1; }
+        }
+        return pp(r, m, PP, e);
+      };
+    }
+
     const gp = P.get_a_poly_info;
     P.get_a_poly_info = function (r, m, PP, e) {
       if (NOSKY && inFrame && !loose && !ogRect && ufRect) skyDone(ufRect);
@@ -452,7 +471,7 @@
     };
   }
 
-  const BYTES = 4 * (16 + 2 * BUF + 18);
+  const BYTES = 4 * (16 + 2 * BUF + 18 + 2 * SKY);
   const WMAX = 8192, WHDR = 4, WENT = 8, WBYTES = 4 * (WHDR + WMAX * WENT);
   // (issue 10, other versions of the game: the page's own numbers into the game's records (the car's gear at 0xBE of
   // its state, the opponent's car 0xD0 after the player's) are Stunts 1.1's. An older version lays the records out
@@ -471,5 +490,5 @@
     const inf = (C && C.VER && C.VER.inframe) || {}, inframe = name => inf[name] ? inf[name][1] : null;
     return { gs: f('GAMESTATE'), cs: f('CARSTATE'), gi: f('GAMEINFO'), bp, inframe, car: C && C.STRUCTS && C.STRUCTS.CARSTATE ? C.STRUCTS.CARSTATE.size : 0xD0 };
   };
-  root.StuntsHires = { install, KEY, MAX, ENT, HDR, BUF, BYTES, ORD, PTS, WMAX, WHDR, WENT, WBYTES };
+  root.StuntsHires = { install, KEY, MAX, ENT, HDR, BUF, SKY, BYTES, ORD, PTS, WMAX, WHDR, WENT, WBYTES };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1430,7 +1430,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       while (!this.ogHide && j > 0 && hist[j - 1].t > rt) j--;   // (OG mode: the newest frame, the one the original's picture shows, for the ghost on it)
       if (j === 0 && hist.length > 1) j = 1;
       const cur = this.cur = hist[j], prev = this.prev = j > 0 ? hist[j - 1] : null, race = this.raceView = !!cur.cam;
-      this.previewView = cur.preview; const clk = this.fxClock(now, race, rt);
+      this.previewView = cur.preview; this.introView = !!cur.stars; const clk = this.fxClock(now, race, rt);
       if (race && this.madeFor !== this.madeWith() && this.wkey) { const e = this.domeEased; this.buildWorld(); this.domeEased = e; }   // (the sky's colours stay: put straight to where they ease to, a paused race's horizon turned green till it went on. Detailed models, or the light by the hour, switched in the Effects menu: the track's pieces made again, in a race only: elsewhere its shapes aren't in memory, and the next race builds them anyway)
       if (cur.preview) return this.renderPreview(now);
       this.pvT0 = null; this.stage.visible = true; if (this.pvFrame) this.pvFrame.visible = false;
@@ -1460,6 +1460,8 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         0, 0, (FAR + NEAR) / (NEAR - FAR), 2 * FAR * NEAR / (NEAR - FAR),
         0, 0, -1, 0);
       this.cam.projectionMatrixInverse.copy(this.cam.projectionMatrix).invert();
+
+      this.introStars(cur, ease);
 
       LINE_PX.value = 0.3;
       // camera: view = (S Rc S) T(-S cam), eased between game frames
@@ -2883,7 +2885,30 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       return on ? L : null;
     }
 
+    // The intro's stars (hires-capture.js): fixed to the logo, so they move as it does between two of the game's pictures;
+    // behind everything, one of the game's dots large, each in the colour the game gives it in this picture
+    introStars(cur, ease) {
+      const S = cur.stars, o = S && cur.objs[0]; if (!o) { if (this.starPts) this.starPts.visible = false; return; }
+      let P = this.starPts;
+      if (!P) {
+        const g = new T.BufferGeometry(); for (const k of ['position', 'color']) g.setAttribute(k, new T.BufferAttribute(new Float32Array(300), 3));
+        P = this.starPts = new T.Points(g, new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { px: { value: 4 } },
+          vertexShader: 'attribute vec3 color; uniform float px; varying vec3 vC; void main() { vec4 p = modelViewMatrix * vec4( position, 1.0 ); gl_Position = projectionMatrix * p; gl_Position.z = 0.0; if ( p.z > -200.0 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); gl_PointSize = px; vC = color; }',
+          fragmentShader: 'varying vec3 vC; void main() { gl_FragColor = vec4( vC, 1.0 ); }' }));
+        P.frustumCulled = false; P.matrixAutoUpdate = false; P.renderOrder = -1; this.scene.add(P);
+      }
+      if (P.userData.of !== S) {
+        P.userData.of = S; const a = P.geometry.attributes, n = S.length / 4, p = this.pal;
+        for (let i = 0; i < n; i++) { a.position.setXYZ(i, S[i * 4], S[i * 4 + 1], -S[i * 4 + 2]); const c = S[i * 4 + 3] * 3; a.color.setXYZ(i, p[c] / 63, p[c + 1] / 63, p[c + 2] / 63); }
+        a.position.needsUpdate = a.color.needsUpdate = true; P.geometry.setDrawRange(0, n);
+      }
+      const M = ease(o), l = [0, 1, 2].map(k => Math.hypot(M[k], M[k + 4], M[k + 8]) || 1);   // (its turn and place, without its size)
+      P.matrix.set(M[0] / l[0], M[1] / l[1], M[2] / l[2], M[3], M[4] / l[0], M[5] / l[1], M[6] / l[2], M[7], M[8] / l[0], M[9] / l[1], M[10] / l[2], M[11], 0, 0, 0, 1);
+      P.matrixWorldNeedsUpdate = true; P.material.uniforms.px.value = this.r.getContext().drawingBufferHeight / 200; P.visible = true;
+    }
+
     renderPreview(now) {
+      this.introView = false; if (this.starPts) this.starPts.visible = false;
       const B = this.worldBox;
       if (!B) return false;
       const hr = this.mapHour(now); if (hr === 0) return true;
@@ -2993,7 +3018,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       const sunDir = hr ? hr.dir.clone() : new T.Vector3(-0.36, 0.84, 0.4).normalize(), ext = Math.ceil(r * 1.05), sc = this.sun.shadow.camera, sh = this.sun.shadow;
       const focus = new T.Vector3(cx, 0, cz), look = eye.clone().lerp(target, 0.6).setY(0), far = eye.distanceTo(target);   // (look: the middle of the land seen)
       SUN_DIR.value.copy(sunDir);
-      if (hr) { this.farSun(hr); root.StuntsWeather.land(this); hr.U.weT.value = now / 1000 % 3600; const w = this.rw(this.S.skybox_wat_color) & 255, p = this.pal; REFL.waterC.value.setRGB(...lin([p[w * 3] / 63, p[w * 3 + 1] / 63, p[w * 3 + 2] / 63])); }
+      if (hr) { this.farSun(hr); root.StuntsWeather.land(this); root.StuntsWeather.falls(this, now, now); hr.U.weT.value = now / 1000 % 3600; const w = this.rw(this.S.skybox_wat_color) & 255, p = this.pal; REFL.waterC.value.setRGB(...lin([p[w * 3] / 63, p[w * 3 + 1] / 63, p[w * 3 + 2] / 63])); }
       else { this.sun.target.position.copy(focus); this.sun.position.copy(focus).addScaledVector(sunDir, 3 * ext); sh.bias = -0.00012 * 4000 / ext; sh.normalBias = Math.max(NB, 0.7 * 2 * ext / sh.mapSize.x); }   // (the offsets for this map's own steps: with those of whatever was shown before, a hill shaded itself in stripes)
       if (!hr && sc.right !== ext) { sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.near = ext * 1.2; sc.far = ext * 4.8; sc.updateProjectionMatrix(); }
       SH_FADE.value.set(1e9, 2e9); SH_RANGE.value = sc.far - sc.near;
@@ -3377,6 +3402,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         f.objs.push({ ptr: I[o], paint: I[o + 1], flags: I[o + 14], varA: I[o + 17], mask: I.slice(o + 18, o + 26), wp: [I[o + 26], I[o + 27], I[o + 28]], C: [m[0] * s, m[3] * s, m[6] * s, t[0], m[1] * s, m[4] * s, m[7] * s, t[1], m[2] * s, m[5] * s, m[8] * s, t[2]], pos: new T.Vector3(t[0], t[1], t[2]) });
       }
       f.cam = I[base + 13] ? [I[base + 10], I[base + 11], I[base + 12]] : null;
+      { const o = 16 + 2 * H.BUF + 18 + b * H.SKY; f.stars = !f.cam && I[o] >= 0 ? I.slice(o + 1, o + 1 + I[o] * 4) : null; }   // (the intro's, else null)
       f.preview = !!I[base + 14];   // the track menu's overview (no objects: the page orbits the whole track)
       f.who = I[base + 15] & 256 ? 3 : 2;   // (the car it follows: the player's, or with F the opponent's)
       f.mode = I[base + 15] !== 255 ? I[base + 15] & 255 : null;   // the camera it was drawn with (the view plays a little behind the game: after C, the game is already on the next one)

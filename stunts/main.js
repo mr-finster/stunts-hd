@@ -738,7 +738,9 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   if (view) { view.ogHide = OG_MODE && !keyed && !!view.raceView; view.ogMask = ogView; }
   try { live = view && view.render(t, keyed); }
   catch (e) { if (!frame.failed) { frame.failed = true; console.error(e); } live = false; }   // the original picture stays
-  { const gh = !live, bh = !live || !!view.raceView || !!view.previewView; if (glCanvas.hidden !== gh) glCanvas.hidden = gh; if (bgCanvas.hidden !== bh) bgCanvas.hidden = bh; }
+  // (the intro's drive over the logo: all of it the 3D view's, its stars too, as wide as the window)
+  const intro = !!live && keyed && !OG_MODE && WIDE && !!view.introView;
+  { const gh = !live, bh = !live || !!view.raceView || !!view.previewView || intro; if (glCanvas.hidden !== gh) glCanvas.hidden = gh; if (bgCanvas.hidden !== bh) bgCanvas.hidden = bh; }
   // (OG mode: the HD layers made invisible, not hidden: hiding rebuilds the page's layers, a hitch on switching)
   // (the track menu's overview is a still picture: OG mode shows the original's, kept at bg + 192000; any other
   // still 3D picture made before the switch has no original pixels to show, and stays HD until drawn again)
@@ -768,7 +770,8 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
     const sunk = !keyed && !!view.raceView && !OG_MODE && !!window.StuntsSurprise && StuntsSurprise.racing() && (() => { const P = dashOn ? CP : { top: 200, roof: 0 }, c = scr[(P ? P.roof : 0) * 320 + 6400]; if (!P || rgb[c] === rgb[0]) return false;
       for (let y = P.roof, n = mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.game_replay_mode] ? 151 : 200; y < n; y++) for (const x of y < P.top ? [0, 1, 2, 317, 318, 319] : [0, 1, 2]) if (scr[y * 320 + x] !== (y < P.top ? c : P.pic[y * 320 + x])) return false; return true; })();
     const dash = (live && keyed || sunk) && view.raceView && !og && dashOn;   // (keyed: only while the 3D view shows this very frame: leaving for a menu, the sides went with the picture, not a few frames later)
-    const race = live && (view.raceView || view.previewView), side = (1 - 1 / (view.wide || 1)) / 2 * 100;
+    if (intro) edge.fill(2);
+    const race = live && (view.raceView || view.previewView || intro), side = (1 - 1 / (view.wide || 1)) / 2 * 100;
     const pts = [];
     let wideRows = 0;
     // (?dash=open|tex|both|hood: widescreen dashboard mockups. open: the windscreen rows (any see-through) wide, the 3D view out
@@ -854,8 +857,8 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   // a message of the game's stood already ("Fasten your Seatbelt!"), the message as it was: else the box showed through its letters)
   const lift = live && !og && view.raceView ? window.stuntsFxUnder : null, liftAll = lift && !mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.dashb_toggle];
   // (nor worked out again from the same picture, colours and kind of view: in a race, but for the rarer things that change it: a hole, a lift, a still)
-  const how = out ? 'ends' + out : live && view.raceView && !lift && !ogStill && !holed && !view.stageShadow ? 'race' + og : ''; let pch = false;
-  if (!(again && how && how === Z.how && like(rgb, Z.rgb))) { Z.any = false; for (let i = 0; i < 64000; i++) { const c = lift && mk[i] && window.stuntsPaused ? lift[i] : scr[i], v = out > 2 || hole[i] && live && !og || lift && mk[i] && (liftAll || lift[i] === StuntsHires.KEY) ? 0 : c === StuntsHires.KEY && mk[i] ? (ogStill ? rgb[bgU8[192000 + i]] : live && !og ? 0 : rgb[c]) : rgb[c]; if (v) Z.any = true; if (px[i] !== v) { px[i] = v; pch = true; } } if (out === 1) for (const i of ends.drop) px[i] = 0; }
+  const how = out ? 'ends' + out : intro ? 'intro' : live && view.raceView && !lift && !ogStill && !holed && !view.stageShadow ? 'race' + og : ''; let pch = false;
+  if (!(again && how && how === Z.how && like(rgb, Z.rgb))) { Z.any = false; for (let i = 0; i < 64000; i++) { const c = lift && mk[i] && window.stuntsPaused ? lift[i] : scr[i], v = out > 2 || intro || hole[i] && live && !og || lift && mk[i] && (liftAll || lift[i] === StuntsHires.KEY) ? 0 : c === StuntsHires.KEY && mk[i] ? (ogStill ? rgb[bgU8[192000 + i]] : live && !og ? 0 : rgb[c]) : rgb[c]; if (v) Z.any = true; if (px[i] !== v) { px[i] = v; pch = true; } } if (out === 1) for (const i of ends.drop) px[i] = 0; }
   Z.how = how; Z.rgb.set(rgb);
   // (a race without the dashboard: nothing of the game's own picture to see, and it need not be laid over the 3D view. Not hidden: see OG mode above)
   if (!DEBUG) { const o = how && !Z.any ? '0' : ''; if (canvas.style.opacity !== o) canvas.style.opacity = o; }

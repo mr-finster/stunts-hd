@@ -30,12 +30,12 @@
   const PAGES = [
     { name: 'Scene', icon: 'scene', text: 'Ray tracing by the time of day, and the weather.', rows: [
       { label: 'Ray tracing', k: 'hour', url: /[?&]hour=(\w+)/, note: () => !view.hourCan() ? NOHOUR : StuntsLight.want(FX) === 'original' && StuntsWeather.want(FX) !== 'clear' ? L.small ? 'In this weather: midday.' : 'In any weather but Clear: midday\'s light.' : '', of: [
-        ['original', 'Off', 'The plain HD look, in the game\'s own light.'],
+        ['original', 'Off', 'The plain HD look, in the game\'s own light and clear weather.'],
         ['day', 'Midday', 'A high sun, a clear blue sky, cool shade.'],
         ['sunset', 'Sunset', 'A low sun, long shadows, a pink sky.'],
         ['dusk', 'Dusk', 'The sun just gone, a last glow in the sky.'],
         ['night', 'Night', 'Stars, lit windows and headlights.']] },
-      { label: 'Weather', k: 'weather', url: /[?&]weather=(\w+)/, note: () => !view.hourCan() ? NOHOUR : view.previewView && StuntsWeather.WX[StuntsWeather.want(FX)].fall ? L.small ? 'Here its light. It falls in races.' : 'On this screen its light alone: it falls in the race.' : L.small ? 'Looks only: drives the same.' : 'Looks only: the car drives the same.', of: [
+      { label: 'Weather', k: 'weather', url: /[?&]weather=(\w+)/, note: () => !view.hourCan() ? NOHOUR : L.small ? 'Looks only: drives the same.' : 'Looks only: the car drives the same.', of: [
         ['clear', 'Clear', 'A dry road under an open sky.'],
         ['cloudy', 'Cloudy', 'The sky closed over, soft shade.'],
         ['rain', 'Rain', 'Falling rain and a wet road.'],
@@ -114,11 +114,19 @@
     run.style.cssText = `left: ${-16 * u}px; --s: ${16 * u}px; background: repeating-linear-gradient(115deg, #cec200 0 ${7.25 * u}px, #1c1c1c ${7.25 * u}px ${14.5 * u}px)`;
     (dlg.open ? dlg : document.body).appendChild(box);
   }
+  // A weather needs an hour's light: Ray tracing off clears the weather, and a weather chosen with it off brings midday (its
+  // light was there all the same, with Off still marked). What follows a choice: [key, value], or null
+  const pair = (k, v) => {
+    const o = ROWS.find(r => r.k === (k === 'hour' ? 'weather' : 'hour')); if (fixed(o)) return null;
+    return k === 'hour' && v === 'original' && val(o) !== 'clear' ? ['weather', 'clear'] : k === 'weather' && v !== 'clear' && val(o) === 'original' ? ['hour', 'day'] : null;
+  };
+  if (!StuntsLight.asked && !StuntsWeather.asked && !StuntsLight.HOURS[FX.hour] && StuntsWeather.WX[FX.weather] && FX.weather !== 'clear') { FX.hour = 'day'; save(); }   // (kept so from an earlier visit)
   let undo = null;   // (after Everything back: what it was, until another change)
   function set(r, v, all) {
     if (fixed(r) || (all ? FX[r.k] : val(r)) === v && !(v && held(r))) return false;   // (switched on again what is off by itself: the choice stays, it is tried anew)
     FX[r.k] = v; if (all) return true;
-    undo = null; FX.low = 0; save(); SU.chose(r.k, v); apply(); if (r.then) r.then(); return true;
+    const p = pair(r.k, v); if (p) FX[p[0]] = p[1];
+    undo = null; FX.low = 0; save(); SU.chose(r.k, v); if (p) SU.chose(...p); apply(); if (r.then) r.then(); return true;
   }
   function back() {   // everything as the game comes; pressed again: as it was
     const to = undo || Object.fromEntries(ROWS.map(r => [r.k, r.def])), was = Object.fromEntries(ROWS.map(r => [r.k, FX[r.k]]));

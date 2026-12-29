@@ -340,7 +340,7 @@ void main() {
   W.parts = (view, kinds) => { const l = kinds.map(k => WX[k]), some = f => l.some(f), out = []; if (some(w => w.fall)) out.push(() => drops(view)); if (some(w => w.bolts)) out.push(() => flash(view, 0)); if (root.stuntsFx.road) out.push(smear);
     if (root.StuntsClouds && some(w => w.deck)) { out.push(() => layer(view)); for (const k of kinds) if (WX[k].deck) out.push(() => sheet(view, k)); } return out; };
   W.scenes = () => W.S && root.stuntsFx.road ? [[W.S.sc, W.S.cam, W.S.a], [W.S.sm, W.S.cam, W.S.b]] : [];
-  // What of a weather lies on the land, for a race and for the track screen (which has this alone: nothing falls or flashes there)
+  // What of a weather lies on the land, for a race and for the track screen
   W.land = view => {
     if (W.coverOf !== view.wkey) { W.coverOf = view.wkey; whole(view, W.cover); }
     const f = U.weFog.value, u = -Math.max(view.camPos.y, 1) / f.y; U.weFoot.value = f.x ? f.w * (1 - Math.exp(-f.x * 40000 * Math.exp(u) * (1 - Math.exp(-u)) / u)) : 0;   // (as much fog as lies over the land's far edge)
@@ -362,7 +362,12 @@ void main() {
       W.deck.update(cam, now / 1000, view.domeMat.uniforms.horizon.value, view.cam);
     }
     if (W.deck) W.deck.show(!!w.deck);
-    // what falls
+    W.falls(view, now, clock);
+  };
+  // What falls round the camera, and the lightning: in a race, and on the track screen (its clock the display's)
+  W.falls = (view, now, clock) => {
+    if (!W.on) return;
+    const w = WX[W.name], cam = view.camPos; U.weT.value = now / 1000 % 3600; U.weEye.value.copy(cam);
     const dt = W.at == null ? 0 : Math.min(0.1, Math.max(0, now - W.at) / 1000); W.at = now;
     // (how the camera moves, evened out over a few pictures; a jump to another place is not movement. In dry weather too: rain chosen in a
     // paused race slants as the car was going)
