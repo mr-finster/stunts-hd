@@ -393,6 +393,7 @@
       const rc = S.trackpreview_cliprect, L = Math.max(0, s16(pc.rw(D, rc))), R = Math.min(320, s16(pc.rw(D, rc + 2))), T = Math.max(0, s16(pc.rw(D, rc + 4))), Bt = Math.min(200, s16(pc.rw(D, rc + 6)));
       const was = [];
       for (let y = T; y < Bt; y++) { const a = rowAddr(y); was.push(pc.mem.slice(a + L, a + R)); for (let x = L; x < R; x++) if (pc.mem[a + x] === KEY) pc.mem[a + x] = B[192000 + y * 320 + x]; }
+      inFrame = loose = false;   // (the car screen left in the middle of a picture: that one is not finished now, with its car gone from memory)
       originalOnly++; try { dtp(r, m, PP, e); } finally { originalOnly--; }
       for (let y = T; y < Bt; y++) { const a = rowAddr(y); for (let x = L; x < R; x++) B[192000 + y * 320 + x] = pc.mem[a + x]; pc.mem.set(was[y - T], a + L); }
       beginFrame(); inFrame = false;
@@ -401,9 +402,9 @@
       I[16 + buf * BUF + 14] = 1;   // a preview frame
       publish();
       const req = W[2] + 1; Atomics.store(W, 2, req);
-      // (up to 20 s: a big track takes the page a while on a slow phone, and its shapes freed while it still read them were
+      // (up to a minute: a big track takes the page a while on a slow phone, and its shapes freed while it still read them were
       // drawn as giant slabs and spikes, kept in its cache for the tracks after; the page answers as soon as it is done)
-      for (let t = 0; t < 400 && Atomics.load(W, 3) !== req; t++) Atomics.wait(W, 3, Atomics.load(W, 3), 50);
+      for (let t = 0; t < 1200 && Atomics.load(W, 3) !== req; t++) Atomics.wait(W, 3, Atomics.load(W, 3), 50);
     };
 
     // a crash's explosion: in the modern view the page draws its own (hires-view.js, explosions); the

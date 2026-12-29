@@ -78,10 +78,12 @@ function overviewAt(rx, ry) {
 }
 // (the button still held from a click before the track menu came up: let go for the game at once)
 setInterval(() => { if (typeof view !== 'undefined' && view && view.previewView && !pointer.downInMenu && Atomics.load(mouseI, 3)) Atomics.store(mouseI, 3, 0); }, 15);
+// (the track menu's overview asked for while the page draws nothing: hires-view.js, takeTrack)
+setInterval(() => { if (typeof view !== 'undefined' && view && view.modern) try { view.takeTrack(); } catch (e) { console.error(e); } }, 250);
 // the wheel zooms the track menu's 3D overview (in: closer; clamped in renderPreview)
 addEventListener('wheel', e => {
   const r = canvas.getBoundingClientRect();
-  if (typeof view === 'undefined' || !view || view.pvT0 == null) return;
+  if (typeof view === 'undefined' || !view || view.pvT0 == null || !view.previewView || !view.previewShown) return;   // (only once it is seen: a swipe in the main menu zoomed the next one right in, one hill all over the window)
   if (document.querySelector('dialog[open]')) return;   // (a menu or the import / export box over it: the wheel is theirs)
   if (e.clientY < r.top || e.clientY >= r.bottom) return;
   const d = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;

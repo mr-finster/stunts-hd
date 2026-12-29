@@ -87,7 +87,7 @@
       // decals' edges by a shade, so not as a rule))
       { const C = T.ShaderChunk;
         C.logdepthbuf_fragment = C.logdepthbuf_fragment.replace('log2( vFragDepth ) * logDepthBufFC * 0.5', '( vFragDepth >= 1.0 ? log2( vFragDepth ) * logDepthBufFC * 0.5 : 1.0 )');
-        if (r.capabilities.isWebGL2 && /[?&]centroid\b/.test(Q)) for (const k of ['logdepthbuf_pars_fragment', 'logdepthbuf_pars_vertex']) C[k] = C[k].replace(/(?<!centroid )varying float vFragDepth;/, 'centroid varying float vFragDepth;'); }
+        if (r.capabilities.isWebGL2 && /[?&]centroid\b/.test(Q)) for (const k of ['logdepthbuf_pars_fragment', 'logdepthbuf_pars_vertex']) C[k] = C[k].replace(/(centroid )?varying float vFragDepth;/, 'centroid varying float vFragDepth;'); }
       r.shadowMap.enabled = FX.shadows && fxLow() < 2 && !/[?&]noshadow\b/.test(Q); r.shadowMap.type = T.PCFSoftShadowMap;   // (?noshadow, ?flat: to measure what the picture costs, issue 37)   // (filtered, then re-sharpened in getShadow: straight hard edges, no stair steps, no blur)
       this.shadowHw(!/[?&]shpack\b/.test(Q));   // (the shadow maps as depth textures the graphics chip compares itself, one lookup a map; ?shpack: colour pictures of packed depths, four lookups a map, as before)
       // (the original look's own shader, hires-material.js leanShader; not with what only the old one draws: the realistic look, the
@@ -400,9 +400,13 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
       for (const m of this.loStatics.children) m.dispose && m.dispose();
       this.loStatics.clear();
       this.wkey = new Map(); this.terrain = new Set(); this.water = null; this.roofs = []; this.roofStrips = null; this.skyKeep = null; this.domeEased = false;
+      // (no piece of the game's reaches further than 1125 from its middle, in any of its versions: one that does is no piece, but what lies now where one
+      // was, and is left out, not drawn across the sky)
+      const known = new Map(), sane = ptr => { if (!known.has(ptr)) { const m = this.mem, va = this.far(ptr + 2); let ok = true; for (let q = va, e = va + this.rw(ptr) * 6; q < e && ok; q += 2) ok = Math.abs(this.s16(m[q] | m[q + 1] << 8)) <= 2048; known.set(ptr, ok); } return known.get(ptr); };
       const groups = new Map();
       for (let i = 0; i < n; i++) {
         const o = H_.WHDR + i * H_.WENT, hi = W[o], paint = W[o + 2], layer = W[o + 7] ? LAYER : 0;
+        if (!sane(hi)) continue;
         if (!layer) this.terrain.add(hi);
         const k = hi + ':' + paint + ':' + layer;
         if (!groups.has(k)) groups.set(k, { hi, paint, layer, list: [] });
@@ -425,7 +429,7 @@ void main() {${LIT ? '\n  if ( liOn > 0.5 ) { gl_FragColor = LinearTosRGB( vec4(
       const edges = new Map(), noLap = new Map(), gc = new Map(), v3 = new T.Vector3(), Rm = new T.Matrix4(), ends = new Map(), buried = new Map();
       const geoOf = (hi, paint, layer) => { const k = hi + ':' + paint + ':' + layer; if (!gc.has(k)) gc.set(k, this.shapeGeo(hi, Math.max(0, paint), layer, this.shapeOnce(hi, Math.max(0, paint), true))); return gc.get(k); };   // (without the added detail: how pieces meet is the game's faces' matter)
       for (let i = 0; i < n; i++) {
-        const o = H_.WHDR + i * H_.WENT, g = geoOf(W[o], W[o + 2], W[o + 7] ? LAYER : 0);
+        const o = H_.WHDR + i * H_.WENT, g = sane(W[o]) && geoOf(W[o], W[o + 2], W[o + 7] ? LAYER : 0);
         if (!g || g.userData.flat || !W[o + 7]) continue;   // (track pieces only: the scenery, the map's edge fences, keeps its overlap)
         const pos = g.getAttribute('position'), cx = W[o + 3], cz = -W[o + 5], y0 = W[o + 4];
         Rm.makeRotationY(-W[o + 6] * Math.PI * 2 / 1024);
@@ -1366,18 +1370,26 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       K.hid = false; return this.fxNow;
     }
 
-    renderModern(now, keep) {
-      const I = this.I, seq = I[1], Wd = this.W;
-      // (shapes looked up once a frame of the game's: see shape. In a race, the same track and the same kind of pieces; else once a picture)
-      if (!this.shapeMemo || seq !== this.seq || !this.raceView || Wd[0] !== this.worldVer || Atomics.load(Wd, 2) !== Atomics.load(Wd, 3) || this.madeFor !== this.madeWith()) this.shapeMemo = new Map();
-      // the track menu asks for its overview to be built now (its shapes and horizon are freed right after)
+    // The track menu asks for its overview to be built now: its shapes and horizon are freed as soon as this is done, or the game has waited long
+    // enough. Asked at every picture, and by a clock of the page's (main.js): a window out of sight, or a graphics chip busy with a first start's shaders,
+    // gets no pictures, and the track was then built from what lay in that memory next, a windmill as wide as the sky, till another track was chosen
+    takeTrack() {
+      const Wd = this.W;
       if (Atomics.load(Wd, 2) !== Atomics.load(Wd, 3)) {
+        this.shapeMemo = new Map();
         this.worldVer = Wd[0]; this.pvMem = this.mem.slice(); this.buildWorld();   // (always: the shapes in memory are this track's now. A copy kept: they are gone right after, and Detailed models or the light switched on that screen needs them again, renderPreview)
         try { this.horizonNative(); } catch (_) {}
         this.pvGround = this.groundColor();
         { const c = this.rw(this.S.skybox_sky_color) & 255, p = this.pal; this.pvSky = new T.Color(p[c * 3] / 63, p[c * 3 + 1] / 63, p[c * 3 + 2] / 63).convertSRGBToLinear(); }
         Atomics.store(Wd, 3, Atomics.load(Wd, 2)); Atomics.notify(Wd, 3);
       }
+    }
+
+    renderModern(now, keep) {
+      const I = this.I, seq = I[1], Wd = this.W;
+      // (shapes looked up once a frame of the game's: see shape. In a race, the same track and the same kind of pieces; else once a picture)
+      if (!this.shapeMemo || seq !== this.seq || !this.raceView || Wd[0] !== this.worldVer || Atomics.load(Wd, 2) !== Atomics.load(Wd, 3) || this.madeFor !== this.madeWith()) this.shapeMemo = new Map();
+      this.takeTrack();
       if (this.W[0] !== this.worldVer) { this.worldVer = this.W[0]; this.buildWorld(); }
       // Game frames arrive about 20 times a second, unevenly. Each gets a steady timestamp (one smoothed
       // period after the last, pulled gently towards when it arrived) and the view plays a little behind,

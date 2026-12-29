@@ -130,7 +130,7 @@ onmessage = async e => {
     // (jump: in Stunts 1.0 the editor and another routine jump into each other at every key, and as calls that never return they ran out of room after some
     // hundreds of keys, and the track was gone: such a jump back only says where to, and goes on from here)
     let jump = 0;
-    StuntsCode.P.load_tracks_menu_shapes = function (r, m, P, e) { if (inEd && e) { jump = e; return; } nameWas = null; inEd = true; postMessage({ type: 'editor', on: true, at: (r.ss << 4) + ((r.sp - 2) & 0xFFFF) }); try { do { jump = 0; ed(r, m, P, e); e = jump; } while (jump); } finally { if (pc.mem[nameAt()]) nameBack(); inEd = false; postMessage({ type: 'editor', on: false }); } }; }
+    StuntsCode.P.load_tracks_menu_shapes = function (r, m, P, e) { if (inEd && e) { jump = e; return; } nameWas = null; inEd = true; postMessage({ type: 'editor', on: true, at: (r.ss << 4) + ((r.sp - 2) & 0xFFFF) }); try { do { jump = 0; ed(r, m, P, e); e = jump; } while (jump); } finally { if (pc.mem[nameAt()]) nameBack(); nameWas = null; inEd = false; postMessage({ type: 'editor', on: false }); } }; }
   // the Options screen (run_option_menu, as long as it is up): the page shows its Wheel button there (lgffb.js)
   // (up: the same in the shared header (hires-capture.js), there as soon as the screen is: the message came a picture late, and the screen in 4:3)
   { const om = StuntsCode.P.run_option_menu, up = v => { if (scene) Atomics.store(new Int32Array(scene), 5, v); };
