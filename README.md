@@ -2,13 +2,13 @@
 
 <h1 align="center">Stunts HD</h1>
 
-<p align="center"><b>Stunts / 4D Sports Driving (DOS, 1990), recompiled for your browser and desktop: HD 3D, widescreen,
+<p align="center"><b>Stunts / 4D Sports Driving (DOS, 1990), recompiled for your browser, your desktop and your Steam Deck: HD 3D, widescreen,
 smooth at any refresh rate, the original game's own code and physics underneath.</b></p>
 
 <p align="center">
   <a href="https://github.com/mr-finster/stunts-hd/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/mr-finster/stunts-hd?label=release"></a>
   <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-blue"></a>
-  <img alt="Platforms" src="https://img.shields.io/badge/platforms-browser%20%7C%20macOS%20%7C%20Windows%20%7C%20Linux-informational">
+  <img alt="Platforms" src="https://img.shields.io/badge/platforms-browser%20%7C%20macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Steam%20Deck-informational">
 </p>
 
 <p align="center">
@@ -23,6 +23,12 @@ smooth at any refresh rate, the original game's own code and physics underneath.
 </p>
 
 <p align="center"><a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/hero.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/hero.jpg" alt="Stunts HD v1.6.0: the game in HD, in the light and the weather of this update" width="100%"></a></p>
+
+## Now on the Steam Deck
+
+**The whole game runs on a Steam Deck, in Game Mode too.** Race, rewind, build tracks and type your name, all with the Deck's own buttons, which the game shows on the screen. It rumbles as well. [How to put it on yours](#play).
+
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/steam-deck.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/steam-deck.jpg" alt="Stunts HD on a Steam Deck: a race at sunset between the loops, with the Deck's buttons shown" width="100%"></a>
 
 > [!IMPORTANT]
 > No game files are included or hosted. You need your own copy of the game, best Stunts 1.1 (its folder, or a zip of it). Three other versions run too: see Status.
@@ -81,7 +87,7 @@ Left, version 1.5.24. Right, version 1.6.0. The same screens in the same window,
 
 <a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-options.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-options.jpg" alt="The Options screen, before and now" width="100%"></a>
 
-**On the couch, or on a Steam Deck.** Everything works with a gamepad alone, from the menus to the track editor, and the game shows the buttons of the pad in your hands. A small keyboard types your name, and the pad rumbles.
+**With a gamepad.** Everything works with a gamepad alone, from the menus to the track editor, and the game shows the buttons of the pad in your hands. A small keyboard types your name, and the pad rumbles.
 
 <a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/gamepad.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/gamepad.jpg" alt="A race, the list of the controls, a name typed with a gamepad, and the track editor, with a Steam Deck's buttons" width="100%"></a>
 

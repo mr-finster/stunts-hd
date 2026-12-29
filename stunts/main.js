@@ -509,12 +509,13 @@ function drawHud(t, race, shown) {
     // (not where it would lie on the replay's panel: a phone upright)
     let ver = window.StuntsSetup && StuntsSetup.version && !(view.raceView && mem[D + Sy.game_replay_mode] && hc.width < hc.height * 1.6) ? 'V' + StuntsSetup.version + (/^[0-9a-f]+$/.test(self.stuntsBuild) ? ' ' + self.stuntsBuild.slice(0, 6).toUpperCase() : '') : '';
     const back = OG_MODE && view.raceView && (mem[D + Sy.game_replay_mode] || window.stuntsPaused) && window.qolTouch && qolTouch.used();   // (the original's look over a stopped replay or a paused race: a finger has no H to come back with)
-    const grey = !endsCanvas.hidden && (ends.at === 1 || ends.at === 5), dot = fit.dot * (devicePixelRatio || 1), clear = grey ? Math.round((ends.at === 5 ? 5 : (fit.out >= BAND * fit.dot ? BAND : 0) + 5) * dot) : 0, room = grey ? fit.out * (devicePixelRatio || 1) + 4 * dot : 0;   // (over the panel carried out: clear of its edge; and how far across it can go before the first button)
+    const grey = !endsCanvas.hidden && (ends.at === 1 || ends.at === 5), dot = fit.dot * (devicePixelRatio || 1), clear = Math.round(Math.max(hc.height * .032, ((fit.out >= BAND * fit.dot ? BAND : 0) + 5) * dot));   // (the version's place, from the left: one for all the screens, clear of the score screens' striped edge, which reaches furthest in)
     // (the build left out where all of it does not fit beside the picture: a 16:10 window. On every screen alike)
-    if (ver && hc.height * .032 + StuntsUI.long(ver, StuntsUI.slim()) * StuntsRace.dot(hc) > fit.out * (devicePixelRatio || 1)) ver = ver.split(' ')[0];
+    if (ver && clear + StuntsUI.long(ver, StuntsUI.slim()) * StuntsRace.dot(hc) > fit.out * (devicePixelRatio || 1)) ver = ver.split(' ')[0];
     // (nor where it would reach the game's left-hand button, 16 dots in at the least: a 4:3 or an upright window. The main menu, known by its striped edge, has none there. A space, not nothing: the words of the screen before go)
-    const far = !grey && hc.height * .032 + StuntsUI.long(ver, StuntsUI.slim()) * StuntsRace.dot(hc) > fit.out * (devicePixelRatio || 1) + 16 * dot && [20, 60, 100, 140, 180].filter(y => rgb[scr[y * 320]] === stripeAt(0, y)).length < 4;
-    StuntsRace.menu(hc, { ver: far || ends.at === 3 && !OG_MODE && fit.out > 1 ? ' ' : ver, grey, clear, room, keys: shown ? [HD, LI, FX].filter(Boolean) : back ? [HD] : [], race: !!(window.qolRewind && qolRewind.held) });   // (race: wound back just now, a pad's buttons still those of a race)
+    // (on the panels carried out the first button begins further out: not there either, rather than in another place)
+    const tip = clear + StuntsUI.long(ver, StuntsUI.slim()) * StuntsRace.dot(hc), far = grey ? tip > fit.out * (devicePixelRatio || 1) + 4 * dot : tip > fit.out * (devicePixelRatio || 1) + 16 * dot && [20, 60, 100, 140, 180].filter(y => rgb[scr[y * 320]] === stripeAt(0, y)).length < 4;
+    StuntsRace.menu(hc, { ver: far || ends.at === 3 && !OG_MODE && fit.out > 1 ? ' ' : ver, clear, keys: shown ? [HD, LI, FX].filter(Boolean) : back ? [HD] : [], race: !!(window.qolRewind && qolRewind.held) });   // (race: wound back just now, a pad's buttons still those of a race)
     return;
   }
   const rw = a => mem[a] | mem[a + 1] << 8;

@@ -12,7 +12,7 @@
 //
 //   StuntsRace.race(hc, d)   in a race; d: { time, rec, mph, gear, gears, revs (0 to 1, or null), top (the share from which to
 //                            change up), track, wrong, back (seconds rewound), keys: [[code, letter, name, value, a finger's word, picture]...], t, secs }
-//   StuntsRace.menu(hc, d)   outside one: { keys, ver, grey, clear, room, race }
+//   StuntsRace.menu(hc, d)   outside one: { keys, ver, clear, race }
 //   StuntsRace.hide(hc)      nothing
 //   StuntsRace.dot(hc)       the dot's size, in the screen's pixels
 //   StuntsRace.px()          the same in the page's px, for what the page itself puts over the picture (qol.js, perflog.js)
@@ -188,12 +188,12 @@ const StuntsRace = (() => {
   const gears = {};
   function gearOf(g, on, w) { const k = g + '|' + on; if (gears[k] && UI.ready()) return gears[k]; const p = UI.sheet(); p.size(w, 10, 1); p.box(0, 0, w, 10, COL.black); if (on) p.round(0, 0, w, 10, COL.green, 1); p.text('' + g, w / 2 - 1, 1, on ? COL.white : COL.tealDim, UI.slim(), on ? COL.greenDark : 0, 'center'); return gears[k] = p.cv; }
 
-  R.menu = (hc, d) => {   // (the version bottom left, as words: nothing there but the menus; grey: over the score screens' panel, white, and past the panel's edge, clear; too long to end before the first button, room: above the buttons)
+  R.menu = (hc, d) => {   // (the version bottom left, as words, clear dots in: the same place on every screen, main.js)
     start(hc, 'menu'); const sl = UI.slim(); hud.drawn = 'menu'; pointer(false); lastKeys = '';
     if (d.keys.length) keys(hc, d.keys, m, m, true, !!d.race); else { away('keys'); hits([]); }
     // (an upright screen: in the black under the picture. On it the letters are large against the art, and ran into a sign's grey post)
-    const below = innerWidth < innerHeight * .8 && (innerHeight * dpr - H) / 2 >= 10 * q + 2 * m, grey = d.grey && !below;
-    const w = UI.long(d.ver, sl) + 2, x = below ? m : Math.max(m, d.clear | 0); if (d.ver) plate(hc, 'ver', [d.ver, grey, d.clear, d.room, below].join(), w, 10, x, below ? H + m : grey && x + w * q > d.room ? Math.round(H * .86) - 10 * q : H - m - 10 * q, p => p.text(d.ver, 0, 0, COL.white, sl, COL.black));   // (white on every screen: on the grey ones it has to be)
+    const below = innerWidth < innerHeight * .8 && (innerHeight * dpr - H) / 2 >= 10 * q + 2 * m, w = UI.long(d.ver, sl) + 2;
+    if (d.ver) plate(hc, 'ver', [d.ver, d.clear, below].join(), w, 10, below ? m : d.clear, below ? H + m : H - m - 10 * q, p => p.text(d.ver, 0, 0, COL.white, sl, COL.black));   // (white: on the grey screens it has to be)
   };
   R.hide = hc => { if (!hc.hidden) hc.hidden = true; hud.drawn = null; pointer(false); hits([]); };
   R.dot = dot; R.px = () => { const p = devicePixelRatio || 1; return dot({ height: document.getElementById('screen').getBoundingClientRect().height * p }) / p; };
