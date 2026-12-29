@@ -131,9 +131,10 @@
     undo = null; FX.low = 0; save(); SU.chose(r.k, v); if (p && p[2]) SU.chose(p[0], p[1]); apply(); if (r.then) r.then(); return true;
   }
   function back() {   // everything as the game comes; pressed again: as it was
-    const to = undo || Object.fromEntries(ROWS.map(r => [r.k, r.def])), was = Object.fromEntries(ROWS.map(r => [r.k, FX[r.k]]));
+    const race = undo && undo.race, to = undo || Object.fromEntries(ROWS.map(r => [r.k, r.def])), was = Object.assign(Object.fromEntries(ROWS.map(r => [r.k, FX[r.k]])), { race: SU.now });
     const ch = ROWS.filter(r => set(r, to[r.k], true)); undo = undo ? null : was;
-    FX.low = 0; save(); for (const r of ch) SU.chose(r.k, FX[r.k]); apply(); for (const r of ch) if (r.then) r.then();
+    FX.low = 0; save(); for (const r of ch) SU.chose(r.k, FX[r.k]); if (race) SU.now = race; apply();   // (Each race on: the race's own hour and weather again, not the menu's)
+    for (const r of ch) if (r.then) r.then();
   }
   const asCame = () => ROWS.every(r => fixed(r) || FX[r.k] === r.def);
 

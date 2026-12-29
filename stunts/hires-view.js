@@ -2667,6 +2667,9 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // cut back to there and recorded on from it)
       if (!G.run || gf < G.run.last && gf < 3) G.run = { m: [], last: gf, done: false };
       else if (gf < G.run.last) { G.run.m.length = gf + 1; G.run.last = gf; G.run.done = false; }
+      // (no ghost of a race at the slow simulation speed, whose steps are twice as long, nor of one taken up from a loaded replay's end, whose way there was never seen)
+      const slow = S.framespersec != null && this.rw(S.framespersec) !== 20;
+      if (slow || gf > G.run.last + 40) G.run.done = true;
       if (meW && !G.run.done && gf > 0) { G.run.m[gf] = meW.slice(); G.run.last = gf; }
       if (flag === 3 && !G.run.done && G.run.m.length > 20) {
         G.run.done = true;
@@ -2689,7 +2692,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         }
       }
       // the ghost, in step with the clock (eased between ticks as the cars are)
-      const B = G.best; if (!B || !meW || !this.ghostOn || !avail) return;
+      const B = G.best; if (!B || !meW || !this.ghostOn || !avail || slow) return;
       const n = B[0], t = (prev && prev.gf != null ? prev.gf + (gf - prev.gf) * a : gf);
       if (t <= 0 || t >= n - 1) return;
       const i = Math.floor(t), f = t - i, M = new Array(12);
@@ -3282,6 +3285,10 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       for (const v of V) { y0 = Math.min(y0, v[1]); y1 = Math.max(y1, v[1]); }
       const bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
       for (const v of V) for (let k = 0; k < 3; k++) { bb[k] = Math.min(bb[k], v[k]); bb[k + 3] = Math.max(bb[k + 3], v[k]); }
+      // (the opening's road round the maker's logo: its four quarters run 10 past each other where they meet, two greys in one plane, and
+      // which showed changed with the view, at the sides of a wide window: each ends on the line between them)
+      const quarter = p => p.tri && p.tri.length === 18 && (p.mat === 19 || p.mat === 20) && p.tri.every((v, k) => k % 3 !== 1 || v === 0);
+      if (prims.length > 27 && prims.filter(quarter).length === 24) for (const p of prims) if (quarter(p)) for (let k = 0; k < 18; k += 3) for (const c of [0, 2]) if (Math.abs(p.tri[k + c]) === 10 && Math.abs(p.tri[k + 2 - c]) > 400) p.tri[k + c] = 0;
       // a face lying flat on an earlier one, inside it, without the decal flag (a traffic light's lamp on its box):
       // the original paints it after, over the other; here it is ranked over it as a decal is, so the two do not
       // fight for depth

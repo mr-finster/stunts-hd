@@ -44,8 +44,9 @@ function pointer(e) {
     && !mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.game_replay_mode];
   // (paused, a press beside the picture, on the 3D view: any press goes on, as one on the picture; not a button of the page's, nor a menu)
   if (!over && e.type === 'pointerdown' && e.pointerType === 'touch' && window.stuntsPaused && (e.target === glCanvas || e.target === sidesCanvas)) Atomics.store(mouseI, 3, 1);
-  if (driving || !over && e.pointerType === 'touch') return;
-  if (e.type === 'pointerdown') pointer.out = !over && !(window.stuntsPaused && [glCanvas, sidesCanvas, document.body, document.documentElement].includes(e.target));
+  // (while driving the mouse is the page's, but for a race driven with it: Driving input device, Mouse, in the game's Options)
+  if (driving && (e.pointerType === 'touch' || !mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.byte_3B8F2]) || !over && e.pointerType === 'touch') return;
+  if (e.type === 'pointerdown') pointer.out = !over && !driving && !(window.stuntsPaused && [glCanvas, sidesCanvas, document.body, document.documentElement].includes(e.target));
   // (the game at its keys sees the mouse again by its place changing, which beside the picture it need not: a dot or two to and fro then)
   pointer.nudge = e.type === 'pointermove' && !mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.kbormouse] && !pointer.nudge;
   const mx = Math.max(0, Math.min(65535, Math.round((e.clientX - r.left) / r.width * 65535)));
@@ -67,6 +68,8 @@ function pointer(e) {
   if (typeof view !== 'undefined' && view) view.pointer = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, t: performance.now(), b: onPreview ? e.buttons || 0 : 0 };
 }
 addEventListener('pointermove', pointer); addEventListener('pointerdown', pointer); addEventListener('pointerup', pointer);
+// (a touch the system takes over, for a gesture of its own: let go for the game too)
+addEventListener('pointercancel', () => { pointer.drag = pointer.downInMenu = pointer.out = false; Atomics.store(mouseI, 3, 0); if (typeof view !== 'undefined' && view && view.pointer) view.pointer = { ...view.pointer, b: 0 }; });
 // is the track menu's 3D overview showing at this point (0..1 across the picture; beside it, what is at its edge)? (over
 // the track picker or a dialog, those are the box's own)
 function overviewAt(rx, ry) {
@@ -111,6 +114,8 @@ worker.onmessage = e => {
   if (m.type === 'editor') window.stuntsEditor = m.on;   // (the track editor up: its button for the terrain pieces, qol.js)
   if (m.type === 'pause') window.stuntsPaused = m.screen;   // (the race paused with P: the screen without the PAUSE box, else null; for the Effects menu, fx.js)
   if ((m.type === 'menu' || m.type === 'race') && window.StuntsSurprise && view && view.modern) m.type === 'menu' ? StuntsSurprise.menu(view) : StuntsSurprise.race(view, m.live);   // (out of a race; the race routine begins: hires-surprise.js)
+  if (m.type === 'filebox') { window.stuntsFilebox = m.on; window.stuntsPicker = m.on === '.trk'; }   // (the game's Load or Save up; the list of tracks: no Import box over it, qol.js)
+  if (m.type === 'box') window.stuntsBox = m.on;   // (a box of the game's up, a question or a message)
   if (m.type === 'options') window.stuntsOptions = m.on;   // (the game's Options screen up: the Wheel button, lgffb.js)
   if (m.type === 'card') stuntsCard.fail(m.error);   // (the score can't be had: the AdLib)
   if (m.type === 'files') window.stockNames = new Set(m.names);
@@ -172,13 +177,12 @@ function drawSides(C, solidUp) {
     for (let x = 0; x < 3; x++) { const l = C.pic[y * 320 + x], r = C.pic[y * 320 + 319 - x]; sp[o + m + x] = l < 0 ? solid[y] : rgb[l]; sp[o + m + 319 - x] = r < 0 ? solid[y] : rgb[r]; } }   // (on a little under the picture: no gap where they meet)
   sidesG.putImageData(sidesCanvas.img, 0, 0);
 }
-// The score screens (two raised grey panels, one above the other) and the page an opponent is chosen on (a dark red folder on
-// a desk) in widescreen: carried out to the window's sides, on a canvas of their own behind the game's picture (#ends; the
+// The score screens (two raised grey panels, one above the other) in widescreen: carried out to the window's sides, on a canvas of their own behind the game's picture (#ends; the
 // dashboard's stays as a race left it). The panels reach out, their edges at their new ends, and a band of the main menu's
-// yellow and black stripes at each end of the window; the folder's red goes on to both sides. Nothing of the game's art is
+// yellow and black stripes at each end of the window. Nothing of the game's art is
 // kept for it: a few plain colours in rows and columns, and the stripes by a rule (stripeAt)
 const endsCanvas = document.getElementById('ends'), endsG = endsCanvas.getContext('2d');
-const BAND = 5, GREY = 0xFFAAAAAA, SHADE = 0xFF555555, WHITE = 0xFFFFFFFF, BLACK = 0xFF000000, FOLDER = 0xFF000040, RIM = 0xFF000085, YELLOW = 0xFF00C2CE, OLIVE = 0xFF008D9D, COAL = 0xFF383838;
+const BAND = 5, GREY = 0xFFAAAAAA, SHADE = 0xFF555555, WHITE = 0xFFFFFFFF, BLACK = 0xFF000000, YELLOW = 0xFF00C2CE, OLIVE = 0xFF008D9D, COAL = 0xFF383838;
 // (a dot of the two panels, rows 0 to 99 and 101 to 199, l dots from their left end and r from their right: three of white
 // above and to the left, two of shade below and to the right, cut at the corners)
 function panelAt(l, r, y) {
@@ -191,23 +195,22 @@ function stripeAt(x, y, right) {
   const e = Math.min(x, y, 199 - y), dark = y < x ? false : 199 - y < x || (y + (right ? x + 21 : 7 - x)) % 22 < 11;
   return e < 3 && e === x && (x === y || x === 199 - y) ? BLACK : e < 3 ? dark ? COAL : YELLOW : dark ? BLACK : OLIVE;
 }
-// Which of them is on the game's screen: 1 the panels, 2 the folder, 3 the title, 4 the main menu, 5 the car showroom (all three: wide.js), 6 the Options screen, 0 none; the first two by its edges, dot by dot, all but a few (the
-// mouse pointer's place may be half put back on them), and by what no pointer can hide at both ends: the line between the
-// panels, the black under the folder. drop: the panels' old ends, left out of the picture so that what goes on behind them
+// Which of them is on the game's screen: 1 the panels, 2 the opponents' page on its desk, 3 the title, 4 the main menu, 5 the car showroom (all four: wide.js), 6 the Options screen, 0 none; the panels by their edges, dot by dot, all but a few (the
+// mouse pointer's place may be half put back on them), and by what no pointer can hide at both ends: the line between
+// them. drop: the panels' old ends, left out of the picture so that what goes on behind them
 // shows
 const PANEL_X = [0, 1, 2, 3, 317, 318, 319], ends = { at: 0, drop: [], drawn: '', pic: null };
 function findEnds() {
   const at = (x, y) => rgb[scr[y * 320 + x]], all = (x0, x1, y0, y1, is) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (at(x, y) !== is(x, y)) return false; return true; };
   const most = (xs, is) => { let off = 0; for (const x of xs) for (let y = 0; y < 200; y++) if (at(x, y) !== is(x, y) && ++off > 100) return false; return true; };
-  const panel = (x, y) => panelAt(x, 319 - x, y), fold = (x, y) => y < 182 ? FOLDER : BLACK;
+  const panel = (x, y) => panelAt(x, 319 - x, y);
   ends.at = 0; ends.drop.length = 0;
   if ((all(0, 2, 97, 103, panel) || all(317, 319, 97, 103, panel)) && most(PANEL_X, panel)) {
     ends.at = 1;
     for (const x of PANEL_X) if (x < 3 || x > 317) for (let y = 0; y < 200; y++)
       if (at(x, y) === panel(x, y)) ends.drop.push(y * 320 + x);
-  } else if ((all(0, 2, 178, 199, fold) || all(317, 319, 182, 199, fold)) && most([0, 1, 2], fold)) {
-    let wood = 0; for (let y = 0; y < 182; y++) { const c = at(319, y); if (c !== FOLDER && c !== BLACK) wood++; }
-    if (wood > 150) ends.at = 2;
+  } else if (StuntsWide.isDesk(i => scr[i])) {
+    ends.at = 2;
   } else if (window.stuntsOptions && (at(0, 0) & 0xFFFFFF) && all(0, 1, 0, 199, () => at(0, 0)) && all(318, 319, 0, 199, () => at(0, 0))) ends.at = 6;   // (the Options screen: one colour all round)
   else if ((ends.pic = StuntsWide.find(scr))) ends.at = ends.pic.kind === 'title' ? 3 : 4;
 }
@@ -219,7 +222,6 @@ function drawEnds(kind) {
   endsCanvas.width = W; endsCanvas.height = 200;
   const X = x => Math.round(x * u), fill = (c, x0, x1, y0, y1) => { endsG.fillStyle = 'rgb(' + [c & 255, c >> 8 & 255, c >> 16 & 255] + ')'; endsG.fillRect(x0, y0, x1 - x0, y1 - y0); };
   if (kind === 6) { fill(rgb[scr[0]], 0, W, 0, 200); return; }
-  if (kind === 2) { fill(BLACK, 0, W, 0, 200); fill(FOLDER, 0, W, 0, 182); fill(RIM, W >> 1, Math.round(W / 2 + 161 * u), 0, 182); return; }   // (one dot of its lit edge where the wood ends)
   for (let y = 0; y < 200; y++) {
     fill(panelAt(99, 99, y), 0, W, y, y + 1);
     for (let x = 0; x < 3; x++) { fill(panelAt(x, 99, y), X(b + x), X(b + x + 1), y, y + 1); if (x < 2) fill(panelAt(99, x, y), W - X(b + x + 1), W - X(b + x), y, y + 1); }
@@ -232,8 +234,10 @@ const showing = i => scr[i] === StuntsHires.KEY && mk[i] ? bgU8[(sceneI[15] ? sc
 // screen left clear in front of it (wide.js says which dot is what). The menu's striped frame stands at the window's own ends
 function drawWide(again) {
   const m = sidesCanvas.side, dpr = devicePixelRatio || 1, W = Math.round(fit.wide * dpr), u = fit.dot * dpr, N = 320 + 2 * m, menu = ends.at === 4, room = ends.at === 5, sig = [ends.at, W, u].join();
+  // (the showroom's sides are made from the picture's two ends: drawn again when those change, or a dot of the screen before it, still dissolving, stayed)
+  if (room) { const n = ends.cloth || (ends.cloth = new Uint8Array(200 * 54)); let same = true; for (let y = 0, k = 0; y < 200; y++) for (let x = 0; x < 54; x++, k++) { const c = showing(y * 320 + (x < 51 ? x : 266 + x)); if (n[k] !== c) { n[k] = c; same = false; } } if (!same) ends.drawn = ''; }
   if ((again || room) && ends.drawn === sig && rgb.every((c, i) => c === ends.rgb[i])) return; ends.drawn = sig; ends.rgb = rgb.slice();
-  const pic = room ? StuntsWide.show(scr.map((c, i) => showing(i)), m) : menu ? StuntsWide.menu(scr, m) : StuntsWide.title(scr, m, ends.pic), c = ends.grid || (ends.grid = document.createElement('canvas')), g2 = c.getContext('2d');
+  const pic = ends.at === 2 ? StuntsWide.desk(scr, m) : room ? StuntsWide.show(scr.map((c, i) => showing(i)), m) : menu ? StuntsWide.menu(scr, m) : StuntsWide.title(scr, m, ends.pic), c = ends.grid || (ends.grid = document.createElement('canvas')), g2 = c.getContext('2d');
   if (c.width !== N || c.height !== 200) { c.width = N; c.height = 200; }
   const im = g2.createImageData(N, 200), q = new Uint32Array(im.data.buffer); for (let i = 0; i < q.length; i++) q[i] = rgb[pic[i]];
   if (room) for (let i = 0; i < 64000; i++) if (!StuntsWide.rim(i)) q[(i / 320 | 0) * N + m + i % 320] = 0;   // (its middle left open: the car's 3D view is behind this, the game's picture before it)
@@ -355,6 +359,7 @@ function key(e, down) {
   if (document.querySelector('#trkio[open]')) return;   // (the track import / export box: typing there)
   if (down) startAudio();
   if (window.qolKey && qolKey(e, down)) return;   // the page's own keys (qol.js)
+  if (window.stuntsFilebox === 'save' && /^[\/\\:]$/.test(e.key)) { e.preventDefault(); return; }   // (no name of a file's in DOS, where they part folders: what came before one was lost)
   if (!typing() && e.code === 'KeyG' && HIRES && view && view.ghostAvail && mem[(StuntsCode.DSEG << 4) + StuntsCode.SYM.game_replay_mode] === 0) {   // (G: the ghost car on or off, when there is one, not in a replay; no key of the game's in a race)
     e.preventDefault();
     if (down && !e.repeat) { view.ghostOn = !view.ghostOn; hud.drawn = null; try { localStorage.setItem('stunts-ghost-on', view.ghostOn ? '1' : '0'); } catch (_) {} }
@@ -380,7 +385,7 @@ function key(e, down) {
   const sc = SCAN[e.code];
   if (sc == null) return;
   e.preventDefault();
-  if (down && e.repeat) return;   // the game does its own key repeat
+  if (down && e.repeat && (view && view.raceView || !/^(Arrow|Backspace)/.test(e.code) && e.code !== 'Delete')) return;   // (in a race the game asks which keys are down; in its menus, the editor and a name, a held arrow or Backspace goes on, as a PC's keyboard had it)
   const ascii = e.key.length === 1 ? e.key.charCodeAt(0) & 0xFF : { Enter: 13, Escape: 27, Backspace: 8, Tab: 9 }[e.key] || 0;
   const wr = Atomics.load(k, 0);
   k[2 + wr] = (sc & 0xFFFF) | (down ? 1 << 16 : 0) | (ascii << 17);
@@ -552,7 +557,7 @@ function pointerOff(px, t) {
   const far = a => ((w16(a + 2) << 4) + w16(a)) & 0xFFFFF;   // (a far pointer in memory, as an address)
   const shape = sp => { const b = far(far(D + S[sp])), w = w16(b), h = w16(b + 2); return w && h && w <= 64 && h <= 64 ? { b, w, h } : null; };   // (the sprite's bitmap: width, height, ..., x and y at 8 and 10, pixels from byte 16)
   const racing = drivingNow() && !window.stuntsPaused && t - (view.lastFrame || 0) < 300, on = !!mem[D + S.kbormouse] && !!mem[D + S.mouse_isdirty] && !racing;
-  if (on) {
+  if (mem[D + S.mouse_isdirty] && !racing) {   // (also when a key has just taken over from the mouse: the game's own stayed on the screen, beside the page's)
     const u = shape('mouseunkspriteptr');
     if (u) for (let y = 0, X = s16(w16(u.b + 8)), Y = s16(w16(u.b + 10)); y < u.h; y++) {
       const sy = Y + y; if (sy < 0 || sy >= 200) continue;
@@ -717,9 +722,9 @@ function frame(t) {   // t: the display frame's time (steadier than reading the 
   // (the car showroom: with the car's 3D view in its middle, or before that comes)
   const room = WIDE && !!view && !view.previewView && StuntsWide.isShow(showing);
   if (!WIDE || !view || keyed && !room) ends.at = 0; else if (room) ends.at = 5; else if (!again || ends.at === 5 || ends.opt !== window.stuntsOptions || !ends.at && !like(rgb, Z.rgb)) { ends.opt = window.stuntsOptions; findEnds(); }
-  const out = !OG_MODE && (fit.out * (devicePixelRatio || 1) >= 1 || ends.at === 3 && ends.pic.hd) ? ends.at : 0;   // (the title's HD in any window)
+  const out = !OG_MODE && (fit.out * (devicePixelRatio || 1) >= 1 || ends.at === 3 && ends.pic.hd || ends.at === 2) ? ends.at : 0;   // (the title's HD, and the desk under the opponents' buttons, in any window)
   if (endsCanvas.hidden !== !out) endsCanvas.hidden = !out;
-  const whole = out > 2 && out < 5;   // (all of the picture drawn anew there, the game's own left out)
+  const whole = out > 1 && out < 5;   // (all of the picture drawn anew there, the game's own left out)
   if (whole || out === 5) drawWide(again); else if (out) drawEnds(out);
   // once 3D frames stop, marks are dropped where the screen changed, but only when the 3D view has mostly
   // gone (a menu or picture over it): a dialog or message over a paused view keeps its marks, so the view

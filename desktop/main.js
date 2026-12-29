@@ -44,10 +44,11 @@ const GAME_FILE = /\.(RES|P3S|3SH|PVS|VSH|XVS|PES|ESH|PRE|FNT|TRK|RPL|DRV|VCE|SF
 function readGame(p) {
   const out = [];
   const walk = (d, depth) => {
-    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    let l = []; try { l = fs.readdirSync(d, { withFileTypes: true }); } catch (err) { if (!depth) throw err; log('left out', d, String(err)); }   // (one that can't be read, or is too large: left out, not the whole pick given up)
+    for (const e of l) {
       const f = path.join(d, e.name);
       if (e.isDirectory() && depth < 4 && !e.name.startsWith('.')) walk(f, depth + 1);
-      else if (e.isFile() && GAME_FILE.test(e.name) && out.length < 2000) out.push({ name: e.name, data: fs.readFileSync(f) });
+      else if (e.isFile() && GAME_FILE.test(e.name) && out.length < 2000) { try { out.push({ name: e.name, data: fs.readFileSync(f) }); } catch (err) { log('left out', f, String(err)); } }
     }
   };
   if (fs.statSync(p).isDirectory()) walk(p, 0); else out.push({ name: path.basename(p), data: fs.readFileSync(p) });
@@ -128,6 +129,7 @@ function menu(win) {
       { label: 'Toggle Fullscreen', accelerator: mac ? 'Ctrl+Cmd+F' : 'F11', click: () => win.setFullScreen(!win.isFullScreen()) },
       ...(mac ? [] : [{ type: 'separator' }, { label: 'About Stunts HD', click: () => about(win) }, { role: 'quit' }]),
     ] },
+    ...(process.platform === 'darwin' ? [{ role: 'editMenu' }] : []),   // (a Mac's Cmd+C and Cmd+V work by it, in Import / Export)
     { role: 'windowMenu' },
   ]));
 }

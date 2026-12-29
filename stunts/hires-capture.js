@@ -61,7 +61,7 @@
       I[base + 5] = L; I[base + 6] = R; I[base + 7] = T; I[base + 8] = Bt;
       for (let y = Math.max(0, T); y < Math.min(200, Bt); y++) {
         const a = rowAddr(y);
-        if (a < 0xA0000 || a >= 0xB0000) keyed.add(a + Math.max(0, L) + (Math.min(320, R) - Math.max(0, L)) * 0x100000);
+        if (a < 0xA0000 || a >= 0xB0000) { const w = pictureAt(sseg, soff); if (!keyed.has(w)) keyed.set(w, new Set()); keyed.get(w).add(a + Math.max(0, L) + (Math.min(320, R) - Math.max(0, L)) * 0x100000); }
         for (let x = Math.max(0, L); x < Math.min(320, R); x++) {
           const v = pc.mem[a + x], i = y * 320 + x;
           // (into both buffers: a pixel made see-through now may be left alone next frame, when the other buffer
@@ -84,13 +84,16 @@
     // the rows of an off-screen window left see-through (the key colour where the original would have drawn): made black
     // again when the window is freed. Its memory is the game's again, and what it loads there next may read past its own
     // end into what was left: after the intro, the menu music's track scan ran on through a sea of the key colour, never
-    // meeting the end it finds in the original's mostly black picture, and the game hung (a key pressed in the intro)
-    const keyed = new Set();
+    // meeting the end it finds in the original's mostly black picture, and the game hung (a key pressed in the intro).
+    // Only that window's own rows: More Tracks frees its small one as it closes, and the track menu's picture, still in
+    // use behind it, came back black after Esc
+    const keyed = new Map(), pictureAt = (s, o) => ((pc.rw(s, (o + 2) & 0xFFFF) << 4) + pc.rw(s, o)) & 0xFFFFF;
     for (const name of ['sprite_free_wnd']) {
       const f = P[name];
       if (f) P[name] = function (r, m, PP, e) {
-        for (const k of keyed) { const a = k % 0x100000, w = Math.floor(k / 0x100000); for (let x = 0; x < w; x++) if (pc.mem[a + x] === KEY) pc.mem[a + x] = 0; }
-        keyed.clear();
+        const w = pictureAt(pc.rw(r.ss, (r.sp + 6) & 0xFFFF), pc.rw(r.ss, (r.sp + 4) & 0xFFFF));
+        for (const k of keyed.get(w) || []) { const a = k % 0x100000, w = Math.floor(k / 0x100000); for (let x = 0; x < w; x++) if (pc.mem[a + x] === KEY) pc.mem[a + x] = 0; }
+        keyed.delete(w);
         return f(r, m, PP, e);
       };
     }
@@ -252,11 +255,11 @@
       }
       // the truck the car starts in (shape 0x7FD6) is a black box round the camera at the start: left out of the original's own
       // drawing too (its header read as an empty shape for the call), so OG mode shows the road, not a black screen (the HD view
-      // leaves it out already)
+      // leaves it out already). In the original look it is there while the car drives out, and stays behind it in every camera but the chase one, issue 32
       // (issue 10: its place by the symbol, the 111th of game3dshapes' 22-byte shapes, 0x7FD6 in 1.1, so that another
       // version's map, where the shapes are elsewhere in the data, finds it too)
       const TRUCK = S.game3dshapes + 111 * 22;
-      const truck = pc.rw(D, (tsp + 6) & 0xFFFF) === TRUCK && !(opts.keepOriginal && pc.rb(D, S.game_replay_mode) === 1 && pc.rb(D, S.byte_4393C) !== 0), hdr = (D << 4) + TRUCK, saved = truck ? pc.mem.slice(hdr, hdr + 14) : null;
+      const truck = pc.rw(D, (tsp + 6) & 0xFFFF) === TRUCK && !(opts.keepOriginal && (pc.rb(D, S.game_replay_mode) === 1 && pc.rb(D, S.byte_4393C) !== 0 || pc.rb(D, S.cameramode) !== 2)), hdr = (D << 4) + TRUCK, saved = truck ? pc.mem.slice(hdr, hdr + 14) : null;
       if (truck) pc.mem.fill(0, hdr, hdr + 14);
       try { ts(r, m, PP, e); } finally { curO = -1; if (truck) pc.mem.set(saved, hdr); }
       // the shape's dirty rectangle (polygons widen it inline, other primitives via rect_adjust_from_point)

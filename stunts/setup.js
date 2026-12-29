@@ -73,16 +73,16 @@
   // any folder layout: file names only, upper case (DOS); zips inside the zip are opened too
   async function collect(list) {
     const files = {}; collect.names = [];
-    const add = async (name, bytes) => {
+    const add = async (name, bytes, alone) => {
       const base = name.split(/[\\/]/).pop().toUpperCase(); collect.names.push(name.toUpperCase());
       if (base.endsWith('.ZIP')) {   // (a zip inside that can't be read is passed over: the rest may be the whole game)
-        let z = null; try { z = await unzip(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)); } catch (_) {}
+        let z = null; try { z = await unzip(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)); } catch (err) { if (alone) throw err; }
         if (z) for (const [k, b] of Object.entries(z)) await add(k, b);
         return;
       }
-      if (KEEP.test(base) && base.length <= 12) files[base] = bytes;
+      if (KEEP.test(base) && (base.length <= 12 || /\.(TRK|RPL)$/.test(base))) files[base] = bytes;   // (a track or replay may have a longer name: dos.js shortens it as DOS would)
     };
-    for (const f of list) await add(f.name, new Uint8Array(await f.arrayBuffer()));
+    for (const f of list) await add(f.name, new Uint8Array(await f.arrayBuffer()), list.length === 1);   // (one zip chosen, and it can't be read: said so)
     return files;
   }
 
@@ -460,7 +460,7 @@
             <li>Import / Export made anew: a map shows the track before you add it, and it works with a finger, the keys or a gamepad (I or Y in the track menu). A track file the game could not drive on is refused.</li>
             <li>Wide windows, dashboard on: the cockpit goes on to the sides in the game's own dots. A dial or a vent that the picture's edge cuts is finished, the dash ends, and where there is room a door follows (the Indy car keeps its open nose). The sides were stretched, bent bands of a few colours.</li>
             <li>Wide windows: the main menu and the title fill the screen, however wide it is. The menu's landscape goes on inside its striped frame, and the title's red car, cut off at the picture's edge since 1990, is all there. What is added was drawn dot by dot in the same style and colours. Stunts 1.1's title also has a small HD under the name. H still shows the originals.</li>
-            <li>Wide windows: the car showroom is as wide as the window, its curtains whole at last: the 1990 picture cut them through the middle. The score screens, the Options screen and the page where you choose an opponent reach out to the sides too, where they had black bars.</li>
+            <li>Wide windows: the car showroom is as wide as the window, its curtains whole at last: the 1990 picture cut them through the middle. The page where you choose an opponent lies on a whole desk, down to the last row: the folder has its edges, the key fob its other half. The score screens and the Options screen reach out to the sides too, where they had black bars.</li>
             <li>The Options screen: Effects and Wheel (and Files on a phone) in a second box like the game's own, in place of buttons at the side.</li>
             <li>Wide windows: the opening's drive over the big logo fills the screen too, its stars with it, out to where the 1990 game never showed them.</li>
             <li>The track editor: its title is now two tabs, Track and Terrain, right above the pieces. Water, hills and slopes were behind a secret key, or a button off to the side.</li>
@@ -470,7 +470,13 @@
             <li>Paused means paused: dust, smoke, fire, rain, water and clouds stand still with the race, and go on from there. Leaving the window pauses a race once; it could set it going again.</li>
             <li>Cleaner picture: windows, signs and road lines far off no longer flicker through what they lie on, a wall or a road's end that was missing from some angles is back, and the last faint dashed seams down the joints of long elevated-road walls are gone.</li>
             <li>Tyre marks on the grass start at the wheels again: they were hidden near the car, and at speed on a slow computer they stopped behind it.</li>
-            <li>The ghost car: a race you rewound or continued is no longer kept as your best.</li>
+            <li>The ghost car: a race you rewound or continued is no longer kept as your best, nor one at the slow simulation speed. A race rewound all the way to the start line counts as a new one, high scores and ghost included.</li>
+            <li>R starts the race again in the middle of a crash too; it led to the results.</li>
+            <li>H on a paused race or a stopped replay keeps the PAUSE box and the replay's buttons on the screen.</li>
+            <li>The track menu: Esc out of More Tracks left a black screen. A list of more than 127 tracks always has your own in it. Several files dropped at once all come in, also when their long names begin alike, and tracks with long names in your zip or folder are there. A track whose scenery your copy hasn't got, or a broken replay, is refused; it stopped the game.</li>
+            <li>The track editor: F1 to F10 are its ten pages of pieces again (F6 to F10 were the page's own), a held arrow key goes on over the map, a click on Load held a moment too long no longer picks the first track, Esc in Save leaves the track's name as it was, and on a phone Save and Load have a Cancel button.</li>
+            <li>Driving with the mouse, chosen in the game's Options, works.</li>
+            <li>The original look: the drive out of the truck at the start is seen from the driver's seat, as in 1990, and the truck stays where it is (thanks, sebastian926!).</li>
             <li>The game starts even when the browser's storage is blocked or one of your saved files can't be read.</li>
           </ul>
           <details><summary>v1.5.24 &middot; Dec 11 2026</summary><ul>
@@ -660,7 +666,7 @@
     const start = el.querySelector('#su-start'), up = el.querySelector('.cta label.btn'), again = el.querySelector('.cta .again');
     // (in the desktop app: the system's own dialog for your Stunts folder or zip, in place of the browser button)
     const open = el.querySelector('#su-open'), host = root.stuntsHost;
-    const pickBy = kind => async () => { const list = await host.pickGame(kind); if (list) take(list.map(f => new File([f.data], f.name))); };
+    const pickBy = kind => async () => { let list; try { list = await host.pickGame(kind); } catch (_) { say('<span class="bad">That could not be read. Try another folder, or a zip.</span>'); return; } if (list) take(list.map(f => new File([f.data], f.name))); };
     if (host) { open.hidden = false; up.hidden = true; open.onclick = pickBy('folder'); again.onclick = e => { e.preventDefault(); open.onclick(); }; }
     // the desktop app's own front page (see the CSS): your game in a line, its two options (kept in this app's storage:
     // index.html reads them at the next start), About with the links the page leaves out, and its own wording
@@ -759,7 +765,7 @@
       const noPicNote = noPic.length ? ` <small>${noPic.slice(0, 4).map(n => n.slice(0, -4)).join(', ')}${noPic.length > 4 ? ' and others' : ''}: the scenery ${noPic.length === 1 ? 'it uses' : 'they use'} (${[...new Set(noPic.map(n => SCENERY[files[n][900]] + '.PVS'))].join(', ')}) is not in this copy, and the game stops when ${noPic.length === 1 ? 'it is' : 'one is'} picked.</small>` : '';
       say(`<span class="ok">✓ Found the game: ${names.length} files, ${tracks} track${tracks === 1 ? '' : 's'}${replays ? `, ${replays} replay${replays === 1 ? '' : 's'}` : ''}.</span>${noPicNote}`);
       armed(files); start.focus();
-      if (host) say('');   // (the app says it in its own line: your game, under the button)
+      if (host) say(noPicNote);   // (the app says it in its own line: your game, under the button)
     }
     input.onchange = async () => { await take(input.files); input.value = ''; };
     // a drop anywhere on the page (the TV says where)

@@ -78,12 +78,12 @@ onmessage = async e => {
   pc.ww(StuntsCode.DSEG, StuntsCode.SYM.custom_camera_elevation_angle, 56);
   if (scene) StuntsHires.install(pc, StuntsCode, scene, bg, { keepOriginal, og, world, hud: h => postMessage(Object.assign({ type: 'hud' }, h)) });   // (the clock's LED font has digits only)
   // the pause (P): any key resumes; Esc resumes and opens the race menu at once (else it takes a second Esc)
-  const pau = StuntsCode.P.do_pau_restext;
+  let pausedScr = null; const pau = StuntsCode.P.do_pau_restext;
   StuntsCode.P.do_pau_restext = function (r, m, P, e) {
     lastDown = 0;
     // (the page has the screen as it was without the PAUSE box, for as long as that stands: the Effects menu shows it, fx.js)
-    postMessage({ type: 'pause', screen: new Uint8Array(memory).slice(0xA0000, 0xA0000 + 64000) });
-    const ret = pau(r, m, P, e);
+    pausedScr = new Uint8Array(memory).slice(0xA0000, 0xA0000 + 64000); postMessage({ type: 'pause', screen: pausedScr });
+    const ret = pau(r, m, P, e); pausedScr = null;
     postMessage({ type: 'pause', screen: null });
     if (lastDown === 1) { pc.keyEvent(1, 1, 27); pc.keyEvent(1, 0, 0); }
     return ret;
@@ -127,7 +127,13 @@ onmessage = async e => {
       const want = Atomics.load(IB, 0);
       if (want !== Atomics.load(IB, 1)) {
         let name = ''; for (let i = 16; i < 32 && IU[i]; i++) name += String.fromCharCode(IU[i]);
-        if (IB[2] === -3) restartAt = Date.now();
+        if (IB[2] === -3) {
+          restartAt = Date.now();
+          // (in a crash, or in the water, the original leaves for its results by itself and the Replay Menu, which answers, never comes: told
+          // here to end the race as Esc does. Not a finished one, 3: its time is kept)
+          const Dr = StuntsCode.DSEG, St = StuntsCode.SYM.state, GS = StuntsCode.STRUCTS.GAMESTATE.fields, c = pc.rb(Dr, St + GS.playerstate + StuntsCode.STRUCTS.CARSTATE.fields.car_crashBmpFlag);
+          if (inRun && (c === 1 || c === 2)) pc.wb(Dr, St + GS.game_3F6autoLoadEvalFlag, 4);
+        }
         else if (IB[2] === -4) rewindAsk++;   // (Q: a second back, see below)
         else if (IB[2] === -2) pick = { name: name.toUpperCase(), t: Date.now() };
         else if (IB[2] < 0) delete pc.saved[name.toUpperCase()]; else pc.saved[name.toUpperCase()] = IU.slice(32, 32 + IB[2]);
@@ -140,7 +146,6 @@ onmessage = async e => {
   if (og) {
     const oI = new Int32Array(og), hook1 = pc.hook || (() => {}); let done = Atomics.load(oI, 2);
     const mem8 = new Uint8Array(memory), bg8 = bg ? new Uint8Array(bg) : null;
-    let panelTop = 0;
     pc.hook = (now, r) => {
       hook1(now, r);
       const rq = Atomics.load(oI, 2);
@@ -148,14 +153,21 @@ onmessage = async e => {
       done = rq;
       const save = { ax: r.ax, bx: r.bx, cx: r.cx, dx: r.dx, si: r.si, di: r.di, bp: r.bp, sp: r.sp, ds: r.ds, es: r.es, f: pc.flagsWord(r) };
       pc.inIrq = true;
+      // (the mouse arrow taken off first and put on again after, as the game does round its own drawing: what it keeps of the screen under it was of the other look)
+      const arrow = pc.rb(StuntsCode.DSEG, StuntsCode.SYM.mouse_isdirty) !== 0, hand = n => { r.ds = StuntsCode.DSEG; pc.call(r, StuntsCode.P, n, 4); };
+      if (arrow) hand('mouse_draw_opaque_check');
       // (the picture is drawn over the whole screen: the replay panel at the bottom, black at its edges, is put back)
       const S0 = mem8.slice(0xA0000, 0xA0000 + 64000), M0 = bg8 ? bg8.slice(128000, 192000) : null;
-      // (its top: the rows at the bottom with no see-through (colour 233) pixels; in the original look nothing is marked, so the last one seen, else the replay panel's 151)
-      let top = 200;
-      { const keyed = y => { let c = 0; for (let x = 0; x < 320; x++) if (S0[y * 320 + x] === 233) c++; return c > 8; }; if (keyed(60)) { while (top > 100 && !keyed(top - 1)) top--; panelTop = top; } }
-      top = panelTop || 151;
+      // (its top, as the game has it: the dashboard's, or the replay panel's 151 while that is up; 200, none of either)
+      const Dp = StuntsCode.DSEG, Sp = StuntsCode.SYM, top = Math.min(pc.rw(Dp, Sp.dashbmp_y_copy), pc.rb(Dp, Sp.game_replay_mode) === 2 ? 151 : 200);
       try { if (lastUF) { r.ds = StuntsCode.DSEG; pc.push(r, lastUF[1]); pc.push(r, lastUF[0]); pc.call(r, StuntsCode.P, 'update_frame', 4, 0); } } finally { pc.inIrq = false; }
       if (top < 200) { mem8.set(S0.subarray(top * 320), 0xA0000 + top * 320); if (bg8) bg8.set(M0.subarray(top * 320), 128000 + top * 320); }
+      // (the PAUSE box, where the screen differed from what it was before the box came up: over the new picture again)
+      if (pausedScr) {
+        const was = pausedScr; pausedScr = mem8.slice(0xA0000, 0xA0000 + 64000); postMessage({ type: 'pause', screen: pausedScr });
+        for (let i = 0; i < 64000; i++) if (S0[i] !== was[i]) { mem8[0xA0000 + i] = S0[i]; if (bg8) bg8[128000 + i] = 0; }
+      }
+      if (arrow) { pc.inIrq = true; try { hand('mouse_draw_transparent_check'); } finally { pc.inIrq = false; } }
       Object.assign(r, save); pc.setFlags(r, save.f);
     };
   }
@@ -237,7 +249,7 @@ onmessage = async e => {
     pc.wb(D, SY.game_replay_mode, 0); pc.wb(D, SY.state + GS.game_3F6autoLoadEvalFlag, 0); pc.ww(D, SY.state + GS.game_frame_in_sec, 0); pc.wb(D, SY.byte_449E6, 0);
     pc.wb(D, SY.byte_449DA, 0); pc.wb(D, SY.is_in_replay, 0);   // (the race no longer over, nor a replay: as the menu leaves them)
     if (SY.byte_42D26 != null) pc.wb(D, SY.byte_42D26, 0);   // (the car's sounds as none playing: the next frame starts the engine and any skid again, as the car is)
-    pc.wb(D, SY.byte_43966, 3);   // (and marked continued, as that menu marks a race taken up again from a rewound replay
+    pc.wb(D, SY.byte_43966, to ? 3 : 1);   // (back on the line: a race like any other, as after a restart. Else marked continued, as that menu marks a race taken up again from a rewound replay
     // (loc_24453): the results say so, and its time goes in no high score table (byte_43966 & 6))
     return to;
   }
@@ -280,8 +292,16 @@ onmessage = async e => {
       for (let i = 0; i < 9; i++) pc.wb(D, buf + i, i < pick.name.length ? pick.name.charCodeAt(i) : 0);
       pick = null; m.ret(r, 4, 0); r.ax = 1; return;
     }
-    return fsd(r, m, P, e);
+    // (the click that opened it, held a moment longer, chose the first line of the list before it was seen)
+    pc.mouseHold = true;
+    postMessage({ type: 'filebox', on: x }); try { return fsd(r, m, P, e); } finally { postMessage({ type: 'filebox', on: '' }); }   // (for the page's Import box, the editor's tabs and a phone's Cancel, qol.js)
   }; }
+  // (Save, for a track or a replay: the name goes straight into the race's set-up, and Esc left it there half typed: put back)
+  { const sf = StuntsCode.P.do_savefile_dialog; if (sf) StuntsCode.P.do_savefile_dialog = function (r, m, P, e) {
+    const at = (StuntsCode.DSEG << 4) + StuntsCode.SYM.gameconfig + 13, was = pc.mem.slice(at, at + 9);
+    postMessage({ type: 'filebox', on: 'save' }); try { const ret = sf(r, m, P, e); if (!r.ax) pc.mem.set(was, at); return ret; } finally { postMessage({ type: 'filebox', on: '' }); }
+  }; }
+  { const sd = StuntsCode.P.show_dialog; if (sd) StuntsCode.P.show_dialog = function (r, m, P, e) { postMessage({ type: 'box', on: true }); try { return sd(r, m, P, e); } finally { postMessage({ type: 'box', on: false }); } }; }
   // Q on the page: the race back a second a press, the way the game's own Replay Menu does it: rewound in the replay
   // (the state kept nearest before, then the recorded keys driven again to the frame, as restore_gamestate and
   // update_gamestate do when a replay is wound back), then "Continue Driving" from there, as that menu does
@@ -352,8 +372,11 @@ onmessage = async e => {
     Atomics.add(k, 1030, 1);
     lastUF = [pc.rw(r.ss, (r.sp + 4) & 0xFFFF), pc.rw(r.ss, (r.sp + 6) & 0xFFFF)];   // (its two arguments, for a picture drawn again: see below)
     const inIntro = pc.rb(D, SY.game_replay_mode) === 1 && pc.rb(D, SY.byte_4393C) !== 0, gf = pc.rw(D, SY.state + 320);
-    if (!inIntro) intro = null;
-    else if (!intro) intro = { gf, sent: false };
+    // (issue 32: in the original look the drive out of the truck is seen from the driver's seat, as in 1990; on the line the chase
+    // camera, which the page then changes for the player's own. A camera key pressed meanwhile stands)
+    const ogNow = !!og && Atomics.load(new Int32Array(og), 0) === 1;
+    if (!inIntro) { if (intro && intro.seat && pc.rb(D, SY.cameramode) === 0) pc.wb(D, SY.cameramode, 2); intro = null; }
+    else if (!intro) { intro = { gf, sent: false, seat: ogNow }; if (ogNow) pc.wb(D, SY.cameramode, 0); }
     else if (!intro.sent && ((gf - intro.gf) & 0xFFFF) >= 2) { intro.sent = true; tellPrefs(); if (!(og && Atomics.load(new Int32Array(og), 0) === 1)) { pc.keyEvent(0x39, 1, 0x20); pc.keyEvent(0x39, 0, 0); } }   // (OG mode: the drive out of the truck plays, as the original's)
     // (in a race the game draws its picture as fast as it can while its timer moves the cars 20 times a second: drawn again with
     // the cars where they were, the same picture; here that held a core at work, issue 37. Not moved since: first the next tick)

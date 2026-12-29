@@ -379,7 +379,9 @@
           const names = [...new Set([...Object.keys(this.files), ...Object.keys(this.saved)].map(short))].filter(n => re.test(n)).sort();
           // (at most 127 for a search with a wildcard: the track list counts its entries in a signed byte, 128 reads as -128 and
           // its stop at 128 never comes, so a pack of more tracks ran past the list and broke the game's stack: More Tracks)
-          this.find = /\*/.test(pat) ? names.slice(0, 127) : names;
+          // (the player's own first: a track just brought in was missing when its name came late in the alphabet)
+          const own = new Set(Object.keys(this.saved).map(short));
+          this.find = !/\*/.test(pat) || names.length < 128 ? names : [...names.filter(n => own.has(n)), ...names.filter(n => !own.has(n))].slice(0, 127).sort();
           return this.findNext(r);
         }
         case 0x4F: return this.findNext(r);

@@ -226,25 +226,36 @@
   // (the last byte is padding, not checked: tracks with any value there load in the game, ZakStunts' ZCT211 has 152)
   // (pieces: the game's list of them ends at 0xD6, a number past it reads other memory and stops the game; 0xFD to 0xFF are a large piece's other squares)
   const TRK = 1802, validTrk = d => d.length === TRK && d[900] <= 4 && !d.subarray(0, 900).some(e => e > 0xD6 && e < 0xFD) && !d.subarray(901, TRK - 1).some(t => t > 0x12);
-  const exists = name => load('stunts:' + name) != null || !!(window.stockNames && stockNames.has(name));
+  // (a replay: a header of 26 bytes, 24 in the 1990 versions, its last number how many moves were recorded; the track; the moves)
+  const validRpl = d => [26, 24].some(h => { const n = h + TRK + (d[h - 2] | d[h - 1] << 8); return (d.length === n || h === 26 && d.length > n) && validTrk(d.subarray(h, h + TRK)); });
+  // (the picture behind a track's scenery is not in every copy: the Stunts 1.0 download has no Alpine, and the game stops at it)
+  const SCENERY = ['DESERT', 'TROPICAL', 'ALPINE', 'CITY', 'COUNTRY'], noScenery = d => window.stockNames && stockNames.size && !['PVS', 'VSH', 'XVS', 'PES', 'ESH'].some(x => stockNames.has(SCENERY[d[900]] + '.' + x)) ? SCENERY[d[900]][0] + SCENERY[d[900]].slice(1).toLowerCase() : '';
+  const exists = name => load('stunts:' + name) != null || !!saved[name] || !!(window.stockNames && stockNames.has(name));
   function forget(name) { try { localStorage.removeItem('stunts:' + name); } catch (_) {} delete saved[name]; queue.push({ name, data: null }); }
   // adds files to the game (and this browser): { added, bad, full, taken }. A name already in use is replaced only when
   // replace() agrees; a new track's name loses the high scores kept under it (another track's times)
   async function addFiles(list, replace = async names => { held.forEach(c => send(c, false)); held.clear(); const q = 'You already have ' + names.join(', ') + '. The new one takes its place.', a = await ask.put('Replace?', q, 'Replace'); return a == null ? confirm(q) : a; }, quiet = false) {
-    const items = [], bad = [];
+    const items = [], bad = [], bare = [], here = new Set();
     for (const f of list) {
       if (!/\.(trk|rpl)$/i.test(f.name) || f.size > 200000) { bad.push(f.name); continue; }
-      const name = dosName(f.name), data = new Uint8Array(await f.arrayBuffer());
-      if (!/^[A-Z0-9_\-]{1,8}\.(TRK|RPL)$/.test(name) || (name.endsWith('.TRK') && !validTrk(data))) { bad.push(f.name); continue; }
+      let name = dosName(f.name); const data = new Uint8Array(await f.arrayBuffer()), trk = /trk$/i.test(f.name);
+      if (trk ? !validTrk(data) : !validRpl(data)) { bad.push(f.name); continue; }
+      if (trk && noScenery(data)) { bare.push(noScenery(data)); continue; }
+      // (a name with no letter DOS knows: the first free number; one that another file of this lot has already, shortened: a number at its end)
+      const x = trk ? '.TRK' : '.RPL', free = (b, i) => { for (; ; i++) { const n = b.slice(0, 8 - String(i).length) + i + x; if (!here.has(n) && !exists(n)) return n; } };
+      if (!/^[A-Z0-9_\-]{1,8}\.(TRK|RPL)$/.test(name)) name = free(trk ? 'TRACK' : 'REPLAY', 1);
+      if (here.has(name)) name = free(name.slice(0, -4), 2);
+      here.add(name);
       items.push({ name, data });
     }
     const taken = items.filter(i => exists(i.name)).map(i => i.name);
     const go = taken.length ? await replace(taken) : true;
-    const added = [], full = [];
+    const added = [], full = [], kept = store('stunts-room', '1');   // (nothing can be kept at all: site data blocked. The files are still there until the page closes)
+    try { localStorage.removeItem('stunts-room'); } catch (_) {}
     for (const { name, data } of items) {
       if (!go && taken.includes(name)) continue;
       let s = ''; for (const b of data) s += String.fromCharCode(b);
-      if (!store('stunts:' + name, btoa(s))) { full.push(name); continue; }
+      if (!store('stunts:' + name, btoa(s)) && kept) { full.push(name); continue; }
       saved[name] = data; queue.push({ name, data }); added.push(name);
       if (name.endsWith('.TRK')) {
         // (a stock track's name: its own table of times would show again, so an empty one stands in, as the editor
@@ -257,9 +268,9 @@
       }
     }
     pump();
-    if (!quiet) say(full.length ? 'Browser storage full: ' + full.join(', ') + ' not added' : added.length ? 'Added ' + added.join(', ') + ': see the track and replay menus' : bad.length ? 'Only valid .TRK and .RPL files can be added' : 'Nothing added');
+    if (!quiet) say(full.length ? 'Browser storage full: ' + full.join(', ') + ' not added' : added.length ? 'Added ' + added.join(', ') + ': see the track and replay menus' : bare.length ? 'Its scenery, ' + bare[0] + ', is not in your copy of the game' : bad.length ? 'Only valid .TRK and .RPL files can be added' : 'Nothing added');
     files.list();
-    return { added, bad, full, taken: go ? [] : taken };
+    return { added, bad, full, bare, kept, taken: go ? [] : taken };
   }
   addEventListener('dragover', e => { e.preventDefault(); });
   // (the MT-32's two ROM files dropped on the page: kept in this browser (setup.js), for ?mt32; anything else as before. Issue 13)
@@ -334,12 +345,13 @@
     if (ask.up && down) { if (!e.repeat) { if (e.code === 'KeyY' || ask.onYes && /^(Enter|NumpadEnter|Space)$/.test(e.code)) ask.answer(true); else if (/^(KeyN|Escape|Enter|NumpadEnter|Space)$/.test(e.code)) ask.answer(false); } return true; }   // (a question up: nothing reaches the game; keys let go do, the Enter that picked Re-Start Driving)
     if (!down && swallowed.has(e.code)) { swallowed.delete(e.code); if (e.code === 'KeyQ') rewindStop(); return true; }   // (Q let go: the rewind stops)
     let mine = false;
+    if (window.stuntsEditor && /^F([6-9]|10)$/.test(e.code)) return false;   // (in the track editor F1 to F10 are its pages of pieces)
     if (e.code === 'KeyR' && !(typeof typing === 'function' && typing()) && racing()) { if (down && !e.repeat) restart(); mine = true; }
-    else if (e.code === 'Enter' && e.altKey) { if (down) { fullscreen(); } mine = true; }
+    else if (e.code === 'Enter' && e.altKey) { if (down && !e.repeat) { fullscreen(); } mine = true; }
     else if (e.code === 'KeyF' && !(typeof typing === 'function' && typing()) && !e.altKey && !e.ctrlKey && !e.metaKey && !(e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) && !document.querySelector('#trkio[open]') && !document.getElementById('setup')) {   // (F: fullscreen anywhere in the game; not while a name or a code is being typed, in the game or in the page's boxes)
       if (down && !e.repeat) { fullscreen(); } mine = true;
     }
-    else if (e.code === 'F9') { if (down) { muted = !muted; store('stunts-mute', muted ? '1' : '0'); applyVol(); say(muted ? 'Sound off' : 'Sound on'); } mine = true; }
+    else if (e.code === 'F9') { if (down && !e.repeat) { muted = !muted; store('stunts-mute', muted ? '1' : '0'); applyVol(); say(muted ? 'Sound off' : 'Sound on'); } mine = true; }
     else if (e.code === 'F7' || e.code === 'F8') {
       if (down) { vol = Math.max(0, Math.min(1, Math.round((vol + (e.code === 'F8' ? 0.1 : -0.1)) * 10) / 10)); muted = false; store('stunts-vol', vol); store('stunts-mute', '0'); applyVol(); say('Volume ' + Math.round(vol * 100) + '%'); }
       mine = true;
@@ -354,7 +366,7 @@
       mine = true;
     }
     else if (e.code === 'Escape' && files.up) { if (down) files.show(false); mine = true; }
-    else if (e.code === 'F6') { if (down) files.show(); mine = true; }
+    else if (e.code === 'F6') { if (down && !e.repeat) files.show(); mine = true; }
     if (mine) { e.preventDefault(); if (down) swallowed.add(e.code); return true; }
     if (down) held.add(e.code); else held.delete(e.code);
     return false;
@@ -568,7 +580,8 @@
     const key1 = UI.button('Keyboard', { id: 'typebtn', icon: 'keys' }), btn = key1.el; Object.assign(btn.style, { position: 'fixed', zIndex: 10, display: 'none' });
     const box = document.createElement('input'); box.id = 'typebox'; box.type = 'text';
     for (const [a, v] of [['autocomplete', 'off'], ['autocorrect', 'off'], ['autocapitalize', 'characters'], ['spellcheck', 'false'], ['enterkeyhint', 'done'], ['aria-label', 'Type a name']]) box.setAttribute(a, v);
-    document.body.append(btn, box);
+    const no1 = UI.button('Cancel', { id: 'typeno' }), no = no1.el; Object.assign(no.style, { position: 'fixed', zIndex: 10, display: 'none' });   // (the game's Load and Save are left by Esc alone, which a phone's keyboard hasn't got)
+    document.body.append(btn, no, box);
     // (a character as the key that types it: letters, digits, space and a few marks; others are left out)
     const codeOf = c => /^[a-z]$/i.test(c) ? 'Key' + c.toUpperCase() : /^[0-9]$/.test(c) ? 'Digit' + c
       : { ' ': 'Space', '-': 'Minus', _: 'Minus', '.': 'Period', ',': 'Comma', '\'': 'Quote', '/': 'Slash', '!': 'Digit1', '+': 'Equal', '=': 'Equal' }[c];
@@ -594,10 +607,12 @@
     // (and the game's field emptied: a high-score name is filled in with the last one, the cursor at its start, so Backspace
     // took nothing away and letters went in front of it; tapped to type, a name is typed afresh. Delete as a keyboard's)
     btn.addEventListener('click', e => { e.stopPropagation(); reset(); box.focus({ preventScroll: true }); for (let i = 0; i < 24; i++) tap('Delete', 'Delete'); });
+    no.addEventListener('click', e => { e.stopPropagation(); box.blur(); tap('Escape', 'Escape'); });
     let shown = false;
     setInterval(() => {
-      const on = touch.used() && typeof typing === 'function' && typing() && !document.getElementById('setup');
-      if (on) { const u = StuntsRace.px(), h = Math.max(18, Math.ceil(42 / u)); key1.at(key1.need, h, u); atTop(btn, key1.need * u, h * u, 10); }
+      const on = touch.used() && typeof typing === 'function' && typing() && !document.getElementById('setup'), off = on && !!window.stuntsFilebox;
+      if (on) { const u = StuntsRace.px(), h = Math.max(18, Math.ceil(42 / u)); key1.at(key1.need, h, u); atTop(btn, key1.need * u, h * u, 10); no1.at(no1.need, h, u); const q = btn.getBoundingClientRect(); no.style.top = q.top + 'px'; no.style.left = q.left - no1.need * u - 8 + 'px'; no.style.right = 'auto'; }
+      no.style.display = off && btn.offsetWidth ? 'block' : 'none';
       if (on === shown) return;
       shown = on; btn.style.display = on ? 'block' : 'none';
       if (!on) { box.blur(); reset(); }
@@ -633,8 +648,8 @@
   {
     const PX = 217, PY = 3, PW = 103, PH = 23, SPLIT = 45, WHITE = 0xFFFFFF, GREY = 0xAAAAAA, DARK = 0x555555;   // (the title's plate in the game's picture; the first tab's width, a dot of black, the second)
     const box = UI.inlay('edtabs'); let page = 1, busy = false, was = 1; box.el.setAttribute('role', 'tablist');
-    const press = async (code, shift) => { const k_ = (c, down) => key({ code: c, key: c === code ? c : 'Shift', repeat: false, preventDefault() {} }, down); if (shift) { k_('ShiftLeft', true); await sleep(60); } k_(code, true); await sleep(90); k_(code, false); if (shift) { await sleep(60); k_('ShiftLeft', false); } };
-    const go = async terrain => { if (busy || (shown() === 0) === terrain) return; busy = true; try { await (terrain ? press('F1', true) : press('F' + page)); } finally { busy = false; } };
+    const press = async (code, shift) => { if (shift) { send('ShiftLeft', true); await sleep(60); } send(code, true); await sleep(90); send(code, false); if (shift) { await sleep(60); send('ShiftLeft', false); } };   // (straight to the game, past the page's own keys)
+    const go = async terrain => { if (busy || window.stuntsBox || window.stuntsFilebox || (shown() === 0) === terrain) return; busy = true; try { await (terrain ? press('F1', true) : press('F' + page)); } finally { busy = false; } };
     const tabs = [['Track', 0, SPLIT, 'The pieces of road (the game\'s F1 to F10)'], ['Terrain', SPLIT + 1, PW - SPLIT - 1, 'Water, hills and slopes (the game\'s Shift+F1)']].map(([word, x, w, tip], i) => { const b = box.button(word, tip, () => go(i === 1)); b.el.setAttribute('role', 'tab'); b.lay(x / PW, w / PW); return { word, x, w, b }; });
     const at = (x, y) => rgb[scr[y * 320 + x]] & 0xFFFFFF;
     // (the title there, whole: no message of the game's over it, no other screen yet)
@@ -830,7 +845,7 @@
 
     // ---- what it says ----
     let page = 0, cur = null, got = {}, map = null, seen = null, told = null, hot = null, down = null, busy = false;   // (cur: the track on the menu; got: what the code pasted in is; map: the picture up now; told: what became of the last deed)
-    const mine = () => !!cur && !!cur.name && load('stunts:' + cur.name + '.TRK') != null, bare = v => v.toUpperCase().replace(/[^A-Z0-9_\-]/g, '').slice(0, 8);
+    const mine = () => !!cur && !!cur.name && (load('stunts:' + cur.name + '.TRK') != null || !!saved[cur.name + '.TRK']), bare = v => v.toUpperCase().replace(/[^A-Z0-9_\-]/g, '').slice(0, 8);
     const HELP = {
       trktab0: 'Take this track out: as a code to send to a friend, or as a file.', trktab1: 'Bring a track in: from a code you were sent, or from a file.',
       trkcopy: 'Copies the code. A friend pastes it in under Import.', trkout: 'The whole track, written as a code.', trkdl: () => 'Saves ' + (cur && cur.name || 'the track') + '.TRK, a file for any copy of Stunts.',
@@ -996,7 +1011,8 @@
         if (t) { got = {}; $('trkin').value = ''; $('trknm').value = ''; }
         $(r.added.length ? 'trkx' : page ? 'trkadd' : 'trkcopy').focus();
         if (r.full.length) tell(false, 'No room for it: this browser\'s store is full.');
-        else if (r.added.length) tell(true, 'Added ' + nm + '.' + (r.bad.length ? ' ' + no : t ? ' It is on the menu now.' : ''));
+        else if (r.added.length) tell(true, 'Added ' + nm + '.' + (r.bad.length ? ' ' + no : !r.kept ? ' This browser keeps nothing: it is gone when you close the page.' : t ? ' It is on the menu now.' : ''));
+        else if (r.bare.length) tell(false, 'Its scenery, ' + r.bare[0] + ', is not in your copy of the game.');
         else if (r.taken.length) tell(null, 'Nothing changed. Your ' + names(r.taken) + ' is as it was.');
         else tell(false, list.length > 1 ? 'None of these files is a track.' : 'That file is not a track of the game.');
         if (t) follow(t);
@@ -1006,7 +1022,7 @@
     let nth = 0;
     async function read() {
       const t = $('trkin').value, n = ++nth, d = t.trim() ? await decode(t) : null; if (n !== nth) return;
-      got = !t.trim() ? {} : !d || d.length !== TRK ? { bad: 'Not a track\'s code. Copy all of it, from its first letter to its last.' } : !validTrk(d) ? { bad: 'Not a track the game can drive on.' } : { d };
+      got = !t.trim() ? {} : !d || d.length !== TRK ? { bad: 'Not a track\'s code. Copy all of it, from its first letter to its last.' } : !validTrk(d) ? { bad: 'Not a track the game can drive on.' } : noScenery(d) ? { bad: 'Its scenery, ' + noScenery(d) + ', is not in your copy of the game.' } : { d };
       if (got.d && !$('trknm').value) for (let i = 1; i < 100; i++) if (!exists('TRACK' + i + '.TRK')) { $('trknm').value = 'TRACK' + i; break; }
       told = null; draw();
     }
@@ -1020,12 +1036,12 @@
     // pressed (the game's own mouse, at the button); the game loads the track as if picked. The box stays up: the track
     // comes in beside it, and then under Export
     async function follow(name) {
-      if (!name) name = [...new Set([...(window.stockNames || []), ...Object.keys(saved)])].filter(n => n.endsWith('.TRK')).sort()[0];
+      if (!name) name = [...new Set([...(window.stockNames || []), ...Object.keys(saved)])].filter(n => /^[A-Z0-9_\-]{1,8}\.TRK$/.test(n)).sort()[0];   // (a longer name is the game's list's to show, not the pick's)
       if (!name) return;
       queue.push({ name: name.replace(/\.TRK$/, ''), data: 'pick' }); pump();
       while (queue.length || sending || Atomics.load(IB, 0) !== Atomics.load(IB, 1)) await sleep(20);
       await sleep(150);
-      if (!(view && view.previewView)) return;   // (only while the track menu is up)
+      if (!(view && view.previewView) || window.stuntsPicker) return;   // (only while the track menu is up, and not its list)
       // (the pointer's own moves wait while this press is made: pointer.fake)
       pointer.fake = true;
       try {
@@ -1033,11 +1049,12 @@
         await sleep(120); pointer.downInMenu = true; Atomics.store(mouseI, 3, 1);
         await sleep(150); Atomics.store(mouseI, 3, 0); pointer.downInMenu = false;
       } finally { pointer.fake = false; }
-      for (let i = 0; i < 100 && dlg.open; i++) { await sleep(100); const q = current(); if (q.name + '.TRK' === name && q.data) { await sleep(200); refresh(); draw(); return; } }
+      for (let i = 0; i < 100 && dlg.open; i++) { await sleep(100); const q = current(); if (q.name + '.TRK' === name && q.data) { await sleep(200); break; } }
+      if (dlg.open) { refresh(); draw(); }
     }
     // files dropped on the page (above): while the box or the track menu is up, taken in here, its question and answers with them
     window.trkDrop = list => {
-      if (!dlg.open) { if (!(view && view.previewView) || document.querySelector('dialog[open]') || document.getElementById('setup')) return false; open(1); }
+      if (!dlg.open) { if (!(view && view.previewView) || window.stuntsPicker || document.querySelector('dialog[open]') || document.getElementById('setup')) return false; open(1); }
       else if (!page) turn(1); bring(list); return true;
     };
     dlg.addEventListener('dragover', e => { if (!ask.up && e.dataTransfer && [...e.dataTransfer.types].includes('Files') && !(told && told.drag)) { if (!page) turn(1); tell(null, 'Let go, and the file comes in.'); told.drag = true; } });
@@ -1050,7 +1067,7 @@
     addEventListener('keydown', e => {
       const k = e.code, ed = document.activeElement;
       if (!dlg.open) {
-        if (k !== 'KeyI' || e.repeat || e.ctrlKey || e.altKey || e.metaKey || typing() || !(view && view.previewView) || document.getElementById('setup') || document.querySelector('dialog[open]')) return;
+        if (k !== 'KeyI' || e.repeat || e.ctrlKey || e.altKey || e.metaKey || typing() || !(view && view.previewView) || window.stuntsPicker || document.getElementById('setup') || document.querySelector('dialog[open]')) return;
         swallow.add(k); e.stopImmediatePropagation(); e.preventDefault(); open(); return;
       }
       e.stopImmediatePropagation(); swallow.add(k); if (e.isComposing) return;
@@ -1072,7 +1089,7 @@
       const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null; if (!gp) return;
       const dp = dpad(gp), b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), x = gp.axes[0] || 0, y = gp.axes[1] || 0;
       const now = { u: dp.u || y < -0.6, d: dp.d || y > 0.6, l: dp.l || x < -0.6, r: dp.r || x > 0.6, a: b(0), x: b(1) || b(9), y: b(3), p: b(4) || b(5) }, hit = q => now[q] && was[q] === false;
-      if (!dlg.open) { going = false; if (hit('y') && view && view.previewView && !document.querySelector('dialog[open]')) open(); was = now; return; }
+      if (!dlg.open) { going = false; if (hit('y') && view && view.previewView && !window.stuntsPicker && !document.querySelector('dialog[open]')) open(); was = now; return; }
       const id = document.activeElement.id;
       if (ask.up) { if (hit('l') || hit('r') || hit('u') || hit('d')) $(id === 'trkno' ? 'trkyes' : 'trkno').focus(); if (hit('a')) answered(id === 'trkyes'); else if (hit('x')) answered(false); }
       else {
@@ -1084,6 +1101,6 @@
       was = now;
     }
     // shown on the track menu (its 3D overview up); looked at every frame, so it doesn't jump as the menu comes up
-    const loop = () => { requestAnimationFrame(loop); opener.place(typeof view !== 'undefined' && !!view && !!view.previewView && !document.getElementById('setup'), 0); padIn(); }; requestAnimationFrame(loop);
+    const loop = () => { requestAnimationFrame(loop); opener.place(typeof view !== 'undefined' && !!view && !!view.previewView && !window.stuntsPicker && !document.getElementById('setup'), 0); padIn(); }; requestAnimationFrame(loop);
   }
 })();

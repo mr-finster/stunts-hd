@@ -15,13 +15,14 @@ smooth at any refresh rate, the original game's own code and physics underneath.
   <a href="https://stunts-recomp.pages.dev/">Play in your browser</a> ·
   <a href="https://github.com/mr-finster/stunts-hd/releases/latest">Download</a> ·
   <a href="https://youtu.be/WifwNFpG96o">Trailer</a> ·
+  <a href="#before-and-now">Before and now</a> ·
   <a href="#status">Status</a> ·
   <a href="#accuracy">Accuracy</a> ·
   <a href="#controls">Controls</a> ·
   <a href="https://github.com/mr-finster/stunts-hd/issues">Report a bug</a>
 </p>
 
-<p align="center"><a href="https://stunts-recomp.pages.dev/stunts/media/readme/montage-2.jpg"><img src="https://stunts-recomp.pages.dev/stunts/media/readme/montage-2.jpg" alt="Stunts HD v1.5.25: the game in HD, in the light and the weather of this update" width="100%"></a></p>
+<p align="center"><a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/hero.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/hero.jpg" alt="Stunts HD v1.5.25: the game in HD, in the light and the weather of this update" width="100%"></a></p>
 
 > [!IMPORTANT]
 > No game files are included or hosted. You need your own copy of the game, best Stunts 1.1 (its folder, or a zip of it). Three other versions run too: see Status.
@@ -33,6 +34,57 @@ Stunts HD runs the original DOS game's own code, translated from your copy, and 
 at your display's resolution, widescreen, interpolated between the game's frames. The handling, opponents, replays
 and crashes are the original's, because it is the original's code. Light by the time of day, weather, detailed models and a new
 sound card each have their own switch in the Effects menu (<kbd>E</kbd>), and the 1990 look is one key away (<kbd>H</kbd>).
+
+## Before and now
+
+Left, version 1.5.24. Right, version 1.5.25. The same screens in the same window, and the same 1990 code driving both.
+
+**Racing.** Light by the time of day, weather, detailed models, wet roads that mirror, clouds with depth, a new race display. The light and the weather are chosen in the Effects menu (<kbd>E</kbd>); here Ray tracing is set to sunset, night, and dusk with rain. It is off as the game comes.
+
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-race.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-race.jpg" alt="A race at sunset, before and now" width="100%"></a>
+
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-night.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-night.jpg" alt="The same road, before and now at night" width="100%"></a>
+
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-dashboard.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-dashboard.jpg" alt="The dashboard in a race, before and now, in the rain" width="100%"></a>
+
+**Midday, sunset, dusk, night**, and cloudy, rain, fog, snow or storm at any of them.
+
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/times.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/times.jpg" alt="The same place at five times of day" width="100%"></a>
+
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/weather.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/weather.jpg" alt="Six kinds of weather" width="100%"></a>
+
+**The whole window.** The 1990 pictures stopped at the edges of a 4:3 screen. Now they go on, drawn in the same dots and colours.
+
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-title.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-title.jpg" alt="The title, before and now" width="100%"></a>
+
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-menu.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-menu.jpg" alt="The main menu, before and now" width="100%"></a>
+
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-showroom.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-showroom.jpg" alt="The car showroom, before and now" width="100%"></a>
+
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-opponent.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-opponent.jpg" alt="The opponents' page, before and now" width="100%"></a>
+
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-intro.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-intro.jpg" alt="The opening, before and now" width="100%"></a>
+
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-scores.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-scores.jpg" alt="A score screen, before and now" width="100%"></a>
+
+**Making and sharing tracks.** The track screen has light and weather too, the editor has its terrain in plain view, and a track goes to a friend as a short code.
+
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-track.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-track.jpg" alt="The track screen, before and now at sunset" width="100%"></a>
+
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-editor.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-editor.jpg" alt="The track editor, before and now" width="100%"></a>
+
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-import.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-import.jpg" alt="Import and Export, before and now" width="100%"></a>
+
+**The menus.** Every effect has its own switch and its own little picture.
+
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-effects.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-effects.jpg" alt="The Effects menu, before and now" width="100%"></a>
+
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-options.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-options.jpg" alt="The Options screen, before and now" width="100%"></a>
+
+**And still 1990 when you want it:** <kbd>H</kbd>, at any time.
+
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/1990.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/1990.jpg" alt="The look of 1990, and HD now" width="100%"></a>
+
 
 ## Status
 
@@ -131,7 +183,7 @@ Stunts has a lively community, and other projects take different routes. All but
 | <kbd>F6</kbd> | Your saved tracks and replays, to save a copy |
 | <kbd>^</kbd> / <kbd>`</kbd> | How it runs: frames a second, the slowest frame, the game's own frames (the key left of 1); with Shift a log of the last minute, with Alt a speed test |
 
-The keys show at the race's start and fold away after a few seconds; they come back when one of them changes something, or
+The keys show at the race's start and dim after a few seconds; they light up again when one of them changes something, or
 when the mouse moves, and can be clicked.
 
 Gamepad: stick or d-pad to steer, triggers to drive; press the right stick in for the Effects menu.
@@ -173,7 +225,7 @@ and paints it again with WebGL at display resolution, interpolated between the g
 | `stunts/ui.js`, `fx.js` | the look of the page's own menus and panels (the drawing kit), the Effects menu |
 | `stunts/racehud.js` | the race display: the clock, the speed, revs and gear, the keys |
 | `stunts/cockpit.js` | the dashboard in widescreen: the cockpit painted on beside the game's picture |
-| `stunts/wide.js` | the title, the main menu and the car showroom in widescreen: the red car, the fire, the landscape and the curtains carried on beside the game's own pictures |
+| `stunts/wide.js` | the title, the main menu, the car showroom and the opponents' page in widescreen: the red car, the fire, the landscape, the curtains and the desk carried on beside the game's own pictures |
 | `stunts/arrow.js` | the game's own mouse arrow, on a layer of its own over the whole window |
 | `stunts/perflog.js` | the performance log and the speed test (`tools/perflog.mjs` reads their files) |
 | `stunts/lgffb.js` | Logitech wheels with force feedback |
