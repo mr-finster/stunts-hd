@@ -362,7 +362,7 @@
     </ol>
 
     <nav class="more" aria-label="More about it">
-      <span class="info"><a class="lnk" id="su-watch" href="https://youtu.be/WifwNFpG96o" target="_blank" rel="noopener">${SIGN.play}Watch</a></span>
+      <span class="info"><a class="lnk" id="su-watch" href="https://youtu.be/93pgOQf5fAo" target="_blank" rel="noopener">${SIGN.play}Watch</a></span>
       <span class="info"><button class="lnk" aria-expanded="false">${SIGN.car}Features</button>
         <div class="pop">
           <h2>What's new</h2>
@@ -852,11 +852,11 @@
       e.preventDefault();
       if (document.getElementById('su-vid')) return;
       const back = document.createElement('div'); back.id = 'su-vid';
-      back.innerHTML = '<div class="yt"></div><a class="ytlink" href="https://youtu.be/WifwNFpG96o" target="_blank" rel="noopener">Watch on YouTube &#8599;</a><button class="x" aria-label="Close">&times;</button>';
+      back.innerHTML = '<div class="yt"></div><a class="ytlink" href="https://youtu.be/93pgOQf5fAo" target="_blank" rel="noopener">Watch on YouTube &#8599;</a><button class="x" aria-label="Close">&times;</button>';
       const f = document.createElement('iframe');
       f.credentialless = true;                                // (before its src)
       f.title = 'Stunts HD trailer'; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true;
-      f.src = 'https://www.youtube-nocookie.com/embed/WifwNFpG96o?autoplay=1&rel=0&playsinline=1';
+      f.src = 'https://www.youtube-nocookie.com/embed/93pgOQf5fAo?autoplay=1&rel=0&playsinline=1';
       back.firstChild.append(f);
       const playing = !tv.paused; tv.pause();
       const close = closeWatch = () => { closeWatch = null; back.remove(); removeEventListener('keydown', esc); if (playing && tv.isConnected) tv.play().catch(() => {}); };
