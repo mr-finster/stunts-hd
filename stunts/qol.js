@@ -429,7 +429,7 @@
     }
     else if (files.up && down && files.byKey(e.code) || reach.key(e, down)) mine = true;   // (your files, or a button of the page's reached from the game's: the arrows and Enter are theirs)
     else if (e.code === 'F6') { if (down && !e.repeat) files.show(); mine = true; }
-    if (mine) { e.preventDefault(); if (down) { swallowed.add(e.code); if (held.delete(e.code)) send(e.code, false); } return true; }   // (held on from the game to the page's: let go in the game, or it stayed down there)
+    if (mine) { e.preventDefault(); if (down) swallowed.add(e.code); if (held.delete(e.code)) send(e.code, false); return true; }   // (held on from the game to the page's: let go in the game, or it stayed down there; so did the R or Q that ended a pause)
     if (down) held.add(e.code); else held.delete(e.code);
     return false;
   };

@@ -127,7 +127,10 @@ onmessage = async e => {
   // the track editor (load_tracks_menu_shapes is, in fact, the whole editor): the page shows its terrain button
   { const ed = StuntsCode.P.load_tracks_menu_shapes;
     // (at: its stack frame, where it keeps whether the keys are on the map or beside it, and on which line there: qol.js, reach)
-    StuntsCode.P.load_tracks_menu_shapes = function (r, m, P, e) { nameWas = null; inEd = true; postMessage({ type: 'editor', on: true, at: (r.ss << 4) + ((r.sp - 2) & 0xFFFF) }); try { return ed(r, m, P, e); } finally { nameBack(); inEd = false; postMessage({ type: 'editor', on: false }); } }; }
+    // (jump: in Stunts 1.0 the editor and another routine jump into each other at every key, and as calls that never return they ran out of room after some
+    // hundreds of keys, and the track was gone: such a jump back only says where to, and goes on from here)
+    let jump = 0;
+    StuntsCode.P.load_tracks_menu_shapes = function (r, m, P, e) { if (inEd && e) { jump = e; return; } nameWas = null; inEd = true; postMessage({ type: 'editor', on: true, at: (r.ss << 4) + ((r.sp - 2) & 0xFFFF) }); try { do { jump = 0; ed(r, m, P, e); e = jump; } while (jump); } finally { if (pc.mem[nameAt()]) nameBack(); inEd = false; postMessage({ type: 'editor', on: false }); } }; }
   // the Options screen (run_option_menu, as long as it is up): the page shows its Wheel button there (lgffb.js)
   // (up: the same in the shared header (hires-capture.js), there as soon as the screen is: the message came a picture late, and the screen in 4:3)
   { const om = StuntsCode.P.run_option_menu, up = v => { if (scene) Atomics.store(new Int32Array(scene), 5, v); };
@@ -341,7 +344,7 @@ onmessage = async e => {
     postMessage({ type: 'filebox', on: x }); try { const ret = fsd(r, m, P, e); if ((r.ax & 0xFF) && x === '.trk') nameWas = null; return ret; } finally { postMessage({ type: 'filebox', on: '' }); }   // (for the page's Import box, the editor's tabs and a phone's Cancel, qol.js)
   }; }
   { const sf = StuntsCode.P.do_savefile_dialog; if (sf) StuntsCode.P.do_savefile_dialog = function (r, m, P, e) {
-    if (inEd && !nameWas) nameWas = pc.mem.slice(nameAt(), nameAt() + 9);
+    if (inEd && (!nameWas || !pc.mem[nameAt()])) nameWas = pc.mem.slice(nameAt(), nameAt() + 9);   // (no name: "New" took it away, and none is to come back)
     postMessage({ type: 'filebox', on: 'save' }); try { const ret = sf(r, m, P, e); if (!r.ax) nameBack(); return ret; } finally { postMessage({ type: 'filebox', on: '' }); }
   }; }
   // (a line of text being typed, as long as it is: where its letters lie, and how many it takes; for the pad's keyboard, qol.js)
