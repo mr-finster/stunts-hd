@@ -193,7 +193,7 @@ const StuntsRace = (() => {
     if (d.keys.length) keys(hc, d.keys, m, m, true, !!d.race); else { away('keys'); hits([]); }
     // (an upright screen: in the black under the picture. On it the letters are large against the art, and ran into a sign's grey post)
     const below = innerWidth < innerHeight * .8 && (innerHeight * dpr - H) / 2 >= 10 * q + 2 * m, grey = d.grey && !below;
-    const w = UI.long(d.ver, sl) + 2, x = below ? m : Math.max(m, d.clear | 0); if (d.ver) plate(hc, 'ver', [d.ver, grey, d.clear, d.room, below].join(), w, 10, x, below ? H + m : grey && x + w * q > d.room ? Math.round(H * .86) - 10 * q : H - m - 10 * q, p => p.text(d.ver, 0, 0, grey ? COL.white : COL.light, sl, COL.black));
+    const w = UI.long(d.ver, sl) + 2, x = below ? m : Math.max(m, d.clear | 0); if (d.ver) plate(hc, 'ver', [d.ver, grey, d.clear, d.room, below].join(), w, 10, x, below ? H + m : grey && x + w * q > d.room ? Math.round(H * .86) - 10 * q : H - m - 10 * q, p => p.text(d.ver, 0, 0, COL.white, sl, COL.black));   // (white on every screen: on the grey ones it has to be)
   };
   R.hide = hc => { if (!hc.hidden) hc.hidden = true; hud.drawn = null; pointer(false); hits([]); };
   R.dot = dot; R.px = () => { const p = devicePixelRatio || 1; return dot({ height: document.getElementById('screen').getBoundingClientRect().height * p }) / p; };

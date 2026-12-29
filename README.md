@@ -22,7 +22,7 @@ smooth at any refresh rate, the original game's own code and physics underneath.
   <a href="https://github.com/mr-finster/stunts-hd/issues">Report a bug</a>
 </p>
 
-<p align="center"><a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/hero.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/hero.jpg" alt="Stunts HD v1.5.25: the game in HD, in the light and the weather of this update" width="100%"></a></p>
+<p align="center"><a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/hero.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/hero.jpg" alt="Stunts HD v1.6.0: the game in HD, in the light and the weather of this update" width="100%"></a></p>
 
 > [!IMPORTANT]
 > No game files are included or hosted. You need your own copy of the game, best Stunts 1.1 (its folder, or a zip of it). Three other versions run too: see Status.
@@ -37,53 +37,59 @@ sound card each have their own switch in the Effects menu (<kbd>E</kbd>), and th
 
 ## Before and now
 
-Left, version 1.5.24. Right, version 1.5.25. The same screens in the same window, and the same 1990 code driving both.
+Left, version 1.5.24. Right, version 1.6.0. The same screens in the same window, and the same 1990 code driving both.
 
 **Racing.** Light by the time of day, weather, detailed models, wet roads that mirror, clouds with depth, a new race display. The light and the weather are chosen in the Effects menu (<kbd>E</kbd>); here Ray tracing is set to sunset, night, and dusk with rain. It is off as the game comes.
 
-<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-race.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-race.jpg" alt="A race at sunset, before and now" width="100%"></a>
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-race.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-race.jpg" alt="A race at sunset, before and now" width="100%"></a>
 
-<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-night.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-night.jpg" alt="The same road, before and now at night" width="100%"></a>
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-night.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-night.jpg" alt="The same road, before and now at night" width="100%"></a>
 
-<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-dashboard.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-dashboard.jpg" alt="The dashboard in a race, before and now, in the rain" width="100%"></a>
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-dashboard.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-dashboard.jpg" alt="The dashboard in a race, before and now, in the rain" width="100%"></a>
 
 **Midday, sunset, dusk, night**, and cloudy, rain, fog, snow or storm at any of them.
 
-<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/times.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/times.jpg" alt="The same place with ray tracing off, and at midday, sunset, dusk and night" width="100%"></a>
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/times.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/times.jpg" alt="The same place with ray tracing off, and at midday, sunset, dusk and night" width="100%"></a>
 
-<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/weather.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/weather.jpg" alt="Six kinds of weather" width="100%"></a>
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/weather.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/weather.jpg" alt="Six kinds of weather" width="100%"></a>
 
 **The whole window.** The 1990 pictures stopped at the edges of a 4:3 screen. Now they go on, drawn in the same dots and colours.
 
-<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-title.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-title.jpg" alt="The title, before and now" width="100%"></a>
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-title.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-title.jpg" alt="The title, before and now" width="100%"></a>
 
-<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-menu.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-menu.jpg" alt="The main menu, before and now" width="100%"></a>
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-menu.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-menu.jpg" alt="The main menu, before and now" width="100%"></a>
 
-<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-showroom.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-showroom.jpg" alt="The car showroom, before and now" width="100%"></a>
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-showroom.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-showroom.jpg" alt="The car showroom, before and now" width="100%"></a>
 
-<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-opponent.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-opponent.jpg" alt="The opponents' page, before and now" width="100%"></a>
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-opponent.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-opponent.jpg" alt="The opponents' page, before and now" width="100%"></a>
 
-<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-intro.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-intro.jpg" alt="The opening, before and now" width="100%"></a>
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-intro.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-intro.jpg" alt="The opening, before and now" width="100%"></a>
 
-<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-scores.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-scores.jpg" alt="A score screen, before and now" width="100%"></a>
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-scores.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-scores.jpg" alt="A score screen, before and now" width="100%"></a>
 
 **Making and sharing tracks.** The track screen has light and weather too, the editor has its terrain in plain view, and a track goes to a friend as a short code.
 
-<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-track.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-track.jpg" alt="The track screen, before and now at sunset" width="100%"></a>
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-track.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-track.jpg" alt="The track screen, before and now at sunset" width="100%"></a>
 
-<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-editor.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-editor.jpg" alt="The track editor, before and now" width="100%"></a>
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-editor.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-editor.jpg" alt="The track editor, before and now" width="100%"></a>
 
-<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-import.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-import.jpg" alt="Import and Export, before and now" width="100%"></a>
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-import.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-import.jpg" alt="Import and Export, before and now" width="100%"></a>
 
 **The menus.** Nearly every effect has its own switch, and the hours and weathers a little picture each.
 
-<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-effects.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-effects.jpg" alt="The Effects menu, before and now" width="100%"></a>
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-effects.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-effects.jpg" alt="The Effects menu, before and now" width="100%"></a>
 
-<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-options.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/ba-options.jpg" alt="The Options screen, before and now" width="100%"></a>
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-options.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-options.jpg" alt="The Options screen, before and now" width="100%"></a>
+
+**On the couch, or on a Steam Deck.** Everything works with a gamepad alone, from the menus to the track editor, and the game shows the buttons of the pad in your hands. A small keyboard types your name, and the pad rumbles.
+
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/gamepad.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/gamepad.jpg" alt="A race, the list of the controls, a name typed with a gamepad, and the track editor, with a Steam Deck's buttons" width="100%"></a>
+
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/controls.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/controls.jpg" alt="The list of the controls with a Steam Deck, an Xbox, a PlayStation and a Nintendo pad" width="100%"></a>
 
 **And still 1990 when you want it:** <kbd>H</kbd>, at any time.
 
-<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/1990.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.5.25/1990.jpg" alt="The look of 1990, and HD now" width="100%"></a>
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/1990.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/1990.jpg" alt="The look of 1990, and HD now" width="100%"></a>
 
 
 ## Status
@@ -101,11 +107,12 @@ Left, version 1.5.24. Right, version 1.5.25. The same screens in the same window
 | Track editor, More Tracks, custom `.TRK` tracks | Working |
 | Add-on cars (e.g. the ZakStunts pack) | Working |
 | Ghost car, track sharing (Import/Export) | Working |
-| Keyboard, gamepad, touch (phones and tablets) | Working |
+| Keyboard, touch (phones and tablets) | Working |
+| Gamepads (Xbox, PlayStation, Nintendo, Steam Deck), with their own buttons shown and rumble | Working |
 | Logitech wheels with force feedback | Working in Chrome and Edge |
 | Desktop app: macOS, Windows, Linux | Working |
 | Other versions of the game | Working, a first version: Stunts 1.0 (Oct 1990), 4D Sports Driving (Dec 1990, Feb 1991) |
-| Steam Deck Game Mode | Not working: desktop mode only |
+| Steam Deck, Game Mode too | Working |
 
 ## Play
 
@@ -119,6 +126,7 @@ pick a zip of your Stunts folder.
 | macOS (Apple Silicon and Intel) | `Stunts-HD-mac-universal.zip` |
 | Windows | `Stunts-HD-win-x64.zip` (ARM: `win-arm64`) |
 | Linux | `Stunts-HD-linux-x86_64.AppImage` (ARM: `linux-arm64`) |
+| Steam Deck | `Stunts-HD-linux-x64.tar.gz` |
 
 1. Unzip (Linux: make the AppImage executable) and open **Stunts HD**.
 2. Put your Stunts 1.1 files, or a zip of them, in the `Stunts` folder beside the app: it finds them by itself. It also looks for a Stunts folder or zip in your home folder and in Documents (not on a Mac), or pick one on the welcome screen.
@@ -128,7 +136,7 @@ The app is portable on Windows and Linux: your settings, tracks, replays and rec
 unzip the new version over the old one, or beside it: the first start brings your data along. A Mac keeps them in its usual place, unless you put a folder
 named `Stunts HD Data` beside the app.
 
-**Steam Deck** (Game Mode is being tested, tell me how it goes): in desktop mode take `Stunts-HD-linux-x64.tar.gz`, unpack it in your home folder, start
+**Steam Deck**, Game Mode too: in desktop mode take `Stunts-HD-linux-x64.tar.gz`, unpack it in your home folder, start
 `Stunts-HD.sh` once, then in Steam choose Games > Add a Non-Steam Game > Browse and pick that `Stunts-HD.sh`.
 
 > [!NOTE]

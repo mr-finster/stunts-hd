@@ -444,7 +444,7 @@
       <span class="info"><button class="lnk" aria-expanded="false">${SIGN.log}Changelog</button>
         <div class="pop">
           <h2>Changelog</h2>
-          <p><b>v1.5.25</b> &middot; Dec 29 2026</p>
+          <p><b>v1.6.0</b> &middot; Dec 29 2026</p>
           <ul>
             <li>Light by the time of day: midday, sunset, dusk or night, under Ray tracing in the Effects menu (E), seen at once. Long shadows and a pink sky at sunset; stars, lit windows and headlights at night. It is worked out by formula, made after ray traced pictures, so no special graphics chip is needed. Off, the plain HD look, is what you start with.</li>
             <li>Weather: cloudy, rain, fog, snow or storm, at any hour, chosen beside it. Wet roads that shine, drops and flakes that fall, lightning in a storm. Looks only: the car drives the same.</li>
@@ -469,6 +469,7 @@
             <li>Cars stand on the road: they hung a little over it, more after each landing, and their shadows began short of the tyres.</li>
             <li>Other versions of the game run too (thanks, brummilab!): Stunts 1.0 (October 1990) and 4D Sports Driving, the European release (December 1990 and February 1991). A first version, so tell me what goes wrong. Open the zip (in the app, or the folder) as you would Stunts 1.1's. Each plays as its original did, quirks included.</li>
             <li>3D for glasses, a first version: press V in a race for red and cyan, again for side by side (3D televisions and headsets), again for off.</li>
+            <li>The app runs on a Steam Deck in Game Mode: add its Stunts-HD.sh to Steam.</li>
             <li>Gamepads and the Steam Deck: the signs in the game are those of what you play with, the keyboard's letters or your own pad's buttons (Xbox, PlayStation, Nintendo, Steam Deck), and Controls, new under Options, lists what each one does. In the track editor a line of them stands below the pieces.</li>
             <li>Import / Export made anew: a map shows the track before you add it, and it works with a finger, the keys or a gamepad (I or Y in the track menu). A track file the game could not drive on is refused.</li>
             <li>Wide windows, dashboard on: the cockpit goes on to the sides in the game's own dots. A dial or a vent that the picture's edge cuts is finished, the dash ends, and where there is room a door follows (the Indy car keeps its open nose). The sides were stretched, bent bands of a few colours.</li>
