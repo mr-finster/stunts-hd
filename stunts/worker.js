@@ -149,7 +149,9 @@ onmessage = async e => {
           try {
             m.call(r, P, 'track_setup', 4); const bad = r.ax & 0xFF; if (!bad) return ret;
             m.push(r, (WORDS + bad * 3) & 0xFFFF); m.push(r, m.rw(r.ss, (r.bp - 32) & 0xFFFF)); m.push(r, m.rw(r.ss, (r.bp - 34) & 0xFFFF)); m.call(r, P, 'locate_text_res', 4); r.sp = (r.sp + 6) & 0xFFFF;
-            const text = m.cstr(r.dx, r.ax) + '}[Keep Editing[Exit Editor]'; r.sp = (r.sp - ((text.length + 2) & ~1)) & 0xFFFF; const a = r.sp; for (let i = 0; i <= text.length; i++) m.wb(r.ss, (a + i) & 0xFFFF, text.charCodeAt(i) || 0);
+            const why = m.cstr(r.dx, r.ax), chx = S.aChx; let gap = '}';   // (between words and buttons: in the two versions of 1990 their own boxes have a ']' there, and a '}' is drawn, as nothing)
+            if (chx != null) { m.push(r, chx); m.push(r, m.rw(r.ss, (r.bp - 32) & 0xFFFF)); m.push(r, m.rw(r.ss, (r.bp - 34) & 0xFFFF)); m.call(r, P, 'locate_text_res', 4); r.sp = (r.sp + 6) & 0xFFFF; if (!m.cstr(r.dx, r.ax).includes('}')) gap = ']'; }
+            const text = why + gap + '[Keep Editing[Exit Editor]'; r.sp = (r.sp - ((text.length + 2) & ~1)) & 0xFFFF; const a = r.sp; for (let i = 0; i <= text.length; i++) m.wb(r.ss, (a + i) & 0xFFFF, text.charCodeAt(i) || 0);
             for (const v of [0, 0, m.rw(D, S.performGraphColor), 0xFFFF, 0xFFFF, r.ss, a, 1, 2]) m.push(r, v);
             m.call(r, P, 'show_dialog', 4); const out = r.ax === 1; Object.assign(r, was); m.call(r, P, 'check_input', 4);
             if (!out) { pc.mem[(r.ss << 4) + ((r.bp + GOES) & 0xFFFF)] = 1; quiet = Date.now(); pc.keyEvent(46, true, 99); pc.keyEvent(46, false); }

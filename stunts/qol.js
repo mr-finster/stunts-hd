@@ -846,22 +846,24 @@
     // (Check is a button too, for the mouse and a finger: spot, where it stands in the line)
     const onSpot = e => { const b = bar.cv.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height; return !!spot && x >= spot[0] && x <= spot[1] && y >= spot[2] && y <= spot[3]; };
     bar.cv.addEventListener('pointermove', e => { bar.cv.style.cursor = onSpot(e) ? 'pointer' : ''; });
-    for (const t of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click']) bar.cv.addEventListener(t, e => { e.stopPropagation(); if (t === 'click' && onSpot(e) && !window.stuntsBox) tap('KeyC'); }, { passive: true });
+    let hitAt = -1e4;   // (the second click of two would shut the answer to the first)
+    for (const t of ['pointerdown', 'mousedown', 'touchstart', 'touchend', 'click']) bar.cv.addEventListener(t, e => { e.stopPropagation(); if (t === 'click' && onSpot(e) && !window.stuntsBox && performance.now() - hitAt > 700) { hitAt = performance.now(); tap('KeyC'); } }, { passive: true });
     function signs(on) {   // (on: 1 the terrain shown, 0 the road; -1 none)
       let free = on >= 0 && !window.stuntsBox && !window.stuntsFilebox && !document.querySelector('dialog[open]'); if (free) for (let y = 192; free && y < 200; y++) for (let x = PX; x < PX + PW; x++) if (at(x, y)) { free = false; break; }
       if (!free) { if (drawn) { drawn = ''; bar.cv.style.display = 'none'; } return; }
       const a = window.stuntsEditorAt, there = !!a && mem[a + ED_SIDE] === 1, r = document.getElementById('screen').getBoundingClientRect(), pad = UI.dev.kind === 'pad', tapped = !pad && fingers(), k = [on, there, UI.dev.sig, tapped, r.left, r.top, r.width, r.height, innerWidth, devicePixelRatio].join(); if (k === drawn) return; drawn = k;
       const f = UI.slim(), l = (pad ? [[['Space'], there ? 'Map' : 'Pieces', 'Pieces'], [['NumpadSubtract', 'NumpadAdd'], 'Page', 'Page'], [['Terrain'], on ? 'Track' : 'Terrain', 'Terrain'], [['KeyC'], 'Check', 'Check']] : [[['KeyC'], 'Check track', 'Check track']]).map(([c, word, most]) => { const s = tapped ? [] : UI.dev.signs(c, ['C'], 'ed'), w = s.reduce((n, q) => n + q.w + 1, tapped ? 0 : 2); return { s, word, w, all: w + UI.long(most, f) + 1 }; });   // (room for the longer word: nothing moves as it changes)
-      const W = l.reduce((n, q) => n + q.all + 7, -7), H = l.length * 14 - 3, w = Math.max(...l.map(q => q.all)), side = innerWidth - r.right, in1 = PW * r.width / 320, line = UI.dots(v => W * v <= in1 && 11 * v <= r.height * .045, 1.25, 4), col = line ? null : UI.dots(v => w * v <= side - 14, 1.25, 2);
+      let line; const W = l.reduce((n, q) => n + q.all + 7, -7), H = l.length * 14 - 3, w = Math.max(...l.map(q => q.all)), side = innerWidth - r.right, in1 = PW * r.width / 320; line = UI.dots(v => W * v <= in1 && 11 * v <= r.height * .045, 1.25, 4); const col = line ? null : UI.dots(v => w * v <= side - 14, 1.25, 2), room = innerHeight - r.bottom, low = !line && !col && room >= 30 ? UI.dots(v => W * v <= innerWidth - 24 && 11 * v <= Math.min(34, room - 14), 1.25, 4) : null;   // (low: a phone held upright, the black below the picture)
+      if (low) line = low;
       if (!line && !col) { bar.cv.style.display = 'none'; spot = null; return; }
       const u = (line || col)[0], X = r.left + PX * r.width / 320, e = bar.cv.style; bar.size(line ? W : w, line ? 11 : H, u); let x = 0, y = 0;
       for (const q of l) { let z = x; for (const s of q.s) { UI.dev.draw(bar, s, z, y); z += s.w + 1; } bar.text(q.word, x + q.w, y + 2, UI.COL.teal, f); spot = line ? [x / W, 1, 0, 1] : [0, 1, y / H, 1]; if (line) x += q.all + 7; else y += 14; }
-      e.left = Math.round(line ? X : r.right + 8) + 'px'; e.top = Math.round(line ? r.top + r.height * .975 - 5.5 * u : r.top + r.height * .16) + 'px'; e.display = 'block';
+      e.left = Math.round(low ? (innerWidth - W * u) / 2 : line ? X : r.right + 8) + 'px'; e.top = Math.round(low ? r.bottom + 12 : line ? r.top + r.height * .975 - 5.5 * u : r.top + r.height * .16) + 'px'; e.display = 'block';
     }
     const loop = () => {
       requestAnimationFrame(loop); if (!window.stuntsEditor || !UI.ready() || document.getElementById('setup') || !title()) { box.hide(); signs(-1); return; }
       // (from Let's Drive: the track can't be raced, and the game is asked at once what is wrong with it, see worker.js. Again if it was not heard yet)
-      if (!window.stuntsEditorWhy || window.stuntsBox) { window.stuntsEditorWhy = false; whyAt = 0; } else { const t = performance.now(); if (!whyAt) whyAt = t + 300; else if (t > whyAt) { whyAt = t + 1500; tap('KeyC'); } }
+      if (!window.stuntsEditorWhy || window.stuntsBox || window.stuntsFilebox || typing()) { window.stuntsEditorWhy = false; whyAt = 0; } else { const t = performance.now(); if (!whyAt) whyAt = t + 300; else if (t > whyAt) { whyAt = t + 1500; tap('KeyC'); } }
       let p = shown(); if (p > 0) page = p; if (p < 0) p = was; was = p; const on = p === 0 ? 1 : 0; signs(on);
       box.at(PX, PY, PW, PH, on, (fill, put) => {
         fill(0, 0, PW, PH, '#000');
