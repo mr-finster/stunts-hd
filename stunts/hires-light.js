@@ -105,7 +105,8 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, float rf ) {
   vec3 c = vec3( 0.0 ), N = liN; col = liDark( col ); float hold = 1.0 / ( 1.0 + 5.0 * dot( col, vec3( 0.3, 0.6, 0.1 ) ) ), y = dot( base, vec3( 0.3, 0.6, 0.1 ) ); base = mix( base, vec3( y ), 0.5 ) / ( 1.0 + 1.5 * y );   // (softer than by day: a lamp on grass is no green lamp; and held down on what the moon has made pale already)
   if ( rf > 0.0 ) c += rf * vec3( 1.0, 0.87, 0.66 ) * ( 0.72 + 0.22 * N.y + 0.08 * N.x );
   if ( liHead.w > 0.0 ) { vec3 q = ( liHeadL * vec4( p, 1.0 ) ).xyz; float z = - q.z;
-    if ( z > 10.0 && z < 3600.0 ) { float s = q.x / z; s *= s * 6.0; vec3 l = liHead.xyz - p; float n = dot( N, l ) / length( l ), z9 = z / 1100.0;
+    if ( z > 10.0 && z < 3600.0 ) { float s = q.x / z; s *= s * 6.0; vec3 l = liHead.xyz - p; float n = dot( N, l ) / length( l ), z9 = z / 1100.0; if ( liLean > 0.0 ) n = max( n, 0.1 );   // (a banked road: what of it the lamps reach their depth picture knows. By the way it leans as a whole, without its climb, its first piece was turned from them, and dark)
+     
       float b = 1.0 / ( 1.0 + s * s ) * smoothstep( 0.6, 0.0, q.y / z ) * smoothstep( 20.0, mix( 90.0, 380.0, smoothstep( 0.3, 0.8, N.y ) ), z ) / ( 1.0 + z9 * z9 ) * ( 1.0 - smoothstep( 1800.0, 3600.0, z ) ) * smoothstep( 0.0, 0.02, n ) * ( 0.6 + 0.4 * n );
       if ( b > 0.004 ) { vec4 h = liHeadM * vec4( p + N * ( 8.0 + 0.0025 * z ), 1.0 ); h.xyz = h.xyz / h.w * 0.5 + 0.5; c += vec3( 1.8, 1.5, 1.06 ) * ( b * hold * liHead.w * smoothstep( 0.3, 0.7, textureLod( tHead, vec3( h.xy, min( h.z, 1.0 ) ), 0.0 ) ) ); } } }
   for ( int i = 0; i < 4; i ++ ) if ( liLamp[ i ].w > 0.0 ) { vec3 l = liLamp[ i ].xyz - p; float d2 = dot( l, l ); if ( d2 < 640000.0 ) { float d = sqrt( d2 );
