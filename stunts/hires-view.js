@@ -3295,13 +3295,14 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // track pieces (shapes without wheels): points a few units either side of a tile's edge (505..519; 1017..1031 for the
       // two-tile turns) are on the edge, so
       // neighbouring pieces meet with no crack along hill crests and road joins
+      // (a piece two tiles wide has no edge at 512: there is the middle of its road, and a dash's two sides drawn onto it made it a triangle)
       let wheels = false;
       // (a car's windows reach up to its roof line, the top 38% of its height: a dark panel lower down, a grille or rear
       // panel (the DAF Siluro's), is not grown or snapped as glass)
       let vlo = 1e9, vhi = -1e9; for (const v of V) { vlo = Math.min(vlo, v[1]); vhi = Math.max(vhi, v[1]); }
       const winY = vlo + (vhi - vlo) * 0.62;
       { for (let i = 0, q = pa; i < np && !wheels; i++) { if (m[q] === 12) wheels = true; q += 2 + npaint + (VCOUNT[m[q]] || 0); }
-        if (!wheels) for (const v of V) for (const k of [0, 2]) { const a = Math.abs(v[k]); if (a > 504 && a < 520 && a !== 512) v[k] = Math.sign(v[k]) * 512; else if (a > 1016 && a < 1032 && a !== 1024) v[k] = Math.sign(v[k]) * 1024; } }
+        if (!wheels) for (const k of [0, 2]) { let wide = 0; for (const v of V) wide = Math.max(wide, Math.abs(v[k])); for (const v of V) { const a = Math.abs(v[k]); if (a > 504 && a < 520 && a !== 512 && wide < 520) v[k] = Math.sign(v[k]) * 512; else if (a > 1016 && a < 1032 && a !== 1024) v[k] = Math.sign(v[k]) * 1024; } } }
       const prims = [], fen = !wheels && this.isFence(ptr);
       let ext = 0; for (const v of V) ext = Math.max(ext, Math.abs(v[0]), Math.abs(v[1]), Math.abs(v[2]));
       // the vertices polygon faces use: one lying along another face's edge (a T-junction) is added to that face, so
