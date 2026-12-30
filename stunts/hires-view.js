@@ -806,7 +806,7 @@ void main() {
         const b = [1e9, 1e9, -1e9, -1e9, 1e9];
         for (const p of sh.prims) if (p.roof) for (let k = 0; k < p.tri.length; k += 3) { b[0] = Math.min(b[0], p.tri[k]); b[2] = Math.max(b[2], p.tri[k]); b[1] = Math.min(b[1], -p.tri[k + 2]); b[3] = Math.max(b[3], -p.tri[k + 2]); b[4] = Math.min(b[4], p.tri[k + 1]); }
         g.userData.roofBox = b;
-      } else if (this.shapeName(ptr) === 'tunn') { const z = sh.bb[5] / 1.006; g.userData.roofBox = [-110.3, -z, 110.3, z, sh.bb[4] + 6, 1]; }   // (the square tunnel, solid: the sun's maps shade it, and at night, when it was pitch black under them, its lamps light it (the 1: lamps only; at dusk the sky still does), from wall to wall and not the slopes outside: 120 to a side, less the reach roofsAt adds; its length without the overlap, so its pieces join)
+      } else if (this.shapeName(ptr) === 'tunn') { const z = sh.bb[5] / 1.006; g.userData.roofBox = [-110.3, -z, 110.3, z, sh.bb[4] + 6, 1]; }   // (the square tunnel, solid: the sun's maps shade it, and at dusk and night, when it was pitch black under them, its lamps light it (the 1: lamps only), from wall to wall and not the slopes outside: 120 to a side, less the reach roofsAt adds; its length without the overlap, so its pieces join)
       if (this.geoCache.size > 2000) this.geoCache.clear();
       this.geoCache.set(key, g);
       return g;
@@ -2465,7 +2465,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // camera far off still sees the car's tunnel shaded)
       if (!this.roofStrips || this.roofStrips.n !== this.roofs.length) this.roofStrips = roofStrips(this.roofs);
       const d2 = (q, c) => Math.max(0, q[0] - c.x, c.x - q[2]) ** 2 + Math.max(0, q[1] - c.z, c.z - q[3]) ** 2;
-      const lamps = LIT && LIT.on && LIT.name === 'night', near = this.roofStrips.filter(q => !q[5] || lamps).map(q => [Math.min(...cps.map(c => d2(q, c))), q]).sort((a, b) => a[0] - b[0]);
+      const lamps = LIT && LIT.on && (LIT.name === 'night' || LIT.name === 'dusk'), near = this.roofStrips.filter(q => !q[5] || lamps).map(q => [Math.min(...cps.map(c => d2(q, c))), q]).sort((a, b) => a[0] - b[0]);
       for (let i = 0; i < NROOF; i++) {
         const q = near[i] && near[i][1], pad = 10;
         if (!q) { ROOF.a.value[i].set(1, 1, 0, 0); continue; }
