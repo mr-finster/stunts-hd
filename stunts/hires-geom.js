@@ -334,5 +334,23 @@
       }
     }
   }
-  root.StuntsGeom = { crumple, flatPanels, smoothNormals, dist, dot, planeOf, overlap, LINE_W, weld, line, sphere, cylinder, facePlane, backShows, cross3, SPHERE, viewSector, seeThrough, fence, popcount16, triArea, growInside, snapCorners, standsOver, closeDecalGaps, scale2x };
+  // A banked piece's road leans more and more from one end to the other, or turns as it leans, and the game cut it into a dozen flat triangles, each looking
+  // its own way: by the hour's light each was a shade of its own. How the road as a whole leans at each corner of its faces (its painted
+  // lines too), for the light alone (p.lean, twice as long as a normal: by that the shader knows it): across the road only, so the same all
+  // the way over it, and at either end just as the next piece has it. (w: the road's width, h: its outer edge's height)
+  function leaning(name, prims) {
+    if (!/^(bank|btur|[lr]ban)$/.test(name)) return;
+    const w = 240, h = 130, turn = name === 'btur', road = prims.filter(p => p.poly && (p.mat === 19 || p.mat === 21)), at = new Map(); let side = 1;
+    if (!turn) for (const { tri: t, added } of road) if (!added) for (let k = 0; k < t.length; k += 3) if (Math.abs(t[k]) > w / 2 - 2) { const y = at.get(t[k + 2]) || 0; at.set(t[k + 2], Math.max(y, t[k + 1])); if (t[k + 1] > h / 2) side = Math.sign(t[k]); }
+    const Z = [...at].sort((a, b) => a[0] - b[0]), high = z => { const i = Math.max(1, Z.findIndex(q => q[0] >= z)), [a, p] = Z[i - 1], [b, q] = Z[i]; return z >= Z[Z.length - 1][0] ? Z[Z.length - 1][1] : p + (q - p) * Math.max(0, (z - a) / (b - a)); };
+    for (const p of road) {
+      const t = p.tri, L = new Float32Array(t.length); let any = false;
+      for (let k = 0; k < t.length; k += 3) {
+        let x = side, z = 0, y = h; if (turn) { x = t[k] + 1024; z = t[k + 2] + 1024; const l = Math.hypot(x, z); x /= l; z /= l; } else y = high(t[k + 2]);   // (a corner: round its tiles' own)
+        any = any || y > 0; const l = 2 / Math.hypot(y, w); L[k] = -x * y * l; L[k + 1] = w * l; L[k + 2] = -z * y * l;
+      }
+      if (any) p.lean = L;   // (its level start is as any road)
+    }
+  }
+  root.StuntsGeom = { leaning, crumple, flatPanels, smoothNormals, dist, dot, planeOf, overlap, LINE_W, weld, line, sphere, cylinder, facePlane, backShows, cross3, SPHERE, viewSector, seeThrough, fence, popcount16, triArea, growInside, snapCorners, standsOver, closeDecalGaps, scale2x };
 })(window);

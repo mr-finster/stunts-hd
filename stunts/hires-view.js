@@ -794,6 +794,7 @@ void main() {
       // nothing in it and its settings changed each time: two draws in three of a race's picture)
       if (nSolid) g.addGroup(0, nSolid, 0); if (nv > nSolid) { if (!sh.fence) g.addGroup(nSolid, nv - nSolid, 2); g.addGroup(nSolid, nv - nSolid, 1); }   // (the edge fence hides nothing behind it: no depth of its own)
       g.computeVertexNormals();   // face normals (non-indexed); three.js's shadow lookup needs a normal
+      v = 0; for (const p of order) { if (p.pat === 0) continue; const L = p.lean, N = g.attributes.normal.array; if (L) for (let i = 0; i < L.length; i += 3) { N[v * 3 + i] = L[i]; N[v * 3 + i + 1] = L[i + 1]; N[v * 3 + i + 2] = -L[i + 2]; } v += p.tri.length / 3; }   // (a banked road's: see leaning)
       g.userData.flat = sh.flat; g.userData.fence = sh.fence; g.userData.key = sh.key; g.userData.roofed = sh.prims.some(p => p.roof);
       { // (a see-through deck, a bridge's: along its length, no overlap with the next piece (two layers of it at the joint
         // flickered as a dark line across the road), as a tunnel's roof; x0, z0 the deck faces' extent across and along)
@@ -1074,7 +1075,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
     }
 
     // a car's wheels at rest, from its full shape: each one's middle and lowest point (shape space), the lowest of all,
-    // and how far up one may go: not above the body's underside
+    // and how far up one may go: not above the body's underside. ends: the body's low corners, front and back (each the two sides')
     wheelRest(ptr, paint) {
       const sh = this.shape(ptr, paint);
       if (sh.wheelRest !== undefined) return sh.wheelRest;
@@ -1084,7 +1085,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // two the other way round, left first, where the game's own wheels are left, right, right, left)
       if (sh.atRest) for (let k = 0; k < 4; k++) if (!w[k]) { const j = k > 1 && sh.atRest[36] < 0 ? 5 - k : k, v = i => sh.atRest.slice((j * 6 + i) * 3, (j * 6 + i) * 3 + 3), a = v(0), b = v(1), c = v(3); w[k] = [(a[0] + c[0]) / 2, a[1] - dist(a, b) * 0.985, a[2]]; }
       const lo = Math.min(...w.filter(Boolean).map(v => v[1])); let body = 0; for (const p of sh.prims) if (!p.wheel) for (let i = 1; i < p.tri.length; i += 3) body = Math.min(body, p.tri[i]);
-      return sh.wheelRest = sh.atRest && w.filter(Boolean).length === 4 ? { w, lo, max: Math.min(body - 0.3, Math.max(...w.map(v => v[1])) + 1) } : { lo: isFinite(lo) ? lo : 0 };   // (its wheels as the game last moved them: lowered whole, as before)
+      return sh.wheelRest = sh.atRest && w.filter(Boolean).length === 4 ? { w, lo, max: Math.min(body - 0.3, Math.max(...w.map(v => v[1])) + 1), ends: [1, -1].map(e => [1, -1].map(d => { let b = null, m = -Infinity; for (const p of sh.prims) if (!p.wheel) for (let i = 0; i < p.tri.length; i += 3) { const n = e * p.tri[i + 2] + 0.3 * d * p.tri[i] - 1.5 * p.tri[i + 1]; if (n > m) { m = n; b = p.tri.slice(i, i + 3); } } return b; })) } : { lo: isFinite(lo) ? lo : 0 };   // (its wheels as the game last moved them: lowered whole, as before)
     }
 
     // the car's place (rows of a 3x4) set on the road from the game's own, M; out, on: its wheels then (see sinkCars)
@@ -1102,6 +1103,11 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // (the body: down by what its wheels are on the whole, tilted with them front to back and side to side, the rest each wheel's own)
       const w = R.w; let tz = (c[0] + c[1] - c[2] - c[3]) / (w[0][2] + w[1][2] - w[2][2] - w[3][2] || 1), tx = (c[1] + c[2] - c[0] - c[3]) / (w[1][0] + w[2][0] - w[0][0] - w[3][0] || 1);   // (|| 1: an add-on car with its wheels in one line)
       let mid = (c[0] + c[1] + c[2] + c[3]) / 4 - tz * (w[0][2] + w[1][2] + w[2][2] + w[3][2]) / 4; const up_ = () => w.map((v, k) => mid + tx * v[0] + tz * v[2] - c[k] - out[k] + R.lo - v[1]);
+      // (its nose or tail not in the road, where that rises beyond the wheels: a low, long car slewed round in a pipe, or as a ramp begins, dipped its
+      // front wing in it. That end up, about the wheels at the other)
+      R.ends.forEach((E, i) => { const zw = i ? (w[0][2] + w[1][2]) / 2 : (w[2][2] + w[3][2]) / 2; for (const v of E) {
+        const g = this.roadUnder([0, 4, 8].map(r => M[r] * v[0] + M[r + 1] * v[1] - M[r + 2] * v[2] + M[r + 3]), up), d = g == null ? 0 : Math.min(6, WHEEL_Y + R.lo + mid + tx * v[0] + tz * v[2] - g) / (v[2] - zw);
+        if (g != null && d * (v[2] - zw) > 0) { tz -= d; mid += d * zw; } } });
       mid -= Math.max(0, Math.max(...up_().map((y, k) => y + w[k][1])) - R.max);   // (never so low that the body goes into the road: a hard landing pushes the wheels up past where the shape has room for them)
       // (the body follows its wheels a little late: the road under a wheel can step from one picture to the next, the edge of a bank or a
       // ramp, and with the camera steady on the car's own path the whole car hopped on the screen; the wheels stay on the road)
@@ -1138,14 +1144,12 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       return to;
     }
 
-    // How far under point p, against the car's up, the drawn road lies (less than 0: over it): the topmost face turned that way
-    // from 12 over it to 14 under it, of the track's pieces and the land (their own places, wherever they're drawn from this
-    // frame), or the plain. null: nothing there. The faces near a car are kept till it has moved on 40 units
-    roadUnder(p, up) {
+    // The track pieces' and the land's faces near point p; kept till it has moved on 60 units, for the cars and the camera
+    facesBy(p) {
       const N = this.roadNear || (this.roadNear = []);
       let L = N.find(q => q.ver === this.worldVer && Math.max(Math.abs(q.x - p[0]), Math.abs(q.y - p[1]), Math.abs(q.z - p[2])) < 60);
       if (!L) {
-        const E = 160, [x, y, z] = p, t = []; if (N.length > 3) N.shift(); N.push(L = { ver: this.worldVer, x, y, z, t });
+        const E = 160, [x, y, z] = p, t = []; if (N.length > 5) N.shift(); N.push(L = { ver: this.worldVer, x, y, z, t });
         for (const [ptr, list] of this.wkey) {
           if (this.isScenery(ptr)) continue;
           for (const e of list) {
@@ -1158,6 +1162,14 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
           }
         }
       }
+      return L;
+    }
+
+    // How far under point p, against the car's up, the drawn road lies (less than 0: over it): the topmost face turned that way
+    // from 12 over it to 14 under it, of the track's pieces and the land (their own places, wherever they're drawn from this
+    // frame), or the plain. null: nothing there
+    roadUnder(p, up) {
+      const L = this.facesBy(p);
       let g = up[1] > 0.6 ? p[1] / up[1] : Infinity;   // (the plain, at 0)
       if (g > 14 || g < -12) g = Infinity;
       for (const { A, b, c, n, l } of L.t) {
@@ -1222,7 +1234,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       const CLEAR = 5, ray = this.clearRay || (this.clearRay = new T.Raycaster()), inv = q.clone().invert();
       const targets = this.statics.children.filter(c => c.visible).concat(this.dyn.mesh, this.dynFlat.mesh, this.ground);
       const up = new T.Vector3(0, 1, 0).applyQuaternion(inv), right = new T.Vector3(1, 0, 0).applyQuaternion(inv).setY(0).normalize();
-      const nM = new T.Matrix3(), im = new T.Matrix4();
+      const nM = new T.Matrix3(), im = new T.Matrix4(), wreck = this.mem[(this.D << 4) + ((this.S.state + 0x152 + ((this.cur && this.cur.who || 2) - 2) * this.O.car + this.O.cs(0xC9)) & 0xFFFF)] !== 0;
       for (const d of [up.clone().negate(), new T.Vector3(0, -1, 0), right, right.clone().negate()]) {
         // (from only a little behind: far enough to catch a surface the camera has slipped a few units past, not so far
         // that a tunnel's roof or the far side of a wall is taken for it)
@@ -1233,10 +1245,47 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         const n = hit.face.normal.clone();
         if (hit.instanceId != null) { hit.object.getMatrixAt(hit.instanceId, im); n.applyMatrix3(nM.getNormalMatrix(im)); } else n.applyMatrix3(nM.getNormalMatrix(hit.object.matrixWorld));
         n.normalize(); if (n.dot(d) > 0) n.negate();   // (facing back along the ray: towards where the camera should be)
+        // (not through the car's own road: upside down on a pipe's roof or a loop's top the ray down the world's began over that roof, in a low
+        // car, and set the camera on the outside of it, in the open land. Only while it drives: a car that lies on its own roof has the ground there)
+        if (n.dot(up) < -0.3 && !wreck && hit.object !== this.ground) continue;
         const dist = cp.clone().sub(hit.point).dot(n);
         if (dist < CLEAR) cp.addScaledVector(n, CLEAR - dist);
       }
     }
+    // How near the camera must draw. Nothing nearer than NEAR is drawn, and a road or wall that came nearer than that in a part of the
+    // picture was cut open there, with the land or the bright sky in the hole: the in-car camera of a low car up a pipe's side or on its
+    // roof, the chase camera beside its wall. Then the nearest face's own distance, for that picture. V: the world to the camera
+    nearFor(V, cp) {
+      const P = this.cam.projectionMatrix.elements, r = NEAR * Math.hypot(1, (1 + Math.abs(P[8])) / P[0], (1 + Math.abs(P[9])) / P[5]), v = new T.Vector3(); let near = NEAR;
+      const t = this.facesBy([cp.x, cp.y, cp.z]).t, plain = { A: [cp.x - 50, 0, cp.z - 50], b: [200, 0, 0], c: [0, 0, 200], n: [0, 1, 0] };
+      for (const { A, b, c, n } of cp.y < r ? t.concat(plain) : t) {
+        if (Math.abs(n[0] * (cp.x - A[0]) + n[1] * (cp.y - A[1]) + n[2] * (cp.z - A[2])) > r) continue;
+        // (the part of it that is in the picture, cut at the picture's four sides, and at 1 before the camera: x and y at its edge as far as z, the distance)
+        let F = [[0, 0], [1, 0], [0, 1]].map(([i, j]) => { v.set(A[0] + b[0] * i + c[0] * j, A[1] + b[1] * i + c[1] * j, A[2] + b[2] * i + c[2] * j).applyMatrix4(V); return [P[0] * v.x + P[8] * v.z, P[5] * v.y + P[9] * v.z, -v.z]; });
+        for (const d of [q => q[2] - 1, q => q[2] - q[0], q => q[2] + q[0], q => q[2] - q[1], q => q[2] + q[1]]) F = F.flatMap((q, i) => {
+          const o = F[(i || F.length) - 1], e = d(q), g = d(o), at = e < 0 !== g < 0 ? [o.map((x, k) => x + (q[k] - x) * g / (g - e))] : []; return e < 0 ? at : at.concat([q]); });
+        for (const q of F) near = Math.min(near, q[2] * 0.95);
+      }
+      return near;
+    }
+
+    // The pipe's inside, for the chase camera: it stands over the car, and with the car up on the pipe's roof it stood outside, over the
+    // tunnel in the bright land, the car a shade through the glass. So near a pipe the car is in, it is kept PIPE_IN from the pipe's
+    // middle line, given up little by little past the pipe's ends. up: the car's own,
+    // turned to that line in the pipe and away from it on top, over the glass. (moves cp; true: it did)
+    inPipe(cp, p, up) {
+      if (!this.pipes || this.pipes.ver !== this.worldVer) { this.pipes = { ver: this.worldVer, at: [] }; for (const [ptr, l] of this.wkey) if (this.shapeName(ptr) === 'pip2') this.pipes.at.push(...l); }
+      let w = 0, P = null; const s = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+      for (const e of this.pipes.at) {
+        const X = Math.abs(e.m.elements[0]) > 0.5, a = X ? cp.z + e.z : cp.x - e.x, o = X ? p.x - e.x : p.z + e.z;
+        const h = p.y - e.y - PIPE_Y, d = Math.hypot(o, h), t = -((X ? up[0] : -up[2]) * o + up[1] * h) / (d || 1);
+        const k = s((812 - Math.abs(a)) / 300) * s((170 - d) / 40) * Math.max(s((95 - d) / 40), s((t + 0.5) / 0.5)); if (k > w) { w = k; P = { e, X }; }
+      }
+      if (!w) return false;
+      const { e, X } = P, o = X ? cp.x - e.x : cp.z + e.z, h = cp.y - e.y - PIPE_Y, l = Math.hypot(o, h); if (l <= PIPE_IN) return false;
+      const k = w * (PIPE_IN / l - 1); cp.y += h * k; if (X) cp.x += o * k; else cp.z += o * k; return true;
+    }
+
     followCam(now, cur, ease, q, cp) {
       const dt = this.fx.stood ? 0 : Math.min(0.1, Math.max(0, (now - (this.followT || now)) / 1000)); this.followT = now; this.camDt = dt;   // (aimCam eases with it too; none while the race stands, see fxClock)
       // a new race, or a restart (the game's frame counter goes back): the camera and the wheels start where the game
@@ -1292,7 +1341,8 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // side): the angle worked out from the two places drawn, not eased on its own. Eased apart from the camera's place (it was,
       // from the game's whole steps of 1/1024 of a turn, 14 pixels of a 4758 wide picture each) it was late or early by turns,
       // and the car slid from side to side on the screen at every touch of the wheel
-      q.setFromEuler(new T.Euler(Math.atan2(CHASE_UP - F.h, F.dist), yaw, 0, 'YXZ')).invert();
+      if (this.inPipe(cp, p, [M[1], M[5], M[9]])) q.setFromEuler(new T.Euler(Math.atan2(p.y + CHASE_UP - cp.y, Math.hypot(p.x - cp.x, p.z - cp.z)), Math.atan2(cp.x - p.x, cp.z - p.z), 0, 'YXZ')).invert();
+      else q.setFromEuler(new T.Euler(Math.atan2(CHASE_UP - F.h, F.dist), yaw, 0, 'YXZ')).invert();
     }
 
     // The chase camera (camera mode 2) as in a modern racer: the game's camera swings around the followed car's vertical axis,
@@ -1509,6 +1559,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         if (dc) { cp.set(dc.x, dc.y, -dc.z); q.setFromEuler(new T.Euler(-dc.pitch * Math.PI / 180, -dc.yaw * Math.PI / 180, 0, 'YXZ')).invert(); }
         view.makeRotationFromQuaternion(q).multiply(new T.Matrix4().makeTranslation(-cp.x, -cp.y, -cp.z));
         this.camPos = cp;
+        { const n = this.nearFor(view, cp), P = this.cam.projectionMatrix; if (n < NEAR) { P.elements[10] = (FAR + n) / (n - FAR); P.elements[14] = 2 * FAR * n / (n - FAR); this.cam.projectionMatrixInverse.copy(P).invert(); } }
       } else this.camPos = new T.Vector3();
       this.cam.matrixWorldInverse.copy(view); this.cam.matrixWorld.copy(view).invert();
       const camWorld = this.cam.matrixWorld;
@@ -1593,13 +1644,14 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // original drops polygons that cross its near limit, e.g. the road right under the chase camera)
       // (the in-car camera: never. It sits within a few dozen units of the road, so on a banked corner (not level) the
       // road the game dropped at its near limit went too, the tile under the car with it, and the ground below showed
-      // through; every face is drawn instead, and camClear keeps the camera above the road)
+      // through; every face is drawn instead, and camClear keeps the camera above the road. Nor in a pipe: the chase camera, kept
+      // inside it (inPipe), isn't where the original had it, and a part of the roof was missing)
       const cw = this.camPos, inCar = race && (cur.mode != null ? cur.mode : this.mem[(this.D << 4) + this.S.cameramode]) === 0;
       for (const o of draw.concat(flat)) {
         const W = o.Wm, bb = this.shape(o.ptr, o.paint).bb, dx = cw.x - W[3], dy = cw.y - W[7], dz = cw.z - W[11];
         // local (mirrored) = R^T d; shape space z is mirrored back
         const lx = W[0] * dx + W[4] * dy + W[8] * dz, ly = W[1] * dx + W[5] * dy + W[9] * dz, lz = -(W[2] * dx + W[6] * dy + W[10] * dz);
-        o.inside = race && !inCar && lx > bb[0] - 4 && lx < bb[3] + 4 && ly > bb[1] - 4 && ly < bb[4] + 4 && lz > bb[2] - 4 && lz < bb[5] + 4;
+        o.inside = race && !inCar && !/^h?pip/.test(this.shapeName(o.ptr)) && lx > bb[0] - 4 && lx < bb[3] + 4 && ly > bb[1] - 4 && ly < bb[4] + 4 && lz > bb[2] - 4 && lz < bb[5] + 4;
         o.camL = [lx, ly, lz];
       }
       // a captured piece the camera isn't inside: its static instance after all (needed only for the faces the original
@@ -3199,14 +3251,16 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
     // A car's 24 wheel points (its shape's points 8 to 31, six a wheel) as they stand at rest, straight ahead. In a race the game
     // moves them in the shape itself, for the springs and the steering (sub_204AE), in whole units and for its newest frame, not
     // the one shown; the view turns and lifts the wheels itself (steerOf, onRoad). The game keeps them (carshapevecs: the front
-    // ones' x and z from their wheel's middle, carshapevec). null: not the ones this shape has, or the game has them otherwise
+    // ones' x and z from their wheel's middle, carshapevec). null: not the ones this shape has, or the game has them otherwise.
+    // (a spring goes up to 6 units either way: pressed in as well, as round a pipe at speed. That was taken for another shape, and the
+    // whole car sank into the road by the old constant, sinkCars, till it was let out again)
     restVerts(ci, va) {
       const S = this.S, a = ci === 2 ? S.carshapevecs : S.oppcarshapevecs, c = ci === 2 ? S.carshapevec : S.oppcarshapevec, m = this.mem, w = o => this.s16(this.rw(o)), out = [];
       if (a == null || c == null) return null;
       for (let i = 0; i < 24; i++) {
         const v = [0, 2, 4].map(k => this.s16(m[va + 48 + i * 6 + k] | m[va + 49 + i * 6 + k] << 8)), r = [0, 2, 4].map(k => w(a + i * 6 + k)), y = r[1] - v[1];
         if (i < 12) { const o = c + (i < 6 ? 0 : 6); r[0] = w(o) - r[0]; r[2] = w(o + 4) - r[2]; }
-        if (y < 0 || y > 6 || Math.abs(r[0] - v[0]) > 16 || Math.abs(r[2] - v[2]) > 16) return null;
+        if (Math.abs(y) > 6 || Math.abs(r[0] - v[0]) > 16 || Math.abs(r[2] - v[2]) > 16) return null;
         out.push(...r);
       }
       return out;
@@ -3442,6 +3496,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       }
       if (det) root.StuntsDetail.run(det, { prims, bb, paint, color: m => this.color(m), pal: this.pal });   // (last: the game's own faces stay as worked out without it)
       if (rim && !wheels) root.StuntsEdge.run(rim, { prims, bb });
+      if (LIT) leaning(this.shapeName(ptr), prims);
       if (!LIT && !wheels) for (const p of prims) if (!p.slope && p.tri.length) p.lamp = root.StuntsLight.win(p);   // (a building's windows known in any light: an hour may be chosen on the track screen, and the track cannot be made again there)
       if (LIT) for (const p of prims) if (!p.wheel && !p.slope && p.tri.length) p.lamp = wheels ? LIT.carLamp(p.mat) : LIT.win(p);   // (a car's lamps, a building's windows, the detail's too, lit after sunset)
       sh = { prims, key, flat: y1 - y0 < 4, bb, atRest: rest, fence: fen };   // flat shapes (roads, flat land) lie on the ground: no shadow
@@ -3697,6 +3752,7 @@ vec4 giTap( vec3 p ) {
   const FOLLOW_LAG = 0.12;   // s: how far the chase camera trails the car's turns
   const MAX_SWING = 0.12;   // rad: the most it trails (keeps it out of walls and hills in tight turns)
   const CAM_DAMP = 0.09;    // s: damping of the game camera's distance and height, where it is lifted over the ground
+  const PIPE_Y = 117.5, PIPE_IN = 88;   // a pipe's middle line over its foot, which is as far from its walls all round, and how far from it the chase camera may go (inPipe)
   const CHASE_UP = 50;      // the chase camera looks this far over the car's place (update_frame's 0x32)
   const LOOP_A = 40 * Math.PI / 180, LOOP_SIDE = -1, LOOP_PULL = 9;   // the climb from which it goes round a looping car, which way round, and how briskly (1/s)
   const SCENERY = ['desert', 'tropical', 'alpine', 'city', 'country'], NATIVE_H = [24, 29, 30, 20, 16];   // load_skybox's files, their pictures' heights
@@ -3755,7 +3811,7 @@ vec4 giTap( vec3 p ) {
   const SKY_NARROW = 1;   // the horizon's width shrunk by this, its height kept (1: the original's pixel proportions)   // times the horizon panorama goes round (1: the original's 1024 columns a turn, larger)
   const USE_STRIP = !!(root.location && /[?&]skystrip/.test(root.location.search));   // the horizon as a screen strip, as the original draws it
   // (the geometry helpers: hires-geom.js; the ghosts' store: hires-ghost.js)
-  const { crumple, flatPanels, smoothNormals, dist, dot, planeOf, overlap, LINE_W, weld, line, sphere, cylinder, facePlane, backShows, cross3, SPHERE, viewSector, seeThrough, fence, popcount16, triArea, growInside, snapCorners, standsOver, closeDecalGaps, scale2x } = root.StuntsGeom, { ghostGet, ghostSet } = root.StuntsGhostDb;
+  const { leaning, crumple, flatPanels, smoothNormals, dist, dot, planeOf, overlap, LINE_W, weld, line, sphere, cylinder, facePlane, backShows, cross3, SPHERE, viewSector, seeThrough, fence, popcount16, triArea, growInside, snapCorners, standsOver, closeDecalGaps, scale2x } = root.StuntsGeom, { ghostGet, ghostSet } = root.StuntsGhostDb;
   // the sun's shadow map for static pieces: their see-through (stippled) faces standing up cast no shadow (a fence's shadow is
   // its posts), as up close (dynShadow.noSee); lying flat facing up (a bridge's deck) they do, and a loop's all do (its ring
   // of road, connected): nocast 2, set per face in shapeGeo, the same rule as the pieces near the camera (DynBuf.fill)

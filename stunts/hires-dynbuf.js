@@ -40,7 +40,7 @@
   // one frame's captured shapes, transformed on the CPU into a single buffer
   class DynBuf {
     constructor(mat, N = 200000) {
-      this.pos = new Float32Array(N * 3); this.col = new Float32Array(N * 3); this.nrm = new Float32Array(N * 3); this.spin = new Float32Array(N); this.rank = new Float32Array(N); this.pat = new Float32Array(N); this.lofs = new Float32Array(N * 3); this.f0 = new Float32Array(N * 3); this.fn = new Float32Array(N * 3); this.N = N;
+      this.pos = new Float32Array(N * 3); this.col = new Float32Array(N * 3); this.nrm = new Float32Array(N * 3); this.spin = new Float32Array(N); this.rank = new Float32Array(N); this.pat = new Float32Array(N); this.lofs = new Float32Array(N * 3); this.f0 = new Float32Array(N * 3); this.fn = new Float32Array(N * 3); this.N = N; this.leans = [];
       const g = this.geo = new T.BufferGeometry();
       g.setAttribute('position', new T.BufferAttribute(this.pos, 3).setUsage(T.DynamicDrawUsage));
       g.setAttribute('color', new T.BufferAttribute(this.col, 3).setUsage(T.DynamicDrawUsage));
@@ -54,7 +54,7 @@
       this.mesh = new T.Mesh(g, mat); this.mesh.frustumCulled = false;
     }
     fill(view, objs, ease, onlyDrawn) {
-      let v = 0, nSolid = 0;
+      let v = 0, nSolid = 0; this.leans.length = 0;
       const po = this.posOnly, P = this.pos, split = Array.isArray(this.mesh.material) && !this.solid;
       // (split: solid faces first, then the stippled ones, drawn see-through by the second material)
       for (const pass of split ? [0, 1] : [-1]) {
@@ -105,7 +105,8 @@
         this.upload(v, split ? null : view.seq + ':' + objs.map(o => o.ptr + '/' + o.paint).join(','));
         return;
       }
-      if (!po) for (let i = 0; i + 2 < v; i += 3) {
+      if (!po) for (let i = 0, q = 0; i + 2 < v; i += 3) {
+        if (i === this.leans[q]) { i = this.leans[q + 1] - 3; q += 2; continue; }
         const a = i * 3, b = a + 3, c = a + 6;
         const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
         let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1;
@@ -130,6 +131,7 @@
       if (p.wheel) spins(p.wheel, (o.roll || 0) / (2 * Math.PI * p.wheelR), this.spin, v); else if (p.across) this.spin.set(p.across, v); else this.spin.fill(p.slope ? -1 : p.lamp || (p.glass ? 0.25 : 0), v, end);   // (0: not a wheel; -1: a hill's face (shaded by the sun); across: how far across a road's painted line)
       // (a car's faces are drawn from both sides, all but its chassis' undersides: see under)
       if (p.f3 && p.one && (!this.solid || p.under) && (NOSEC || !(o.varA & p.cull2))) planes(p.f6 || (p.f6 = Float64Array.of(...p.f3[0], ...p.f3[1])), this.f0, this.fn, j, end * 3); else this.fn.fill(0, j, end * 3);   // (nought: drawn from both sides)
+      if (p.lean) { ways(p.lean, this.nrm, j); this.leans.push(v, end); }   // (a banked road's: its own already, from here to there)
       if (p.lofs) ways(p.lofs, this.lofs, j); else this.lofs.fill(0, j, end * 3);
       if (p.wheelC) colours(p.wlc || (p.wlc = Float64Array.from(p.wheelC.flatMap(lin))), p.wheelPart, this.col, j); else colour(p.lc || (p.lc = Float64Array.from(lin(p.c))), this.col, j, end * 3);
       this.rank.fill((p.rank + (o.layer || 0)) * RANKS + (p.added ? p.idx : i), v, end); this.pat.fill(this.solid ? 65535 : p.pat, v, end); this.smat.fill(p.mat, v, end);

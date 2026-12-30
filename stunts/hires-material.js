@@ -345,7 +345,7 @@ float net( float u, float v, float fu, float fv, bool arms ) {
   function leanShader(sh, car, refl, o) {
     const solid = !(o.alphaToCoverage || o.transparent), haze = o.fog !== false;
     let v = sh.vertexShader;
-    v = v.replace('#include <common>', '#include <common>\nflat varying vec3 vFace; flat varying float vCov;' + (LIT ? LIT.VERT : ''))
+    v = v.replace('#include <common>', '#include <common>\nflat varying vec3 vFace; flat varying float vCov;' + (LIT ? LIT.VERT + (car ? '' : ' varying vec3 vLean;') : ''))
       .replace('#include <clipping_planes_pars_vertex>', '').replace('#include <clipping_planes_vertex>', '')
       .replace('#include <fog_vertex>', `#include <fog_vertex>
   {
@@ -354,7 +354,7 @@ float net( float u, float v, float fu, float fv, bool arms ) {
     vFace = vec3( dot( fN, ( viewMatrix * vec4( sW, 0.0 ) ).xyz ), 1.0, abs( fW.y ) );
     if ( spin < -0.5 && spin > -3.5 ) { if ( fW.y < 0.0 ) fW = -fW; vFace.y = clamp( 1.0 + ${SLOPE_K.toFixed(2)} * ( dot( fW, sW ) - sW.y ), 0.5, 1.35 ); }   // (a hill's slopes: lighter turned towards the sun, darker turned away)
     ${solid ? '' : `bool fenAx = abs( fW.x ) > abs( fW.z ); if ( pat > ${FENCE + 2}.5 ) { fN = ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz; vFace = vec3( sW.y, 1.0, 1.0 ); }
-    `}${LIT ? LIT.VMAIN(car) + '\n    ' : ''}float pm = floor( pat + 0.5 ); vCov = 1.0;
+    `}${LIT ? (car ? '' : 'vLean = dot( normal, normal ) > 2.0 ? inverseTransformDirection( transformedNormal, viewMatrix ) : vec3( 0.0 );\n    ') + LIT.VMAIN(car) + '\n    ' : ''}float pm = floor( pat + 0.5 ); vCov = 1.0;
     ${solid ? 'if ( pm < 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );' : `if ( pm < 65535.0 ) { float n = 0.0; for ( int i = 0; i < 16; i ++ ) n += mod( floor( pm / exp2( float( i ) ) ), 2.0 ); n /= 16.0; if ( n <= 0.0 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); vCov = n < 1.0 ? min( 1.0, n * 1.1 ) : 1.0; }   // (the stipple mask: as see-through as the share of its dots)
     else if ( pm > 65535.5 ) {
       float fd = distance( vWPos, cameraPosition ), a = pm - ${FENCE}.0;
@@ -414,7 +414,7 @@ uniform float shRange; uniform vec2 shFade; uniform sampler2D shRawC0; uniform s
 uniform sampler2D tRefl; uniform float reflOn; uniform vec3 waterC; uniform vec2 reflRes; uniform float waterY; uniform vec4 ripple[ 2 ];
 uniform vec3 depthC; uniform float depthNear; uniform float depthFar; uniform float depthAmt;
 uniform vec4 roofU; uniform vec4 roofA[ ${NROOF} ]; uniform float roofLo[ ${NROOF} ]; uniform vec4 headP; uniform vec3 headD; uniform vec3 sunDirW;
-uniform float lookWater; uniform float lookT;${LIT ? LIT.FRAG + (refl && LIT.MIRRORU || '') : ''}
+uniform float lookWater; uniform float lookT;${LIT ? LIT.FRAG + (car ? '' : '\nvarying vec3 vLean;') + (refl && LIT.MIRRORU || '') : ''}
 ${car ? 'varying vec3 vNormal; varying vec3 vViewPosition;' : ''}${solid ? '' : NET_F}
 void main() {
   ${refl ? 'if ( vWPos.y < waterY ) discard;   // (the water\'s mirror image: nothing from under it)' : ''}
@@ -430,7 +430,9 @@ void main() {
       cov = net( u, y < 48.0 ? y : 48.0 + ( y - 48.0 ) * 1.667, fu, fv, k > 3.5 ? y > 48.0 : k > 2.5 ) * mix( 1.0, 0.4, smoothstep( 1500.0, 12000.0, dist ) );
       if ( k > 3.5 ) cov = max( cov, netWire( ( u + 129.25 ) / 256.0, 0.0098, fu / 256.0 ) ) * smoothstep( 0.0, max( soft, 1.0 ), 57.0 - y );   // (the posts' too)
       if ( cov < 0.004 ) discard;   // (between the wires: nothing to light)
-    } }`}${LIT ? '\n  bool wat = false; float rf = 0.0; vec3 watC = base; vec2 watUv = vec2( 0.0 ), watN = vec2( 0.0 );' : ''}
+    } }`}${LIT ? '\n  bool wat = false; float rf = 0.0; vec3 watC = base; vec2 watUv = vec2( 0.0 ), watN = vec2( 0.0 ); liN = vNw;' : ''}${LIT && !car ? `
+  // (a banked road's faces lean each a little otherwise: by its own way each was a triangle of another shade. Lit as the one road they make up, vLean: hires-geom.js, leaning)
+  vec3 liE = vSky; float nl = vFace.x; if ( liOn > 0.5 && dot( vLean, vLean ) > 0.1 ) { liN = normalize( vLean ); liE = skyLight( liN ); nl = dot( liN, liDir ); liLean = 1.0 - liN.y; }` : ''}
   ${car ? '' : `${LIT ? 'bool mir = reflOn > 0.5 && abs( vWPos.y - waterY ) < 6.0; if ( ( mir || liOn > 0.5 && distance( base, waterC ) < 0.02 )' : 'if ( reflOn > 0.5 && abs( vWPos.y - waterY ) < 6.0'} && vFace.z > 0.97 && ( distance( base, waterC ) < 0.02 || ( base.b > base.r + 0.25 && base.b > base.g + 0.05 ) ) ) {   // (the water colour, or another clear blue lying flat at its level)
     float up = ( cameraPosition.y - vWPos.y ) / dist, fres = reflOn > 1.5 ? 1.0 : 0.05 + 0.13 * pow( 1.0 - clamp( up, 0.0, 1.0 ), 3.0 ), rip = 0.0;
     vec2 ruv = mod( gl_FragCoord.xy, reflRes ) / reflRes${LIT ? ', ruv0 = ruv' : ''};   // (mod: in 3D side by side the right eye's half as the left one's)
@@ -455,7 +457,7 @@ void main() {
   if ( roof ) col = base * ${LIT ? '( liOn > 0.5 ? ' + LIT.ROOF + ' : vec3( 0.55 ) )' : '0.55'};
   else {
     float shade = 1.0, lit = 1.0;
-    ${car ? 'vec3 cN = normalize( vNormal ) * ( ' + (refl && LIT && LIT.MIRROR ? '! ' : '') + 'gl_FrontFacing ? 1.0 : -1.0 ), sunW = normalize( sunDirW ); float turn = dot( cN, ( viewMatrix * vec4( sunW, 0.0 ) ).xyz );' : 'float turn = vFace.x;'}
+    ${car ? 'vec3 cN = normalize( vNormal ) * ( ' + (refl && LIT && LIT.MIRROR ? '! ' : '') + 'gl_FrontFacing ? 1.0 : -1.0 ), sunW = normalize( sunDirW ); float turn = dot( cN, ( viewMatrix * vec4( sunW, 0.0 ) ).xyz );' : `float turn = ${LIT ? 'nl' : 'vFace.x'};`}
 #ifdef USE_SHADOWMAP
     float far = smoothstep( shFade.x, shFade.y, dist );   // (the shadows fade out far off, before their maps end)
     if ( receiveShadow && turn > ${LIT ? '( liOn > 0.5 ? 0.0 : 0.02 )' : '0.02'} && far < 1.0 ) {
@@ -470,7 +472,7 @@ void main() {
     }
 #endif
     ${solid ? '' : 'sunIn = lit;\n    if ( vCov <= 3.5 ) {   // (the fence\'s shadow needs no colour of its own, only the sun\'s share)\n    '}${LIT ? `if ( liOn > 0.5 ) {
-      ${car ? LIT.CAR : `if ( wat ) ${LIT.WATER} else col = liMatte( base, vNw, ( cameraPosition - vWPos ) / dist, vSky * liUnder( vWPos ), vFace.x, lit );`}
+      ${car ? LIT.CAR : `if ( wat ) ${LIT.WATER} else col = liMatte( base, liN, ( cameraPosition - vWPos ) / dist, liE * liUnder( vWPos ), nl, lit );`}
     } else {
     ` : ''}col = base * shade * vFace.y;
     ${car ? CAR_GLSL : ''}${LIT ? '}' : ''}

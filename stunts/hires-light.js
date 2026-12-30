@@ -89,6 +89,7 @@ vec3 liMatte( vec3 base, vec3 N, vec3 V, vec3 E, float nl, float lit ) {
   return c + br * skyLight( normalize( mix( N, 2.0 * nv * N - V, 0.368 + 0.115 * nv ) ) ); }`;
   const FRAG = SKY + MATTE + `
 flat varying vec3 vNw; flat varying vec3 vSky; flat varying float vWin; uniform mat4 liCar[ 2 ]; uniform vec4 liCarH[ 2 ];
+vec3 liN; float liLean = 0.0;   // (which way the road or wall is turned here, for the light: the face's own way, but on a banked road the way it leans as a whole, and by how much: hires-material.js)
 uniform vec4 liHead; uniform mat4 liHeadL; uniform mat4 liHeadM; uniform sampler2DShadow tHead; uniform vec4 liLamp[ 4 ]; uniform vec4 liLampD[ 4 ]; uniform float liPx; uniform vec4 liShT; uniform sampler2DShadow tThin; uniform float liThin;
 // (a car's own dark on what is under and round it: how much of the sky its body hides, by formula from its box; without it a low sun leaves it floating)
 float liUnder( vec3 p ) { float a = 1.0;
@@ -98,15 +99,15 @@ float liUnder( vec3 p ) { float a = 1.0;
   return a; }
 vec3 liInside( vec3 N ) { vec3 e = liHor * 0.5 + liZen + 0.8; return e / max( e.r, max( e.g, e.b ) ) * ( 0.44 + 0.17 * N.y + 0.09 * N.x + 0.04 * N.z ); }
 // After sunset: the lamps' light, over the moon's. The headlights: one wide fan, flat across its middle and soft at every edge, as
-// the car has it now; what stands in its way from their own small depth picture (the one read). Lamps before the nearest lit
+// the car has it now; what stands in its way from their own small depth picture (the one read). (8 off the road: at a banked road's folds and joints the road stood in its own light, a dotted dark line across the beam.) Lamps before the nearest lit
 // windows, by formula, only on their own side of the wall. Then the windows, the cars' own lamps, and a tunnel's, the same all along, a tone for each face (rf: how much of it)
 vec3 liNight( vec3 col, vec3 base, vec3 p, float rf ) {
-  vec3 c = vec3( 0.0 ), N = vNw; col = liDark( col ); float hold = 1.0 / ( 1.0 + 5.0 * dot( col, vec3( 0.3, 0.6, 0.1 ) ) ), y = dot( base, vec3( 0.3, 0.6, 0.1 ) ); base = mix( base, vec3( y ), 0.5 ) / ( 1.0 + 1.5 * y );   // (softer than by day: a lamp on grass is no green lamp; and held down on what the moon has made pale already)
+  vec3 c = vec3( 0.0 ), N = liN; col = liDark( col ); float hold = 1.0 / ( 1.0 + 5.0 * dot( col, vec3( 0.3, 0.6, 0.1 ) ) ), y = dot( base, vec3( 0.3, 0.6, 0.1 ) ); base = mix( base, vec3( y ), 0.5 ) / ( 1.0 + 1.5 * y );   // (softer than by day: a lamp on grass is no green lamp; and held down on what the moon has made pale already)
   if ( rf > 0.0 ) c += rf * vec3( 1.0, 0.87, 0.66 ) * ( 0.72 + 0.22 * N.y + 0.08 * N.x );
   if ( liHead.w > 0.0 ) { vec3 q = ( liHeadL * vec4( p, 1.0 ) ).xyz; float z = - q.z;
     if ( z > 10.0 && z < 3600.0 ) { float s = q.x / z; s *= s * 6.0; vec3 l = liHead.xyz - p; float n = dot( N, l ) / length( l ), z9 = z / 1100.0;
       float b = 1.0 / ( 1.0 + s * s ) * smoothstep( 0.6, 0.0, q.y / z ) * smoothstep( 20.0, mix( 90.0, 380.0, smoothstep( 0.3, 0.8, N.y ) ), z ) / ( 1.0 + z9 * z9 ) * ( 1.0 - smoothstep( 1800.0, 3600.0, z ) ) * smoothstep( 0.0, 0.02, n ) * ( 0.6 + 0.4 * n );
-      if ( b > 0.004 ) { vec4 h = liHeadM * vec4( p + N * ( 1.5 + 0.0025 * z ), 1.0 ); h.xyz = h.xyz / h.w * 0.5 + 0.5; c += vec3( 1.8, 1.5, 1.06 ) * ( b * hold * liHead.w * smoothstep( 0.3, 0.7, textureLod( tHead, vec3( h.xy, min( h.z, 1.0 ) ), 0.0 ) ) ); } } }
+      if ( b > 0.004 ) { vec4 h = liHeadM * vec4( p + N * ( 8.0 + 0.0025 * z ), 1.0 ); h.xyz = h.xyz / h.w * 0.5 + 0.5; c += vec3( 1.8, 1.5, 1.06 ) * ( b * hold * liHead.w * smoothstep( 0.3, 0.7, textureLod( tHead, vec3( h.xy, min( h.z, 1.0 ) ), 0.0 ) ) ); } } }
   for ( int i = 0; i < 4; i ++ ) if ( liLamp[ i ].w > 0.0 ) { vec3 l = liLamp[ i ].xyz - p; float d2 = dot( l, l ); if ( d2 < 640000.0 ) { float d = sqrt( d2 );
     c += vec3( 1.0, 0.68, 0.34 ) * ( liLamp[ i ].w * smoothstep( -4.0, 60.0, dot( p, liLampD[ i ].xyz ) - liLampD[ i ].w ) * ( 0.3 + 0.7 * max( dot( N, l ) / d, 0.0 ) ) / ( 1.0 + d2 / 26000.0 ) * ( 1.0 - smoothstep( 300.0, 800.0, d ) ) ); } }
   col += base * c * liLamps;
