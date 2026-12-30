@@ -53,7 +53,7 @@
       this.O = typeof StuntsOff === 'function' && typeof StuntsCode !== 'undefined' ? StuntsOff(StuntsCode) : { gs: o => o, cs: o => o, car: 0xD0 };
       this.modern = !!opts.world;
       this.r = new T.WebGLRenderer({ canvas, antialias: FX.aa, alpha: true, logarithmicDepthBuffer: this.modern && !ZSLICE });
-      // (three.js's own order, but that the see-through roads, all of them at the same place to it, take turns by their distance: seeOrder)
+      // (three.js's own order, but that a mesh may be given another's place in it: seeId, below)
       this.r.setTransparentSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || b.z - a.z || (a.object.seeId || a.id) - (b.object.seeId || b.id));
       if (this.modern) { if (ZSLICE) this.zWrap(this.r); this.initModern(opts); return; }
       this.r.setClearColor(0x000000, 0);
@@ -794,10 +794,10 @@ void main() {
       g.setAttribute('smat', new T.BufferAttribute(smat, 1));   // (each face's game material: what a wheel stands on, for the kerb rumble (kerbProbe))
       // (only the parts there are: most pieces have no see-through face, and each was sent to be drawn three times, twice with
       // nothing in it and its settings changed each time: two draws in three of a race's picture)
-      if (nSolid) g.addGroup(0, nSolid, 0); if (nv > nSolid) { if (!sh.fence && !sh.deck) g.addGroup(nSolid, nv - nSolid, 2); g.addGroup(nSolid, nv - nSolid, 1); }   // (the edge fence and a see-through road hide nothing behind them: no depth of their own)
+      if (nSolid) g.addGroup(0, nSolid, 0); if (nv > nSolid) { if (!sh.fence) g.addGroup(nSolid, nv - nSolid, 2); g.addGroup(nSolid, nv - nSolid, 1); }   // (the edge fence hides nothing behind it: no depth of its own)
       g.computeVertexNormals();   // face normals (non-indexed); three.js's shadow lookup needs a normal
       v = 0; for (const p of order) { if (p.pat === 0) continue; const L = p.lean, N = g.attributes.normal.array; if (L) for (let i = 0; i < L.length; i += 3) { N[v * 3 + i] = L[i]; N[v * 3 + i + 1] = L[i + 1]; N[v * 3 + i + 2] = -L[i + 2]; } v += p.tri.length / 3; }   // (a banked road's: see leaning)
-      g.userData.flat = sh.flat; g.userData.fence = sh.fence; g.userData.deck = sh.deck; g.userData.key = sh.key; g.userData.roofed = sh.prims.some(p => p.roof);
+      g.userData.flat = sh.flat; g.userData.fence = sh.fence; g.userData.key = sh.key; g.userData.roofed = sh.prims.some(p => p.roof);
       { // (a see-through deck, a bridge's: along its length, no overlap with the next piece (two layers of it at the joint
         // flickered as a dark line across the road), as a tunnel's roof; x0, z0 the deck faces' extent across and along)
         let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -1674,6 +1674,10 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         r.p = p; this.roll.set(o.ptr, r); o.roll = r.d;
       }
       this.dyn.fill(this, draw, ease, true);
+      // (a see-through road the camera is in (a ramp's upper half, a raised road, the drawbridge), drawn from the game's frame: in the place its
+      // static instance has among the see-through pieces. It came before them all, and the road beyond a ramp, seen through it until
+      // then, was gone from one picture to the next as the camera came into the ramp)
+      { const o = draw.find(o => o.inside && o.hit && o.hit.im && /^(ramp|sram|elrd|elsp|brid|zram|zsra|zelr|zesp|zbri)$/.test(this.shapeName(o.ptr) || '')); this.dyn.mesh.seeId = o ? o.hit.im.id - 0.5 : undefined; }
       // (a crashed car crumples: see crumple(); its crash as the explosions keep it. A race's first picture, a crash's replay looked at: they
       // are told of it before the cars are bent, or the car stood whole in its own smoke)
       if (race && !(this.boomFx && this.boomFx.gf)) this.explosions(clk, race, camWorld);
@@ -1939,7 +1943,6 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         if (half) this.r.setScissor(half); else if (cut > -1) this.r.setScissorTest(false);
       };
       this.giFrame();
-      this.seeOrder();
       if (st) { wipe(); this.stereo(st, () => { sky(); this.r.render(this.scene, this.cam); }); }
       // (three.js makes the shadow maps that are due once it has begun the scene: the sky right after them, not before)
       else { const sm = this.r.shadowMap, maps = sm.render; sm.render = (...a) => { sm.render = maps; maps(...a); wipe(); sky(); }; try { this.r.render(this.scene, this.cam); } finally { sm.render = maps; } }
@@ -2460,22 +2463,6 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // (their shader made first, by ready(): a shadow map is drawn before its picture's lights are counted, and of a picture never drawn before
       // that is none, so the first map had a shader made for no lights at all, used the once)
       if (this.carSuns.some(l => l.shadow.needsUpdate)) { this.scene.updateMatrixWorld(); this.ready('cars', this.carShScene, this.carShCam, [[this.dynCarSh.mesh]]); this.r.render(this.carShScene, this.carShCam); }
-    }
-
-    // The see-through roads (deck: a ramp's upper half, the straight raised roads, the drawbridge) drawn the farthest first, and last the one the
-    // camera is in, which the game's own drawing gives (dyn). They came in the order the track lists them, and that one before all others: as
-    // the camera came into a ramp the road beyond it, seen through it until then, was gone from one picture to the next. They take turns among
-    // their own places only: loops, tunnels and all else come when they did
-    seeOrder() {
-      const S = this.statics, c = this.camPos, dyn = this.dyn.mesh; dyn.seeId = undefined; if (!S || !c) return;
-      if (this.seeOf !== S || this.seeN !== S.children.length || this.seeKey !== this.wkey) {
-        this.seeOf = S; this.seeN = S.children.length; this.seeKey = this.wkey;
-        this.seeL = S.children.filter(m => m.userData.inst && m.geometry.userData.deck).map(m => ({ m, d: 0 }));
-      }
-      const L = this.seeL; if (!L.length) return;
-      for (const e of L) { let d = 1e12; for (const q of e.m.userData.inst) { const x = q[0] - c.x, y = q[1] - c.y, z = q[2] - c.z; d = Math.min(d, x * x + y * y + z * z); } e.d = d; }
-      const ids = L.map(e => e.m.id).sort((a, b) => a - b); L.sort((a, b) => b.d - a.d || a.m.id - b.m.id); for (let i = 0; i < L.length; i++) L[i].m.seeId = ids[i];
-      if (this.dyn.decks) dyn.seeId = ids[ids.length - 1] + 0.5;
     }
 
     // The tunnels' roofs nearest these places, for the shade under them
@@ -3522,10 +3509,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       if (LIT) leaning(this.shapeName(ptr), prims);
       if (!LIT && !wheels) for (const p of prims) if (!p.slope && p.tri.length) p.lamp = root.StuntsLight.win(p);   // (a building's windows known in any light: an hour may be chosen on the track screen, and the track cannot be made again there)
       if (LIT) for (const p of prims) if (!p.wheel && !p.slope && p.tri.length) p.lamp = wheels ? LIT.carLamp(p.mat) : LIT.win(p);   // (a car's lamps, a building's windows, the detail's too, lit after sunset)
-      // (a ramp's upper half, a straight raised road, the drawbridge, and the same for far off: see-through roads. They hide no other see-through
-      // face behind them: the next piece's road, seen through this one, was there or not by which of the two was drawn first)
-      const deck = !wheels && /^(ramp|sram|elrd|elsp|brid|zram|zsra|zelr|zesp|zbri)$/.test(this.shapeName(ptr) || ''); if (deck) for (const p of prims) p.deck = true;
-      sh = { prims, key, flat: y1 - y0 < 4, bb, atRest: rest, fence: fen, deck };   // flat shapes (roads, flat land) lie on the ground: no shadow
+      sh = { prims, key, flat: y1 - y0 < 4, bb, atRest: rest, fence: fen };   // flat shapes (roads, flat land) lie on the ground: no shadow
       if (this.cache.size > 3000) this.cache.clear();
       this.cache.set(key, sh);
       return sh;
