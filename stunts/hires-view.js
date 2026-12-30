@@ -1636,6 +1636,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
           }
         }
         o.layer = race && this.terrain && !this.terrain.has(o.ptr) ? LAYER : 0;
+        if (race && this.carIdx && (cur.mode != null ? cur.mode : this.mem[(this.D << 4) + this.S.cameramode]) === 0 && this.carIdx.get(o.ptr) === cur.who) continue;   // (seen from inside, a car is not drawn, as in the original: the opponent's filled its own view)
         (!race || carPtrs.has(o.ptr) ? cars : this.shape(o.ptr, o.paint).flat ? flat : draw).push(o);
       }
       // ease moving shapes from the same shape in the previous frame (nearest in the world)
