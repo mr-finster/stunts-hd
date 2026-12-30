@@ -14,6 +14,13 @@
     for (const z of [-251, 251]) b.quad([-28, 144, z - 45], [28, 144, z - 45], [28, 144, z + 45], [-28, 144, z + 45], 66, { out: [0, -1, 0], glow: 1 });
   }, { n: 26 });
 
+  // the corkscrew: the red wall at each end that turns the cars up it, a sheet in the game: a thin edge at its outer end, its top
+  // and its other side. The sheet itself stays: among its faces, in the corkscrew, only what the game draws is drawn, and it was gone
+  D.add('vcor', b => {
+    const red = b.like(25), top = [0.86, 0.2, 0.15], dark = [0.45, 0, 0];
+    for (const s of [1, -1]) b.prism([[-60 * s, -512 * s], [0, 0], [-69 * s, -511 * s]], 'y', 0, 117, red, { ends: top, cols: [null, red, dark] });
+  }, { n: 29 });
+
   // the drawbridge: a mast each side holding the cables up, on the outside of the deck's walls (none on the ground: a car
   // off the road drives through there), and a bar across, far over the road
   D.add('brid', b => {
