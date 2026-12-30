@@ -3390,8 +3390,8 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // (the opening's road round the maker's logo: its four quarters run 10 past each other where they meet, two greys in one plane, and
       // which showed changed with the view, at the sides of a wide window: each ends on the line between them. Two such logos: the whole ring, and, as the view draws back, the one with the letters, 15 pieces of it)
       const quarter = p => p.tri && p.tri.length === 18 && (p.mat === 19 || p.mat === 20) && p.tri.every((v, k) => k % 3 !== 1 || v === 0);
-      // (and a unit up: the plate it lies on is in the same plane, and seen from close over the road, or from afar, the depth's steps let the plate through, for single pictures)
-      if (prims.length > 27 && prims.filter(quarter).length > 11) for (const p of prims) if (quarter(p)) for (let k = 0; k < 18; k += 3) { p.tri[k + 1] = 1; for (const c of [0, 2]) if (Math.abs(p.tri[k + c]) === 10 && Math.abs(p.tri[k + 2 - c]) > 400) p.tri[k + c] = 0; }
+      // (and a unit up: the plate it lies on is in the same plane, and seen from close over the road, or from afar, the depth's steps let the plate through, for single pictures. No piece of a track's: a chicane is made alike, and its road was lifted over its own lines)
+      if (prims.length > 27 && !this.shapeName(ptr) && prims.filter(quarter).length > 11) for (const p of prims) if (quarter(p)) for (let k = 0; k < 18; k += 3) { p.tri[k + 1] = 1; for (const c of [0, 2]) if (Math.abs(p.tri[k + c]) === 10 && Math.abs(p.tri[k + 2 - c]) > 400) p.tri[k + c] = 0; }
       // a face lying flat on an earlier one, inside it, without the decal flag (a traffic light's lamp on its box):
       // the original paints it after, over the other; here it is ranked over it as a decal is, so the two do not
       // fight for depth
