@@ -832,7 +832,7 @@
   // as the box for the terrain, else a tenth of it at the page's place
   {
     const PX = 217, PY = 3, PW = 103, PH = 23, SPLIT = 45, WHITE = 0xFFFFFF, GREY = 0xAAAAAA, DARK = 0x555555;   // (the title's plate in the game's picture; the first tab's width, a dot of black, the second)
-    const box = UI.inlay('edtabs'); let page = 1, busy = false, was = 1, whyAt = 0; box.el.setAttribute('role', 'tablist');
+    const box = UI.inlay('edtabs'); let page = 1, busy = false, was = 1; box.el.setAttribute('role', 'tablist');
     const press = async (code, shift) => { if (shift) { send('ShiftLeft', true); await sleep(60); } send(code, true); await sleep(90); send(code, false); if (shift) { await sleep(60); send('ShiftLeft', false); } };   // (straight to the game, past the page's own keys)
     const go = async terrain => { if (busy || window.stuntsBox || window.stuntsFilebox || (shown() === 0) === terrain) return; busy = true; try { await (terrain ? press('F1', true) : press('F' + page)); } finally { busy = false; } };
     const tabs = [['Track', 0, SPLIT, 'The pieces of road (the game\'s F1 to F10)'], ['Terrain', SPLIT + 1, PW - SPLIT - 1, 'Water, hills and slopes (the game\'s Shift+F1)']].map(([word, x, w, tip], i) => { const b = box.button(word, tip, () => go(i === 1)); b.el.setAttribute('role', 'tab'); b.lay(x / PW, w / PW); return { word, x, w, b }; });
@@ -862,8 +862,6 @@
     }
     const loop = () => {
       requestAnimationFrame(loop); if (!window.stuntsEditor || !UI.ready() || document.getElementById('setup') || !title()) { box.hide(); signs(-1); return; }
-      // (from Let's Drive: the track can't be raced, and the game is asked at once what is wrong with it, see worker.js. Again if it was not heard yet)
-      if (!window.stuntsEditorWhy || window.stuntsBox || window.stuntsFilebox || typing()) { window.stuntsEditorWhy = false; whyAt = 0; } else { const t = performance.now(); if (!whyAt) whyAt = t + 300; else if (t > whyAt) { whyAt = t + 1500; tap('KeyC'); } }
       let p = shown(); if (p > 0) page = p; if (p < 0) p = was; was = p; const on = p === 0 ? 1 : 0; signs(on);
       box.at(PX, PY, PW, PH, on, (fill, put) => {
         fill(0, 0, PW, PH, '#000');
