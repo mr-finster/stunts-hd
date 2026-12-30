@@ -449,10 +449,10 @@ void main() {
     }
     ${LIT ? `if ( liOn > 0.5 ) { wat = true; watC = base; watUv = mir ? ruv : vec2( -9.0 ); watN = ( ruv - ruv0 ) * 3.0; } else base = mix( base, sRGBToLinear( textureLod( tRefl, ruv, 0.0 ) ).rgb * 0.82, fres );` : `base = mix( base, textureLod( tRefl, ruv, 0.0 ).rgb * 0.82, fres );`}   // (the water's own colour stays first)
   }`}
-  // (under a tunnel's roof: the same shade all over. First the box round all the near ones, then each, nearest first, the empty ones last. Below nought: a solid tunnel, no shade, only its lamps' light, not on its top; a little less of it, its walls are red. Little in both: with more a tunnel's road shone at night while the road outside was dark)
+  // (under a tunnel's roof: the same shade all over. First the box round all the near ones, then each, nearest first, the empty ones last. Below nought: a solid tunnel, no shade, only its lamps' light, not on its top. Little of it, in both kinds of tunnel: with more the road in there shone at night while the road outside was dark)
   bool roof = false;
   if ( vWPos.x > roofU.x && vWPos.x < roofU.z && vWPos.z > roofU.y && vWPos.z < roofU.w )
-    for ( int i = 0; i < ${NROOF}; i ++ ) { vec4 a = roofA[ i ]; if ( a.x > a.z ) break; if ( vWPos.x > a.x && vWPos.x < a.z && vWPos.z > a.y && vWPos.z < a.w && vWPos.y < ${LIT ? 'abs( roofLo[ i ] )' : 'roofLo[ i ]'} ) { ${LIT ? 'roof = roofLo[ i ] > 0.0; rf = roof ? 0.18 : vNw.y > 0.5 && vWPos.y > -roofLo[ i ] - 20.0 ? 0.0 : 0.14; ' : 'roof = true; '}break; } }
+    for ( int i = 0; i < ${NROOF}; i ++ ) { vec4 a = roofA[ i ]; if ( a.x > a.z ) break; if ( vWPos.x > a.x && vWPos.x < a.z && vWPos.z > a.y && vWPos.z < a.w && vWPos.y < ${LIT ? 'abs( roofLo[ i ] )' : 'roofLo[ i ]'} ) { ${LIT ? 'roof = roofLo[ i ] > 0.0; rf = ! roof && vNw.y > 0.5 && vWPos.y > -roofLo[ i ] - 20.0 ? 0.0 : 0.14; ' : 'roof = true; '}break; } }
   vec3 col;${solid ? '' : ' float sunIn = 1.0;'}
   if ( roof ) col = base * ${LIT ? '( liOn > 0.5 ? ' + LIT.ROOF + ' : vec3( 0.55 ) )' : '0.55'};
   else {
