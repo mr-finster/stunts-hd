@@ -2,12 +2,12 @@
 
 <h1 align="center">Stunts HD</h1>
 
-<p align="center"><b>Stunts / 4D Sports Driving (DOS, 1990), recompiled for your browser, your desktop and your Steam Deck: HD 3D, widescreen,
+<p align="center"><b>Stunts / 4D Sports Driving (DOS, 1990), recompiled for your browser, your desktop and your Steam Deck. HD 3D, widescreen,
 smooth at any refresh rate, the original game's own code and physics underneath.</b></p>
 
 <p align="center">
   <a href="https://github.com/mr-finster/stunts-hd/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/mr-finster/stunts-hd?label=release"></a>
-  <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-blue"></a>
+  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-blue"></a>
   <img alt="Platforms" src="https://img.shields.io/badge/platforms-browser%20%7C%20macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Steam%20Deck-informational">
 </p>
 
@@ -22,21 +22,21 @@ smooth at any refresh rate, the original game's own code and physics underneath.
   <a href="https://github.com/mr-finster/stunts-hd/issues">Report a bug</a>
 </p>
 
-<p align="center"><a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/hero.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/hero.jpg" alt="Stunts HD v1.6.0: the game in HD, in the light and the weather of this update" width="100%"></a></p>
+<p align="center"><a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/hero.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/hero.jpg" alt="Stunts HD v1.6.0, the game in HD, in the light and the weather of this update" width="100%"></a></p>
 
 ## Now on the Steam Deck
 
 **The whole game runs on a Steam Deck, in Game Mode too.** Race, rewind, build tracks and type your name, all with the Deck's own buttons, which the game shows on the screen. It rumbles as well. [How to put it on yours](#play).
 
-<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/steam-deck.png"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/steam-deck.png" alt="Stunts HD on a Steam Deck: a race at sunset between the loops, with the Deck's buttons shown" width="100%"></a>
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/steam-deck.png"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/steam-deck.png" alt="Stunts HD on a Steam Deck, a race at sunset between the loops, with the Deck's buttons shown" width="100%"></a>
 
 > [!IMPORTANT]
-> No game files are included or hosted. You need your own copy of the game, best Stunts 1.1 (its folder, or a zip of it). Three other versions run too: see Status.
+> No game files are included or hosted. You need your own copy of the game, best Stunts 1.1 (its folder, or a zip of it). Three other versions run too (see Status).
 > It is read on your computer and never uploaded.
 
 ## About
 
-Stunts HD runs the original DOS game's own code, translated from your copy, and redraws what it draws in HD: real 3D
+Stunts HD runs the original DOS game's own code, translated from your copy, and redraws what it draws in HD, in real 3D
 at your display's resolution, widescreen, interpolated between the game's frames. The handling, opponents, replays
 and crashes are the original's, because it is the original's code. Light by the time of day, weather, detailed models and a new
 sound card each have their own switch in the Effects menu (<kbd>E</kbd>), and the 1990 look is one key away (<kbd>H</kbd>).
@@ -93,7 +93,7 @@ Left, version 1.5.24. Right, version 1.6.0. The same screens in the same window,
 
 <a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/controls.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/controls.jpg" alt="The list of the controls with a Steam Deck, an Xbox, a PlayStation and a Nintendo pad" width="100%"></a>
 
-**And still 1990 when you want it:** <kbd>H</kbd>, at any time.
+**And still 1990 when you want it.** Press <kbd>H</kbd> at any time.
 
 <a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/1990.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/1990.jpg" alt="The look of 1990, and HD now" width="100%"></a>
 
@@ -102,12 +102,12 @@ Left, version 1.5.24. Right, version 1.6.0. The same screens in the same window,
 
 | Area | State |
 | --- | --- |
-| Racing, opponents, replays, crashes | Working: the original's own code |
+| Racing, opponents, replays, crashes | Working, with the original's own code |
 | HD 3D view, widescreen, any refresh rate | Working |
-| Light by the time of day (Ray tracing in the Effects menu): midday, sunset, dusk, night | Working: worked out by formula, off as it comes |
-| Weather: clear, cloudy, rain, fog, snow, storm | Working: looks only, the car drives the same |
+| Light by the time of day (midday, sunset, dusk or night, under Ray tracing in the Effects menu) | Working. It is worked out by formula, and off as it comes |
+| Weather (clear, cloudy, rain, fog, snow or storm) | Working. It is for looks only, the car drives the same |
 | Detailed models, reflections, moving water, clouds with depth | Working |
-| Sound | Working: a new sound card, or the AdLib of 1990; Roland MT-32 with your own ROMs, a first version |
+| Sound | Working, with a new sound card or the AdLib of 1990; Roland MT-32 with your own ROMs, a first version |
 | 3D for glasses (red and cyan, side by side) | Working, a first version |
 | OG mode (the 1990 look, <kbd>H</kbd>) | Working |
 | Track editor, More Tracks, custom `.TRK` tracks | Working |
@@ -116,49 +116,49 @@ Left, version 1.5.24. Right, version 1.6.0. The same screens in the same window,
 | Keyboard, touch (phones and tablets) | Working |
 | Gamepads (Xbox, PlayStation, Nintendo, Steam Deck), with their own buttons shown and rumble | Working |
 | Logitech wheels with force feedback | Working in Chrome and Edge |
-| Desktop app: macOS, Windows, Linux | Working |
-| Other versions of the game | Working, a first version: Stunts 1.0 (Oct 1990), 4D Sports Driving (Dec 1990, Feb 1991) |
+| Desktop app for macOS, Windows and Linux | Working |
+| Other versions of the game | Working, a first version. Stunts 1.0 (Oct 1990) and 4D Sports Driving (Dec 1990, Feb 1991) |
 | Steam Deck, Game Mode too | Working |
 
 ## Play
 
-**In your browser:** open [stunts-recomp.pages.dev](https://stunts-recomp.pages.dev/) in Chrome, Edge or Firefox and
+**In your browser**, open [stunts-recomp.pages.dev](https://stunts-recomp.pages.dev/) in Chrome, Edge or Firefox and
 pick a zip of your Stunts folder.
 
-**Desktop app:** from the [latest release](https://github.com/mr-finster/stunts-hd/releases/latest):
+**The desktop app** is in the [latest release](https://github.com/mr-finster/stunts-hd/releases/latest).
 
 | System | Download |
 | --- | --- |
 | macOS (Apple Silicon and Intel) | `Stunts-HD-mac-universal.zip` |
-| Windows | `Stunts-HD-win-x64.zip` (ARM: `win-arm64`) |
-| Linux | `Stunts-HD-linux-x86_64.AppImage` (ARM: `linux-arm64`) |
+| Windows | `Stunts-HD-win-x64.zip` (or `win-arm64` for ARM) |
+| Linux | `Stunts-HD-linux-x86_64.AppImage` (or `linux-arm64` for ARM) |
 | Steam Deck | `Stunts-HD-linux-x64.tar.gz` |
 
-1. Unzip (Linux: make the AppImage executable) and open **Stunts HD**.
-2. Put your Stunts 1.1 files, or a zip of them, in the `Stunts` folder beside the app: it finds them by itself. (Windows and the Linux `tar.gz` come with that folder. For the AppImage make it yourself; on a Mac just pick your folder or zip on the welcome screen.) It also looks for a Stunts folder or zip in your home folder and in Documents (not on a Mac), or pick one on the welcome screen.
+1. Unzip (on Linux, make the AppImage executable) and open **Stunts HD**.
+2. Put your Stunts 1.1 files, or a zip of them, in the `Stunts` folder beside the app. It finds them by itself. (Windows and the Linux `tar.gz` come with that folder. For the AppImage make it yourself; on a Mac just pick your folder or zip on the welcome screen.) It also looks for a Stunts folder or zip in your home folder and in Documents (not on a Mac), or pick one on the welcome screen.
 3. The first start, and the first after each update, needs an internet connection (the game's translation map is fetched from the site and kept).
 
-The app is portable on Windows and Linux: your settings, tracks, replays and records are kept in `Stunts HD Data` beside it. To update,
-unzip the new version over the old one, or beside it: the first start brings your data along. A Mac keeps them in its usual place, unless you put a folder
+The app is portable on Windows and Linux. Your settings, tracks, replays and records are kept in `Stunts HD Data` beside it. To update,
+unzip the new version over the old one, or beside it. The first start brings your data along. A Mac keeps them in its usual place, unless you put a folder
 named `Stunts HD Data` beside the app.
 
-**Steam Deck**, Game Mode too:
+**On a Steam Deck**, in Game Mode too
 
-1. In desktop mode, download `Stunts-HD-linux-x64.tar.gz` and unpack it in your home folder: you get a folder `Stunts-HD-linux-x64`.
+1. In desktop mode, download `Stunts-HD-linux-x64.tar.gz` and unpack it in your home folder. You get a folder `Stunts-HD-linux-x64`.
 2. Put your Stunts files, or a zip of them, in the `Stunts` folder inside it.
 3. Double-click `Stunts-HD.sh`, choose Execute, and press Play once, with the internet on. (It opens as text instead? Right-click it, Properties, Permissions, and tick Is executable.)
-4. In Steam: Games > Add a Non-Steam Game > Browse, set File type to All Files, and pick `Stunts-HD.sh` (not `stunts-hd`).
+4. In Steam, choose Games > Add a Non-Steam Game > Browse, set File type to All Files, and pick `Stunts-HD.sh` (not `stunts-hd`).
 5. Back in Game Mode it is in your library, under Non-Steam.
 
 > [!NOTE]
-> The app isn't signed: on macOS, the first time, open it from System Settings > Privacy & Security > Open Anyway;
+> The app isn't signed. On macOS, the first time, open it from System Settings > Privacy & Security > Open Anyway;
 > on Windows, choose More info > Run anyway. On a company PC, a Microsoft Defender rule ("Block executable files
-> unless they meet a prevalence, age, or trusted list criterion") can block it outright: ask your IT team, or play in
+> unless they meet a prevalence, age, or trusted list criterion") can block it outright. Ask your IT team, or play in
 > the browser.
 
 ## Accuracy
 
-The game you play is the original's own code: your GAME.EXE, translated instruction by instruction, with nothing
+The game you play is the original's own code, your GAME.EXE translated instruction by instruction, with nothing
 of the driving rewritten by hand. So the handling, the opponents, the crashes and the scoring are the original's, bugs included.
 
 | Check | Result |
@@ -168,7 +168,7 @@ of the driving rewritten by hand. So the handling, the opponents, the crashes an
 | OG mode (<kbd>H</kbd>) | Checked frame by frame against the original renderer's own picture |
 | HD view | Checked in scripted headless races, and against the original renderer, which a debug mode draws over it |
 
-Known differences from DOS:
+### Known differences from DOS
 
 - A race starts in the chase camera, the demo does not start by itself, and a few faults around the game are mended. None of it touches the driving.
 - The HD view is a new renderer, so what you see differs on purpose. It never changes what the game does.
@@ -195,37 +195,39 @@ Stunts has a lively community, and other projects take different routes. All but
 | --- | --- |
 | <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> | Accelerate, brake, steer |
 | <kbd>A</kbd> <kbd>Z</kbd> | Gear up, down (manual gearbox) |
-| <kbd>C</kbd> | Camera: in car, high, chase, TV. In the track editor: check the track, and see what is wrong with it |
+| <kbd>C</kbd> | Camera (in car, high, chase, TV). In the track editor it checks the track, so you see what is wrong with it |
 | <kbd>T</kbd> | Watch your opponent instead, and back (when racing one) |
 | <kbd>H</kbd> | HD mode or OG mode |
 | <kbd>G</kbd> | Ghost car on or off |
-| <kbd>V</kbd> | 3D for glasses in a race: red and cyan, side by side, off |
+| <kbd>V</kbd> | 3D for glasses in a race (red and cyan, side by side, off) |
 | <kbd>D</kbd> | Dashboard on or off |
-| <kbd>E</kbd> | Effects menu: ray tracing, weather, looks, speed, sound |
+| <kbd>E</kbd> | Effects menu (ray tracing, weather, looks, speed, sound) |
 | <kbd>R</kbd> | Restart the race |
 | <kbd>Q</kbd> (hold) | Rewind the race, a second at a time (a rewound race says so) |
-| <kbd>Esc</kbd> | Race menu: replays, restart, quit |
+| <kbd>Esc</kbd> | Race menu (replays, restart, quit) |
 | <kbd>F</kbd> | Fullscreen |
-| <kbd>F10</kbd> | Screenshot: a PNG at your display's resolution |
+| <kbd>F10</kbd> | Screenshot, a PNG at your display's resolution |
 | <kbd>F6</kbd> | Your saved tracks and replays, to save a copy |
 | <kbd>F7</kbd> <kbd>F8</kbd> / <kbd>F9</kbd> | Volume down, up / sound off and on (not in the track editor, where <kbd>F1</kbd> to <kbd>F10</kbd> are its pages) |
-| <kbd>^</kbd> / <kbd>`</kbd> | How it runs: frames a second, the slowest frame, the game's own frames (the key left of 1); with Shift a log of the last minute or so, kept while the box is shown, with Alt a speed test |
+| <kbd>^</kbd> / <kbd>`</kbd> | How it runs, in frames a second, the slowest frame and the game's own frames (the key left of 1). With Shift a log of the last minute or so, kept while the box is shown, with Alt a speed test |
 
-Keys are named as on a US keyboard, by their place: on a French one gear up is the key marked Q, gear down W and rewind A, on a German one gear down is Y.
+Keys are named as on a US keyboard, by their place. On a French one gear up is the key marked Q, gear down W and rewind A, on a German one gear down is Y.
 
 The keys show at the race's start and dim after a few seconds; they light up again when one of them changes something, or
 when the mouse moves, and can be clicked.
 
 <kbd>I</kbd> in the track menu opens Import / Export.
 
-Gamepad, its buttons named as on an Xbox pad (the game shows the signs of your own: Xbox, PlayStation, Nintendo or Steam Deck):
+### Gamepad
+
+The buttons are named as on an Xbox pad. The game shows the signs of your own, be it Xbox, PlayStation, Nintendo or Steam Deck.
 
 | Button | In a race | In the menus | In the track editor |
 | --- | --- | --- | --- |
 | Left stick, d-pad | Steer (left and right) | Move | Move |
-| RT or A | Accelerate | A: choose | A: choose, place |
-| LT or B | Brake | B: back | B: to Done |
-| RB, LB | Gear up, down (manual gearbox) | Pages of a menu | Page of pieces: next, back |
+| RT or A | Accelerate | Choose (A) | Choose, place (A) |
+| LT or B | Brake | Back (B) | To Done (B) |
+| RB, LB | Gear up, down (manual gearbox) | Pages of a menu | Next or last page of pieces |
 | X | Camera | Camera, in a replay | To the map or to the pieces |
 | Y | Rewind (hold) | Import / Export, in the track menu | Track or Terrain |
 | View (Back, Select) | Start again | HD mode or OG mode | HD mode or OG mode |
@@ -238,18 +240,20 @@ Gamepad, its buttons named as on an Xbox pad (the game shows the signs of your o
 A gamepad rumbles in a crash, as you land, on grass and on kerbs (Chrome, Edge, Safari and the app; Rumble in the Effects menu
 switches it off).
 
-The keys you need most, and all of your pad's buttons, are listed in the game too: Options, then Controls.
+The keys you need most, and all of your pad's buttons, are listed in the game too, under Options, then Controls.
 
-Touch (a phone or tablet): buttons over the race, shown once the screen is touched: steer, accelerate,
+### Touch
+
+On a phone or tablet there are buttons over the race, shown once the screen is touched. They are steer, accelerate,
 brake, gears (manual gearbox), camera, opponent's view (when racing one), rewind (hold), restart (hold), race menu, HD, Effects,
 and the ghost and 3D when they are there. Menus and the replay panel are tapped. Where the game asks for a name (a high score, saving a replay or a track), a
 Keyboard button brings up the phone's keyboard. To see how it runs on a phone (there's no key for it), add `?perf` to the
-address: [stunts-recomp.pages.dev/stunts/?perf](https://stunts-recomp.pages.dev/stunts/?perf).
+address, as in [stunts-recomp.pages.dev/stunts/?perf](https://stunts-recomp.pages.dev/stunts/?perf).
 
 ## How it works
 
 The original DOS executable from your own copy is translated, instruction by instruction, into JavaScript and run,
-its driving code unmodified, on a small emulated PC: DOS file and memory services, BIOS, VGA mode 13h, the PIT timer, the keyboard
+its driving code unmodified, on a small emulated PC, with DOS file and memory services, BIOS, VGA mode 13h, the PIT timer, the keyboard
 controller, an AdLib (OPL2) synth and a sound card of its own. A renderer then picks up what the game draws each frame
 and paints it again with WebGL at display resolution, interpolated between the game's own frames.
 
@@ -259,52 +263,52 @@ and paints it again with WebGL at display resolution, interpolated between the g
 | --- | --- |
 | `stunts/translate.js`, `x86dec.js`, `exefile.js` | decode GAME.EXE and translate it to JavaScript, with `map.json` |
 | `stunts/tools/mkmap.py` | builds `map.json` (names and places only) from the Restunts disassembly |
-| `stunts/tools/mapxfer.js`, `vermaps.js` | carry `map.json` over to another version of the game (your own copy, unzipped in `vendor/versions/<name>/`): `map-<name>.json` and `maps.json`, the list the page picks from. 4D Sports Driving of February 1991 and of December 1990 and Stunts 1.0 of October 1990 come out whole |
+| `stunts/tools/mapxfer.js`, `vermaps.js` | carry `map.json` over to another version of the game (your own copy, unzipped in `vendor/versions/<name>/`). It makes `map-<name>.json` and `maps.json`, the list the page picks from. 4D Sports Driving of February 1991 and of December 1990 and Stunts 1.0 of October 1990 come out whole |
 | `stunts/tools/asm2js.py` | the same translation, offline, for development |
 | `stunts/cpu.js`, `dos.js`, `drv86.js`, `worker.js` | the emulated PC; the game runs in a worker |
-| `stunts/card-worklet.js`, `scorefeed.js` | the sound card: the game's own score, taken from its sequencer, played by instruments made in code |
+| `stunts/card-worklet.js`, `scorefeed.js` | the sound card, the game's own score, taken from its sequencer, played by instruments made in code |
 | `stunts/mt32-worklet.js`, `vendor/mt32emu/` | the Roland MT-32, played by the Munt emulator with your own ROMs |
-| `stunts/opl-worklet.js` | OPL2 FM synthesis in an AudioWorklet: the AdLib's sound (`?adlib`, or New sound card off in the Effects menu) |
+| `stunts/opl-worklet.js` | OPL2 FM synthesis in an AudioWorklet, the AdLib's sound (`?adlib`, or New sound card off in the Effects menu) |
 | `stunts/hires-capture.js` | records, each game frame, what the original renderer would draw |
-| `stunts/hires-view.js` | redraws it in HD (three.js): shadows, interpolation, widescreen |
-| `stunts/hires-light.js` | the light by the hour (midday, sunset, dusk, night): sky, sunlight, stars, lit windows, headlights |
-| `stunts/hires-weather.js` | the weather (cloudy, rain, fog, snow, storm): clouds, wet roads, what falls, lightning |
+| `stunts/hires-view.js` | redraws it in HD (three.js), with shadows, interpolation and widescreen |
+| `stunts/hires-light.js` | the light by the hour (midday, sunset, dusk, night), with its sky, sunlight, stars, lit windows, headlights |
+| `stunts/hires-weather.js` | the weather (cloudy, rain, fog, snow, storm), with its clouds, wet roads, what falls, lightning |
 | `stunts/hires-surprise.js` | an hour and weather of its own for each race |
 | `stunts/hires-detail.js`, `hires-detail-a.js` to `-d.js` | more parts on the track's models (windows, doors, a bridge's masts, a barn's boards), added to the game's own shapes by their names |
 | `stunts/hires-edge.js` | the pale painted line along both edges of the roads |
 | `stunts/qol.js`, `setup.js` | ghosts, track sharing, settings, the welcome screen |
 | `stunts/ui.js`, `fx.js` | the look of the page's own menus and panels (the drawing kit), the Effects menu |
 | `stunts/controls.js` | the list of the controls, for the keyboard or the gamepad in use |
-| `stunts/racehud.js` | the race display: the clock, the speed, revs and gear, the keys |
-| `stunts/cockpit.js` | the dashboard in widescreen: the cockpit painted on beside the game's picture |
-| `stunts/wide.js` | the title, the main menu, the car showroom and the opponents' page in widescreen: the red car, the fire, the landscape, the curtains and the desk carried on beside the game's own pictures |
+| `stunts/racehud.js` | the race display, with the clock, the speed, revs and gear, the keys |
+| `stunts/cockpit.js` | the dashboard in widescreen, the cockpit painted on beside the game's picture |
+| `stunts/wide.js` | the title, the main menu, the car showroom and the opponents' page in widescreen, with the red car, the fire, the landscape, the curtains and the desk carried on beside the game's own pictures |
 | `stunts/arrow.js` | the game's own mouse arrow, on a layer of its own over the whole window |
 | `stunts/perflog.js` | the performance log and the speed test (`tools/perflog.mjs` reads their files) |
 | `stunts/lgffb.js` | Logitech wheels with force feedback |
-| `stunts/carfeel.js` | what the car feels, read from the game each tick: for the wheel, and a gamepad's rumble |
+| `stunts/carfeel.js` | what the car feels, read from the game each tick for the wheel and a gamepad's rumble |
 | `desktop/` | the same game as a desktop app (Electron) |
 | `docs/` | how it was made, the address switches, release notes (`releases/`) |
 | `stunts/tools/` | headless test runner (`qa.mjs`), replay check against DOS (`repcheck.js`), geometry gap checker (`gaps.*`), site build (`site.py`) |
 
 ## Run it yourself
 
-Nothing of the game is in this repository. You need:
+Nothing of the game is in this repository. This is what you need.
 
 1. your own copy of Stunts 1.1 (the game's files, or a zip of them);
 2. a checkout of [Restunts](https://github.com/4d-stunts/restunts) in `vendor/restunts`, to build `map.json`
-   from the disassembly and your GAME.EXE:
+   from the disassembly and your GAME.EXE
    ```sh
    node stunts/tools/exedump.js vendor/restunts/stunts/game.exe exedump.json
    python3 stunts/tools/mkmap.py vendor/restunts/src/restunts/asmorig exedump.json stunts/map.json vendor/restunts/stunts/game.exe
    ```
-3. then serve with the headers the game needs (SharedArrayBuffer): `python3 stunts/tools/serve.py 8766` and
+3. then serve with the headers the game needs (SharedArrayBuffer). Run `python3 stunts/tools/serve.py 8766` and
    open http://localhost:8766/stunts/.
 
 `python3 stunts/tools/site.py` builds the static site into `dist/`.
 
 ## How it's made
 
-Made with the help of AI coding tools. The game's own code runs unchanged: the translation of your GAME.EXE must
+Made with the help of AI coding tools. The game's own code runs unchanged. The translation of your GAME.EXE must
 match a checksum of the known-good translation before it starts, and the HD view is checked in scripted headless
 races and against the original renderer's picture, which a debug mode draws over it.
 More in [How it was made](docs/HOW-IT-WAS-MADE.md).
@@ -318,7 +322,7 @@ Steam Deck is a trademark of Valve; the picture of it is theirs, the game on its
 
 ## Licence
 
-MIT for this project's own code: see [LICENSE](LICENSE).
+MIT for this project's own code. See [LICENSE](LICENSE).
 
 ## Support
 
