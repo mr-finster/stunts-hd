@@ -54,7 +54,7 @@
       this.mesh = new T.Mesh(g, mat); this.mesh.frustumCulled = false;
     }
     fill(view, objs, ease, onlyDrawn) {
-      let v = 0, nSolid = 0; this.leans.length = 0;
+      let v = 0, nSolid = 0, nDeck = -1; this.leans.length = 0;
       const po = this.posOnly, P = this.pos, split = Array.isArray(this.mesh.material) && !this.solid;
       // (split: solid faces first, then the stippled ones, drawn see-through by the second material)
       for (const pass of split ? [0, 1] : [-1]) {
@@ -69,15 +69,16 @@
             if (!seeThrough(p.pat) || !p.tri.length) return;
             if (!p.cen) { const t = p.tri, c = [0, 0, 0]; for (let k = 0; k < t.length; k += 3) { c[0] += t[k]; c[1] += t[k + 1]; c[2] -= t[k + 2]; } p.cen = c.map(x => x / (t.length / 3)); }
             const [x, y, z] = p.cen, dx = M[0] * x + M[1] * y + M[2] * z + M[3] - cp.x, dy = M[4] * x + M[5] * y + M[6] * z + M[7] - cp.y, dz = M[8] * x + M[9] * y + M[10] * z + M[11] - cp.z;
-            order.push({ o, sh, M, p, i, d: dx * dx + dy * dy + dz * dz });
+            order.push({ o, sh, M, p, i, d: dx * dx + dy * dy + dz * dz, far: p.deck ? (M[3] - cp.x) ** 2 + (M[7] - cp.y) ** 2 + (M[11] - cp.z) ** 2 : 0 });
           });
         }
-        order.sort((a, b) => b.d - a.d);
+        order.sort((a, b) => (a.p.deck ? 1 : 0) - (b.p.deck ? 1 : 0) || (a.p.deck ? b.far - a.far || a.i - b.i : b.d - a.d));   // (see-through roads after all else, piece by piece, each one's lines on its road: a part of their own that hides nothing, below)
       }
-      if (order) for (const e of order) { at.set(e.M); v = this.face(view, e.o, e.p, e.i, v, pass, onlyDrawn); }
+      if (order) { nDeck = 1e9; for (const e of order) { if (e.p.deck && nDeck > v) nDeck = v; at.set(e.M); v = this.face(view, e.o, e.p, e.i, v, pass, onlyDrawn); } nDeck = Math.min(nDeck, v); }
       else for (const o of objs) { const L = (o.sh || view.shape(o.ptr, o.paint)).prims; at.set(ease(o)); for (let i = 0; i < L.length; i++) v = this.face(view, o, L[i], i, v, pass, onlyDrawn); }
       }
-      if (split) { this.geo.clearGroups(); if (nSolid) this.geo.addGroup(0, nSolid, 0); if (v > nSolid) { this.geo.addGroup(nSolid, v - nSolid, 2); this.geo.addGroup(nSolid, v - nSolid, 1); } }   // (only what there is: an empty part was a draw all the same, with all its settings)
+      this.decks = nDeck > -1 && nDeck < v;
+      if (split) { this.geo.clearGroups(); if (nSolid) this.geo.addGroup(0, nSolid, 0); if (v > nSolid) { if (nDeck < 0) nDeck = v; if (nDeck > nSolid) this.geo.addGroup(nSolid, nDeck - nSolid, 2); this.geo.addGroup(nSolid, v - nSolid, 1); } }   // (only what there is: an empty part was a draw all the same, with all its settings)
       // face normals (three.js's shadow lookup offsets along them; shading itself uses flat derivatives),
       // or, for cars, normals smoothed across gentle bends (see smoothNormals)
       const Nn = this.nrm;
