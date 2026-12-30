@@ -2469,7 +2469,9 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       for (let i = 0; i < NROOF; i++) {
         const q = near[i] && near[i][1], pad = 10;
         if (!q) { ROOF.a.value[i].set(1, 1, 0, 0); continue; }
-        ROOF.a.value[i].set(q[0] - pad, q[1] - pad, q[2] + pad, q[3] + pad); ROOF.lo.value[i] = q[5] ? -q[4] : q[4] - off;   // (below nought: for the lamps' light only, no shade)
+        // (a round tunnel's no wider than it is: the blocks beside its mouth reach a little way in, and had a strip of the inside's light)
+        const al = q[2] - q[0] > q[3] - q[1], ac = q[5] ? pad : 0.5, lx = al ? pad : ac, lz = al ? ac : pad;
+        ROOF.a.value[i].set(q[0] - lx, q[1] - lz, q[2] + lx, q[3] + lz); ROOF.lo.value[i] = q[5] ? -q[4] : q[4] - off;   // (below nought: for the lamps' light only, no shade)
       }
       ROOF.u.value.set(1e9, 1e9, -1e9, -1e9); for (const v of ROOF.a.value) if (v.z > v.x) { const b = ROOF.u.value; b.set(Math.min(b.x, v.x), Math.min(b.y, v.y), Math.max(b.z, v.z), Math.max(b.w, v.w)); }
     }
