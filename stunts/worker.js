@@ -122,36 +122,42 @@ onmessage = async e => {
   // (Save: the name goes straight into the race's set-up, and Esc left it there half typed, or, after the question whether to write over
   // another track, that one's. Kept from the first time the box opens in the editor till a track is written, and put back when none was; a replay's
   // Save uses the same box, and its name put back here gave the next track the last one's)
-  let nameWas = null, inEd = false, leaving = false; const nameAt = () => (StuntsCode.DSEG << 4) + StuntsCode.SYM.gameconfig + 13, nameBack = () => { if (nameWas) pc.mem.set(nameWas, nameAt()); nameWas = null; };
+  let nameWas = null, inEd = false, edBp = 0, goes = false; const nameAt = () => (StuntsCode.DSEG << 4) + StuntsCode.SYM.gameconfig + 13, nameBack = () => { if (nameWas) pc.mem.set(nameWas, nameAt()); nameWas = null; };
   { const kept = pc.onSave; pc.onSave = (n, d) => { if (/\.TRK$/i.test(n)) nameWas = null; return kept.call(pc, n, d); }; }
   // the track editor (load_tracks_menu_shapes is, in fact, the whole editor): the page shows its terrain button
   { const ed = StuntsCode.P.load_tracks_menu_shapes;
     // (at: its stack frame, where it keeps whether the keys are on the map or beside it, and on which line there: qol.js, reach)
     // (jump: in Stunts 1.0 the editor and another routine jump into each other at every key, and as calls that never return they ran out of room after some
     // hundreds of keys, and the track was gone: such a jump back only says where to, and goes on from here)
-    let jump = 0, why = false;   // (leaving: below)
+    let jump = 0, why = false;
     // (why: Let's Drive on a track that can't be raced went straight to the editor without a word, and what is wrong was told only by its C key, which
     // nothing speaks of: the page presses that one then, qol.js)
     { const tm = StuntsCode.P.run_tracks_menu; StuntsCode.P.run_tracks_menu = function (r, m, P, e) { why = !!m.rw(r.ss, (r.sp + 4) & 0xFFFF); return tm(r, m, P, e); }; }
-    StuntsCode.P.load_tracks_menu_shapes = function (r, m, P, e) { if (inEd && e) { jump = e; return; } nameWas = null; inEd = true; postMessage({ type: 'editor', on: true, at: (r.ss << 4) + ((r.sp - 2) & 0xFFFF), why }); why = false; try { do { jump = 0; ed(r, m, P, e); e = jump; } while (jump); } finally { if (pc.mem[nameAt()]) nameBack(); nameWas = null; inEd = false; postMessage({ type: 'editor', on: false }); } }; }
-  // (and leaving it with a track that can't be raced, the same is said: nobody thinks it done till Let's Drive. By the game's own check, its own words and its
-  // own box, as its C key does it (seg009, loc_2B3EA), in the last moment the words are still there: as the editor hands back tedit.res, known by the names in it)
-  { const S = StuntsCode.SYM, D = StuntsCode.DSEG, ur = StuntsCode.P.unload_resource, WORDS = S.aEokenseieemseedewwefuenpestej, names = a => { let t = ''; for (let i = 0; i < 296; i++) t += String.fromCharCode(pc.mem[a + 6 + i]); return t; };
-    if (ur && WORDS != null && S.performGraphColor != null) StuntsCode.P.unload_resource = function (r, m, P, e) {
-      const off = m.rw(r.ss, (r.sp + 4) & 0xFFFF), seg = m.rw(r.ss, (r.sp + 6) & 0xFFFF);
-      if (inEd && !leaving && /^(.{4})*eems(.{4})*eens/s.test(names(((seg << 4) + off) & 0xFFFFF))) {
-        const was = Object.assign({}, r); leaving = true;
-        try {
-          m.call(r, P, 'track_setup', 4); const bad = r.ax & 0xFF;
-          if (bad) {
-            m.push(r, (WORDS + bad * 3) & 0xFFFF); m.push(r, seg); m.push(r, off); m.call(r, P, 'locate_text_res', 4); r.sp = (r.sp + 6) & 0xFFFF;
-            const [dx, ax] = [r.dx, r.ax]; for (const v of [0, 0, m.rw(D, S.performGraphColor), 0xFFFF, 0xFFFF, dx, ax, 1, 1]) m.push(r, v);
-            m.call(r, P, 'show_dialog', 4); r.sp = (r.sp + 18) & 0xFFFF; m.call(r, P, 'check_input', 4);
-          }
-        } finally { leaving = false; Object.assign(r, was); }
-      }
-      return ur(r, m, P, e);
-    }; }
+    StuntsCode.P.load_tracks_menu_shapes = function (r, m, P, e) { if (inEd && e) { jump = e; return; } nameWas = null; inEd = true; postMessage({ type: 'editor', on: true, at: (r.ss << 4) + ((r.sp - 2) & 0xFFFF), why }); why = false; edBp = (r.sp - 2) & 0xFFFF; goes = false; try { do { jump = 0; ed(r, m, P, e); e = jump; } while (jump); } finally { if (pc.mem[nameAt()]) nameBack(); nameWas = null; inEd = false; postMessage({ type: 'editor', on: false }); } }; }
+  // (and leaving it with a track that can't be raced asks first: nobody thinks it done till Let's Drive. The game's own check and its own words, as its C key has
+  // them (seg009, loc_2B3EA), in its own box, with two buttons more. Asked where the editor has just made up its mind to end (its variable at [bp-188h] 0) and
+  // takes what keys are left over: put back to 1 there it goes on, with all as it was, and by that C key's own way, its box left out, to the place of the fault)
+  { const S = StuntsCode.SYM, D = StuntsCode.DSEG, ci = StuntsCode.P.check_input, sd = StuntsCode.P.show_dialog, WORDS = S.aEokenseieemseedewwefuenpestej, GOES = StuntsOff(StuntsCode).bp('load_tracks_menu_shapes', -392);
+    if (ci && sd && WORDS != null && S.performGraphColor != null) {
+      let quiet = 0, asking = false; const ic = StuntsCode.P.input_checking, on = r => pc.mem[(r.ss << 4) + ((r.bp + GOES) & 0xFFFF)];
+      StuntsCode.P.input_checking = function (r, m, P, e) { if (inEd && !goes && r.bp === edBp && on(r) === 1) goes = true; return ic(r, m, P, e); };   // (goes: the editor is up and running, its variable set)
+      StuntsCode.P.show_dialog = function (r, m, P, e) { if (quiet && inEd && Date.now() - quiet < 1500) { quiet = 0; m.ret(r, 4, 0); r.ax = 0; return; } quiet = 0; return sd(r, m, P, e); };
+      StuntsCode.P.check_input = function (r, m, P, e) {
+        const ret = ci(r, m, P, e);
+        if (inEd && goes && !asking && r.bp === edBp && on(r) === 0) {
+          const was = Object.assign({}, r); asking = true;
+          try {
+            m.call(r, P, 'track_setup', 4); const bad = r.ax & 0xFF; if (!bad) return ret;
+            m.push(r, (WORDS + bad * 3) & 0xFFFF); m.push(r, m.rw(r.ss, (r.bp - 32) & 0xFFFF)); m.push(r, m.rw(r.ss, (r.bp - 34) & 0xFFFF)); m.call(r, P, 'locate_text_res', 4); r.sp = (r.sp + 6) & 0xFFFF;
+            const text = m.cstr(r.dx, r.ax) + '}[Keep Editing[Exit Editor]'; r.sp = (r.sp - ((text.length + 2) & ~1)) & 0xFFFF; const a = r.sp; for (let i = 0; i <= text.length; i++) m.wb(r.ss, (a + i) & 0xFFFF, text.charCodeAt(i) || 0);
+            for (const v of [0, 0, m.rw(D, S.performGraphColor), 0xFFFF, 0xFFFF, r.ss, a, 1, 2]) m.push(r, v);
+            m.call(r, P, 'show_dialog', 4); const out = r.ax === 1; Object.assign(r, was); m.call(r, P, 'check_input', 4);
+            if (!out) { pc.mem[(r.ss << 4) + ((r.bp + GOES) & 0xFFFF)] = 1; quiet = Date.now(); pc.keyEvent(46, true, 99); pc.keyEvent(46, false); }
+          } finally { asking = false; Object.assign(r, was); }
+        }
+        return ret;
+      };
+    } }
   // the Options screen (run_option_menu, as long as it is up): the page shows its Wheel button there (lgffb.js)
   // (up: the same in the shared header (hires-capture.js), there as soon as the screen is: the message came a picture late, and the screen in 4:3)
   { const om = StuntsCode.P.run_option_menu, up = v => { if (scene) Atomics.store(new Int32Array(scene), 5, v); };
