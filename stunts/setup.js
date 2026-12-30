@@ -506,7 +506,7 @@
             <li>A replay of a car your copy doesn't have is not taken in, and says so: the 1990 game stopped for good at Please Check Disk.</li>
             <li>The browser's own keys work: F5 and Ctrl+R load the page again, Ctrl and + or - make it larger or smaller.</li>
             <li>A browser without 3D graphics shows the game in its 1990 look, and says why; it was a black page.</li>
-            <li>The desktop app finds your copy by itself, in the Stunts folder beside it, in your home folder or in Documents, and on Windows and Linux it is portable: all it keeps lies beside it. What you have already comes along.</li>
+            <li>The desktop app finds your copy by itself in a Stunts folder beside it. On Windows and Linux it looks in your home folder and in Documents too, and it is portable: all it keeps lies beside it. What you have already comes along.</li>
             <li>The original look: the drive out of the truck at the start is seen from the driver's seat, as in 1990, and the truck stays where it is, in every camera but the chase one (thanks, sebastian926!).</li>
             <li>The game starts even when the browser's storage is blocked or one of your saved files can't be read.</li>
           </ul>
