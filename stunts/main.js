@@ -114,7 +114,7 @@ worker.onmessage = e => {
   if (m.type === 'error') { const el = document.getElementById('err'); el.hidden = false; el.textContent = m.message; }
   if (m.type === 'fatal') { try { sessionStorage.setItem('stunts-stopped', m.text); } catch (_) {} }   // (said on the welcome page after the reload)
   if (m.type === 'exit') { if (window.stuntsHost && stuntsHost.quit) stuntsHost.quit(); else location.reload(); }   // (the game's exit to DOS: in the app, the app closes; on the site, the game starts again)
-  if (m.type === 'editor') { window.stuntsEditor = m.on; window.stuntsEditorAt = m.at; }   // (the track editor up: its button for the terrain pieces, qol.js)
+  if (m.type === 'editor') { window.stuntsEditor = m.on; window.stuntsEditorAt = m.at; window.stuntsEditorWhy = !!m.why; }   // (the track editor up: its button for the terrain pieces, qol.js)
   if (m.type === 'pause') window.stuntsPaused = m.screen;   // (the race paused with P: the screen without the PAUSE box, else null; for the Effects menu, fx.js)
   if ((m.type === 'menu' || m.type === 'race') && window.StuntsSurprise && view && view.modern) m.type === 'menu' ? StuntsSurprise.menu(view) : StuntsSurprise.race(view, m.live);   // (out of a race; the race routine begins: hires-surprise.js)
   if (m.type === 'filebox') { window.stuntsFilebox = m.on; window.stuntsPicker = m.on === '.trk'; }   // (the game's Load or Save up; the list of tracks: no Import box over it, qol.js)

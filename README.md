@@ -195,7 +195,7 @@ Stunts has a lively community, and other projects take different routes. All but
 | --- | --- |
 | <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> | Accelerate, brake, steer |
 | <kbd>A</kbd> <kbd>Z</kbd> | Gear up, down (manual gearbox) |
-| <kbd>C</kbd> | Camera: in car, high, chase, TV |
+| <kbd>C</kbd> | Camera: in car, high, chase, TV. In the track editor: check the track, and see what is wrong with it |
 | <kbd>T</kbd> | Watch your opponent instead, and back (when racing one) |
 | <kbd>H</kbd> | HD mode or OG mode |
 | <kbd>G</kbd> | Ghost car on or off |
@@ -229,7 +229,7 @@ Gamepad, its buttons named as on an Xbox pad (the game shows the signs of your o
 | X | Camera | Camera, in a replay | To the map or to the pieces |
 | Y | Rewind (hold) | Import / Export, in the track menu | Track or Terrain |
 | View (Back, Select) | Start again | HD mode or OG mode | HD mode or OG mode |
-| Menu (Start) | Race menu | Choose | Choose |
+| Menu (Start) | Race menu | Choose | Check the track |
 | D-pad up | HD mode or OG mode | | |
 | D-pad down | Dashboard on or off | | |
 | Left stick pressed in | Ghost car on or off | | |

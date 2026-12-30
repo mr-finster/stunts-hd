@@ -517,6 +517,8 @@
       if (on('KeyR') && !again8) restart(); again8 = on('KeyR');
     } else {
       const own = !!r8(S.byte_3FE00);   // (the game reading the joystick itself, in menus too: stick and d-pad are its, no keys as well)
+      // (the track editor: Menu checks the track, the game's own C. Held on as the answer comes up, it would shut it at once)
+      if (window.stuntsEditor && !window.stuntsBox && !window.stuntsFilebox && !typing() && on('KeyC', 'ed')) { stale.add(PAD.ed.KeyC); tap('KeyC'); }
       const now = { ArrowLeft: dp.l || x < -0.6, ArrowRight: dp.r || x > 0.6, ArrowUp: dp.u || y < -0.6, ArrowDown: dp.d || y > 0.6, Enter: !window.stuntsPaused && on('Enter'), Escape: !window.stuntsPaused && on('Escape') }, ed = !!window.stuntsEditor && !window.stuntsBox && !window.stuntsFilebox;
       for (const c in now) {   // (first the page's own buttons and its box of files, see reach; what they take the game never sees)
         if (!now[c]) { eaten.delete(c); pad.set(c, false); continue; } if (eaten.has(c)) continue;
@@ -527,7 +529,7 @@
       if (own && (eaten.size || reach.on)) k[1033] = k[1034] = 0;
       const word = typing();   // (a name being typed: no letter of a button's in it)
       // (the track editor: X hops between the map and the pieces, the shoulder buttons turn the pages, Y changes Track and Terrain)
-      again8 = on('KeyR', 'race'); pad.set('KeyH', !word && on('KeyH')); pad.set('KeyC', !word && !ed && !!view && view.raceView && !window.stuntsPaused && r8(S.game_replay_mode) !== 0 && on('KeyC'));   // (the other look; and the camera in a replay)
+      again8 = on('KeyR', 'race'); pad.set('KeyH', !word && on('KeyH')); pad.set('KeyC', !word && !ed && !!(view && view.raceView) && !window.stuntsPaused && r8(S.game_replay_mode) !== 0 && on('KeyC'));   // (the other look; and the camera in a replay)
       pad.set('Space', ed && on('Space', 'ed'));
       // (a pause: any button goes on, as any key does, and does nothing else: B or Start, as Esc and Enter, opened the race menu with it. A short press: the game waits till the key is let go of, and the gas was held)
       { const go = !!window.stuntsPaused && !word && [0, 1, 2, 3, 4, 5, 6, 7, 9].some(b); if (go && !going) tap('Space'); going = go; } for (const c of ['NumpadSubtract', 'NumpadAdd']) pad.set(c, ed && on(c, 'ed'));
@@ -830,7 +832,7 @@
   // as the box for the terrain, else a tenth of it at the page's place
   {
     const PX = 217, PY = 3, PW = 103, PH = 23, SPLIT = 45, WHITE = 0xFFFFFF, GREY = 0xAAAAAA, DARK = 0x555555;   // (the title's plate in the game's picture; the first tab's width, a dot of black, the second)
-    const box = UI.inlay('edtabs'); let page = 1, busy = false, was = 1; box.el.setAttribute('role', 'tablist');
+    const box = UI.inlay('edtabs'); let page = 1, busy = false, was = 1, whyAt = 0; box.el.setAttribute('role', 'tablist');
     const press = async (code, shift) => { if (shift) { send('ShiftLeft', true); await sleep(60); } send(code, true); await sleep(90); send(code, false); if (shift) { await sleep(60); send('ShiftLeft', false); } };   // (straight to the game, past the page's own keys)
     const go = async terrain => { if (busy || window.stuntsBox || window.stuntsFilebox || (shown() === 0) === terrain) return; busy = true; try { await (terrain ? press('F1', true) : press('F' + page)); } finally { busy = false; } };
     const tabs = [['Track', 0, SPLIT, 'The pieces of road (the game\'s F1 to F10)'], ['Terrain', SPLIT + 1, PW - SPLIT - 1, 'Water, hills and slopes (the game\'s Shift+F1)']].map(([word, x, w, tip], i) => { const b = box.button(word, tip, () => go(i === 1)); b.el.setAttribute('role', 'tab'); b.lay(x / PW, w / PW); return { word, x, w, b }; });
@@ -840,20 +842,26 @@
     function shown() { let a = 221; while (a < 316 && at(a, 136) !== WHITE) a++; let b = a; while (b < 316 && at(b, 136) === WHITE) b++; return b - a > 60 ? 0 : b > a ? Math.max(1, Math.min(10, Math.round((a - 221) / 9.4) + 1)) : -1; }   // (0 the terrain, 1..10 a page of road; -1: can't be said)
     // with a pad, its buttons for all this: a line of signs in the black under the box of pieces (the game's own line there, a piece's name, ends before it; if one
     // does not, none are shown), or, where that is too small to read, under one another in the black beside the picture; else left out
-    const bar = UI.sheet(); let drawn = ''; bar.cv.id = 'edpad'; bar.cv.style.cssText += '; position: fixed; z-index: 4; display: none'; document.body.appendChild(bar.cv);
+    const bar = UI.sheet(); let drawn = '', spot = null; bar.cv.id = 'edpad'; bar.cv.style.cssText += '; position: fixed; z-index: 4; display: none; pointer-events: auto; touch-action: none'; document.body.appendChild(bar.cv);
+    // (Check is a button too, for the mouse and a finger: spot, where it stands in the line)
+    const onSpot = e => { const b = bar.cv.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height; return !!spot && x >= spot[0] && x <= spot[1] && y >= spot[2] && y <= spot[3]; };
+    bar.cv.addEventListener('pointermove', e => { bar.cv.style.cursor = onSpot(e) ? 'pointer' : ''; });
+    for (const t of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click']) bar.cv.addEventListener(t, e => { e.stopPropagation(); if (t === 'click' && onSpot(e) && !window.stuntsBox) tap('KeyC'); }, { passive: true });
     function signs(on) {   // (on: 1 the terrain shown, 0 the road; -1 none)
-      let free = on >= 0 && UI.dev.kind === 'pad' && !window.stuntsBox && !window.stuntsFilebox && !document.querySelector('dialog[open]'); if (free) for (let y = 192; free && y < 200; y++) for (let x = PX; x < PX + PW; x++) if (at(x, y)) { free = false; break; }
+      let free = on >= 0 && !window.stuntsBox && !window.stuntsFilebox && !document.querySelector('dialog[open]'); if (free) for (let y = 192; free && y < 200; y++) for (let x = PX; x < PX + PW; x++) if (at(x, y)) { free = false; break; }
       if (!free) { if (drawn) { drawn = ''; bar.cv.style.display = 'none'; } return; }
-      const a = window.stuntsEditorAt, there = !!a && mem[a + ED_SIDE] === 1, r = document.getElementById('screen').getBoundingClientRect(), k = [on, there, UI.dev.sig, r.left, r.top, r.width, r.height, innerWidth, devicePixelRatio].join(); if (k === drawn) return; drawn = k;
-      const f = UI.slim(), l = [[['Space'], there ? 'Map' : 'Pieces', 'Pieces'], [['NumpadSubtract', 'NumpadAdd'], 'Page', 'Page'], [['Terrain'], on ? 'Track' : 'Terrain', 'Terrain']].map(([c, word, most]) => { const s = UI.dev.signs(c, [], 'ed'), w = s.reduce((n, q) => n + q.w + 1, 2); return { s, word, w, all: w + UI.long(most, f) + 1 }; });   // (room for the longer word: nothing moves as it changes)
+      const a = window.stuntsEditorAt, there = !!a && mem[a + ED_SIDE] === 1, r = document.getElementById('screen').getBoundingClientRect(), pad = UI.dev.kind === 'pad', tapped = !pad && fingers(), k = [on, there, UI.dev.sig, tapped, r.left, r.top, r.width, r.height, innerWidth, devicePixelRatio].join(); if (k === drawn) return; drawn = k;
+      const f = UI.slim(), l = (pad ? [[['Space'], there ? 'Map' : 'Pieces', 'Pieces'], [['NumpadSubtract', 'NumpadAdd'], 'Page', 'Page'], [['Terrain'], on ? 'Track' : 'Terrain', 'Terrain'], [['KeyC'], 'Check', 'Check']] : [[['KeyC'], 'Check track', 'Check track']]).map(([c, word, most]) => { const s = tapped ? [] : UI.dev.signs(c, ['C'], 'ed'), w = s.reduce((n, q) => n + q.w + 1, tapped ? 0 : 2); return { s, word, w, all: w + UI.long(most, f) + 1 }; });   // (room for the longer word: nothing moves as it changes)
       const W = l.reduce((n, q) => n + q.all + 7, -7), H = l.length * 14 - 3, w = Math.max(...l.map(q => q.all)), side = innerWidth - r.right, in1 = PW * r.width / 320, line = UI.dots(v => W * v <= in1 && 11 * v <= r.height * .045, 1.25, 4), col = line ? null : UI.dots(v => w * v <= side - 14, 1.25, 2);
-      if (!line && !col) { bar.cv.style.display = 'none'; return; }
+      if (!line && !col) { bar.cv.style.display = 'none'; spot = null; return; }
       const u = (line || col)[0], X = r.left + PX * r.width / 320, e = bar.cv.style; bar.size(line ? W : w, line ? 11 : H, u); let x = 0, y = 0;
-      for (const q of l) { let z = x; for (const s of q.s) { UI.dev.draw(bar, s, z, y); z += s.w + 1; } bar.text(q.word, x + q.w, y + 2, UI.COL.teal, f); if (line) x += q.all + 7; else y += 14; }
+      for (const q of l) { let z = x; for (const s of q.s) { UI.dev.draw(bar, s, z, y); z += s.w + 1; } bar.text(q.word, x + q.w, y + 2, UI.COL.teal, f); spot = line ? [x / W, 1, 0, 1] : [0, 1, y / H, 1]; if (line) x += q.all + 7; else y += 14; }
       e.left = Math.round(line ? X : r.right + 8) + 'px'; e.top = Math.round(line ? r.top + r.height * .975 - 5.5 * u : r.top + r.height * .16) + 'px'; e.display = 'block';
     }
     const loop = () => {
       requestAnimationFrame(loop); if (!window.stuntsEditor || !UI.ready() || document.getElementById('setup') || !title()) { box.hide(); signs(-1); return; }
+      // (from Let's Drive: the track can't be raced, and the game is asked at once what is wrong with it, see worker.js. Again if it was not heard yet)
+      if (!window.stuntsEditorWhy || window.stuntsBox) { window.stuntsEditorWhy = false; whyAt = 0; } else { const t = performance.now(); if (!whyAt) whyAt = t + 300; else if (t > whyAt) { whyAt = t + 1500; tap('KeyC'); } }
       let p = shown(); if (p > 0) page = p; if (p < 0) p = was; was = p; const on = p === 0 ? 1 : 0; signs(on);
       box.at(PX, PY, PW, PH, on, (fill, put) => {
         fill(0, 0, PW, PH, '#000');
