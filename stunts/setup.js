@@ -492,6 +492,7 @@
             <li>The track menu. Esc out of More Tracks left a black screen. A list of more than 127 tracks always has your own in it. Several files dropped at once all come in, also when their long names begin alike, and tracks with long names in your zip or folder are there. A track whose scenery your copy hasn't got, or a broken replay, is refused; it stopped the game.</li>
             <li>In a round tunnel the camera of a low car, as the Indy car, stays inside, up the walls and on the roof too. The land no longer cuts through.</li>
             <li>Driving up a ramp, the road beyond it no longer vanishes from under you.</li>
+            <li>Driving down a ramp, the chase camera stays above the road.</li>
             <li>Watching the opponent from inside their car shows the road again, not the car's own body.</li>
             <li>A track that can't be raced says why. Leaving the editor with one asks first, Keep Editing or Exit Editor, and Let's Drive, which only opened the editor without a word, tells the reason with it. Check track, below the editor's pieces (C, or Menu on a gamepad), tells you at any time.</li>
             <li>The track editor. F1 to F10 are its ten pages of pieces again (F6 to F10 were the page's own), a held arrow key goes on over the map, a click on Load held a moment too long no longer picks the first track, Esc in Save leaves the track's name as it was, and on a phone Save and Load have a Cancel button.</li>

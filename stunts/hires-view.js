@@ -1167,6 +1167,27 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       return L;
     }
 
+    // The height at c of the road that leads there from the car at p, followed step by step: not that of a bridge over it, nor of
+    // one it has jumped off. null: it doesn't lead there
+    roadBack(p, c) {
+      const E = Math.hypot(c.x - p.x, c.z - p.z) + 80; let L = this.backNear;
+      if (!L || L.ver !== this.worldVer || L.E < E - 20 || Math.max(Math.abs(L.x - p.x), Math.abs(L.y - p.y), Math.abs(L.z - p.z)) > 60) {
+        L = this.backNear = { ver: this.worldVer, x: p.x, y: p.y, z: p.z, E, t: [] }; const c0 = [p.x, p.y, p.z];
+        for (const [ptr, list] of this.wkey) { if (this.isScenery(ptr)) continue; for (const e of list) {
+          if (e.lo || Math.abs(e.x - p.x) > 1200 + E || Math.abs(-e.z - p.z) > 1200 + E) continue;
+          const P = this.facesOf(e);
+          for (let i = 0; i < P.length; i += 9) { let on = true; for (let k = 0; k < 3 && on; k++) on = Math.min(P[i + k], P[i + 3 + k], P[i + 6 + k]) < c0[k] + E + 60 && Math.max(P[i + k], P[i + 3 + k], P[i + 6 + k]) > c0[k] - E - 60 - (k === 1 ? 600 : 0); if (!on) continue;
+            const bx = P[i + 3] - P[i], by = P[i + 4] - P[i + 1], bz = P[i + 5] - P[i + 2], cx = P[i + 6] - P[i], cy = P[i + 7] - P[i + 1], cz = P[i + 8] - P[i + 2], d = bx * cz - bz * cx;
+            if (Math.abs(d) > 0.6 * Math.hypot(by * cz - bz * cy, d, bx * cy - by * cx)) L.t.push([P[i], P[i + 1], P[i + 2], bx, by, bz, cx, cy, cz, d]); }   // (what can be driven on)
+        } }
+      }
+      const over = (x, z, lo, hi) => { let g = lo <= 0 && hi >= 0 ? 0 : null; for (const [ax, ay, az, bx, by, bz, cx, cy, cz, d] of L.t) { const u = ((x - ax) * cz - (z - az) * cx) / d, v = (bx * (z - az) - bz * (x - ax)) / d; if (u < -0.01 || v < -0.01 || u + v > 1.01) continue; const y = ay + by * u + cy * v; if (y >= lo && y <= hi && (g == null || y > g)) g = y; } return g; };
+      let g = over(p.x, p.z, 0, p.y + 24); if (g == null) return null;   // (what is under the car, in the air as well: no hop of the camera as it lands)
+      const n = Math.max(1, Math.ceil(Math.hypot(c.x - p.x, c.z - p.z) / 25)); let ok = true;
+      for (let i = 1; i <= n; i++) { const y = over(p.x + (c.x - p.x) * i / n, p.z + (c.z - p.z) * i / n, g - 25, g + 25); ok = y != null; if (ok) g = y; }
+      return ok ? g : null;
+    }
+
     // How far under point p, against the car's up, the drawn road lies (less than 0: over it): the topmost face turned that way
     // from 12 over it to 14 under it, of the track's pieces and the land (their own places, wherever they're drawn from this
     // frame), or the plain. null: nothing there
@@ -1339,12 +1360,15 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       F.side = cut ? F.out || 0 : (F.side || 0) + ((F.out || 0) - (F.side || 0)) * (1 - Math.exp(-dt / 0.2));
       const yaw = Math.abs(F.side) < 1e-3 ? F.yaw : F.yaw + F.side;
       cp.set(p.x + Math.sin(yaw) * F.dist, p.y + F.h, p.z + Math.cos(yaw) * F.dist);
+      // (clear of the road it came along, as the game keeps it on the lower half of a ramp: on the upper half its place is under the
+      // road, going down, and there was nothing but the dark inside of the ramp to see)
+      let up = F.h; if (!loop && !F.sw && M[5] > 0.5 && !this.atLoop(M, 520)) { const g = this.roadBack(p, cp); if (g != null && cp.y < g + CAM_OVER) { cp.y = g + CAM_OVER; up = cp.y - p.y; } }
       // and it looks at the car from wherever that is, as the game's does (at the point CHASE_UP over it, never tipped to the
       // side): the angle worked out from the two places drawn, not eased on its own. Eased apart from the camera's place (it was,
       // from the game's whole steps of 1/1024 of a turn, 14 pixels of a 4758 wide picture each) it was late or early by turns,
       // and the car slid from side to side on the screen at every touch of the wheel
       if (this.inPipe(cp, p, [M[1], M[5], M[9]])) q.setFromEuler(new T.Euler(Math.atan2(p.y + CHASE_UP - cp.y, Math.hypot(p.x - cp.x, p.z - cp.z)), Math.atan2(cp.x - p.x, cp.z - p.z), 0, 'YXZ')).invert();
-      else q.setFromEuler(new T.Euler(Math.atan2(CHASE_UP - F.h, F.dist), yaw, 0, 'YXZ')).invert();
+      else q.setFromEuler(new T.Euler(Math.atan2(CHASE_UP - up, F.dist), yaw, 0, 'YXZ')).invert();
     }
 
     // The chase camera (camera mode 2) as in a modern racer: the game's camera swings around the followed car's vertical axis,
@@ -1363,7 +1387,14 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       const v = [Math.sin(a) * r, D * Math.sin(el * K), Math.cos(a) * r], g = [c[0] - Math.floor(W[3]), c[1] - Math.floor(W[7]), c[2] + Math.floor(-W[11])];
       const off = Math.hypot(g[0] - v[0], g[1] - v[1], g[2] - v[2]), t = Math.max(0, Math.min(1, (off - 2.5) / 2.5)), w = t * t * (3 - 2 * t);
       for (let i = 0; i < 3; i++) v[i] += (g[i] - v[i]) * w;
-      const L = this.loopTurn(W); return f.chase = { o, loop: L != null, yaw: Math.atan2(v[0], v[2]) + (L || 0), dist: Math.hypot(v[0], v[2]), h: v[1] };
+      const L = this.atLoop(W) ? this.loopTurn(W) : null; return f.chase = { o, loop: L != null, yaw: Math.atan2(v[0], v[2]) + (L || 0), dist: Math.hypot(v[0], v[2]), h: v[1] };
+    }
+
+    // (that turn is for a loop, a pipe or a corkscrew only: a car coming down nose first from a long jump is as steep, and the camera
+    // swung to the side just before it landed)
+    atLoop(W, r = 640) {
+      if (!this.loops || this.loops.ver !== this.worldVer) { this.loops = { ver: this.worldVer, at: [] }; for (const [ptr, l] of this.wkey) if (/^(loop|vcor|pipe|pip2|spip|hpip)$/.test(this.shapeName(ptr) || '')) this.loops.at.push(...l); }
+      return this.loops.at.some(e => Math.abs(e.x - W[3]) < r && Math.abs(-e.z - W[11]) < r);
     }
 
     // Over the top of a loop the car's heading turns about in one frame as it passes the upright, and the game's camera with
@@ -3761,6 +3792,7 @@ vec4 giTap( vec3 p ) {
   const CLIP = new T.Plane(new T.Vector3(0, 1, 0), 1e9);   // the reflection's clipping plane, always on (see reflect)
   const FOLLOW_LAG = 0.12;   // s: how far the chase camera trails the car's turns
   const MAX_SWING = 0.12;   // rad: the most it trails (keeps it out of walls and hills in tight turns)
+  const CAM_OVER = 12;      // the chase camera's least height over the road behind the car (update_frame's 0xC)
   const CAM_DAMP = 0.09;    // s: damping of the game camera's distance and height, where it is lifted over the ground
   const PIPE_Y = 117.5, PIPE_IN = 88;   // a pipe's middle line over its foot, which is as far from its walls all round, and how far from it the chase camera may go (inPipe)
   const CHASE_UP = 50;      // the chase camera looks this far over the car's place (update_frame's 0x32)
