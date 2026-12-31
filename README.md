@@ -73,6 +73,12 @@ Left, version 1.5.24. Right, version 1.6.0. The same screens in the same window,
 
 <a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-scores.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-scores.jpg" alt="A score screen, before and now" width="100%"></a>
 
+**A new track whenever you like.** Press <kbd>R</kbd> on the track screen for Random track. Pick a style, a size and how hard it should be, and the track is there in 3D as you choose. Type your name and it makes your own track, race the track of the day, or send a friend a link to the very one you just drove. The game's own check has passed every kind of them, and its opponents test drove hundreds.
+
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/random-track.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/random-track.jpg" alt="The Random track box on the track screen, a new track in 3D beside it" width="100%"></a>
+
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/random-styles.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/random-styles.jpg" alt="Six random tracks, one of each style, Classic, Stunts, Speed, Rally, Winter and City" width="100%"></a>
+
 **Making and sharing tracks.** The track screen has light and weather too, the editor has its terrain in plain view, and a track goes to a friend as a short code.
 
 <a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-track.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-track.jpg" alt="The track screen, before and now at sunset" width="100%"></a>
@@ -112,7 +118,8 @@ Left, version 1.5.24. Right, version 1.6.0. The same screens in the same window,
 | OG mode (the 1990 look, <kbd>H</kbd>) | Working |
 | Track editor, More Tracks, custom `.TRK` tracks | Working |
 | Add-on cars (e.g. the ZakStunts pack) | Working |
-| Ghost car, track sharing (Import/Export) | Working |
+| Random tracks, by style, size and difficulty | Working |
+| Ghost car, track sharing (Import/Export, or a link to a random track) | Working |
 | Keyboard, touch (phones and tablets) | Working |
 | Gamepads (Xbox, PlayStation, Nintendo, Steam Deck), with their own buttons shown and rumble | Working |
 | Logitech wheels with force feedback | Working in Chrome and Edge |
@@ -202,7 +209,7 @@ Stunts has a lively community, and other projects take different routes. All but
 | <kbd>V</kbd> | 3D for glasses in a race (red and cyan, side by side, off) |
 | <kbd>D</kbd> | Dashboard on or off |
 | <kbd>E</kbd> | Effects menu (ray tracing, weather, looks, speed, sound) |
-| <kbd>R</kbd> | Restart the race |
+| <kbd>R</kbd> | Restart the race. In the track menu or the main menu, Random track |
 | <kbd>Q</kbd> (hold) | Rewind the race, a second at a time (a rewound race says so) |
 | <kbd>Esc</kbd> | Race menu (replays, restart, quit) |
 | <kbd>F</kbd> | Fullscreen |
@@ -228,7 +235,7 @@ The buttons are named as on an Xbox pad. The game shows the signs of your own, b
 | RT or A | Accelerate | Choose (A) | Choose, place (A) |
 | LT or B | Brake | Back (B) | To Done (B) |
 | RB, LB | Gear up, down (manual gearbox) | Pages of a menu | Next or last page of pieces |
-| X | Camera | Camera, in a replay | To the map or to the pieces |
+| X | Camera | Random track, in the track or main menu. Camera, in a replay | To the map or to the pieces |
 | Y | Rewind (hold) | Import / Export, in the track menu | Track or Terrain |
 | View (Back, Select) | Start again | HD mode or OG mode | HD mode or OG mode |
 | Menu (Start) | Race menu | Choose | Check the track |
@@ -277,6 +284,7 @@ and paints it again with WebGL at display resolution, interpolated between the g
 | `stunts/hires-detail.js`, `hires-detail-a.js` to `-d.js` | more parts on the track's models (windows, doors, a bridge's masts, a barn's boards), added to the game's own shapes by their names |
 | `stunts/hires-edge.js` | the pale painted line along both edges of the roads |
 | `stunts/qol.js`, `setup.js` | ghosts, track sharing, settings, the welcome screen |
+| `stunts/trkgen.js`, `trkrnd.js` | random tracks, how they are made and the box they are chosen in (`tools/trkgen.test.js` checks that a code keeps making the same track) |
 | `stunts/ui.js`, `fx.js` | the look of the page's own menus and panels (the drawing kit), the Effects menu |
 | `stunts/controls.js` | the list of the controls, for the keyboard or the gamepad in use |
 | `stunts/racehud.js` | the race display, with the clock, the speed, revs and gear, the keys |

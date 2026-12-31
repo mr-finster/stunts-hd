@@ -382,6 +382,7 @@
             <li><b>Unlimited draw distance,</b> car shadows, tyre marks, water reflections and ripples.</li>
             <li><b>Light and weather</b> of your choice: sunset, night, rain, snow and more, in the Effects menu (<kbd>E</kbd>).</li>
             <li><b>Ghost car:</b> race your best lap, kept for every track.</li>
+            <li><b>Random tracks</b> in six styles, with a track of the day and a link to send to a friend. Press <kbd>R</kbd> in the track menu.</li>
             <li><b>Share tracks:</b> Import/Export in the track menu, as a short code or a <code>.TRK</code> file.</li>
             <li><b>3D track preview:</b> drag to turn it, scroll to zoom.</li>
             <li><b>Instant restart</b> with <kbd>R</kbd>, and your camera kept from race to race.</li>
@@ -424,7 +425,7 @@
             <span><kbd>D</kbd></span><span>Dashboard on and off</span>
             <span><kbd>E</kbd></span><span>Effects menu: ray tracing, weather, looks, speed, sound</span>
             <span><kbd>I</kbd></span><span>Import or export a track (in the track menu)</span>
-            <span><kbd>R</kbd></span><span>Restart the race</span>
+            <span><kbd>R</kbd></span><span>Restart the race, or a random track (in the track or main menu)</span>
             <span><kbd>Q</kbd> (hold)</span><span>Rewind the race</span>
             <span><kbd>Esc</kbd></span><span>Race menu: replays, restart, quit</span>
             <span><kbd>F</kbd></span><span>Fullscreen</span>
@@ -497,6 +498,8 @@
             <li>Driving down a ramp, the chase camera stays above the road.</li>
             <li>Dropping in a track you already have no longer wipes its best times.</li>
             <li>Pressing R just after the finish no longer saves your high score without a name.</li>
+            <li><b>Random track</b> in the track menu, or <kbd>R</kbd> there and in the main menu (thanks for the idea, vrbandwagon!). Six styles, four sizes, how hard, and how much of what. The track shows in 3D as you choose. Your name makes your own track, everybody gets the same track of the day, and Send copies a link that opens the very same track for a friend.</li>
+            <li>The lakes on the small map in Import / Export have their shores the right way round.</li>
             <li>MT-32 music works in 4D Sports Driving of February 1991 too. The game stopped with an error there (thanks, vrbandwagon!).</li>
             <li>The desktop app finds your two MT-32 ROM files in the Stunts folder, or in the zip with the game.</li>
             <li>If the MT-32 can't play, the game goes on and tells you.</li>

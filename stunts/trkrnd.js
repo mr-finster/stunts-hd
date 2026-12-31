@@ -130,7 +130,7 @@
 
   // ---- drawn. The styles' pictures: a bit of road under each one's sky, and what it is known for
   const { box, round } = art;
-  const PIC = { classic: ['#3f8ee8', '#a8d4ff', '#75bf62', '#2f7c2a'], stunts: ['#3c50c8', '#f0a878', '#8c5c50', '#3c8a34'], speed: ['#5868d8', '#ffd890', '#c08850', '#a88848'], rally: ['#4a90d8', '#d8ecff', '#6c9c48', '#4c7c2c'], winter: ['#6c8cc0', '#dce8f8', '#f4f8ff', '#e4ecf8'], city: ['#2c3c78', '#d08088', '#3c4468', '#4c5058'], any: ['#202040', '#5050a0', '#303060', '#282850'] };
+  const PIC = { classic: ['#3f8ee8', '#a8d4ff', '#75bf62', '#2f7c2a'], stunts: ['#3c50c8', '#f0a878', '#8c5c50', '#3c8a34'], speed: ['#5868d8', '#ffd890', '#c08850', '#a88848'], rally: ['#4a90d8', '#d8ecff', '#6c9c48', '#4c7c2c'], winter: ['#6c8cc0', '#dce8f8', '#f4f8ff', '#3c7c44'], city: ['#2c3c78', '#d08088', '#3c4468', '#4c5058'], any: ['#202040', '#5050a0', '#303060', '#282850'] };
   const mixc = (a, b, f) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - f) + parseInt(b.slice(i, i + 2), 16) * f).toString(16).padStart(2, '0')).join('');
   function picture(k, X, Y, w, h) {
     const [top, low, hill, land] = PIC[k], hz = Math.round(h * .55), dot = (x, y, col, a = 1, b = 1) => { const x1 = Math.max(0, x), y1 = Math.max(0, y), x2 = Math.min(w, x + a), y2 = Math.min(h, y + b); if (x2 > x1 && y2 > y1) box(X + x1, Y + y1, x2 - x1, y2 - y1, col); };
@@ -148,6 +148,7 @@
       for (const [x, y] of [[-3, 3], [-6, 5], [-9, 8]]) dot(cx + x, cy + y, WH, 2, 1);
     }
     if (k === 'classic') { const x = Math.round(w * .72); dot(x, hz - 6, '#1c6a1c', 3, 6); dot(x - 1, hz - 4, '#1c6a1c', 5, 3); dot(x + 1, hz, '#5a3818', 1, 1); }
+    if (k === 'winter') for (const x of [.1, .24, .8, .93]) { const X0 = Math.round(w * x); dot(X0 - 2, hz + 5, '#14501c', 5, 2); dot(X0 - 1, hz + 3, '#14501c', 3, 2); dot(X0, hz + 1, WH, 1, 2); }
     if (k === 'rally') for (const [x, y] of [[4, 2], [6, 4], [8, 1], [3, 5]]) dot(Math.round(w * .62) + x, h - 9 + y, '#d8b080', 2, 1);
   }
   const say = (o, k) => row(k).of.find(q => q[0] === o[k]) || row(k).of[0], many = (n, one, more = one + 's') => n + ' ' + (n === 1 ? one : more);
