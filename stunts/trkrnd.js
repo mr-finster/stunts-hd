@@ -28,7 +28,7 @@
   const TWO = 'FOX GOAT LOOP BEND RUN HILL MOOSE BEAR WOLF CAT DOG OWL CROW TOAD FROG CRAB HARE LYNX PUMA BULL RAM BEE ANT DUCK SWAN HAWK LAP LANE ROAD PASS PEAK CAPE BAY ROCK MILE DASH SPIN DRIFT TWIST FLIP'.split(' ');
   const pick = l => l[Math.floor(Math.random() * l.length)];
   function newSeed() { for (;;) { const s = pick(ONE) + pick(TWO); if (s.length <= 8) return s.length < 8 && Math.random() < .5 ? s + Math.floor(Math.random() * 9 + 1) : s; } }
-  const bare = s => s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
+  const bare = s => s.normalize('NFD').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
   // (the code: R1, a digit for each choice, the extras' only as far as one differs, the seed)
   const code = t => { const d = KEYS.map(k => row(k).of.findIndex(q => q[0] === t.o[k])).join(''); return 'R1-' + d.slice(0, 3) + d.slice(3).replace(/0+$/, '') + '-' + t.seed; };
   function uncode(s) {
@@ -64,7 +64,7 @@
   // the track of the day: the same for everyone, its style, size and difficulty by the date where you are (its seed: 1JAN27)
   function today(d = new Date()) { const seed = d.getDate() + 'JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC'.substr(d.getMonth() * 3, 3) + d.getFullYear() % 100, o = Object.assign({}, DEF); let n = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5; o.vibe = STYLES[n % 6][0]; o.size = ['medium', 'long', 'short', 'medium', 'long'][n % 5]; o.level = ['medium', 'easy', 'medium', 'hard'][n % 4]; return { seed, o }; }
   const isToday = t => { const d = today(); return t.seed === d.seed && same(t.o, d.o); };
-  const change = (k, v) => { if (opt[k] === v) return; opt[k] = v; store('stunts-rnd', JSON.stringify(opt)); told = null; add(make(cur().seed)); };
+  const change = (k, v, more) => { if (opt[k] === v) return; opt[k] = v; { let o = {}; try { o = JSON.parse(localStorage.getItem('stunts-rnd')) || {}; } catch (_) {} o[k] = v; store('stunts-rnd', JSON.stringify(o)); } if (more) return; told = null; add(make(cur().seed)); };
   const mine = () => { try { const o = JSON.parse(localStorage.getItem('stunts-rnd')) || {}; for (const k of KEYS) opt[k] = has(k, o[k]) ? o[k] : DEF[k]; } catch (_) {} };   // (the choices last made here)
   const another = () => { told = null; if (cur() && isToday(cur())) mine(); add(make(newSeed())); };   // (after the track of the day: your own choices again)
 
@@ -162,7 +162,7 @@
   function draw() {
     if (!dlg.open || !L || !UI.ready() || !cur()) return;
     const p = art, def = UI.wide(), sl = UI.slim(), b = L.b, t = cur(), me = focus(), m = UI.by.mouse, pad = UI.dev.kind === 'pad';
-    c.clearRect(0, 0, L.w, L.h); p.panel(0, 0, L.w, L.h); if (L.title) p.title(L.title, 'Random track');
+    $('rndback').hidden = !page || !set(); c.clearRect(0, 0, L.w, L.h); p.panel(0, 0, L.w, L.h); if (L.title) p.title(L.title, 'Random track');
     PAGES.forEach((n, i) => { const q = b['rndtab' + i], on = page === i; p.button(q.x, q.y, q.w, q.h, on, on); p.text(i && set() ? n + ': ' + set() + ' set' : n, q.x + q.w / 2, q.y + ((q.h - 8) >> 1) + (on ? 1 : 0), i && set() && !on ? YEL : WH, sl, on ? COL.greenDark : '#000', 'center'); const s = pad && UI.dev.sign(i ? 'PageDown' : 'PageUp'); if (s) UI.dev.draw(p, s, i ? q.x + q.w - s.w - 5 : q.x + 5, q.y + ((q.h - 11) >> 1) + (on ? 1 : 0)); });
     p.sunk({ x: L.body.x - 1, y: L.body.y - 1, w: L.body.w + 2, h: L.body.h + 2 }, COL.plate);
     ROWS[page].forEach((r, i) => {
@@ -224,7 +224,7 @@
   function typed() { if (doing) return;   // (the seed's box: a code, or a word)
     const v = $('rndseed').value, q = uncode(v), s = bare(v); if (q) { Object.assign(opt, q.o); add(make(q.seed)); $('rndseed').value = q.seed; return tell(true, 'That was a code. Here is the track.'); }
     if (/\bR\d-/i.test(v)) return tell(false, 'Not a code I know. Copy all of it.');   // (another version's, or part of one)
-    if (!s) { $('rndseed').value = cur().seed; return; } $('rndseed').value = s; if (s !== cur().seed) { add(make(s)); tell(true, 'This is ' + s + '\'s own track.'); }
+    if (!s) { $('rndseed').value = cur().seed; if (v.trim()) tell(false, 'Letters from A to Z and numbers, please.'); return; } $('rndseed').value = s; if (s !== cur().seed) { add(make(s)); tell(true, 'This is ' + s + '\'s own track.'); }
   }
   // (on your list: under its seed's name, or that with a number where the name is another track's)
   async function keep() {
@@ -241,7 +241,7 @@
       const s = code(cur()), link = LINK + '?track=' + s, words = 'Race me on ' + cur().seed.slice(0, 8) + ' in Stunts HD ' + link;
       if (coarse.matches && navigator.share) try { await navigator.share({ text: words }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
       try { await navigator.clipboard.writeText(words); tell(true, 'Copied, with a link to this very track. Paste it to a friend.'); } catch (_) { const e = $('rndseed'); e.value = s; e.focus(); e.select(); tell(null, coarse.matches ? 'Here it is: hold a finger on it, then Copy.' : 'Here it is, marked: press Ctrl+C, or Cmd+C on a Mac.'); } },
-    rndback() { if (!set()) return tell(null, 'They all are already.'); for (const r of ROWS[1]) opt[r.k] = 'auto'; store('stunts-rnd', JSON.stringify(opt)); told = null; add(make(cur().seed)); } };
+    rndback() { if (!set()) return tell(null, 'They all are already.'); for (const r of ROWS[1]) change(r.k, 'auto', true); told = null; $('rndtab1').focus(); add(make(cur().seed)); } };
   for (const id in act) $(id).addEventListener('click', () => { if (!doing) act[id](); });
   for (const r of ROWS.flat()) if (r.of) $('rnd_' + r.k).addEventListener('click', e => { if (doing) return; const q = $('rnd_' + r.k).getBoundingClientRect();
     if (!e.detail) return step(r.k, r.k === 'vibe' || say(opt, r.k) !== r.of[r.of.length - 1] ? 1 : -9);   // (Enter: the next, and round)
@@ -264,6 +264,9 @@
     was = back || { name: o.name, data: o.data }; told = null; down = null; hot = null; UI.face(); fitBox(); dlg.showModal(); beside(true);
     // (the ones made before are still there, the last one looked at up again; the choices as last made here, not a code's)
     const q = sent && uncode(sent), had = !!sent; sent = '';
+    // (out of the address: a reload would open it again)
+    if (had) try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])track=[^&]*&?/, '$1').replace(/[?&]$/, '') + location.hash); } catch (_) {}
+   
     if (q) { Object.assign(opt, q.o); add(make(q.seed)); } else if (cur()) { Object.assign(opt, cur().asked); up(); } else add(make(newSeed())); turn(0, q ? 'rndrace' : 'rndnew');
     if (q) tell(true, 'A friend sent you ' + q.seed.slice(0, 8) + '. Race it!'); else if (had) tell(false, 'That link has no code I know. Here is another track.'); requestAnimationFrame(run);
   }
