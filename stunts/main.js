@@ -386,7 +386,7 @@ const SCAN = {
 };
 function key(e, down) {
   if (document.getElementById('setup')) return;   // (the welcome screen: its keys are its own, none reach the game)
-  if (document.querySelector('#trkio[open]')) return;   // (the track import / export box: typing there)
+  if (document.querySelector('#trkio[open], #trkrnd[open]')) return;   // (the track import / export box: typing there)
   if (down && (e.metaKey || e.ctrlKey && /^(KeyR|Minus|Equal|Digit0|NumpadAdd|NumpadSubtract|Numpad0)$/.test(e.code) || e.code === 'F5' && !window.stuntsEditor)) return;   // (the browser's own: load again, larger, smaller)
   if (down) startAudio(); if (down && e.code === 'KeyD') frame.dashKey = performance.now();   // (the dashboard: yours, see frame)
   if (window.qolKey && qolKey(e, down)) return;   // the page's own keys (qol.js)

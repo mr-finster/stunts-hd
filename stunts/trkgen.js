@@ -1,6 +1,8 @@
 // Random tracks: StuntsTrackGen(options) -> { data (a .TRK's 1802 bytes), options, words } ; the same options, the same track.
 //   seed: text or a number; size: short | medium | long | huge; level: easy | medium | hard;
 //   vibe: classic | stunts | speed | rally | winter | city
+//   jumps, loops (corkscrews with them), pipes (tunnels with them), hills, lakes: auto (as the style has them) | none | some | lots; place: auto | desert | tropics | alpine | city | country
+//   Back come also: length (squares of road), words (how many of each thing), route (the road's squares in driving order, from the start), tight (how many tight corners follow close on another)
 // A closed loop of squares is drawn first (a rectangle, pushed out and in piece by piece, over itself at right angles too), then its
 // corners and straights are turned into the game's pieces, then hills, lakes and scenery go where they fit. The rules are
 // those of the game's own check (track_setup): a side joins a side of the same kind (ground, raised, banked, pipe, boulevard), a jump
@@ -47,39 +49,58 @@
     for (let i = 0; i < w; i++) p.push([x0 + i, y0]); for (let i = 0; i < h; i++) p.push([x0 + w, y0 + i]);
     for (let i = 0; i < w; i++) p.push([x0 + w - i, y0 + h]); for (let i = 0; i < h; i++) p.push([x0, y0 + h - i]);
     const way = (i, n = p.length) => { const a = p[(i + n) % n], b = p[(i + 1) % n]; return b[0] > a[0] ? R : b[0] < a[0] ? L : b[1] > a[1] ? D : U; };
-    let crossed = 0;
+    // (first, second: which square of the loop lies there, and which crosses it, else -1; made anew only when the loop changes. now: the squares of this try)
+    const first = new Int16Array(900), second = new Int16Array(900), now = new Int32Array(900); let crossed = 0, stamp = 0;
+    const lay = () => { first.fill(-1); second.fill(-1); p.forEach((c, i) => { const z = at(c[0], c[1]); if (first[z] < 0) first[z] = i; else second[z] = i; }); }; lay();
     for (let tries = 0; p.length < want[1] && tries < 1500; tries++) {
       if (p.length >= want[0] && r() < .02) break;
       const n = p.length, i = r.int(0, n - 1), d = way(i); let m = 1; while (m < 24 && way(i + m) === d) m++; let whole = m; while (whole < 28 && way(i + m - 1 - whole + n) === d) whole++;
       if (m < 5) continue;
       // (long straights are what stunts need: a short stretch only now and then)
       const len = r() < straight ? r.int(Math.min(m - 1, r() < .6 ? 13 : 7), m - 1) : r.int(4, m - 1), side = (d + (r() < .5 ? 1 : 3)) % 4, k = r() < straight ? r.int(6, 13) : r.int(4, 9); if (n + 2 * k > want[1] + 8) continue;
-      // (the stretch from i to i + len goes k squares to that side)
-      const q = p.slice(i).concat(p.slice(0, i)), keep = q.slice(len), a = q[0], b = q[len], on = new Map(); keep.forEach((c, j) => { const z = at(c[0], c[1]); on.set(z, on.has(z) ? -1 : j); }); on.set(at(a[0], a[1]), -2);
       if (whole > 11 && whole < 20 && whole - len < 12 && r() < straight) continue;   // (a long one is not cut up)
+      // (the stretch from i to i + len goes k squares to that side. rel: a square of the rest, counted from i + len on; -1 where nothing is, or what goes)
+      const a = p[i], b = p[(i + len) % n], rest = n - len, rel = z => { if (first[z] < 0) return -1; for (const q of [first[z], second[z]]) if (q >= 0) { const e = (q - i - len + 2 * n) % n; if (e < rest) return e; } return -1; };
       const add = []; for (let j = 1; j <= k; j++) add.push([a[0] + DX[side] * j, a[1] + DY[side] * j]);
-      const top = add[k - 1]; for (let j = 1; j <= len; j++) add.push([top[0] + DX[d] * j, top[1] + DY[d] * j]);
+      const top = add[k - 1]; if (!inside(top[0], top[1])) continue; for (let j = 1; j <= len; j++) add.push([top[0] + DX[d] * j, top[1] + DY[d] * j]);
       for (let j = k - 1; j >= 1; j--) add.push([b[0] + DX[side] * j, b[1] + DY[side] * j]);
-      let ok = true, over = 0; const mine = new Set(add.map(c => at(c[0], c[1])));
-      for (let j = 0; ok && j < add.length; j++) {
-        const [x, y] = add[j]; if (!inside(x, y)) { ok = false; break; }
-        const hit = on.get(at(x, y));
-        if (hit !== undefined) {   // (over another stretch: only where both are straight, two squares to each side)
-          const turn = j < 2 || j > add.length - 3 || Math.abs(j - (k - 1)) < 3 || Math.abs(j - (k - 1 + len)) < 3; if (!cross || hit < 3 || hit > keep.length - 4 || turn) { ok = false; break; }
-          const s = (j < k - 1 || j > k - 1 + len) ? side & 1 : d & 1; let flat = true; for (let t = -2; t <= 2 && flat; t++) { const c = keep[hit + t], e = keep[hit + t + 1]; if (t < 2 && ((c[0] === e[0]) !== (s === 1) || on.get(at(c[0], c[1])) < 0)) flat = false; if (c[s ? 0 : 1] !== keep[hit][s ? 0 : 1]) flat = false; }
-          if (!flat) ok = false; else over++; continue;
+      const A = at(a[0], a[1]), N1 = add.length; let ok = true, over = 0; stamp++; for (const c of add) if (inside(c[0], c[1])) now[at(c[0], c[1])] = stamp; else { ok = false; break; }
+      const keep = e => p[(i + len + e) % n], hits = j => { const c = add[j]; if (!c) return false; const z = at(c[0], c[1]); return z === A || rel(z) >= 0; };
+      for (let j = 0; ok && j < N1; j++) {
+        const [x, y] = add[j], z0 = at(x, y), hit = z0 === A ? -2 : rel(z0);
+        if (hit !== -1) {   // (over another stretch: only where both are straight, two squares to each side)
+          const turn = j < 2 || j > N1 - 3 || Math.abs(j - (k - 1)) < 3 || Math.abs(j - (k - 1 + len)) < 3; if (!cross || hit < 3 || hit > rest - 4 || turn) { ok = false; break; }
+          const s = (j < k - 1 || j > k - 1 + len) ? side & 1 : d & 1; for (let t = -2; t <= 2 && ok; t++) { const c = keep(hit + t); if (second[at(c[0], c[1])] >= 0 || c[s ? 0 : 1] !== keep(hit)[s ? 0 : 1]) ok = false; }
+          if (ok) over++; continue;
         }
         // (else a square's room to every other stretch)
-        for (let u = -1; ok && u <= 1; u++) for (let v = -1; v <= 1; v++) { const z = at(x + u, y + v), o = on.get(z); if (o === undefined || mine.has(z)) continue; if (o === -2 || (u && v) && (j < 2 || j > add.length - 3) || o < 2 && j > add.length - 3 || o > keep.length - 3 && j < 2) continue; const nearCross = [j - 1, j + 1].some(t => add[t] && on.has(at(add[t][0], add[t][1]))); if (!nearCross) { ok = false; break; } }
+        if (hits(j - 1) || hits(j + 1)) continue;
+        for (let u = -1; ok && u <= 1; u++) for (let v = -1; v <= 1; v++) { const z = at(x + u, y + v); if (now[z] === stamp) continue; const o = z === A ? -2 : rel(z); if (o === -1 || o === -2 || (u && v) && (j < 2 || j > N1 - 3) || o < 2 && j > N1 - 3 || o > rest - 3 && j < 2) continue; ok = false; break; }
       }
       if (!ok || crossed + over > cross) continue;
-      p = [a, ...add, ...keep]; crossed += over;
+      const q = [a, ...add]; for (let e = 0; e < rest; e++) q.push(keep(e)); p = q; crossed += over; lay();
     }
     return p.length >= want[0] ? p : null;
   }
 
+  const PLACES = ['desert', 'tropics', 'alpine', 'city', 'country'], EXTRAS = ['jumps', 'loops', 'pipes', 'hills', 'lakes'], AMOUNT = ['auto', 'none', 'some', 'lots'];
+  // (what was asked for beyond the style: a thing left out, there, or often)
+  function mixed(o) {
+    const V = Object.assign({}, VIBES[o.vibe]), way = (k, names, few) => { if (o[k] !== 'auto') for (const n of names) V[n] = o[k] === 'none' ? 0 : o[k] === 'some' ? Math.max(V[n], few) : Math.max(V[n] * 2.5, few * 3); };
+    way('jumps', ['jump'], 4); way('loops', ['loop', 'cork', 'spiral'], 2); way('pipes', ['pipe', 'tunnel'], 2); way('hills', ['hill'], 2); way('lakes', ['lake'], 2);
+    if (o.jumps === 'lots' || o.loops === 'lots') { V.wild = Math.max(V.wild, .9); V.straight = Math.max(V.straight, .8); } else if (o.jumps === 'some' || o.loops === 'some') V.wild = Math.max(V.wild, .6);
+    if (o.place !== 'auto') V.sky = [PLACES.indexOf(o.place)]; return V;
+  }
+  // (of a few tracks made, the best: what was asked for is there, more than one kind of thing to drive, few tight corners on each other's heels)
+  function worth(t, o) {
+    const w = t.words, have = { jumps: w.jumps, loops: w.loops + w.corkscrews, pipes: w.pipes + w.tunnels, hills: t.hills, lakes: t.lakes }, V = VIBES[o.vibe]; let s = 0;
+    for (const k of EXTRAS) { const n = { none: 0, some: 1, lots: o.size === 'short' ? 2 : 3 }[o[k]]; if (n) s -= 6 * Math.max(0, n - have[k]); }
+    if (o.jumps === 'auto' && V.jump >= 3 && !w.jumps) s -= 3; if (o.loops === 'auto' && V.loop >= 5 && !have.loops) s -= 3;
+    return s + Math.min(5, ['jumps', 'loops', 'corkscrews', 'pipes', 'banks', 'bridges', 'tunnels', 'crossings'].filter(k => w[k]).length) * .8 - t.tight * 1.5;
+  }
+
   function make(o, r) {
-    const V = VIBES[o.vibe], K = LEVELS[o.level], want = SIZES[o.size], p = loop(r, want, o.size === 'short' ? 1 : o.size === 'medium' ? 2 : 4, V.straight); if (!p) return null;
+    const V = mixed(o), K = LEVELS[o.level], want = SIZES[o.size], p = loop(r, want, o.size === 'short' ? 1 : o.size === 'medium' ? 2 : 4, V.straight); if (!p) return null;
     const n = p.length, el = new Uint8Array(900), land = new Uint8Array(900), seen = new Map(), plain = new Set(), span = new Set(), P = i => p[(i + 4 * n) % n], W = i => { const a = P(i), b = P(i + 1); return b[0] > a[0] ? R : b[0] < a[0] ? L : b[1] > a[1] ? D : U; };
     p.forEach((c, i) => { const z = at(c[0], c[1]); seen.set(z, (seen.get(z) || []).concat(i)); });
     const taken = z => seen.has(z) || el[z], words = { jumps: 0, loops: 0, corkscrews: 0, pipes: 0, banks: 0, bridges: 0, tunnels: 0, crossings: 0 };
@@ -95,7 +116,7 @@
     // corners: two that undo each other side by side, wide, banked, raised, tight
     const turns = []; for (let i = 0; i < n; i++) if (turnAt(i)) turns.push(i);
     const bend = i => { const a = (W(i - 1) + 2) % 4, b = W(i); return { a, b, c: CORNER(a, b) }; };
-    const wide = i => { const c = P(i), q = bend(i), nx = c[0] + DX[q.a] + DX[q.b], ny = c[1] + DY[q.a] + DY[q.b]; return !turnAt(i - 1) && !turnAt(i + 1) && !cross(i - 1) && !cross(i + 1) && did[I(i - 1)] === null && did[I(i + 1)] === null && !taken(at(nx, ny)); };
+    let tight = 0; const wide = i => { const c = P(i), q = bend(i), nx = c[0] + DX[q.a] + DX[q.b], ny = c[1] + DY[q.a] + DY[q.b]; return !turnAt(i - 1) && !turnAt(i + 1) && !cross(i - 1) && !cross(i + 1) && did[I(i - 1)] === null && did[I(i + 1)] === null && !taken(at(nx, ny)); };
     const wideAt = (i, v) => { const c = P(i), q = bend(i); big(c[0] - (q.c & 1), c[1] + (q.c > 1 ? 1 : 0), v + q.c); lock(i - 1); lock(i); lock(i + 1); };
     const free = i => !turnAt(i) && !cross(i) && did[I(i)] === null;
     for (const i of turns) if (did[i] === null) {
@@ -113,7 +134,7 @@
         if (room && free(i - 3) && free(i + 3) && I(i - 3) !== I(i + 3) && r() < V.high) { const u = j => set(j, 0x63 + (W(j) & 1)); wideAt(i, 0x69); u(i - 2); u(i + 2); set(i - 3, SOLID[W(i - 3)]); set(i + 3, SOLID[(W(i + 2) + 2) % 4]); words.bridges++; continue; }   // (a raised square between ramp and corner: the car leaves the ground off the ramp's top)
         wideAt(i, 0x0a + 10 * g[i]); continue;
       }
-      set(i, 6 + 10 * g[i] + bend(i).c);
+      set(i, 6 + 10 * g[i] + bend(i).c); { const k = turns.indexOf(i), a = turns[(k + 1) % turns.length]; if (((a - i) + n) % n < 5) tight++; }
     }
     // where it crosses itself: over on a bridge, else a crossroads
     for (const [z, l] of seen) if (l.length > 1) {
@@ -138,7 +159,7 @@
       const before = back ? s0 + m : s0 - 1, slow = did[I(before)] !== -1 || turnAt(before), hop = () => Math.max(i ? 4 : 0, (slow ? JUMP_TIGHT : JUMP) - i);
       while (left() > 0) {
         const fit = { jump: hop() + 5, loop: K.run + 3, cork: K.run + 3, spiral: K.run + 6, pipe: 4, tunnel: 2, slalom: 5, blvd: 4, bridge: 5, plain: 1 }, fits = Object.entries(kinds).filter(([k, w]) => w > 0 && fit[k] <= left() && (k !== last || k === 'plain')).concat([['plain', .01]]),
-          wild = fits.filter(([k]) => ['jump', 'loop', 'cork', 'spiral'].includes(k)), hops = wild.filter(([k]) => k === 'jump' && !words.jumps), k = r.by(wild.length && r() < V.wild * K.wild ? hops.length ? hops : wild : fits);   // (what needs a long run comes first where there is one: the short things would use it up)
+          wild = fits.filter(([k]) => ['jump', 'loop', 'cork', 'spiral'].includes(k)), hops = wild.filter(([k]) => k === 'jump' && (!words.jumps || o.jumps === 'lots')), k = r.by(wild.length && r() < V.wild * K.wild ? hops.length ? hops : wild : fits);   // (what needs a long run comes first where there is one: the short things would use it up)
         last = k;
         if (k === 'plain') go(r.int(1, 4));
         else if (k === 'jump') { go(hop()); const t = r.of([RAMP, SOLID, BRIDGE]); set(s(i++), t[d]); { const c = P(s(i)); span.add(at(c[0], c[1])); lock(s(i++)); } set(s(i++), t[(d + 2) % 4]); go(2); words.jumps++; }
@@ -159,15 +180,15 @@
     }
 
     // ---- the ground: hills with a flat top (the road goes up and down their sides on plain straights alone), lakes (away from the road, or under a bridge or a jump)
-    const flat = z => land[z] === 0, used = z => el[z] !== 0 || seen.has(z);
-    for (let t = 0, got = 0; t < 400 && got < V.hill + (o.size === 'huge' || o.size === 'long' ? 2 : 0); t++) {
+    let hills = 0, lakes = 0; const flat = z => land[z] === 0, used = z => el[z] !== 0 || seen.has(z);
+    for (let t = 0, got = 0; t < 400 && got < (V.hill && V.hill + (o.size === 'huge' || o.size === 'long' ? 2 : 0)); t++) {
       const w = r.int(4, 12), h = r.int(4, 12), x0 = r.int(0, N - w), y0 = r.int(0, N - h); let ok = true, roads = 0;
       for (let y = y0; ok && y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
         const z = at(x, y), sx = x === x0 || x === x0 + w - 1, sy = y === y0 || y === y0 + h - 1; if (!flat(z)) { ok = false; break; }
         if (!used(z)) continue; if (sx && sy) { ok = false; break; }
         if (sx || sy) { const e = el[z]; if (!plain.has(z) || !(sy ? [4, 14, 24] : [5, 15, 25]).includes(e)) { ok = false; break; } roads++; }
       }
-      if (!ok || !roads && t < 300 && r() < .85) continue; got++;
+      if (!ok || !roads && t < 300 && r() < .85) continue; got++; hills++;
       for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { const l = x === x0, q = x === x0 + w - 1, u = y === y0, b = y === y0 + h - 1; land[at(x, y)] = u ? l ? 0xe : q ? 0xb : 7 : b ? l ? 0xd : q ? 0xc : 9 : l ? 0xa : q ? 8 : 6; }
     }
     { const wet = new Set(), can = (x, y) => { const z = at(x, y); return x >= 0 && y >= 0 && x < N && y < N && flat(z) && (!used(z) || span.has(z)); };
@@ -177,10 +198,10 @@
         // (only what hangs together with the square it starts from)
         const all = new Set(my), q = [s], out = new Set(q); while (q.length) { const z = q.pop(), a = z % N; for (const e of [z - N, z + N, a ? z - 1 : -1, a < N - 1 ? z + 1 : -1]) if (all.has(e) && !out.has(e)) { out.add(e); q.push(e); } }
         for (let again = true; again;) { again = false; for (const z of out) if (!span.has(z)) { const a = z % N, has = (e, ok = true) => ok && out.has(e), v = has(z - N) || has(z + N), u = has(z - 1, a > 0) || has(z + 1, a < N - 1); if (!v || !u) { out.delete(z); again = true; } } }   // (no spit of water one square wide)
-        if (out.size < 6) continue; for (const z of out) wet.add(z); got++;
+        if (out.size < 6) continue; for (const z of out) wet.add(z); got++; lakes++;
       }
       const W4 = (x, y) => x < 0 || y < 0 || x >= N || y >= N || wet.has(at(x, y));
-      for (const z of wet) { const x = z % N, y = Math.floor(z / N), u = W4(x, y - 1), q = W4(x + 1, y), b = W4(x, y + 1), l = W4(x - 1, y); land[z] = span.has(z) ? 1 : !u && !l && b && q ? 3 : !u && !q && b && l ? 2 : !b && !q && u && l ? 5 : !b && !l && u && q ? 4 : 1; }
+      for (const z of wet) { const x = z % N, y = Math.floor(z / N), u = W4(x, y - 1), q = W4(x + 1, y), b = W4(x, y + 1), l = W4(x - 1, y); land[z] = span.has(z) ? 1 : !u && !l && b && q ? 4 : !u && !q && b && l ? 5 : !b && !q && u && l ? 2 : !b && !l && u && q ? 3 : 1; }
     }
     for (let z = 0; z < 900; z++) if (land[z] === 1 && !used(z) && r() < .06) el[z] = 0xab + r.int(0, 3);   // (a boat)
     // ---- scenery beside the road: palms, cactuses, trees, courts, houses and what else the game has, as suits the sky
@@ -190,13 +211,15 @@
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const z = at(x, y); if (used(z) || land[z] !== 0 && land[z] !== 6) continue; let near = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if (x + u >= 0 && x + u < N && y + v >= 0 && y + v < N && seen.has(at(x + u, y + v))) near++; if (r() < (near ? .16 : .07)) el[z] = r.by(THINGS)(); }
 
     const data = new Uint8Array(1802); data.set(el, 0); data[900] = sky; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) data[901 + (N - 1 - y) * N + x] = land[at(x, y)];
-    return { data, length: n, words };
+    const k0 = p.indexOf(r.start), route = p.map((_, i) => p[(k0 + (r.flip ? n - i : i)) % n]);
+    return { data, length: n, words, hills, lakes, tight, route };
   }
 
   root.StuntsTrackGen = function (o = {}) {
-    const q = { seed: o.seed == null ? 1 : o.seed, size: SIZES[o.size] ? o.size : 'medium', level: LEVELS[o.level] ? o.level : 'medium', vibe: VIBES[o.vibe] ? o.vibe : 'classic' };
-    for (let i = 0; i < 200; i++) { const t = make(q, rng([q.seed, q.size, q.level, q.vibe, i].join('/'))); if (t) return Object.assign(t, { options: q, tries: i + 1 }); }
-    return null;
+    const q = { seed: o.seed == null ? 1 : o.seed, size: SIZES[o.size] ? o.size : 'medium', level: LEVELS[o.level] ? o.level : 'medium', vibe: VIBES[o.vibe] ? o.vibe : 'classic', place: PLACES.includes(o.place) ? o.place : 'auto' }; for (const k of EXTRAS) q[k] = AMOUNT.includes(o[k]) ? o[k] : 'auto';
+    const more = EXTRAS.some(k => q[k] === 'some' || q[k] === 'lots'), want = q.size === 'huge' ? more ? 6 : 4 : more ? 40 : 16; let best = null, top = -1e9, n = 0;
+    for (let i = 0; i < 400 && n < want; i++) { const t = make(q, rng([q.seed, q.size, q.level, q.vibe, i].join('/'))); if (!t) continue; n++; const s = worth(t, q); if (s > top) { top = s; best = Object.assign(t, { options: q }); } }
+    return best;
   };
-  Object.assign(root.StuntsTrackGen, { SIZES: Object.keys(SIZES), LEVELS: Object.keys(LEVELS), VIBES: Object.keys(VIBES) });
+  Object.assign(root.StuntsTrackGen, { SIZES: Object.keys(SIZES), LEVELS: Object.keys(LEVELS), VIBES: Object.keys(VIBES), PLACES, EXTRAS, AMOUNT });
 })(typeof self !== 'undefined' ? self : globalThis);

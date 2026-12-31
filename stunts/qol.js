@@ -220,7 +220,7 @@
       const { name, data } = queue.shift();
       while (Atomics.load(IB, 0) !== Atomics.load(IB, 1)) await sleep(20);   // (the worker has taken the last one: one file at a time)
       IU.fill(0, 16, 32); for (let i = 0; i < name.length; i++) IU[16 + i] = name.charCodeAt(i);
-      if (data === 'restart') IB[2] = -3; else if (data === 'rewind') IB[2] = -4; else if (data === 'pick') IB[2] = -2; else if (data) { IU.set(data, 32); IB[2] = data.length; } else IB[2] = -1;   // (-1: the file is deleted; -2: the track menu takes this track next)
+      if (data === 'restart') IB[2] = -3; else if (data === 'rewind') IB[2] = -4; else if (data === 'pick') IB[2] = -2; else if (data === 'race') IB[2] = -6; else if (data && data.show) { IU.set(data.show, 32); IB[2] = -5; } else if (data) { IU.set(data, 32); IB[2] = data.length; } else IB[2] = -1;   // (-1: the file is deleted; -2: the track menu takes this track next; -5: shows this one, no file; -6: races it)
       Atomics.add(IB, 0, 1);
     }
     sending = false;
@@ -370,7 +370,7 @@
     let at = -1, set = '', list = [], from = 0;   // (which of the buttons; whose they are; from: -1 come in from the list's first line, 1 from its last)
     const seen = e => e && e.getClientRects().length > 0, mark = () => list.forEach((e, i) => { if (i === at) e.dataset.on = '1'; else delete e.dataset.on; });
     const where = () => document.querySelector('dialog[open], #setup') || window.stuntsFilebox || files.up ? '' : window.stuntsOptions ? 'opt' : window.stuntsBox ? '' : window.stuntsEditor ? 'ed' : view && view.previewView ? 'map' : '';
-    const of = w => [...document.querySelectorAll(w === 'map' ? '#trkbtn' : w === 'opt' ? '#optmore button' : '#edtabs button')].filter(seen).map(e => [e, e.getBoundingClientRect()]).sort(([, a], [, b]) => a.top - b.top || a.left - b.left).map(a => a[0]);   // (as they stand: line by line)
+    const of = w => [...document.querySelectorAll(w === 'map' ? '#trkbtn, #rndbtn' : w === 'opt' ? '#optmore button' : '#edtabs button')].filter(seen).map(e => [e, e.getBoundingClientRect()]).sort(([, a], [, b]) => a.top - b.top || a.left - b.left).map(a => a[0]);   // (as they stand: line by line)
     const next = d => { const r = list[at].getBoundingClientRect(), l = list.map((e, i) => [i, e.getBoundingClientRect()]).filter(([, q]) => (q.top - r.top) * d > 4).sort(([, a], [, b]) => (a.top - b.top) * d || Math.abs(a.left - r.left) - Math.abs(b.left - r.left)); return l.length ? l[0][0] : -1; };   // (the one below it, 1, or above, -1: the box can have two lines)
     const off = () => { at = -1; mark(); list = []; set = ''; };
     // (the Options list is a box of the game's itself: whether it is that one, and not another over it, line says)
@@ -412,7 +412,7 @@
     if (window.stuntsEditor && /^F([6-9]|10)$/.test(e.code)) return false;   // (in the track editor F1 to F10 are its pages of pieces)
     if (e.code === 'KeyR' && !e.ctrlKey && !e.altKey && !e.metaKey && !(typeof typing === 'function' && typing()) && (driving() || restarting)) { if (down && !e.repeat) restart(); mine = true; }
     else if (e.code === 'Enter' && e.altKey) { if (down && !e.repeat) { fullscreen(); } mine = true; }
-    else if (e.code === 'KeyF' && !(typeof typing === 'function' && typing()) && !e.altKey && !e.ctrlKey && !e.metaKey && !(e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) && !document.querySelector('#trkio[open]') && !document.getElementById('setup')) {   // (F: fullscreen anywhere in the game; not while a name or a code is being typed, in the game or in the page's boxes)
+    else if (e.code === 'KeyF' && !(typeof typing === 'function' && typing()) && !e.altKey && !e.ctrlKey && !e.metaKey && !(e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) && !document.querySelector('#trkio[open], #trkrnd[open]') && !document.getElementById('setup')) {   // (F: fullscreen anywhere in the game; not while a name or a code is being typed, in the game or in the page's boxes)
       if (down && !e.repeat) { fullscreen(); } mine = true;
     }
     else if (e.code === 'F9') { if (down && !e.repeat) { muted = !muted; store('stunts-mute', muted ? '1' : '0'); applyVol(); say(muted ? 'Sound off' : 'Sound on'); } mine = true; }
@@ -482,7 +482,7 @@
       if (touch.used() && gp && now - touch.at > 1200 && (n || gp.mapping === 'standard' && Math.abs(gp.axes[0]) > 0.25)) touch.rest();   // (tapped with the gas held on the pad: driven on with that, no new press, and the finger's buttons stayed)
       if (gone) { if (n && gp.mapping === 'standard') { if (pad.down.size) pad.release(); k[1033] = k[1034] = k[1035] = 0; return; } gone = false; } } padkeys.look(now);   // (a press on it: the menus mark as for the keys, no longer as for the mouse)
     if (!gp || (window.stuntsWheel && stuntsWheel.active)) { if (pad.down.size) pad.release(); k[1032] = 0; hatAxis = -1; return; }   // (a wheel on WebHID drives instead: lgffb.js)
-    if (document.querySelector('#fxmenu[open], #trkio[open], #whlmenu[open], #ctlmenu[open], #rsask.on')) { if (pad.down.size) pad.release(); return; }   // (the Effects menu, the track box, the Wheel menu, the list of the controls: the pad works it, fx.js, below, lgffb.js and controls.js; or a question, answered by a finger, the mouse or the keys; none of its presses reach the game)
+    if (document.querySelector('#fxmenu[open], #trkio[open], #trkrnd[open], #whlmenu[open], #ctlmenu[open], #rsask.on')) { if (pad.down.size) pad.release(); return; }   // (the Effects menu, the track box, the Wheel menu, the list of the controls: the pad works it, fx.js, below, lgffb.js and controls.js; or a question, answered by a finger, the mouse or the keys; none of its presses reach the game)
     const dp = dpad(gp);
     // (also the game's own joystick, on its game port: for its Joystick option and calibration, k[1032..1035]; a pad
     // without a stick, its d-pad)
@@ -985,7 +985,7 @@
       for (let y = 0; y < 30; y++) for (let x = 0; x < 30; x++) {   // (the ground: its rows from the bottom up)
         const t = d[901 + (29 - y) * 30 + x], X = x * Q, Y = y * Q;
         dot(X, Y, t === 1 ? SEA : t === 6 ? HIGH : t > 6 ? SLOPE : LAND[(x + y) & 1], Q, Q);
-        if (t > 1 && t < 6) for (let j = 0; j < Q; j++) for (let i = 0; i < Q; i++) if ([i < j, i + j > Q - 1, i > j, i + j < Q - 1][t - 2] || (t & 1 ? i + j === Q - 1 : i === j)) dot(X + i, Y + j, SEA);   // (a shore: half of it water)
+        if (t > 1 && t < 6) for (let j = 0; j < Q; j++) for (let i = 0; i < Q; i++) if ([i + j < Q - 1, i > j, i + j > Q - 1, i < j][t - 2] || (t & 1 ? i === j : i + j === Q - 1)) dot(X + i, Y + j, SEA);   // (a shore: half of it water. Which half as the 3D track has it: the lakes had horns here)
       }
       for (let y = 0; y < 30; y++) for (let x = 0; x < 30; x++) {
         const e = d[y * 30 + x]; if (!e || e >= 0xFD) continue;
@@ -1260,6 +1260,9 @@
       for (let i = 0; i < 100 && dlg.open; i++) { await sleep(100); const q = current(); if (q.name + '.TRK' === name && q.data) { await sleep(200); break; } }
       if (dlg.open) { refresh(); draw(); }
     }
+    // (for the Random track box, trkrnd.js: the map, the track on the menu, files in; show: a track on the menu that is no file yet; race: off with it)
+    const told2 = async (name, data) => { queue.push({ name, data }); pump(); while (queue.length || sending || Atomics.load(IB, 0) !== Atomics.load(IB, 1)) await sleep(15); };
+    window.StuntsTracks = { chart, SIDE, piece, current, addFiles, exists, dpad, fileOf: f => saved[f] || (window.stuntsBoot && stuntsBoot.files && stuntsBoot.files[f]) || null, validTrk, noScenery, show: (name, data) => told2(name, { show: data }), race: () => told2('RACE', 'race') };
     // files dropped on the page (above): while the box or the track menu is up, taken in here, its question and answers with them
     window.trkDrop = list => {
       if (!dlg.open) { if (!(view && view.previewView) || window.stuntsPicker || document.querySelector('dialog[open]') || document.getElementById('setup')) return false; open(1); }
