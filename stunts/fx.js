@@ -399,7 +399,7 @@
   dlg.addEventListener('click', e => { const out = downOut; downOut = false; if (e.target === dlg && out) close(); });   // (forgotten each time: a finger's tap that opens the menu ends in a click on it, and that closed it again after one like that)
   dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
   // keys: E opens it; while it's up, its keys, and none reach the game (nor their releases)
-  const swallow = new Set(), may = () => !document.getElementById('loading') && !OG_MODE && !typing() && !document.getElementById('setup') && !document.querySelector('dialog[open], #rsask.on');
+  const swallow = new Set(), may = (og = false) => !document.getElementById('loading') && OG_MODE === og && !typing() && !document.getElementById('setup') && !document.querySelector('dialog[open], #rsask.on');
   function onKey(e, down) {
     if (!down && swallow.has(e.code)) { swallow.delete(e.code); e.stopImmediatePropagation(); e.preventDefault(); return; }
     if (dlg.open) {
@@ -421,6 +421,8 @@
     if (down && swallow.has(e.code)) { if (e.repeat) { e.stopImmediatePropagation(); e.preventDefault(); return; } swallow.delete(e.code); }
     if (down && e.code === 'KeyE' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && may()) {   // (E: no key of the game's)
       swallow.add(e.code); e.stopImmediatePropagation(); e.preventDefault(); open();
+    } else if (down && e.code === 'KeyE' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && may(true)) {   // (in the 1990 look, which is remembered from one start to the next: E did nothing there, and the menu seemed gone)
+      swallow.add(e.code); e.stopImmediatePropagation(); e.preventDefault(); if (window.qolSay) qolSay('Effects are for HD mode. Press H to turn it on');
     } else if (down && !e.repeat) pAt = e.code === 'KeyP' && !window.stuntsPaused ? performance.now() : -1e4;
   }
   addEventListener('keydown', e => onKey(e, true), true);

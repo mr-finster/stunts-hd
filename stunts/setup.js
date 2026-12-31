@@ -497,6 +497,10 @@
             <li>Driving down a ramp, the chase camera stays above the road.</li>
             <li>Dropping in a track you already have no longer wipes its best times.</li>
             <li>Pressing R just after the finish no longer saves your high score without a name.</li>
+            <li>MT-32 music works in 4D Sports Driving of February 1991 too. The game stopped with an error there (thanks, vrbandwagon!).</li>
+            <li>The desktop app finds your two MT-32 ROM files in the Stunts folder, or in the zip with the game.</li>
+            <li>If the MT-32 can't play, the game goes on and tells you.</li>
+            <li><kbd>E</kbd> in the look of 1990 tells you to press <kbd>H</kbd> for HD mode first. It did nothing.</li>
             <li>Watching the opponent from inside their car shows the road again, not the car's own body.</li>
             <li>A track that can't be raced says why. Leaving the editor with one asks first, Keep Editing or Exit Editor, and Let's Drive, which only opened the editor without a word, tells the reason with it. Check track, below the editor's pieces (C, or Menu on a gamepad), tells you at any time.</li>
             <li>The track editor. F1 to F10 are its ten pages of pieces again (F6 to F10 were the page's own), a held arrow key goes on over the map, a click on Load held a moment too long no longer picks the first track, Esc in Save leaves the track's name as it was, and on a phone Save and Load have a Cancel button.</li>

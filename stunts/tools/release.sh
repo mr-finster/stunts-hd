@@ -1,10 +1,13 @@
 #!/bin/sh
 # One command for a release: the site deployed, the desktop apps built, and a GitHub release with them.
 #   sh stunts/tools/release.sh            (from anywhere in the checkout)
+#   sh stunts/tools/release.sh hotfix     (the version that is out, mended: its number and tag stay, the site goes up again, and
+#                                          the downloads and notes on its release page are replaced. Its changelog entry gets the lines)
 # The version is desktop/package.json's; the notes are docs/releases/v<version>.md with the changelog's newest entry
 # (stunts/setup.js) folded under it (relnotes.py). Needs wrangler
 # (npx) and gh, logged in. Stops at the first step that fails.
 set -e
+HOT=; case "$1" in '') ;; hotfix) HOT=1 ;; *) echo "release.sh or release.sh hotfix, not '$1'. Nothing released"; exit 1 ;; esac
 cd "$(git rev-parse --show-toplevel)"
 [ "$(git branch --show-current)" = main ] || { echo "main is not checked out (the site would only go up as a preview). If the new version is on a branch, bring it into main first (git switch main, git merge --ff-only origin/THE-BRANCH), or the old one is released. Nothing released"; exit 1; }
 git pull --ff-only
@@ -12,8 +15,10 @@ git pull --ff-only
 V=$(node -p "require('./desktop/package.json').version")
 NOTES=$(python3 stunts/tools/relnotes.py "$V")
 gh api repos/mr-finster/stunts-hd >/dev/null || { echo "gh can't reach the repository (gh auth login?): nothing released"; exit 1; }
-if gh api "repos/mr-finster/stunts-hd/releases/tags/v$V" >/dev/null 2>&1; then echo "v$V is already released: add a new changelog entry (stunts/setup.js) and set that version in desktop/package.json. (If only the last step failed, main not pushed: git push origin main)"; exit 1; fi
-echo "== Stunts HD v$V"; echo "$NOTES"; echo
+OUT=; if gh api "repos/mr-finster/stunts-hd/releases/tags/v$V" >/dev/null 2>&1; then OUT=1; fi
+if [ -n "$HOT" ] && [ -z "$OUT" ]; then echo "v$V is not released yet, so there is nothing to mend: run this without hotfix. Nothing released"; exit 1; fi
+if [ -n "$OUT" ] && [ -z "$HOT" ]; then echo "v$V is already released: add a new changelog entry (stunts/setup.js) and set that version in desktop/package.json. (For a hotfix of it: sh stunts/tools/release.sh hotfix. If only the last step failed, main not pushed: git push origin main)"; exit 1; fi
+echo "== Stunts HD v$V${HOT:+ hotfix}"; echo "$NOTES"; echo
 # (pictures and film are kept out of git, in stunts/media: all that the pages show must be there)
 for p in trailer.mp4 poster.jpg og.jpg favicon.png apple-touch-icon.png $(cat README.md "docs/releases/v$V.md" 2>/dev/null | grep -o 'media/readme/[A-Za-z0-9._-]*' | sed 's#^media/##' | sort -u); do [ -f "stunts/media/$p" ] || { echo "stunts/media/$p is missing (the README, the release page or the welcome page shows it): nothing released"; exit 1; }; done
 # (the README's and the release page's pictures: on the branch "media", which holds nothing else, a folder for each release; shown by their address, so they are never among the downloads)
@@ -34,6 +39,13 @@ echo "== desktop apps"
 echo "== the site goes up"
 npx wrangler pages deploy dist --project-name stunts-recomp
 echo "== GitHub release"
+if [ -n "$HOT" ]; then
+  # (the source first, then the files one by one over the old ones, then the notes; run again if it stops on the way)
+  git push origin main
+  gh release upload "v$V" desktop/out/*.zip desktop/out/*.tar.gz desktop/out/*.AppImage --repo mr-finster/stunts-hd --clobber
+  gh release edit "v$V" --repo mr-finster/stunts-hd --notes "$NOTES"
+  echo "== done: https://github.com/mr-finster/stunts-hd/releases/tag/v$V"; exit 0
+fi
 # (no release of this version yet, see above: a tag left by a try that failed moves on to what is released now)
 git tag -f "v$V"
 git push -f origin "v$V"

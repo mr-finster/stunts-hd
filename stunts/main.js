@@ -121,6 +121,7 @@ worker.onmessage = e => {
   if (m.type === 'line') window.stuntsLine = m.line;   // (the game reads a line of text: { at, n }, else null; for the pad's keyboard, qol.js)
   if (m.type === 'box') window.stuntsBox = m.on;   // (a box of the game's up, a question or a message)
   if (m.type === 'options') window.stuntsOptions = m.on;   // (the game's Options screen up: the Wheel button, lgffb.js)
+  if (m.type === 'mt32') { stuntsMt32.state = 'failed: ' + m.error; if (window.qolSay) qolSay('MT-32 music could not play. Turn it off in Effects (E), on the Sound page, for the usual music'); }   // (its driver stopped: dos.js, audioDriver)
   if (m.type === 'card') stuntsCard.fail(m.error);   // (the score can't be had: the AdLib)
   if (m.type === 'menu' || m.type === 'race') window.stuntsRun = m.type === 'race';   // (inside the game's race routine: qol.js, driving)
   if (m.type === 'restarted') window.stuntsRestarted = (window.stuntsRestarted || 0) + 1;   // (R got through: qol.js, restart)

@@ -51,7 +51,7 @@
     }
 
     // run the far procedure at cs:ip; returns when it executes the retf back to the caller's frame
-    supports(cs) { if (this.hookSeg !== cs) this.patch(cs); return this.known; }
+    supports(cs) { if (this.hookSeg !== cs) this.patch(cs); return this.known && !this.dead; }
     run(r, cs, ip) {
       if (this.hookSeg !== cs) this.patch(cs);
       const pc = this.pc, m = pc.mem, H = this.hooks, sp0 = r.sp;
@@ -256,11 +256,11 @@
     // 331h says always ready to take a byte (bit 6 clear) and whether an answer waits (bit 7 clear); bytes written to 330h
     // are the MIDI stream)
     out(port, v, cs) {
-      if (this.mt) { if (port === 0x331) this.mpu.push(0xFE); else if (port === 0x330) this.onMidi(v); return; }
-      // (timer 2, for the older AD15.DRV's wait: a value written starts it from the top, a latch command (80h at 43h)
+      // (timer 2, for the older AD15.DRV's wait, and the one in the MT15.DRV of 4D Sports Driving of February 1991: a value written starts it from the top, a latch command (80h at 43h)
       // takes its count and a little time passes)
       if (port === 0x42) { this.pit = 0xFFFF; return; }
       if (port === 0x43 && (v & 0xF0) === 0x80) { this.pitLatch = this.pit; this.pitHi = false; this.pit = (this.pit - 0x100) & 0xFFFF; return; }
+      if (this.mt) { if (port === 0x331) this.mpu.push(0xFE); else if (port === 0x330) this.onMidi(v); return; }
       const base = this.base(cs);
       if (port === base) { this.index = v; this.again = -1; return; }
       if (port === base + 1) {
@@ -275,8 +275,9 @@
       }
       // PIT and PIC writes belong to the replaced sample player: not passed on
     }
-    inp(port, cs) { if (this.mt) return port === 0x331 ? (this.mpu.length ? 0x3F : 0xBF) : port === 0x330 && this.mpu.length ? this.mpu.shift() : 0xFF;
+    inp(port, cs) {
       if (port === 0x42) { const v = this.pitHi ? this.pitLatch >> 8 : this.pitLatch & 0xFF; this.pitHi = !this.pitHi; return v; }
+      if (this.mt) return port === 0x331 ? (this.mpu.length ? 0x3F : 0xBF) : port === 0x330 && this.mpu.length ? this.mpu.shift() : 0xFF;
       return port === this.base(cs) ? this.status : 0xFF; }
     base(cs) { return this.pc.rw(cs, this.baseOff) || 0x388; }
 

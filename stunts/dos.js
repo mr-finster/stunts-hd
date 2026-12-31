@@ -416,7 +416,12 @@
         if (off === base) r.ax = (r.ax & 0xFF00) | 0x10; else r.ax &= 0xFF00;
         return;
       }
-      this.drv.run(r, seg, off);
+      // (the MT-32's driver stopped by a fault of ours: the game goes on without its music, and the page is told. It stopped the whole game)
+      const was = Object.assign({}, r);
+      try { this.drv.run(r, seg, off); } catch (err) {
+        if (!this.drv.mt) throw err;
+        this.drv.dead = true; Object.assign(r, was); console.error(err); if (this.onDriverFail) this.onDriverFail(err.message); this.audioDriver(r, seg, off);
+      }
     }
 
     // ---------------- keyboard: PC scancodes in, the game's int 9 handler does the rest
