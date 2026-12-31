@@ -14,7 +14,7 @@
   const SOME = w => [['auto', 'Auto', 'As many ' + w + ' as the style likes.'], ['none', 'None', 'No ' + w + ' at all.'], ['some', 'Some', 'At least one of them, where there is room.'], ['lots', 'Lots', 'As many ' + w + ' as fit.']];
   const ROWS = [
     [{ k: 'vibe', label: 'Style', of: STYLES, tiles: true },
-      { k: 'size', label: 'Size', of: [['short', 'Short', 'A quick one, a minute and a bit.'], ['medium', 'Medium', 'Two minutes or so.'], ['long', 'Long', 'Three to four minutes a lap.'], ['huge', 'Huge', 'All over the map, five minutes or more. Pack a lunch.']] },
+      { k: 'size', label: 'Size', of: [['short', 'Short', 'A quick one, about a minute and a half.'], ['medium', 'Medium', 'A bit over two minutes a lap.'], ['long', 'Long', 'Nearly four minutes a lap.'], ['huge', 'Huge', 'All over the map, five minutes or more. Pack a lunch.']] },
       { k: 'level', label: 'Difficulty', of: [['easy', 'Easy', 'Wide corners and a gentle road.'], ['medium', 'Medium', 'Some tight corners, some surprises.'], ['hard', 'Hard', 'Tight corners and wild roads.']] },
       { k: 'seed', label: 'Seed' }],
     [{ k: 'jumps', label: 'Jumps', of: SOME('jumps') }, { k: 'loops', label: 'Loops', of: SOME('loops and corkscrews') }, { k: 'pipes', label: 'Tunnels, pipes', of: SOME('tunnels and pipes') }, { k: 'hills', label: 'Hills', of: SOME('hills') }, { k: 'lakes', label: 'Lakes', of: SOME('lakes') },

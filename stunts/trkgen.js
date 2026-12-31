@@ -9,6 +9,7 @@
 // over one empty square, off a raised end with a run-up.
 // Squares as in the file: x to the right, y down, from 0 to 29 (the ground's rows are stored the other way up). A piece two high or wide has its byte
 // in its lower left square; its others hold FF (right of it), FE (above) and FD (above right).
+// (changed so that a seed makes another track: the codes out there would too. tools/trkgen.test.js tells; the code's R1 in trkrnd.js goes up then)
 'use strict';
 (function (root) {
   const N = 30, U = 0, R = 1, D = 2, L = 3, DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
@@ -31,8 +32,8 @@
   // a corner by the two sides it joins: 0 up and right, 1 up and left, 2 down and right, 3 down and left; a banked one's kinds by side
   const CORNER = (a, b) => (a === U || b === U ? 0 : 2) + (a === L || b === L ? 1 : 0), KIND = [{ [R]: 2, [U]: 3 }, { [U]: 2, [L]: 2 }, { [D]: 3, [R]: 3 }, { [L]: 3, [D]: 2 }];
 
-  // (squares of plain road before a jump: slower than about 105 miles an hour the car falls short of the far side; out of a wide corner it comes at 80, out of a tight one at 45)
-  const JUMP = 5, JUMP_TIGHT = 8;
+  // (squares of asphalt before a jump, out of a wide corner and out of a tight one, and out of either on dirt or ice: up to 96 miles an hour the car falls short of the far side, from 98 to 112 it may, from 114 on it hardly ever does)
+  const JUMP = [7, 9], JUMP_SOFT = [9, 10];
 
   function rng(text) {   // (a text to a number, FNV-1a, then mulberry32)
     let h = 0x811c9dc5; for (const c of String(text)) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193);
@@ -45,20 +46,21 @@
 
   // ---- the loop: its squares in order; one crossed at right angles is there twice ----
   function loop(r, want, cross, straight) {
-    let w = r.int(5, Math.min(18, 4 + (want >> 3))), h = r.int(5, Math.min(18, 4 + (want >> 3))), x0 = r.int(2, N - 3 - w), y0 = r.int(2, N - 3 - h), p = [];
+    const keepLong = Math.max(straight, .75); let w = r.int(5, Math.min(18, 4 + (want[0] >> 3))), h = r.int(5, Math.min(18, 4 + (want[0] >> 3))); if (r() < keepLong) { const l = r.int(15, 18); if (r() < .5) w = l; else h = l; if (want[0] < 60) if (w === l) h = 5; else w = 5; }
+    let x0 = r.int(2, N - 3 - w), y0 = r.int(2, N - 3 - h), p = [];
     for (let i = 0; i < w; i++) p.push([x0 + i, y0]); for (let i = 0; i < h; i++) p.push([x0 + w, y0 + i]);
-    for (let i = 0; i < w; i++) p.push([x0 + w - i, y0 + h]); for (let i = 0; i < h; i++) p.push([x0, y0 + h - i]);
+    for (let i = 0; i < w; i++) p.push([x0 + w - i, y0 + h]); for (let i = 0; i < h; i++) p.push([x0, y0 + h - i]); const bare = p.length;
     const way = (i, n = p.length) => { const a = p[(i + n) % n], b = p[(i + 1) % n]; return b[0] > a[0] ? R : b[0] < a[0] ? L : b[1] > a[1] ? D : U; };
     // (first, second: which square of the loop lies there, and which crosses it, else -1; made anew only when the loop changes. now: the squares of this try)
     const first = new Int16Array(900), second = new Int16Array(900), now = new Int32Array(900); let crossed = 0, stamp = 0;
     const lay = () => { first.fill(-1); second.fill(-1); p.forEach((c, i) => { const z = at(c[0], c[1]); if (first[z] < 0) first[z] = i; else second[z] = i; }); }; lay();
     for (let tries = 0; p.length < want[1] && tries < 1500; tries++) {
-      if (p.length >= want[0] && r() < .02) break;
+      if (p.length >= want[0] && p.length > bare && r() < .02) break;
       const n = p.length, i = r.int(0, n - 1), d = way(i); let m = 1; while (m < 24 && way(i + m) === d) m++; let whole = m; while (whole < 28 && way(i + m - 1 - whole + n) === d) whole++;
       if (m < 5) continue;
       // (long straights are what stunts need: a short stretch only now and then)
       const len = r() < straight ? r.int(Math.min(m - 1, r() < .6 ? 13 : 7), m - 1) : r.int(4, m - 1), side = (d + (r() < .5 ? 1 : 3)) % 4, k = r() < straight ? r.int(6, 13) : r.int(4, 9); if (n + 2 * k > want[1] + 8) continue;
-      if (whole > 11 && whole < 20 && whole - len < 12 && r() < straight) continue;   // (a long one is not cut up)
+      if (whole > 11 && whole < 20 && whole - len < 14 && r() < keepLong) continue;   // (a long one is not cut up)
       // (the stretch from i to i + len goes k squares to that side. rel: a square of the rest, counted from i + len on; -1 where nothing is, or what goes)
       const a = p[i], b = p[(i + len) % n], rest = n - len, rel = z => { if (first[z] < 0) return -1; for (const q of [first[z], second[z]]) if (q >= 0) { const e = (q - i - len + 2 * n) % n; if (e < rest) return e; } return -1; };
       const add = []; for (let j = 1; j <= k; j++) add.push([a[0] + DX[side] * j, a[1] + DY[side] * j]);
@@ -80,7 +82,7 @@
       if (!ok || crossed + over > cross) continue;
       const q = [a, ...add]; for (let e = 0; e < rest; e++) q.push(keep(e)); p = q; crossed += over; lay();
     }
-    return p.length >= want[0] ? p : null;
+    return p.length >= want[0] && p.length > bare ? p : null;   // (a bare rectangle is no track)
   }
 
   const PLACES = ['desert', 'tropics', 'alpine', 'city', 'country'], EXTRAS = ['jumps', 'loops', 'pipes', 'hills', 'lakes'], AMOUNT = ['auto', 'none', 'some', 'lots'];
@@ -96,12 +98,14 @@
     const w = t.words, have = { jumps: w.jumps, loops: w.loops + w.corkscrews, pipes: w.pipes + w.tunnels, hills: t.hills, lakes: t.lakes }, V = VIBES[o.vibe]; let s = 0;
     for (const k of EXTRAS) { const n = { none: 0, some: 1, lots: o.size === 'short' ? 2 : 3 }[o[k]]; if (n) s -= 6 * Math.max(0, n - have[k]); }
     if (o.jumps === 'auto' && V.jump >= 3 && !w.jumps) s -= 3; if (o.loops === 'auto' && V.loop >= 5 && !have.loops) s -= 3;
+    if (o.jumps === 'auto') s += Math.min(w.jumps, { short: 1, medium: 2, long: 2, huge: 3 }[o.size]) * Math.min(2, V.jump * .5);
+    s += Math.min(w.jumps + have.loops + have.pipes - w.tunnels, t.length / 25) * V.wild;
     return s + Math.min(5, ['jumps', 'loops', 'corkscrews', 'pipes', 'banks', 'bridges', 'tunnels', 'crossings'].filter(k => w[k]).length) * .8 - t.tight * 1.5;
   }
 
   function make(o, r) {
     const V = mixed(o), K = LEVELS[o.level], want = SIZES[o.size], p = loop(r, want, o.size === 'short' ? 1 : o.size === 'medium' ? 2 : 4, V.straight); if (!p) return null;
-    const n = p.length, el = new Uint8Array(900), land = new Uint8Array(900), seen = new Map(), plain = new Set(), span = new Set(), P = i => p[(i + 4 * n) % n], W = i => { const a = P(i), b = P(i + 1); return b[0] > a[0] ? R : b[0] < a[0] ? L : b[1] > a[1] ? D : U; };
+    const n = p.length, el = new Uint8Array(900), land = new Uint8Array(900), seen = new Map(), plain = new Set(), bends = new Set(), span = new Set(), P = i => p[(i + 4 * n) % n], W = i => { const a = P(i), b = P(i + 1); return b[0] > a[0] ? R : b[0] < a[0] ? L : b[1] > a[1] ? D : U; };
     p.forEach((c, i) => { const z = at(c[0], c[1]); seen.set(z, (seen.get(z) || []).concat(i)); });
     const taken = z => seen.has(z) || el[z], words = { jumps: 0, loops: 0, corkscrews: 0, pipes: 0, banks: 0, bridges: 0, tunnels: 0, crossings: 0 };
     // what each square of the way is: null still to do
@@ -119,22 +123,24 @@
     let tight = 0; const wide = i => { const c = P(i), q = bend(i), nx = c[0] + DX[q.a] + DX[q.b], ny = c[1] + DY[q.a] + DY[q.b]; return !turnAt(i - 1) && !turnAt(i + 1) && !cross(i - 1) && !cross(i + 1) && did[I(i - 1)] === null && did[I(i + 1)] === null && !taken(at(nx, ny)); };
     const wideAt = (i, v) => { const c = P(i), q = bend(i); big(c[0] - (q.c & 1), c[1] + (q.c > 1 ? 1 : 0), v + q.c); lock(i - 1); lock(i); lock(i + 1); };
     const free = i => !turnAt(i) && !cross(i) && did[I(i)] === null;
+    // (which way it is driven; out onto a long straight the corner is a wide one: fast enough for a jump)
+    r.flip = r() < .5; const ahead = i => { const q = r.flip ? -1 : 1; let m = 1; while (m < 20 && !turnAt(i + m * q) && !cross(i + m * q)) m++; return m > JUMP[0] + 6 && V.jump > 0; };
     for (const i of turns) if (did[i] === null) {
       if (turnAt(i + 1) && did[I(i + 1)] === null && W(i - 1) === W(i + 1)) {   // (a lane to the side: the S)
         const a = P(i), b = P(i + 1), x = Math.min(a[0], b[0]), d = W(i - 1), before = P(i), up = d === U || d === D, step = W(i);
         // (two squares by two: this turn's two squares and the two after them; the way on starts one further)
         const c2 = P(i + 2), q2 = [a[0] + DX[d], a[1] + DY[d]]; if (free(i + 2) && !taken(at(q2[0], q2[1])) && !turnAt(i + 2)) {
           const y = Math.max(a[1], c2[1]), xx = Math.min(a[0], c2[0]); let v; if (up) { const downRight = (d === D) === (step === R); v = downRight ? 0x3c : 0x3e; } else { const rightDown = (d === R) === (step === D); v = rightDown ? 0x3d : 0x3f; }
-          big(xx, y, v); lock(i); lock(i + 1); lock(i + 2); continue;
+          big(xx, y, v); for (let j = i; j < i + 3; j++) { lock(j); bends.add(at(...P(j))); } continue;
         }
       }
-      if (wide(i) && r() >= V.tight * K.tight) {
+      if (wide(i) && (r() >= V.tight * K.tight || ahead(i))) {
         const q = bend(i), room = free(i - 2) && free(i + 2) && I(i - 2) !== I(i + 2);
         if (room && r() < V.bank) { const k = KIND[q.c]; wideAt(i, 0x34); set(i - 2, BANK[(q.a + 2) % 4][k[q.a]]); set(i + 2, BANK[(q.b + 2) % 4][k[q.b]]); words.banks++; continue; }
         if (room && free(i - 3) && free(i + 3) && I(i - 3) !== I(i + 3) && r() < V.high) { const u = j => set(j, 0x63 + (W(j) & 1)); wideAt(i, 0x69); u(i - 2); u(i + 2); set(i - 3, SOLID[W(i - 3)]); set(i + 3, SOLID[(W(i + 2) + 2) % 4]); words.bridges++; continue; }   // (a raised square between ramp and corner: the car leaves the ground off the ramp's top)
-        wideAt(i, 0x0a + 10 * g[i]); continue;
+        wideAt(i, 0x0a + 10 * g[i]); for (let j = i - 1; j < i + 2; j++) bends.add(at(...P(j))); continue;
       }
-      set(i, 6 + 10 * g[i] + bend(i).c); { const k = turns.indexOf(i), a = turns[(k + 1) % turns.length]; if (((a - i) + n) % n < 5) tight++; }
+      set(i, 6 + 10 * g[i] + bend(i).c); { const k = turns.indexOf(i), a = turns[(k + 1) % turns.length]; const b = ((a - i) + n) % n; if (b < 5) tight += b < 3 ? 2 : 1; }
     }
     // where it crosses itself: over on a bridge, else a crossroads
     for (const [z, l] of seen) if (l.length > 1) {
@@ -147,7 +153,7 @@
     // the start: in the shortest free stretch that holds it (the longer ones are for the stunts), plain road before and behind
     const runs = () => { const out = []; let s = 0; while (s < n && free(s)) s++; if (s === n) return out; for (let k = 0; k < n;) { const i = s + k; if (free(i)) { let m = 1; while (free(i + m) && m < n) m++; out.push([I(i), m]); k += m; } else k++; } return out; };
     const road = i => { const c = P(i); set(i, (W(i) & 1 ? 5 : 4) + 10 * g[I(i)]); plain.add(at(c[0], c[1])); };
-    { const l = runs().filter(a => a[1] > 5).sort((a, b) => a[1] - b[1])[0]; if (!l) return null; const k = l[0] + Math.min(l[1] - 4, 1 + (l[1] > 8 ? r.int(0, l[1] - 8) : 0)); if (r.flip = r() < .5) { /* (driven the other way round: only its start says so) */ } 
+    { const l = runs().filter(a => a[1] > 5).sort((a, b) => a[1] - b[1])[0]; if (!l) return null; const k = l[0] + Math.min(l[1] - 4, 1 + (l[1] > 8 ? r.int(0, l[1] - 8) : 0)); 
       const d = W(k); set(k, START[g[I(k)]][r.flip ? (d + 2) % 4 : d]); road(k - 1); road(k + 1); if (free(k + 2)) road(k + 2); if (r.flip && free(k - 2)) road(k - 2); r.start = P(k); }
 
     // the straights: feature after feature, with a run-up before what needs speed
@@ -156,13 +162,13 @@
       let i = 0; const s = j => back ? s0 + m - 1 - j : s0 + j, d = back ? (W(s0) + 2) % 4 : W(s0), left = () => m - i, go = (k = 1) => { for (; k > 0 && i < m; k--) road(s(i++)); };
       const kinds = Object.fromEntries(['jump', 'loop', 'cork', 'spiral', 'pipe', 'tunnel', 'slalom', 'blvd', 'bridge', 'plain'].map(k => [k, V[k]])); for (const k of ['jump', 'loop', 'cork', 'spiral', 'slalom']) kinds[k] *= K.wild; kinds.plain /= K.wild;
       const pair = (j, a, b) => two(back ? s(j + 1) : s(j), a, b), v = !(d & 1); let last = '';
-      const before = back ? s0 + m : s0 - 1, slow = did[I(before)] !== -1 || turnAt(before), hop = () => Math.max(i ? 4 : 0, (slow ? JUMP_TIGHT : JUMP) - i);
+      const before = back ? s0 + m : s0 - 1, slow = did[I(before)] !== -1 || turnAt(before), soft = g[I(before - F)] > 0, need = (soft ? JUMP_SOFT : JUMP)[+slow], hop = () => Math.max(['pipe', 'slalom', 'spiral'].includes(last) ? 8 : i ? 4 : 0, need - i), clear = turnAt(before) && did[I(before)] !== -1 ? soft ? 2 : 1 : 0, out = () => Math.max(0, clear - i);
       while (left() > 0) {
-        const fit = { jump: hop() + 5, loop: K.run + 3, cork: K.run + 3, spiral: K.run + 6, pipe: 4, tunnel: 2, slalom: 5, blvd: 4, bridge: 5, plain: 1 }, fits = Object.entries(kinds).filter(([k, w]) => w > 0 && fit[k] <= left() && (k !== last || k === 'plain')).concat([['plain', .01]]),
-          wild = fits.filter(([k]) => ['jump', 'loop', 'cork', 'spiral'].includes(k)), hops = wild.filter(([k]) => k === 'jump' && (!words.jumps || o.jumps === 'lots')), k = r.by(wild.length && r() < V.wild * K.wild ? hops.length ? hops : wild : fits);   // (what needs a long run comes first where there is one: the short things would use it up)
+        const fit = { jump: hop() + 5, loop: K.run + 3, cork: K.run + 3, spiral: K.run + 6, pipe: Math.max(1, out()) + 3, tunnel: out() + 2, slalom: 5, blvd: 4, bridge: 5, plain: 1 }, fits = Object.entries(kinds).filter(([k, w]) => w > 0 && fit[k] <= left() && (k !== last || k === 'plain')).concat([['plain', .01]]),
+          wild = fits.filter(([k]) => ['jump', 'loop', 'cork', 'spiral'].includes(k)), hops = wild.filter(([k]) => k === 'jump' && (words.jumps < { short: 1, medium: 1, long: 2, huge: 3 }[o.size] || o.jumps === 'lots')), k = r.by(wild.length && r() < V.wild * K.wild ? hops.length ? hops : wild : fits);   // (what needs a long run comes first where there is one: the short things would use it up)
         last = k;
         if (k === 'plain') go(r.int(1, 4));
-        else if (k === 'jump') { go(hop()); const t = r.of([RAMP, SOLID, BRIDGE]); set(s(i++), t[d]); { const c = P(s(i)); span.add(at(c[0], c[1])); lock(s(i++)); } set(s(i++), t[(d + 2) % 4]); go(2); words.jumps++; }
+        else if (k === 'jump') { go(hop()); for (let q = 1; q <= need && q <= i; q++) { const c = P(s(i - q)), z = at(c[0], c[1]); if (!plain.has(z)) break; plain.delete(z); el[z] = v ? 4 : 5; } const t = r.of([RAMP, SOLID, BRIDGE]); set(s(i++), t[d]); { const c = P(s(i)); span.add(at(c[0], c[1])); lock(s(i++)); } set(s(i++), t[(d + 2) % 4]); go(2); words.jumps++; }
         else if (k === 'loop') { go(K.run); pair(i, 0x40, 0x41); i += 2; go(1); words.loops++; }
         else if (k === 'cork') { go(K.run); pair(i, 0x55, 0x56); i += 2; go(1); words.corkscrews++; }
         else if (k === 'spiral') {   // (up a corkscrew two squares by two, and down again)
@@ -171,8 +177,8 @@
           if (!ok) { go(1); continue; }
           for (let q = r.int(0, Math.min(3, left() - 3)); q > 0; q--) set(s(i++), v ? 0x22 : 0x23); set(s(i++), RAMP[(d + 2) % 4]); go(2); words.corkscrews++;
         }
-        else if (k === 'pipe') { go(1); const q = r.int(1, Math.min(4, left() - 2)); set(s(i++), PIPE[d]); for (let j = 0; j < q; j++) set(s(i++), (j && j < q - 1 && r() < K.rough ? 0x53 : 0x44) + (v ? 0 : 1)); set(s(i++), PIPE[(d + 2) % 4]); words.pipes++; }
-        else if (k === 'tunnel') { for (let q = r.int(2, Math.min(5, left())); q > 0; q--) set(s(i++), v ? 0x42 : 0x43); words.tunnels++; if (left()) go(1); }
+        else if (k === 'pipe') { go(Math.max(1, out())); const q = r.int(1, Math.min(4, left() - 2)); set(s(i++), PIPE[d]); for (let j = 0; j < q; j++) set(s(i++), (j && j < q - 1 && r() < K.rough ? 0x53 : 0x44) + (v ? 0 : 1)); set(s(i++), PIPE[(d + 2) % 4]); words.pipes++; }
+        else if (k === 'tunnel') { go(out()); for (let q = r.int(2, Math.min(5, left())); q > 0; q--) set(s(i++), v ? 0x42 : 0x43); words.tunnels++; if (left()) go(1); }
         else if (k === 'slalom') { go(3); set(s(i++), v ? 0x73 : 0x74); go(1); }
         else if (k === 'blvd') { const q = r.int(2, Math.min(8, left() - 2)); set(s(i++), BLVD[d]); for (let j = 0; j < q; j++) set(s(i++), v ? 0x6d : 0x6e); set(s(i++), BLVD[(d + 2) % 4]); }
         else if (k === 'bridge') { const q = r.int(1, Math.min(6, left() - 4)), t = r.of([RAMP, BRIDGE, SOLID]), mid = t === SOLID ? 0x63 : t === BRIDGE ? 0x67 : 0x22; set(s(i++), t[d]); for (let j = 0; j < q; j++) { const c = P(s(i)); if (mid === 0x67) span.add(at(c[0], c[1])); set(s(i++), mid + (v ? 0 : 1)); } set(s(i++), t[(d + 2) % 4]); words.bridges++; go(2); }
@@ -180,15 +186,17 @@
     }
 
     // ---- the ground: hills with a flat top (the road goes up and down their sides on plain straights alone), lakes (away from the road, or under a bridge or a jump)
+    // (a car at speed leaves the ground at a hill's edge: straight road on the square after it, then a plain corner at most, no tunnel's mouth)
+    const eased = z => { const [a, b] = [1, 2].map(q => { const c = P(seen.get(z)[0] + q * F); return at(c[0], c[1]); }); return [4, 5, 14, 15, 24, 25].includes(el[a]) && (el[b] < 0x34 || bends.has(b)); };
     let hills = 0, lakes = 0; const flat = z => land[z] === 0, used = z => el[z] !== 0 || seen.has(z);
-    for (let t = 0, got = 0; t < 400 && got < (V.hill && V.hill + (o.size === 'huge' || o.size === 'long' ? 2 : 0)); t++) {
+    for (let t = 0, got = 0; t < 1600 && got < (V.hill && V.hill + (o.size === 'huge' || o.size === 'long' ? 2 : 0)); t++) {
       const w = r.int(4, 12), h = r.int(4, 12), x0 = r.int(0, N - w), y0 = r.int(0, N - h); let ok = true, roads = 0;
       for (let y = y0; ok && y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
         const z = at(x, y), sx = x === x0 || x === x0 + w - 1, sy = y === y0 || y === y0 + h - 1; if (!flat(z)) { ok = false; break; }
         if (!used(z)) continue; if (sx && sy) { ok = false; break; }
-        if (sx || sy) { const e = el[z]; if (!plain.has(z) || !(sy ? [4, 14, 24] : [5, 15, 25]).includes(e)) { ok = false; break; } roads++; }
+        if (sx || sy) { const e = el[z]; if (!plain.has(z) || !(sy ? [4, 14, 24] : [5, 15, 25]).includes(e) || !eased(z)) { ok = false; break; } roads++; }
       }
-      if (!ok || !roads && t < 300 && r() < .85) continue; got++; hills++;
+      if (!ok || !roads && t < 1500 && r() < .85) continue; got++; hills++;
       for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { const l = x === x0, q = x === x0 + w - 1, u = y === y0, b = y === y0 + h - 1; land[at(x, y)] = u ? l ? 0xe : q ? 0xb : 7 : b ? l ? 0xd : q ? 0xc : 9 : l ? 0xa : q ? 8 : 6; }
     }
     { const wet = new Set(), can = (x, y) => { const z = at(x, y); return x >= 0 && y >= 0 && x < N && y < N && flat(z) && (!used(z) || span.has(z)); };
@@ -217,7 +225,7 @@
 
   root.StuntsTrackGen = function (o = {}) {
     const q = { seed: o.seed == null ? 1 : o.seed, size: SIZES[o.size] ? o.size : 'medium', level: LEVELS[o.level] ? o.level : 'medium', vibe: VIBES[o.vibe] ? o.vibe : 'classic', place: PLACES.includes(o.place) ? o.place : 'auto' }; for (const k of EXTRAS) q[k] = AMOUNT.includes(o[k]) ? o[k] : 'auto';
-    const more = EXTRAS.some(k => q[k] === 'some' || q[k] === 'lots'), want = q.size === 'huge' ? more ? 6 : 4 : more ? 40 : 16; let best = null, top = -1e9, n = 0;
+    const more = EXTRAS.some(k => q[k] === 'some' || q[k] === 'lots'), want = q.size === 'huge' ? 8 : more ? 40 : 24; let best = null, top = -1e9, n = 0;
     for (let i = 0; i < 400 && n < want; i++) { const t = make(q, rng([q.seed, q.size, q.level, q.vibe, i].join('/'))); if (!t) continue; n++; const s = worth(t, q); if (s > top) { top = s; best = Object.assign(t, { options: q }); } }
     return best;
   };
