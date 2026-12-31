@@ -37,7 +37,7 @@
     Atomics.store(k, 0, (wr + 1) & 1023);
   }
   const tap = async (code, ms = 80) => { send(code, true); await sleep(ms); send(code, false); };
-  const racing = () => view && view.raceView && performance.now() - (view.lastFrame || 0) < 400 && r8(S.game_replay_mode) === 0;
+  const racing = () => (view ? view.raceView && performance.now() - (view.lastFrame || 0) < 400 : !!window.stuntsRun && !window.stuntsPaused) && r8(S.game_replay_mode) === 0;   // (no view: a browser without 3D graphics, the 1990 picture alone)
   // (the same, through a hitch too: R, Q and a gamepad's buttons pressed while the picture stood were lost, or went to the game as a menu's)
   const driving = () => racing() || !!window.stuntsRun && !window.stuntsPaused && view && view.raceView && performance.now() - (view.lastFrame || 0) < 4000 && r8(S.game_replay_mode) === 0;
 
@@ -182,7 +182,7 @@
       // (the first Esc pauses into the replay panel; the second leaves it for the results routine, as soon as the game is there)
       await tap('Escape', 40); await till(1000, () => r8(S.game_replay_mode) !== 0); await sleep(30);
       // (a slow or busy computer's game may not be looking yet: the key again, till the worker says it went through, or the race stood in the panel)
-      for (let n = 0; n < 8 && !through() && view && view.raceView; n++) { await tap('Escape', 40); await till(900, through); }
+      for (let n = 0; n < 8 && !through() && window.stuntsRun; n++) { await tap('Escape', 40); await till(900, through); }
       await sleep(300);
     } finally { restarting = false; }
   }
@@ -271,7 +271,9 @@
     for (const { name, data } of items) {
       if (!go && taken.includes(name)) continue;
       let s = ''; for (const b of data) s += String.fromCharCode(b);
-      if (!store('stunts:' + name, btoa(s)) && kept) { full.push(name); continue; }
+      const b64 = btoa(s), old = load('stunts:' + name), stock = window.stuntsBoot && stuntsBoot.files && stuntsBoot.files[name], same = old != null ? old === b64 : !!stock && stock.length === data.length && stock.every((v, i) => v === data[i]);
+      if (same) { added.push(name); continue; }   // (the very same file again: its best times stay)
+      if (!store('stunts:' + name, b64) && kept) { full.push(name); continue; }
       saved[name] = data; queue.push({ name, data }); added.push(name);
       if (name.endsWith('.TRK')) {
         // (a stock track's name: its own table of times would show again, so an empty one stands in, as the editor

@@ -1390,7 +1390,8 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       const v = [Math.sin(a) * r, D * Math.sin(el * K), Math.cos(a) * r], g = [c[0] - Math.floor(W[3]), c[1] - Math.floor(W[7]), c[2] + Math.floor(-W[11])];
       const off = Math.hypot(g[0] - v[0], g[1] - v[1], g[2] - v[2]), t = Math.max(0, Math.min(1, (off - 2.5) / 2.5)), w = t * t * (3 - 2 * t);
       for (let i = 0; i < 3; i++) v[i] += (g[i] - v[i]) * w;
-      const L = this.atLoop(W) ? this.loopTurn(W) : null; return f.chase = { o, loop: L != null, yaw: Math.atan2(v[0], v[2]) + (L || 0), dist: Math.hypot(v[0], v[2]), h: v[1] };
+      const L = this.atLoop(W) && !(W[5] > 0 && W[6] > 0 && !o.ws.on.some(Boolean)) ? this.loopTurn(W) : null;   // (nor one in the air nose down over such a piece)
+      return f.chase = { o, loop: L != null, yaw: Math.atan2(v[0], v[2]) + (L || 0), dist: Math.hypot(v[0], v[2]), h: v[1] };
     }
 
     // (that turn is for a loop, a pipe or a corkscrew only: a car coming down nose first from a long jump is as steep, and the camera
@@ -1576,7 +1577,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         const q = quat(cur.R), cp = new T.Vector3(cur.cam[0], cur.cam[1], -cur.cam[2]);
         // (a cut: the TV camera moving to its next post, a camera key: no gliding between the two places)
         const cut = prev && (Math.hypot(prev.cam[0] - cur.cam[0], prev.cam[1] - cur.cam[1], prev.cam[2] - cur.cam[2]) > 900 || quat(prev.R).angleTo(q) > 0.6
-          || (prev.mode != null && cur.mode != null && prev.mode !== cur.mode));   // (another camera, C: from in car to high is near enough to glide, and the glide passed right by the car, drawn huge)
+          || prev.who !== cur.who || (prev.mode != null && cur.mode != null && prev.mode !== cur.mode));   // (the other car, T; another camera, C: from in car to high is near enough to glide, and the glide passed right by the car, drawn huge)
         if (prev && a < 1 && !cut) {
           q.copy(quat(prev.R).slerp(q, a));
           // (a curve through the game's camera positions, not a straight line between two: over a crest the
@@ -1584,7 +1585,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
           const H = this.hist, P0 = H[j - 2] && H[j - 2].cam ? H[j - 2] : prev, P3 = { cam: [0, 1, 2].map(k => 2 * cur.cam[k] - prev.cam[k]) };   // (the next point extrapolated: the curve's end never changes while it is run)
           const cr = k => { const p0 = P0.cam[k], p1 = prev.cam[k], p2 = cur.cam[k], p3 = P3.cam[k], t = a, t2 = t * t, t3 = t2 * t;
             return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (3 * p1 - p0 - 3 * p2 + p3) * t3); };
-          const jump = Math.hypot(P0.cam[0] - prev.cam[0], P0.cam[1] - prev.cam[1], P0.cam[2] - prev.cam[2]) > 900 || quat(P0.R).angleTo(quat(prev.R)) > 0.6 || (P0.mode != null && prev.mode != null && P0.mode !== prev.mode);   // (a cut just before: no curve through it)
+          const jump = Math.hypot(P0.cam[0] - prev.cam[0], P0.cam[1] - prev.cam[1], P0.cam[2] - prev.cam[2]) > 900 || quat(P0.R).angleTo(quat(prev.R)) > 0.6 || P0.who !== prev.who || (P0.mode != null && prev.mode != null && P0.mode !== prev.mode);   // (a cut just before: no curve through it)
           if (jump) cp.lerpVectors(new T.Vector3(prev.cam[0], prev.cam[1], -prev.cam[2]), cp, a);
           else cp.set(cr(0), cr(1), -cr(2));
         }
@@ -2971,12 +2972,12 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       // triangles facing the camera
       const e = camWorld.elements, dim = LIT && LIT.on ? LIT.P.dim : null, L = X.as;
       // (the race stands and nothing else changed: as they lie in their buffers)
-      if (dt === 0 && L && L.parts === X.parts && L.k === X.parts.length && L.dim === dim && L.dust === FX.dust && L.e.every((v, i) => v === e[i])) { X.mesh.visible = L.n > 0 && FX.boom; return; }
+      if (dt === 0 && L && L.parts === X.parts && L.k === X.parts.length && L.dim === dim && L.dust === FX.dust && L.boom === FX.boom && L.e.every((v, i) => v === e[i])) { X.mesh.visible = L.n > 0; return; }
       const R = new T.Vector3(e[0], e[1], e[2]), U = new T.Vector3(e[4], e[5], e[6]);
       const P = X.g.attributes.position.array, C = X.g.attributes.color.array;
       let n = 0;
       for (const q of X.parts) {
-        if (q.age < 0 || q.dust && !FX.dust) continue;   // (dust switched off while the race stands: gone at once)
+        if (q.age < 0 || !(q.dust ? FX.dust : FX.boom)) continue;   // (dust switched off while the race stands: gone at once)
         const f = q.age / q.life, s = q.size * (q.smoke ? 0.6 + f * 0.6 : q.puff ? (0.5 + f) * Math.min(1, (1 - f) * 3) : 1 - f * 0.75);
         const col = q.smoke ? SMOKE : q.flame ? FIRE[Math.min(3, (f * 4) | 0)] : q.keep || f <= 0.7 ? q.c : FIRE[3];   // (splash drops keep their colour)
         const dm = dim && (q.smoke || q.keep) ? dim : null, cr = dm ? col[0] * dm[0] : col[0], cg = dm ? col[1] * dm[1] : col[1], cb = dm ? col[2] * dm[2] : col[2];   // (after sunset dust, spray and smoke in the dark; fire gives its own light)
@@ -2988,8 +2989,8 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
         n++;
       }
       X.g.setDrawRange(0, n * 3); if (n) for (const a of [X.g.attributes.position, X.g.attributes.color]) { a.updateRange.count = n * 9; a.needsUpdate = true; }   // (only those there are)
-      X.as = { parts: X.parts, k: X.parts.length, dim, dust: FX.dust, e: e.slice(0, 12), n };
-      X.mesh.visible = n > 0 && FX.boom;   // (off in the Effects menu: still worked out, the car crumples as it keeps them; the original's own explosion drawn instead, hires-capture.js)
+      X.as = { parts: X.parts, k: X.parts.length, dim, dust: FX.dust, boom: FX.boom, e: e.slice(0, 12), n };
+      X.mesh.visible = n > 0;   // (off in the Effects menu: still worked out, the car crumples as it keeps them; the original's own explosion drawn instead, hires-capture.js)
     }
 
     // the scenery's ground colour (skybox_grd_color, a palette index), linear

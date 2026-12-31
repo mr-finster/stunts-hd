@@ -14,7 +14,7 @@
   // THE LOOK, all of it, in the game's units (a road is 240 wide):
   const LOOK = {
     inset: 9, width: 6, colour: [0.8, 0.8, 0.74],   // from the road's edge to the line; its width (the yellow one's is 4); its paint
-    melt: [1.5, 3.5],   // thinner on the screen than the second, in dots, it begins to melt into the road; at the first it is gone
+    melt: [0.4, 2.2],   // thinner on the screen than the second, in dots, it begins to melt into the road; at the first it is gone (at 3.5 and 1.5 it ended in the middle of a corner, and came on there a stretch at a time)
     over: true,         // on over ramps, bridges, elevated and banked roads too (false: on the ground only, thinning out on the first THIN units of what climbs)
   };
   const THIN = 240;     // (how long a line is that thins out to nothing, where a loop, a pipe or a corkscrew begins)

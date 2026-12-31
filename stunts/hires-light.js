@@ -224,8 +224,8 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, float rf ) {
     r.state.unbindTexture(); r.setRenderTarget(was); return t;
   }
   const hCam = new T.PerspectiveCamera(56, 2, 20, 3600), hMat = new T.MeshBasicMaterial({ side: T.DoubleSide, colorWrite: false });
-  function heads(view, p, d, draw) {
-    const r = view.r, sc = view.scene; hCam.position.copy(p); hCam.up.set(0, 1, 0); hCam.lookAt(p.x + d.x, p.y + d.y, p.z + d.z); hCam.updateMatrixWorld(); hCam.matrixWorldInverse.copy(hCam.matrixWorld).invert();
+  function heads(view, p, d, u, draw) {
+    const r = view.r, sc = view.scene; hCam.position.copy(p); hCam.up.copy(u); hCam.lookAt(p.x + d.x, p.y + d.y, p.z + d.z); hCam.updateMatrixWorld(); hCam.matrixWorldInverse.copy(hCam.matrixWorld).invert();
     U.liHead.value.set(p.x, p.y, p.z, 1); U.liHeadL.value.copy(hCam.matrixWorldInverse); if (!draw && LI.headN) return;
     U.liHeadM.value.multiplyMatrices(hCam.projectionMatrix, hCam.matrixWorldInverse); LI.headN = (LI.headN || 0) + 1;
     const flat = view.statics.children.filter(m => m.visible && (m.geometry.userData.flat || m.geometry.userData.fence)), prev = r.getRenderTarget(), sm = r.shadowMap.autoUpdate, nu = r.shadowMap.needsUpdate, ac = r.autoClear;
@@ -240,10 +240,10 @@ vec3 liNight( vec3 col, vec3 base, vec3 p, float rf ) {
     U.liPx.value = 2 / (view.cam.projectionMatrix.elements[5] * view.r.getDrawingBufferSize(SZ).y);
     U.liHead.value.w = 0; if (!LI.on || !LI.P.lamps) return;
     lamps(view, fwd);
-    const p = new T.Vector3(), d = new T.Vector3();
-    if (M) { d.set(-M[2], -M[6], -M[10]).normalize(); p.set(M[3] + d.x * 46, M[7] + 20, M[11] + d.z * 46); }
-    else if (inCar) { const e = view.cam.matrixWorld.elements; d.set(-e[8], -e[9], -e[10]).normalize(); p.set(view.camPos.x + d.x * 40, view.camPos.y - 8, view.camPos.z + d.z * 40); } else return;
-    heads(view, p, d, draw);
+    const p = new T.Vector3(), d = new T.Vector3(), u = new T.Vector3();
+    if (M) { d.set(-M[2], -M[6], -M[10]).normalize(); u.set(M[1], M[5], M[9]).normalize(); p.set(M[3], M[7], M[11]).addScaledVector(d, 46).addScaledVector(u, 20); }
+    else if (inCar) { const e = view.cam.matrixWorld.elements; d.set(-e[8], -e[9], -e[10]).normalize(); u.set(e[4], e[5], e[6]).normalize(); p.copy(view.camPos).addScaledVector(d, 8).addScaledVector(u, -8); } else return;
+    heads(view, p, d, u, draw);
   };
   // The far shadow map's second copy, without the thin things, made once with it: each step's height off the flat ground along the sun's
   // way (so the ground is nothing, whatever the sun's angle), at a quarter of the size the least of five steps each way, then the most
