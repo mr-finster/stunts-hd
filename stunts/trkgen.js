@@ -17,13 +17,13 @@
   // what a straight is made of, by weight, the ground of its plain road, sky, share of raised and banked corners, scenery
   const VIBES = {
     classic: { wild: 0.55, straight: 0.6, sky: [0, 1, 2, 3, 4], ground: [8, 1, 1], jump: 3, loop: 2, cork: 1, spiral: 1, pipe: 2, tunnel: 2, slalom: 1, blvd: 1, bridge: 3, plain: 4, bank: .25, high: .1, tight: .4, hill: 2, lake: 2 },
-    stunts: { wild: 0.9, straight: 0.85, sky: [0, 1, 4], ground: [1, 0, 0], jump: 7, loop: 6, cork: 5, spiral: 3, pipe: 5, tunnel: 0, slalom: 1, blvd: 0, bridge: 3, plain: 2, bank: .35, high: .2, tight: .25, hill: 1, lake: 1 },
-    speed: { wild: 0.15, straight: 0.8, sky: [0, 1, 4], ground: [1, 0, 0], jump: 1, loop: 0, cork: 0, spiral: 0, pipe: 0, tunnel: 3, slalom: 0, blvd: 3, bridge: 3, plain: 9, bank: .7, high: .1, tight: 0, hill: 1, lake: 2 },
-    rally: { wild: 0.5, straight: 0.25, sky: [0, 4, 1], ground: [1, 7, 0], jump: 4, loop: 0, cork: 0, spiral: 0, pipe: 0, tunnel: 1, slalom: 0, blvd: 0, bridge: 1, plain: 9, bank: 0, high: 0, tight: .6, hill: 4, lake: 2 },
-    winter: { wild: 0.35, straight: 0.4, sky: [2], ground: [3, 0, 5], jump: 1, loop: 1, cork: 0, spiral: 0, pipe: 1, tunnel: 3, slalom: 0, blvd: 0, bridge: 2, plain: 8, bank: .1, high: 0, tight: .35, hill: 4, lake: 1 },
-    city: { wild: 0.2, straight: 0.5, sky: [3], ground: [1, 0, 0], jump: 1, loop: 0, cork: 0, spiral: 1, pipe: 1, tunnel: 4, slalom: 1, blvd: 6, bridge: 6, plain: 4, bank: .1, high: .5, tight: .6, hill: 0, lake: 1 },
+    stunts: { wild: 0.9, straight: 0.85, sky: [0, 1, 4], ground: [1, 0, 0], jump: 8, loop: 6, cork: 5, spiral: 3, pipe: 3, tunnel: 0, slalom: 1, blvd: 0, bridge: 3, plain: 2, bank: .35, high: .2, tight: .25, hill: 1, lake: 1 },
+    speed: { wild: 0.15, straight: 0.8, sky: [0, 0, 0, 4], ground: [1, 0, 0], jump: 1, loop: 0, cork: 0, spiral: 0, pipe: 0, tunnel: 3, slalom: 0, blvd: 3, bridge: 3, plain: 9, bank: .7, high: .1, tight: 0, hill: 1, lake: 2 },
+    rally: { wild: 0.5, straight: 0.25, sky: [0, 4, 1], ground: [.6, 9, 0], jump: 4, loop: 0, cork: 0, spiral: 0, pipe: 0, tunnel: 1, slalom: 0, blvd: 0, bridge: 1, plain: 9, bank: 0, high: 0, tight: .6, hill: 4, lake: 2 },
+    winter: { wild: 0.35, straight: 0.4, sky: [2], ground: [2, 0, 6], jump: 2, loop: .35, cork: 0, spiral: 0, pipe: 1, tunnel: 3, slalom: 0, blvd: 0, bridge: 2, plain: 8, bank: .1, high: 0, tight: .35, hill: 4, lake: 1 },
+    city: { wild: 0.2, straight: 0.5, near: .6, sky: [3], ground: [1, 0, 0], jump: 1, loop: 0, cork: 0, spiral: 1, pipe: 1, tunnel: 4, slalom: 1, blvd: 6, bridge: 6, plain: 4, bank: .1, high: .5, tight: .6, hill: 0, lake: 1 },
   };
-  const LEVELS = { easy: { wild: .45, tight: .15, run: 4, rough: 0, ice: .4 }, medium: { wild: 1, tight: 1, run: 3, rough: .25, ice: 1 }, hard: { wild: 1.7, tight: 1.6, run: 3, rough: .6, ice: 1.4 } };
+  const LEVELS = { easy: { wild: .45, tight: .15, run: 4, rough: 0, ice: .7 }, medium: { wild: 1, tight: 1, run: 3, rough: .25, ice: 1 }, hard: { wild: 1.7, tight: 1.6, run: 3, rough: .6, ice: 1.4 } };
   // by the way driven (up, right, down, left): a slope up, as a road ramp, a bridge's and a solid one; into a pipe; into a boulevard; the start on each ground; a spiral up, its spare squares on the right of the way driven or on the left
   const RAMP = [0x27, 0x24, 0x26, 0x25], BRIDGE = [0x3b, 0x38, 0x3a, 0x39], SOLID = [0x62, 0x5f, 0x61, 0x60], PIPE = [0x47, 0x49, 0x46, 0x48], BLVD = [0x71, 0x70, 0x6f, 0x72];
   const START = [[0xb3, 0xb4, 1, 0xb5], [0x87, 0x88, 0x86, 0x89], [0x94, 0x95, 0x93, 0x96]], SPIN = [[0x7b, 0x7c, 0x79, 0x7a], [0x77, 0x78, 0x75, 0x76]];
@@ -95,11 +95,14 @@
   }
   // (of a few tracks made, the best: what was asked for is there, more than one kind of thing to drive, few tight corners on each other's heels)
   function worth(t, o) {
-    const w = t.words, have = { jumps: w.jumps, loops: w.loops + w.corkscrews, pipes: w.pipes + w.tunnels, hills: t.hills, lakes: t.lakes }, V = VIBES[o.vibe]; let s = 0;
-    for (const k of EXTRAS) { const n = { none: 0, some: 1, lots: o.size === 'short' ? 2 : 3 }[o[k]]; if (n) s -= 6 * Math.max(0, n - have[k]); }
+    const w = t.words, have = { jumps: w.jumps, loops: w.loops + w.corkscrews, pipes: w.pipes + w.tunnels }, V = VIBES[o.vibe]; let s = 0;
+    for (const k of ['jumps', 'loops', 'pipes']) { const n = { none: 0, some: 1, lots: { short: 2, medium: 3, long: 4, huge: 5 }[o.size] }[o[k]]; if (n) s -= 6 * Math.max(0, n - have[k]); }
     if (o.jumps === 'auto' && V.jump >= 3 && !w.jumps) s -= 3; if (o.loops === 'auto' && V.loop >= 5 && !have.loops) s -= 3;
     if (o.jumps === 'auto') s += Math.min(w.jumps, { short: 1, medium: 2, long: 2, huge: 3 }[o.size]) * Math.min(2, V.jump * .5);
     s += Math.min(w.jumps + have.loops + have.pipes - w.tunnels, t.length / 25) * V.wild;
+    // (the stunts' own style: one big thing after the other, and a loop among them. The rest likes a short look at what is to come: something big a few squares past the line, and no ice or tight bend on the way there)
+    if (o.vibe === 'stunts') { s += Math.min(w.jumps * 1.3 + have.loops, t.length / 11) * .9; if (!w.loops && o.loops !== 'none') s -= 4; if (w.jumps < 2 && o.jumps === 'auto' && o.size !== 'short') s -= 2; }
+    if (t.show >= 3 && t.show <= 9) s += 2.5; if (t.rough) s -= 1.5;
     return s + Math.min(5, ['jumps', 'loops', 'corkscrews', 'pipes', 'banks', 'bridges', 'tunnels', 'crossings'].filter(k => w[k]).length) * .8 - t.tight * 1.5;
   }
 
@@ -185,19 +188,29 @@
       }
     }
 
+    // (show: how many squares after the start the first big thing stands, a loop, a ramp, a tunnel, a pipe, a bank; rough: ice or a tight corner before that)
+    let show = 99, rough = false; { const k = p.indexOf(r.start), BIG = e => e >= 0x24 && e <= 0x27 || e >= 0x34 && e <= 0x3b || e === 0x40 || e === 0x41 || e >= 0x42 && e <= 0x49 || e === 0x55 || e === 0x56 || e >= 0x5f && e <= 0x62 || e >= 0x69 && e <= 0x6c || e >= 0x75 && e <= 0x7c;
+      for (let j = 1; j < 14; j++) { const c = P(k + (r.flip ? -j : j)), z = at(c[0], c[1]); let e = el[z]; if (e === 0xFF) e = el[z - 1]; else if (e === 0xFE) e = el[z + N]; else if (e === 0xFD) e = el[z + N - 1]; if (BIG(e)) { show = j; break; } if (e >= 0x18 && e <= 0x21 || e >= 6 && e <= 9 || e >= 0x10 && e <= 0x13) rough = true; } }
+    // (the land last, and only for the track that is taken: it is the slow part)
+    const finish = () => {
     // ---- the ground: hills with a flat top (the road goes up and down their sides on plain straights alone), lakes (away from the road, or under a bridge or a jump)
     // (a car at speed leaves the ground at a hill's edge: straight road on the square after it, then a plain corner at most, no tunnel's mouth)
     const eased = z => { const [a, b] = [1, 2].map(q => { const c = P(seen.get(z)[0] + q * F); return at(c[0], c[1]); }); return [4, 5, 14, 15, 24, 25].includes(el[a]) && (el[b] < 0x34 || bends.has(b)); };
-    let hills = 0, lakes = 0; const flat = z => land[z] === 0, used = z => el[z] !== 0 || seen.has(z);
+    let hills = 0, lakes = 0, bareHills = 0; const flat = z => land[z] === 0, used = z => el[z] !== 0 || seen.has(z);
     for (let t = 0, got = 0; t < 1600 && got < (V.hill && V.hill + (o.size === 'huge' || o.size === 'long' ? 2 : 0)); t++) {
-      const w = r.int(4, 12), h = r.int(4, 12), x0 = r.int(0, N - w), y0 = r.int(0, N - h); let ok = true, roads = 0;
-      for (let y = y0; ok && y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
-        const z = at(x, y), sx = x === x0 || x === x0 + w - 1, sy = y === y0 || y === y0 + h - 1; if (!flat(z)) { ok = false; break; }
-        if (!used(z)) continue; if (sx && sy) { ok = false; break; }
-        if (sx || sy) { const e = el[z]; if (!plain.has(z) || !(sy ? [4, 14, 24] : [5, 15, 25]).includes(e) || !eased(z)) { ok = false; break; } roads++; }
+      // (one rectangle, or two run together: the outline of a hill, not of a box)
+      const w = r.int(4, 12), h = r.int(4, 12), x0 = r.int(0, N - w), y0 = r.int(0, N - h), up = new Set(), lay = (x1, y1, w1, h1) => { for (let y = y1; y < y1 + h1; y++) for (let x = x1; x < x1 + w1; x++) if (x >= 0 && y >= 0 && x < N && y < N) up.add(at(x, y)); }; lay(x0, y0, w, h);
+      if (r() < .75) { const w2 = r.int(4, 9), h2 = r.int(4, 9); lay(x0 + r.int(1 - w2 + 3, w - 4), y0 + r.int(1 - h2 + 3, h - 4), w2, h2); }
+      const isUp = (x, y) => x >= 0 && y >= 0 && x < N && y < N && up.has(at(x, y)), top = (x, y) => { for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if (!isUp(x + u, y + v)) return false; return true; }, kinds = new Map(); let ok = true, roads = 0;
+      for (const z of up) {   // (what each square is, by which beside it are the hill's top: 6 the top, 7 to 10 its sides, 11 to 14 the corners out, 15 to 18 the corners in)
+        const x = z % N, y = Math.floor(z / N); if (!flat(z)) { ok = false; break; }
+        let k = 0; if (top(x, y)) k = 6; else { const a = top(x, y - 1), b = top(x, y + 1), c = top(x - 1, y), d = top(x + 1, y); if (a && b || c && d) k = 0; else if (c && b) k = 15; else if (c && a) k = 16; else if (d && a) k = 17; else if (d && b) k = 18; else if (b) k = 7; else if (a) k = 9; else if (d) k = 10; else if (c) k = 8;
+          else { const q = [[1, 1, 14], [-1, 1, 11], [-1, -1, 12], [1, -1, 13]].filter(([u, v]) => top(x + u, y + v)); if (q.length === 1) k = q[0][2]; } }
+        if (!k) { ok = false; break; } kinds.set(z, k); if (k === 6 || !used(z)) continue;
+        if (k > 10 || !plain.has(z) || !(k === 7 || k === 9 ? [4, 14, 24] : [5, 15, 25]).includes(el[z]) || !eased(z)) { ok = false; break; } roads++;
       }
-      if (!ok || !roads && t < 1500 && r() < .85) continue; got++; hills++;
-      for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { const l = x === x0, q = x === x0 + w - 1, u = y === y0, b = y === y0 + h - 1; land[at(x, y)] = u ? l ? 0xe : q ? 0xb : 7 : b ? l ? 0xd : q ? 0xc : 9 : l ? 0xa : q ? 8 : 6; }
+      if (!ok || !roads && (t < 1000 || bareHills >= (o.hills === 'lots' ? 3 : 1) || r() < .8)) continue; got++; hills++; if (!roads) bareHills++;
+      for (const [z, k] of kinds) land[z] = k;
     }
     { const wet = new Set(), can = (x, y) => { const z = at(x, y); return x >= 0 && y >= 0 && x < N && y < N && flat(z) && (!used(z) || span.has(z)); };
       for (let t = 0, got = 0; t < 200 && got < V.lake; t++) {
@@ -216,17 +229,22 @@
     const sky = r.of(V.sky), turned = b => () => b + r.int(0, 3), palm = 0x97, cactus = 0x98, pine = 0x99;
     const gas = turned(0x9b), barn = turned(0x9f), office = turned(0xa3), mill = turned(0xa7), diner = turned(0xaf), court = () => 0x9a;
     const THINGS = [[[() => cactus, 7], [gas, 1], [diner, 1]], [[() => palm, 8], [court, 1], [diner, 1]], [[() => pine, 9], [barn, 1], [mill, .5]], [[office, 8], [gas, 1], [diner, 1.5], [court, 1], [() => pine, 2]], [[() => pine, 6], [barn, 2], [mill, 1], [gas, .5]]][sky];
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const z = at(x, y); if (used(z) || land[z] !== 0 && land[z] !== 6) continue; let near = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if (x + u >= 0 && x + u < N && y + v >= 0 && y + v < N && seen.has(at(x + u, y + v))) near++; if (r() < (near ? .16 : .07)) el[z] = r.by(THINGS)(); }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const z = at(x, y); if (used(z) || land[z] !== 0 && land[z] !== 6) continue; let near = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if (x + u >= 0 && x + u < N && y + v >= 0 && y + v < N && seen.has(at(x + u, y + v))) near++; const beside = V.near && [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([u, v]) => x + u >= 0 && x + u < N && y + v >= 0 && y + v < N && seen.has(at(x + u, y + v))); if (r() < (beside ? V.near : near ? .16 : V.near ? .04 : .07)) el[z] = r.by(THINGS)(); }
 
     const data = new Uint8Array(1802); data.set(el, 0); data[900] = sky; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) data[901 + (N - 1 - y) * N + x] = land[at(x, y)];
     const k0 = p.indexOf(r.start), route = p.map((_, i) => p[(k0 + (r.flip ? n - i : i)) % n]);
-    return { data, length: n, words, hills, lakes, tight, route };
+    return { data, length: n, words, hills, lakes, tight, show, rough, route };
+    };
+    return { length: n, words, tight, show, rough, finish };
   }
 
   root.StuntsTrackGen = function (o = {}) {
     const q = { seed: o.seed == null ? 1 : o.seed, size: SIZES[o.size] ? o.size : 'medium', level: LEVELS[o.level] ? o.level : 'medium', vibe: VIBES[o.vibe] ? o.vibe : 'classic', place: PLACES.includes(o.place) ? o.place : 'auto' }; for (const k of EXTRAS) q[k] = AMOUNT.includes(o[k]) ? o[k] : 'auto';
-    const more = EXTRAS.some(k => q[k] === 'some' || q[k] === 'lots'), want = q.size === 'huge' ? 8 : more ? 40 : 24; let best = null, top = -1e9, n = 0;
-    for (let i = 0; i < 400 && n < want; i++) { const t = make(q, rng([q.seed, q.size, q.level, q.vibe, i].join('/'))); if (!t) continue; n++; const s = worth(t, q); if (s > top) { top = s; best = Object.assign(t, { options: q }); } }
+    const more = ['jumps', 'loops', 'pipes'].some(k => q[k] === 'some' || q[k] === 'lots'), want = q.size === 'huge' ? 10 : more || q.vibe === 'stunts' ? 48 : 30, all = [];
+    for (let i = 0; i < 400 && all.length < want; i++) { const t = make(q, rng([q.seed, q.size, q.level, q.vibe, i].join('/'))); if (t) all.push([worth(t, q), i, t]); }
+    // (the best of them, with its land; where hills or lakes were asked for and it has no room for them, the next best that has)
+    all.sort((a, b) => b[0] - a[0] || a[1] - b[1]); const need = k => q[k] === 'some' ? 1 : q[k] === 'lots' ? 3 : 0; let best = null, short = 99;
+    for (const [, , t] of all.slice(0, 5)) { const f = t.finish(), miss = Math.max(0, need('hills') - f.hills) + Math.max(0, need('lakes') - f.lakes); if (miss < short) { short = miss; best = Object.assign(f, { options: q }); } if (!miss) break; }
     return best;
   };
   Object.assign(root.StuntsTrackGen, { SIZES: Object.keys(SIZES), LEVELS: Object.keys(LEVELS), VIBES: Object.keys(VIBES), PLACES, EXTRAS, AMOUNT });

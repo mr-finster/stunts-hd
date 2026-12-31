@@ -1312,6 +1312,6 @@
       was = now;
     }
     // shown on the track menu (its 3D overview up); looked at every frame, so it doesn't jump as the menu comes up
-    const loop = () => { requestAnimationFrame(loop); opener.place(typeof view !== 'undefined' && !!view && !!view.previewView && !window.stuntsPicker && !document.getElementById('setup'), 0, 0, 0, window.stuntsRndNeed || 0); padIn(); }; requestAnimationFrame(loop);
+    const loop = () => { requestAnimationFrame(loop); opener.place(typeof view !== 'undefined' && !!view && !!view.previewView && !window.stuntsPicker && !document.getElementById('setup') && !document.querySelector('#trkrnd[open]'), 0, 0, 0, window.stuntsRndNeed || 0); padIn(); }; requestAnimationFrame(loop);
   }
 })();

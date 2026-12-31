@@ -2,7 +2,7 @@
 //   node stunts/tools/trkgen.test.js        (print: the sums as they are now, to be put in here. Then the code's letter, R1 in trkrnd.js, has to go up too)
 'use strict';
 require('../trkgen.js');
-const G = globalThis.StuntsTrackGen, SUMS = '987a594d 26f40363 271f1454 6e9589fa 50133a11 ead6cc86 27f8e48f 12582fac 6e650cfc 9a087b0f 7fce95db dcce2278 850d34c4 203fc158 bfdcca8e 477d648a bbb709e7 bb1f6ca6 7cbaa1f1 6c859345 045d928c d8293e2c 568a6203 411c27b8';
+const G = globalThis.StuntsTrackGen, SUMS = '45f9934d 36534e41 e7172d16 df874af5 3b711e54 0dea888e 31741e14 d331d879 d025cde1 f732b4ce a5ac7058 0cff76f2 564d4ab1 35bcb16b bd29f098 19f27c90 d37b4de2 736462d7 4bde74b5 213131d9 572d745d 193b970a 2f4194fb de579ec7';
 const sum = d => { let h = 0x811c9dc5; for (const b of d) h = Math.imul(h ^ b, 0x01000193); return (h >>> 0).toString(16).padStart(8, '0'); };
 const all = []; for (const size of G.SIZES) for (const [i, vibe] of G.VIBES.entries()) { const o = { seed: 'WILDFOX' + i, size, vibe, level: G.LEVELS[i % 3] }; if (i % 2) o[G.EXTRAS[i % 5]] = 'lots'; if (i === 4) o.place = 'desert'; all.push(sum(G(o).data)); }
 if (process.argv[2] === 'print') { console.log(all.join(' ')); process.exit(0); }
