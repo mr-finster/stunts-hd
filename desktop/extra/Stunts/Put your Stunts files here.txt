@@ -3,5 +3,8 @@ Stunts HD looks here first and finds it by itself.
 
 Tracks (.TRK), replays (.RPL) and add-on cars you put here later are found at the next start.
 
+Got a Roland MT-32? Put its two ROM files (MT32_CONTROL.ROM and MT32_PCM.ROM) here too, start the game,
+turn on MT-32 music on the Sound page of the Effects menu (E), and start it once more.
+
 What the game saves is kept beside it, in the folder "Stunts HD Data". To take the game to another
 computer, or to a new version, bring these two folders along.

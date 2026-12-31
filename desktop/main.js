@@ -81,6 +81,12 @@ ipcMain.handle('find-game', (e, all) => {
     all: !!all, quiet: mac ? ['Desktop', 'Downloads', 'Documents'].map(n => path.join(h, n)) : [] });
   for (const g of l) { if (!foundBy.has(g.mark)) log('found a copy', g.path); foundBy.set(g.mark, g.path); } return l;
 });
+// (your MT-32's ROM files from the Stunts folder, places.js: [{ name, data }])
+ipcMain.handle('find-roms', () => {
+  if (selftest) return [];
+  const h = app.getPath('home'), l = places.roms({ base: BASE, data: app.getPath('userData'), quiet: process.platform === 'darwin' ? ['Desktop', 'Downloads', 'Documents'].map(n => path.join(h, n)) : [] });
+  return l.map(p => { try { return { name: path.basename(p), data: fs.readFileSync(p) }; } catch (err) { log('left out', p, String(err)); return null; } }).filter(Boolean);
+});
 ipcMain.handle('read-found', (e, mark) => (foundBy.has(mark) ? readGame(foundBy.get(mark)) : null));
 
 // map.json (the names and places the game's code is translated by, from the Restunts disassembly) isn't in the app's

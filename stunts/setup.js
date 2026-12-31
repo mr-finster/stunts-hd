@@ -72,7 +72,7 @@
   }
   // any folder layout: file names only, upper case (DOS); zips inside the zip are opened too
   async function collect(list) {
-    const files = {}; collect.names = [];
+    const files = {}, roms = []; collect.names = [];
     const add = async (name, bytes, alone) => {
       const base = name.split(/[\\/]/).pop().toUpperCase(); collect.names.push(name.toUpperCase());
       if (base.endsWith('.ZIP')) {   // (a zip inside that can't be read is passed over: the rest may be the whole game)
@@ -80,6 +80,7 @@
         if (z) for (const [k, b] of Object.entries(z)) await add(k, b);
         return;
       }
+      if (/\.ROM$/.test(base)) roms.push({ name: base, data: bytes });   // (your MT-32's, in the zip with the game)
       if (!KEEP.test(base)) return;
       // (a track or replay with a longer name than DOS had: shortened as DOS did, MONZAGRANDPRIX.TRK is MONZAG~1.TRK)
       const long = /^(.*)(\.(?:TRK|RPL))$/.exec(base);
@@ -87,6 +88,7 @@
       else if (base.length <= 12) files[base] = bytes;
     };
     for (const f of list) await add(f.name, new Uint8Array(await f.arrayBuffer()), list.length === 1);   // (one zip chosen, and it can't be read: said so)
+    if (roms.length) try { await storeRoms(roms); } catch (_) {}
     return files;
   }
 

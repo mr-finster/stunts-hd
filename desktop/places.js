@@ -94,4 +94,15 @@ function game({ base: b, data: d, home, documents, all, quiet = [] }) {
   }
   return out;
 }
-module.exports = { DATA, base, data, game, files, fits };
+// your Roland MT-32's two ROM files, put in the Stunts folder (beside the app or in its data folder) with the game or in a folder in it: told by
+// their sizes, 64 KB and 512 KB, as where they are dropped on the game (setup.js, storeRoms). [path], one of each at most, those named MT32 first
+function roms({ base: b, data: d, quiet = [] }) {
+  const all = [], walk = (dir, depth) => { for (const e of list(dir)) { if (e.name.startsWith('.')) continue; const f = path.join(dir, e.name);
+    if (e.isDirectory()) { if (depth < 2) walk(f, depth + 1); } else if (/\.rom$/i.test(e.name)) try { const s = fs.statSync(f); if (s.isFile() && (s.size === 65536 || s.size === 524288)) all.push({ f, size: s.size, own: /^mt.?32/i.test(e.name) }); } catch (_) {} } };
+  for (const w of [...new Set([b, d].filter(Boolean))]) {
+    if (quiet.some(q => w === q || w.startsWith(q + path.sep)) && !(w === b && d === path.join(b, DATA))) continue;
+    for (const e of list(w)) if (NAME.test(e.name) && !OURS.test(e.name) && isDir(path.join(w, e.name))) walk(path.join(w, e.name), 0);
+  }
+  return [65536, 524288].map(n => all.filter(q => q.size === n).sort((x, y) => y.own - x.own)[0]).filter(Boolean).map(q => q.f);
+}
+module.exports = { DATA, base, data, game, files, fits, roms };

@@ -52,5 +52,12 @@ put(room('c/app/Stunts/my.zip'), 'GAME.EXE'); ok('game: a zip put in the folder'
 ok('game: a Mac\'s Desktop is let be', !g('c', false, { quiet: [room('c')], data: room('c/system') }).length); fs.mkdirSync(room('c/app/' + P.DATA)); ok('game: unless made portable there', g('c', false, { quiet: [room('c')] }).length === 1);
 for (let i = 0; i < 2300; i++) put(room('e/Stunts/Archive/A' + i + '.RPL')); put(room('e/Stunts/ZZ.RES')); put(room('e/Stunts/GAME.EXE')); { const l = P.files(room('e/Stunts')).map(q => path.basename(q.path)); ok('files: a heap of replays leaves no game file out', l.includes('ZZ.RES') && l.includes('GAME.EXE') && l.length === 2002); }
 { const f = put(room('f/Stunts/big.zip')); fs.truncateSync(f, 1500 * 1048576); put(room('f/Stunts/setup.exe')); fs.truncateSync(room('f/Stunts/setup.exe'), 50 * 1048576); put(room('f/x/GAME.EXE')); fs.symlinkSync(room('f/x/GAME.EXE'), room('f/Stunts/GAME.EXE')); fs.symlinkSync(room('f/Stunts'), room('f/Stunts/round')); const l = P.files(room('f/Stunts')).map(q => path.basename(q.path)); ok('files: no giants, a link to a file is one, one round about is not followed', l.join() === 'GAME.EXE'); }
+// the MT-32's two files
+{ const rom = (f, n) => { put(room(f)); fs.truncateSync(room(f), n); return room(f); }, at = o => P.roms({ base: room('g'), data: room('g/' + P.DATA), ...o }).map(q => path.relative(room('g'), q)).join();
+  fs.mkdirSync(room('g/Stunts'), { recursive: true }); ok('roms: none', at() === '');
+  rom('g/Stunts/other.rom', 65536); rom('g/Stunts/my roms/MT32_PCM.ROM', 524288); rom('g/Stunts/mt32_control.rom', 65536); rom('g/Stunts/GAME.RES', 65536); rom('g/Stunts/small.rom', 1000); rom('g/Elsewhere/MT32_PCM.ROM', 524288);
+  ok('roms: one of each, those named so first', at() === ['Stunts/mt32_control.rom', 'Stunts/my roms/MT32_PCM.ROM'].map(q => path.normalize(q)).join());
+  ok('roms: no matter to the copy of the game', !P.files(room('g/Stunts')).some(q => /rom$/i.test(q.path)));
+  ok('roms: not in a folder a Mac would ask about', at({ data: room('h'), quiet: [room('g')] }) === ''); ok('roms: no place known', P.roms({ base: null, data: null }).length === 0); }
 fs.rmSync(T, { recursive: true, force: true }); console.log(`${n - bad} of ${n} right`); process.exit(bad ? 1 : 0);
 }
