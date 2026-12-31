@@ -11,14 +11,14 @@
   // ---- what there is to choose: [value, name, what it says of it]; the first of the extras is the style's own
   const STYLES = [['classic', 'Classic', 'A bit of everything, like the tracks of 1990.'], ['stunts', 'Stunts', 'Jumps, loops and corkscrews, one after the other.'], ['speed', 'Speed', 'Long straights and wide, banked corners. Flat out.'],
     ['rally', 'Rally', 'Dirt roads over the hills, tight and twisty.'], ['winter', 'Winter', 'Ice and snow country. Brake early.'], ['city', 'City', 'Boulevards, tunnels and bridges among the offices.'], ['any', 'Any', 'A surprise: another style with every track.']];
-  const SOME = w => [['auto', 'As the style', 'As many ' + w + ' as the style likes.'], ['none', 'None', 'No ' + w + ' at all.'], ['some', 'Some', 'At least one of them, where there is room.'], ['lots', 'Lots', 'As many ' + w + ' as fit.']];
+  const SOME = w => [['auto', 'Auto', 'As many ' + w + ' as the style likes.'], ['none', 'None', 'No ' + w + ' at all.'], ['some', 'Some', 'At least one of them, where there is room.'], ['lots', 'Lots', 'As many ' + w + ' as fit.']];
   const ROWS = [
     [{ k: 'vibe', label: 'Style', of: STYLES, tiles: true },
       { k: 'size', label: 'Size', of: [['short', 'Short', 'A quick lap, well under a minute.'], ['medium', 'Medium', 'A lap of about a minute.'], ['long', 'Long', 'A lap of a minute and a half or so.'], ['huge', 'Huge', 'All over the map. Pack a lunch.']] },
       { k: 'level', label: 'Difficulty', of: [['easy', 'Easy', 'Wide corners and a gentle road.'], ['medium', 'Medium', 'Some tight corners, some surprises.'], ['hard', 'Hard', 'Tight corners and wild roads.']] },
       { k: 'seed', label: 'Seed' }],
-    [{ k: 'jumps', label: 'Jumps', of: SOME('jumps') }, { k: 'loops', label: 'Loops', of: SOME('loops and corkscrews') }, { k: 'pipes', label: 'Tunnels', of: SOME('tunnels and pipes') }, { k: 'hills', label: 'Hills', of: SOME('hills') }, { k: 'lakes', label: 'Lakes', of: SOME('lakes') },
-      { k: 'place', label: 'Place', of: [['auto', 'As the style', 'Where the style is at home.'], ['desert', 'Desert', 'Red rocks and cactuses.'], ['tropics', 'Tropics', 'Palms and green hills.'], ['alpine', 'Alpine', 'Snowy peaks and pines.'], ['city', 'City', 'A skyline and offices.'], ['country', 'Country', 'Barns, windmills and trees.']] }]];
+    [{ k: 'jumps', label: 'Jumps', of: SOME('jumps') }, { k: 'loops', label: 'Loops', of: SOME('loops and corkscrews') }, { k: 'pipes', label: 'Tunnels, pipes', of: SOME('tunnels and pipes') }, { k: 'hills', label: 'Hills', of: SOME('hills') }, { k: 'lakes', label: 'Lakes', of: SOME('lakes') },
+      { k: 'place', label: 'Place', of: [['auto', 'Auto', 'Where the style is at home.'], ['desert', 'Desert', 'Red rocks and cactuses.'], ['tropics', 'Tropics', 'Palms and green hills.'], ['alpine', 'Alpine', 'Snowy peaks and pines.'], ['city', 'City', 'A skyline and offices.'], ['country', 'Country', 'Barns, windmills and trees.']] }]];
   const PAGES = ['Track', 'Extras'], DEF = { vibe: 'classic', size: 'medium', level: 'medium', jumps: 'auto', loops: 'auto', pipes: 'auto', hills: 'auto', lakes: 'auto', place: 'auto' }, KEYS = Object.keys(DEF), row = k => ROWS.flat().find(r => r.k === k), has = (k, v) => row(k).of.some(q => q[0] === v);
   const store = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
   const opt = Object.assign({}, DEF); try { const o = JSON.parse(localStorage.getItem('stunts-rnd')) || {}; for (const k of KEYS) if (has(k, o[k])) opt[k] = o[k]; } catch (_) {}
@@ -32,12 +32,13 @@
   // (the code: R1, a digit for each choice, the extras' only as far as one differs, the seed)
   const code = t => { const d = KEYS.map(k => row(k).of.findIndex(q => q[0] === t.o[k])).join(''); return 'R1-' + d.slice(0, 3) + d.slice(3).replace(/0+$/, '') + '-' + t.seed; };
   function uncode(s) {
-    const m = /^R1-?([0-9]{3,9})-([A-Z0-9]{1,10})$/.exec(s.toUpperCase().replace(/\s+/g, '')); if (!m) return null; const o = Object.assign({}, DEF);
+    // (with words round it too, as it was sent)
+    const m = /\bR1-([0-9]{3,9})-([A-Z0-9]{1,10})/.exec(s.toUpperCase()); if (!m) return null; const o = Object.assign({}, DEF);
     for (let i = 0; i < m[1].length; i++) { const q = row(KEYS[i]).of[+m[1][i]]; if (!q) return null; o[KEYS[i]] = q[0]; } return { o, seed: m[2] };
   }
 
   // ---- the tracks made, the one up now, and the one that was on the menu before
-  let past = [], at = -1, was = null, kept = false, wait = 0; const cur = () => past[at];
+  let past = [], at = -1, was = null, wait = 0; const cur = () => past[at];
   const same = (a, b) => KEYS.every(k => a[k] === b[k]);
   function make(seed, o = opt) {
     const q = Object.assign({}, o); if (q.vibe === 'any') { let h = 7; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) % 9973; q.vibe = STYLES[h % 6][0]; }
@@ -46,8 +47,9 @@
     for (let i = 4; i >= 0 && K.noScenery(g.data); i--) g.data[900] = i;
     return { seed, o: q, asked: Object.assign({}, o), g, map: K.chart(g.data) };
   }
-  function add(t) { if (!t) return tell(false, 'No track came of that. Try another seed.'); past = past.slice(Math.max(0, at - 28), at + 1); past.push(t); at = past.length - 1; kept = false; up(); }
-  function up() { t0 = performance.now(); const e = $('rndseed'); if (document.activeElement !== e || UI.dev.kind === 'pad') e.value = cur().seed; clearTimeout(wait); wait = setTimeout(shown, 90); draw(); }
+  function add(t) { if (!t) return tell(false, 'No track came of that. Try another seed.'); if (past.length > 29) past.shift(); past.push(t); at = past.length - 1; up(); }   // (always at the end: none is lost by going back)
+  function up() { t0 = performance.now(); look(); const e = $('rndseed'); if (document.activeElement !== e || UI.dev.kind === 'pad') e.value = cur().seed; clearTimeout(wait); wait = setTimeout(shown, 90); draw(); }
+  function look() { const r = cur().g.route, X = r.map(q => q[0]), Y = r.map(q => q[1]); view.asideAt = { x0: Math.min(...X) * 1024, x1: (Math.max(...X) + 1) * 1024, z0: -(Math.max(...Y) + 1) * 1024, z1: -Math.min(...Y) * 1024 }; }   // (where the road is: the 3D view goes there)
   // (on the track menu behind: the last one chosen, when the game has taken the one before)
   let busy = false, again = false;
   async function shown() {
@@ -67,7 +69,7 @@
     #trkrnd .in { position: relative; }
     #trkrnd [hidden] { display: none; }
     #trkrnd button { position: absolute; padding: 0; border: 0; background: none; outline: 0; cursor: pointer; touch-action: manipulation; }
-    #trkrnd input { position: absolute; box-sizing: border-box; margin: 0; border: 0; border-radius: 0; outline: 0; background: transparent; padding: 0 calc(var(--u) * 5); font: calc(var(--u) * 8)/calc(var(--u) * 10) stunts-slim, ui-monospace, Menlo, monospace;
+    #trkrnd input { position: absolute; box-sizing: border-box; margin: 0; border: 0; border-radius: 0; outline: 0; background: transparent; padding: calc(var(--u) * 2) calc(var(--u) * 5) 0; font: calc(var(--u) * 8)/calc(var(--u) * 10) stunts-slim, ui-monospace, Menlo, monospace;
       letter-spacing: 0; color: ${YEL}; caret-color: ${YEL}; text-transform: uppercase; touch-action: manipulation; user-select: text; -webkit-user-select: text; -webkit-text-size-adjust: none; text-size-adjust: none; }
     #trkrnd ::selection { background: ${COL.blue}; color: ${WH}; }
     #rndmsg { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }`;
@@ -77,8 +79,8 @@
   const dlg = document.createElement('dialog'); dlg.id = 'trkrnd'; dlg.setAttribute('aria-label', 'Random track');
   const inn = document.createElement('div'), art = UI.sheet(), c = art.c; inn.className = 'in'; inn.appendChild(art.cv);
   const els = {}, $ = id => els[id], mk = (id, tag, label) => { const e = document.createElement(tag); if (tag === 'button') e.type = 'button'; e.id = id; e.setAttribute('aria-label', label); els[id] = e; inn.appendChild(e); return e; };
-  PAGES.forEach((n, i) => mk('rndtab' + i, 'button', n)); ROWS.flat().forEach(r => { if (r.of) mk('rnd_' + r.k, 'button', r.label); else mk('rndseed', 'input', 'The seed: type a word, or paste a code'); });
-  for (const [id, l] of [['rndcode', 'Copy code'], ['rndprev', 'The track before'], ['rndnext', 'The track after'], ['rndnew', 'Another'], ['rnduse', 'Use it'], ['rndrace', 'Race it'], ['rndx', 'Close']]) mk(id, 'button', l);
+  PAGES.forEach((n, i) => mk('rndtab' + i, 'button', n)); ROWS.flat().forEach(r => { if (r.of) mk('rnd_' + r.k, 'button', r.label); else mk('rndseed', 'input', 'The seed: type a word, or paste a code'); }); mk('rndback', 'button', 'All to Auto');
+  for (const [id, l] of [['rndcode', 'Copy code'], ['rndprev', 'The track before'], ['rndnext', 'The track after'], ['rndnew', 'Another'], ['rnduse', 'Keep it'], ['rndrace', 'Race it'], ['rndx', 'Close']]) mk(id, 'button', l);
   { const e = $('rndseed'); e.type = 'text'; e.maxLength = 28; e.spellcheck = false; for (const [k, v] of [['autocomplete', 'off'], ['autocapitalize', 'characters'], ['autocorrect', 'off'], ['enterkeyhint', 'done']]) e.setAttribute(k, v); }
   const msg = document.createElement('p'); msg.id = 'rndmsg'; msg.setAttribute('role', 'status'); inn.appendChild(msg); dlg.appendChild(inn); document.body.appendChild(dlg);
   for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) dlg.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
@@ -87,31 +89,34 @@
   // ---- where things stand, in dots; u: a dot's size on the page. t: a finger's width in dots; side: a phone on its side, the map beside the choices
   const MAP = 90; let u = 2, L = null, page = 0, hot = null, down = null, told = null, t0 = 0, mouseAt = 0;
   function layout(t, side) {
-    const w = 246, X = side ? 5 : 7, W = side ? X * 2 + w + 6 + MAP + 8 : 260, l = { side, w: W, b: {} }, b = l.b, rh = Math.max(16, t); let y = side ? 5 : 6;
+    const w = 250, X = side ? 5 : 7, W = side ? X * 2 + w + 6 + MAP + 8 : 264, l = { side, w: W, b: {} }, b = l.b, rh = Math.max(16, t); let y = side ? 5 : 6;
     if (!side) { l.title = { x: X, y, w, h: 13 }; y += 17; }
-    const th = Math.max(side ? 18 : 18, t); PAGES.forEach((_, i) => { b['rndtab' + i] = { x: X + i * 124, y, w: 122, h: th }; }); y += th + 4;
+    const th = Math.max(side ? 18 : 18, t); PAGES.forEach((_, i) => { b['rndtab' + i] = { x: X + i * 126, y, w: 124, h: th }; }); y += th + 4;
     // (the choices: the style's pictures, then lines; on the second page lines alone, the same height in all)
-    const ph = side ? 44 : 50, H = ph + 3 * rh; l.body = { x: X, y, w, h: H }; b.rnd_vibe = { x: X, y, w, h: ph }; b.rnd_size = { x: X, y: y + ph, w, h: rh }; b.rnd_level = { x: X, y: y + ph + rh, w, h: rh };
+    const ph = side ? 50 : 63, H = ph + 3 * rh; l.body = { x: X, y, w, h: H }; b.rnd_vibe = { x: X, y, w, h: ph }; b.rnd_size = { x: X, y: y + ph, w, h: rh }; b.rnd_level = { x: X, y: y + ph + rh, w, h: rh };
     const sy = y + ph + 2 * rh; l.seed = { x: X, y: sy, w, h: rh }; b.rndcode = { x: X + w - 56, y: sy + 1, w: 54, h: rh - 2 }; b.rndseed = { x: X + 42, y: sy + 1, w: w - 42 - 60, h: rh - 2 };
-    ROWS[1].forEach((r, i) => { const a = Math.round(H * i / 6), z = Math.round(H * (i + 1) / 6); b['rnd_' + r.k] = { x: X, y: y + a, w, h: z - a }; }); y += H + 4;
+    ROWS[1].forEach((r, i) => { const a = Math.round(H * i / 7), z = Math.round(H * (i + 1) / 7); b['rnd_' + r.k] = { x: X, y: y + a, w, h: z - a }; }); { const a = Math.round(H * 6 / 7); b.rndback = { x: X + w - 72, y: y + a + 1, w: 70, h: H - a - 2 }; l.back = y + a; } y += H + 4;
     const m = MAP + 2, bh = Math.max(16, t);
     if (side) {
       const mx = X + w + 6; l.map = { x: mx, y: 5, w: m, h: m }; l.say = { x: mx, y: 5 + m + 3, w: m }; l.lcd = { x: X, y, w, h: 15 }; l.n = 1; y += 19;
-      const g = [['rndprev', 22], ['rndnext', 22], ['rndnew', 50], ['rnduse', 46], ['rndrace', 50], ['rndx', 46]]; let x = X; for (const [id, q] of g) { b[id] = { x, y, w: q, h: bh }; x += q + 2; } y += bh + 5; l.h = Math.max(y, 5 + m + 3 + 40);
+      const g = [['rndprev', 24], ['rndnext', 24], ['rndnew', 50], ['rnduse', 46], ['rndrace', 50], ['rndx', 46]]; let x = X; for (const [id, q] of g) { b[id] = { x, y, w: q, h: bh }; x += q + 2; } y += bh + 5; l.h = Math.max(y, 5 + m + 3 + 40);
     } else {
-      l.map = { x: X, y, w: m, h: m }; const sx = X + m + 6, sw = X + w - sx; l.say = { x: sx, y: y + 1, w: sw }; b.rndprev = { x: sx, y: y + m - bh, w: 24, h: bh }; b.rndnext = { x: X + w - 24, y: y + m - bh, w: 24, h: bh }; y += m + 4;
-      l.lcd = { x: X, y, w, h: 25 }; l.n = 2; y += 29; let x = X; for (const [id, q] of [['rndnew', 66], ['rnduse', 58], ['rndrace', 62], ['rndx', 54]]) { b[id] = { x, y, w: q, h: Math.max(18, t) }; x += q + 2; } y += Math.max(18, t) + 7; l.h = y;
+      l.map = { x: X, y, w: m, h: m }; const sx = X + m + 6, sw = X + w - sx, aw = Math.max(24, t); l.say = { x: sx, y: y + 1, w: sw }; b.rndprev = { x: sx, y: y + m - bh, w: aw, h: bh }; b.rndnext = { x: X + w - aw, y: y + m - bh, w: aw, h: bh }; y += m + 4;
+      l.lcd = { x: X, y, w, h: 25 }; l.n = 2; y += 29; let x = X; for (const [id, q] of [['rndnew', 68], ['rnduse', 60], ['rndrace', 62], ['rndx', 54]]) { b[id] = { x, y, w: q, h: Math.max(18, t) }; x += q + 2; } y += Math.max(18, t) + 7; l.h = y;
     }
     return l;
   }
   function fitBox() {
     const ww = innerWidth, wh = innerHeight, dpr = devicePixelRatio || 1, tall = ww < wh * .8, touch = coarse.matches; let best = null;
     const fits = (px, sides) => v => sides.map(s => layout(Math.ceil(px / v), s)).find(l => l.w * v <= (tall ? ww - 12 : touch ? ww - 24 : l.side ? ww * .72 : Math.max(ww * .415, Math.min(ww - 16, 416))) && l.h * v <= wh - (l.side ? 8 : 14));
-    for (const px of touch ? [40, 34, 28] : [0]) best = best || UI.dots(fits(px, [false]), dpr > 1.5 ? 1.6 : 2) || UI.dots(fits(px, [false, true]));
-    if (!best) { const v = Math.max(1, Math.min(1.5, (ww - 12) / 260)); best = [v, layout(touch ? Math.ceil(34 / v) : 0, ww > 370 * v)]; }   // (no room for all of it: it scrolls)
+    for (const px of touch ? [40, 34, 28] : [0]) best = best || UI.dots(fits(px, [false]), touch ? 1.4 : dpr > 1.5 ? 1.6 : 1.5) || UI.dots(fits(px, [false, true]));
+    if (!best) { const v = Math.max(1, Math.min(1.5, (ww - 12) / 264)); best = [v, layout(touch ? Math.ceil(34 / v) : 0, ww > 370 * v)]; }   // (no room for all of it: it scrolls)
     [u, L] = best; art.size(L.w, L.h, u); dlg.style.setProperty('--u', u + 'px'); dlg.classList.toggle('tall', tall);
+    if (dlg.open) beside(true);
     for (const id in L.b) { const b = L.b[id], e = $(id).style; e.left = b.x * u + 'px'; e.top = b.y * u + 'px'; e.width = b.w * u + 'px'; e.height = b.h * u + 'px'; }
   }
+  // (the 3D track out from behind the box: hires-view.js, renderPreview; not where the box lies under it, an upright phone)
+  function beside(on) { const g = document.getElementById('gl').getBoundingClientRect(), r = dlg.getBoundingClientRect(); view.asideTo = on && g.width && !dlg.classList.contains('tall') ? Math.max(0, Math.min(.6, (g.right - Math.max(g.left, r.left)) / g.width)) : 0; }
   const tiles = () => { const b = L.b.rnd_vibe, n = STYLES.length, w = (b.w - 4) / n; return STYLES.map((_, i) => { const x = Math.round(b.x + 2 + i * w); return { x, y: b.y + 11, w: Math.round(b.x + 2 + (i + 1) * w) - x - 1, h: b.h - 13 }; }); };
 
   // ---- drawn. The styles' pictures: a bit of road under each one's sky, and what it is known for
@@ -135,13 +140,13 @@
   const facts = t => { const w = t.g.words; return [[w.jumps, 'jump'], [w.loops, 'loop'], [w.corkscrews, 'corkscrew'], [w.pipes, 'pipe'], [w.tunnels, 'tunnel'], [w.banks, 'banked bend'], [w.bridges, 'bridge'], [w.crossings, 'crossing']].filter(q => q[0]).map(q => many(...q)); };
   function tell(ok, t) { told = { ok, t }; msg.textContent = ''; msg.textContent = t; draw(); }
   const HELP = { rndtab0: 'What kind of track it is.', rndtab1: 'More or less of what you like.', rndseed: 'Type a word, or paste a friend\'s code. The same seed and choices make the same track.', rndcode: 'Copies a short code of this track to send to a friend.', rndprev: 'Back to the track before this one.', rndnext: 'On to the track after this one.',
-    rndnew: 'Makes another track with the same choices.', rnduse: 'Puts it on your list of tracks, and back to the menu.', rndrace: 'Puts it on your list and starts the race.', rndx: () => kept ? 'Back to the track menu.' : 'Back to the menu, with the track that was there.' };
+    rndnew: 'Makes another track with the same choices.', rnduse: 'Saves it on your list of tracks, and back to the menu.', rndrace: 'Saves it on your list and starts the race.', rndx: 'Back to the menu and the track that was there. These are kept till you leave the page.', rndback: 'Every extra as the style likes it.' };
   const focus = () => document.activeElement && document.activeElement.id;
   function draw() {
     if (!dlg.open || !L || !UI.ready() || !cur()) return;
-    const p = art, def = UI.wide(), sl = UI.slim(), b = L.b, t = cur(), me = focus(), m = UI.by.mouse;
+    const p = art, def = UI.wide(), sl = UI.slim(), b = L.b, t = cur(), me = focus(), m = UI.by.mouse, pad = UI.dev.kind === 'pad';
     c.clearRect(0, 0, L.w, L.h); p.panel(0, 0, L.w, L.h); if (L.title) p.title(L.title, 'Random track');
-    PAGES.forEach((n, i) => { const q = b['rndtab' + i], on = page === i; p.button(q.x, q.y, q.w, q.h, on, on); p.text(n, q.x + q.w / 2, q.y + ((q.h - 8) >> 1) + (on ? 1 : 0), WH, sl, on ? COL.greenDark : '#000', 'center'); });
+    PAGES.forEach((n, i) => { const q = b['rndtab' + i], on = page === i; p.button(q.x, q.y, q.w, q.h, on, on); p.text(i && set() ? n + ': ' + set() + ' set' : n, q.x + q.w / 2, q.y + ((q.h - 8) >> 1) + (on ? 1 : 0), i && set() && !on ? YEL : WH, sl, on ? COL.greenDark : '#000', 'center'); const s = pad && UI.dev.sign(i ? 'PageDown' : 'PageUp'); if (s) UI.dev.draw(p, s, i ? q.x + q.w - s.w - 5 : q.x + 5, q.y + ((q.h - 11) >> 1) + (on ? 1 : 0)); });
     p.sunk({ x: L.body.x - 1, y: L.body.y - 1, w: L.body.w + 2, h: L.body.h + 2 }, COL.plate);
     ROWS[page].forEach((r, i) => {
       const id = r.of ? 'rnd_' + r.k : 'rndseed', q = r.of ? b[id] : L.seed, y = r.tiles ? q.y + 2 : q.y + ((q.h - 8) >> 1); if (i) p.rule(q.x + 1, q.y - 1, q.w - 2); if (r.of && !m && me === id) box(q.x, q.y, q.w, q.h, COL.focus);
@@ -155,19 +160,20 @@
       } else { p.display(b.rndseed); p.press(b.rndcode, 'Copy code', { down: down === 'rndcode' }); }
       if (r.of && !m && me === id) p.mark(q);
     });
+    if (page) { p.rule(L.body.x + 1, L.back - 1, L.body.w - 2); p.text(set() ? set() + ' of 6 set' : 'All as the style likes', L.body.x + 4, L.back + ((L.body.y + L.body.h - L.back - 8) >> 1), '#d8d8d8', sl, '#000'); p.press(b.rndback, 'All to Auto', { down: down === 'rndback' }); }
     p.display(L.map); c.drawImage(t.map.cv, L.map.x + 1, L.map.y + 1); car();
     // (beside the map: its name, how long, what is in it)
     const s = L.say, f = facts(t), name = t.seed.slice(0, 8), land = t.map.land; p.text(name, s.x, s.y, YEL, def, '#000');
-    if (L.side) { lines([land, t.g.length + ' squares', ...f].join(', '), s.w, sl).slice(0, Math.floor((L.h - s.y - 16) / 10)).forEach((q, i) => p.text(q, s.x, s.y + 12 + i * 10, WH, sl, '#000')); }
+    if (L.side) { const n = Math.floor((L.h - s.y - 16) / 10), l = [land, t.g.length + ' squares', ...f]; (l.length <= n ? l : lines([land, t.g.length + ' squares', ...f].join(', '), s.w, sl)).slice(0, n).forEach((q, i) => p.text(q, s.x, s.y + 12 + i * 10, WH, sl, '#000')); }
     else {
       p.text(land + ', ' + t.g.length + ' squares of road', s.x, s.y + 13, '#d8d8d8', sl, '#000'); const col = Math.ceil(Math.max(...f.map(q => long(q, sl)), 40)) + 8, two = col * 2 - 8 <= s.w ? col : s.w >> 1, room = Math.floor((b.rndprev.y - s.y - 28) / 10);
-      f.slice(0, room * 2).forEach((q, i) => p.text(q, s.x + (i & 1) * two, s.y + 27 + (i >> 1) * 10, WH, sl, '#000')); if (!f.length) p.text('An open road', s.x, s.y + 27, WH, sl, '#000');
-      p.text(past.length > 1 ? (at + 1) + ' of ' + past.length : 'The first one', s.x + s.w / 2, b.rndprev.y + ((b.rndprev.h - 8) >> 1), '#d8d8d8', sl, '#000', 'center');
+      if (f.length > room * 2) lines(f.join(', '), s.w, sl).slice(0, room).forEach((q, i) => p.text(q, s.x, s.y + 27 + i * 10, WH, sl, '#000')); else f.forEach((q, i) => p.text(q, s.x + (i & 1) * two, s.y + 27 + (i >> 1) * 10, WH, sl, '#000')); if (!f.length) p.text('An open road', s.x, s.y + 27, WH, sl, '#000');
+      if (past.length > 1) p.text((at + 1) + ' of ' + past.length, s.x + s.w / 2, b.rndprev.y + ((b.rndprev.h - 8) >> 1), '#d8d8d8', sl, '#000', 'center');
     }
     const but = (id, w, green, off) => { p.press(b[id], off ? '' : w, { green, down: down === id }); if (off && w) p.text(w, b[id].x + b[id].w / 2, b[id].y + ((b[id].h - 9) >> 1) + 1, '#a8a8a8', sl, 0, 'center'); };
-    for (const [id, d, ok] of [['rndprev', -1, at > 0], ['rndnext', 1, at < past.length - 1]]) { but(id, ''); const q = b[id]; p.arrow(q.x + ((q.w - 8) >> 1), q.y + ((q.h - 8) >> 1) + (down === id ? 1 : 0), d, ok ? WH : '#5c5c5c'); }
-    but('rndnew', 'Another'); but('rnduse', 'Use it'); but('rndrace', 'Race it', true); but('rndx', 'Close');
-    for (const id of ['rndtab' + page, 'rndseed', 'rndcode', 'rndprev', 'rndnext', 'rndnew', 'rnduse', 'rndrace', 'rndx']) if (!m && me === id && !$(id).hidden) p.ring(b[id], id === 'rndseed' ? 1 : 2);
+    if (past.length > 1) for (const [id, d, ok] of [['rndprev', -1, at > 0], ['rndnext', 1, at < past.length - 1]]) { but(id, ''); const q = b[id]; p.arrow(q.x + ((q.w - 8) >> 1), q.y + ((q.h - 8) >> 1) + (down === id ? 1 : 0), d, ok ? WH : '#5c5c5c'); }
+    but('rndnew', 'Another'); { const s = pad && UI.dev.sign('KeyR'), q = b.rndnew; if (s && !L.side) UI.dev.draw(p, s, q.x + 4, q.y + ((q.h - 11) >> 1) + (down === 'rndnew' ? 1 : 0)); } but('rnduse', 'Keep it'); but('rndrace', 'Race it', true); but('rndx', 'Close');
+    for (const id of ['rndtab' + page, 'rndseed', 'rndcode', 'rndback', 'rndprev', 'rndnext', 'rndnew', 'rnduse', 'rndrace', 'rndx']) if (!m && me === id && !$(id).hidden) p.ring(b[id], id === 'rndseed' ? 1 : 2);
     if (m && hot && b[hot] && !$(hot).hidden && !/^rnd_/.test(hot)) p.hover(b[hot], hot === 'rndseed' ? 1 : 2);
     const q = L.lcd; p.display(q); let y = q.y + 3;
     if (told) { if (told.ok != null) p.icon(told.ok ? 'tick' : 'cross', q.x + 5, y + (told.ok ? 1 : 0), told.ok ? COL.greenLight : '#ff4040'); const k = told.ok == null ? 5 : 18; lines(told.t, q.w - k - 6, sl).slice(0, L.n).forEach((z, i) => p.text(z, q.x + k, y + i * 10, told.ok ? COL.greenLight : YEL, sl)); }
@@ -175,6 +181,7 @@
     for (const i of [0, 1]) $('rndtab' + i).setAttribute('aria-selected', page === i); for (const r of ROWS.flat()) if (r.of) $('rnd_' + r.k).setAttribute('aria-label', r.label + ': ' + say(opt, r.k)[1]);
   }
   function help(me) {
+    if (me === 'rndseed' && UI.dev.kind === 'pad' && !UI.by.mouse) return 'The track\'s seed. Press for a new one.';
     let id = UI.by.mouse ? hot : me; if (id && /^tile/.test(id)) return STYLES[+id.slice(4)][2]; if (id && /[<>]$/.test(id)) id = id.slice(0, -1);
     if (id && /^rnd_/.test(id)) { const k = id.slice(4); return say(opt, k)[2]; } const h = HELP[id] || say(opt, 'vibe')[2]; return typeof h === 'function' ? h() : h;
   }
@@ -186,33 +193,35 @@
   let last = 0; function run(now) { if (!dlg.open) return; requestAnimationFrame(run); if (now - last < 40 || !L || !cur() || !UI.ready()) return; last = now; c.drawImage(cur().map.cv, L.map.x + 1, L.map.y + 1); car(); }
 
   // ---- chosen
-  const stops = () => ['rndtab' + page, ...ROWS[page].flatMap(r => r.of ? ['rnd_' + r.k] : ['rndseed', 'rndcode']), 'rndprev', 'rndnext', 'rndnew', 'rnduse', 'rndrace', 'rndx'];
-  function turn(i, to) { page = i; told = null; hot = null; ROWS.forEach((l, j) => { for (const r of l) for (const id of r.of ? ['rnd_' + r.k] : ['rndseed', 'rndcode']) $(id).hidden = j !== i; }); $(to || 'rndtab' + i).focus(); draw(); }
+  const set = () => ROWS[1].filter(r => opt[r.k] !== 'auto').length;   // (how many of the extras are not the style's own)
+  const stops = () => ['rndtab' + page, ...ROWS[page].flatMap(r => r.of ? ['rnd_' + r.k] : ['rndseed', 'rndcode']), ...(page ? ['rndback'] : []), ...(past.length > 1 ? ['rndprev', 'rndnext'] : []), 'rndnew', 'rnduse', 'rndrace', 'rndx'];
+  function turn(i, to) { page = i; told = null; hot = null; ROWS.forEach((l, j) => { for (const r of l) for (const id of r.of ? ['rnd_' + r.k] : ['rndseed', 'rndcode']) $(id).hidden = j !== i; }); $('rndback').hidden = !i; $(to || 'rndtab' + i).focus(); draw(); }
   function step(k, d) { const l = row(k).of, i = l.findIndex(q => q[0] === opt[k]), n = k === 'vibe' ? (i + d + l.length) % l.length : Math.max(0, Math.min(l.length - 1, i + d)); change(k, l[n][0]); }
-  function hop(d) { if (at + d < 0 || at + d >= past.length) return tell(null, d < 0 ? 'This is the first one.' : 'This is the last one. Another makes a new one.'); at += d; told = null; Object.assign(opt, cur().asked); store('stunts-rnd', JSON.stringify(opt)); up(); }
+  function hop(d) { if (at + d < 0 || at + d >= past.length) return tell(null, d < 0 ? 'This is the first one.' : 'This is the last one. Another makes a new one.'); at += d; told = null; Object.assign(opt, cur().asked); up(); }
   function typed() {   // (the seed's box: a code, or a word)
-    const v = $('rndseed').value, q = uncode(v), s = bare(v); if (q) { Object.assign(opt, q.o); store('stunts-rnd', JSON.stringify(opt)); add(make(q.seed)); $('rndseed').value = q.seed; return tell(true, 'That was a code. Here is the track.'); }
-    if (/^R1-/i.test(v.trim())) return tell(false, 'That code is not whole. Copy all of it.'); if (!s) { $('rndseed').value = cur().seed; return; } $('rndseed').value = s; if (s !== cur().seed) { told = null; add(make(s)); }
+    const v = $('rndseed').value, q = uncode(v), s = bare(v); if (q) { Object.assign(opt, q.o); add(make(q.seed)); $('rndseed').value = q.seed; return tell(true, 'That was a code. Here is the track.'); }
+    if (/\bR\d-/i.test(v)) return tell(false, 'Not a code I know. Copy all of it.');   // (another version's, or part of one) if (!s) { $('rndseed').value = cur().seed; return; } $('rndseed').value = s; if (s !== cur().seed) { told = null; add(make(s)); }
   }
   // (on your list: under its seed's name, or that with a number where the name is another track's)
   async function keep() {
     const t = cur(), base = t.seed.slice(0, 8); let n = base; const is = f => { const d = K.fileOf(f); return !!d && d.length === t.g.data.length && t.g.data.every((v, i) => v === d[i]); };
     for (let i = 2; K.exists(n + '.TRK') && !is(n + '.TRK'); i++) n = base.slice(0, 8 - String(i).length) + i;
     const r = await K.addFiles([new File([t.g.data], n + '.TRK')], async () => true, true); if (r.full.length) { tell(false, 'No room for it: this browser\'s store is full.'); return null; } if (!r.added.length) { tell(false, 'It could not be added.'); return null; }
-    kept = true; clearTimeout(wait); while (busy) await new Promise(q => setTimeout(q, 20)); await K.show(n, t.g.data); return { n, stays: r.kept };
+    was = null; clearTimeout(wait); while (busy) await new Promise(q => setTimeout(q, 20)); await K.show(n, t.g.data); return { n, stays: r.kept };
   }
   let doing = false;
   async function take(race) { if (doing) return; doing = true; try { const k = await keep(); if (!k) return; close(); if (race) await K.race(); else if (window.qolSay) qolSay(k.n + ' is on your list of tracks' + (k.stays ? '' : '. Gone when you close the page')); } finally { doing = false; } }
   const act = { rndtab0: () => turn(0), rndtab1: () => turn(1), rndprev: () => hop(-1), rndnext: () => hop(1), rndnew: another, rnduse: () => take(false), rndrace: () => take(true), rndx: () => close(),
-    async rndcode() { const s = code(cur()); try { await navigator.clipboard.writeText(s); tell(true, 'Copied: ' + s); } catch (_) { tell(null, 'The code is ' + s); } } };
+    async rndcode() { const s = code(cur()); try { await navigator.clipboard.writeText(s); tell(true, 'Copied: ' + s); } catch (_) { const e = $('rndseed'); e.value = s; e.focus(); e.select(); tell(null, coarse.matches ? 'Here it is: hold a finger on it, then Copy.' : 'Here it is, marked: press Ctrl+C, or Cmd+C on a Mac.'); } },
+    rndback() { if (!set()) return tell(null, 'They all are already.'); for (const r of ROWS[1]) opt[r.k] = 'auto'; store('stunts-rnd', JSON.stringify(opt)); told = null; add(make(cur().seed)); } };
   for (const id in act) $(id).addEventListener('click', () => { if (!doing) act[id](); });
   for (const r of ROWS.flat()) if (r.of) $('rnd_' + r.k).addEventListener('click', e => { if (doing) return; const q = $('rnd_' + r.k).getBoundingClientRect();
     if (!e.detail) return step(r.k, r.k === 'vibe' || say(opt, r.k) !== r.of[r.of.length - 1] ? 1 : -9);   // (Enter: the next, and round)
-    const x = (e.clientX - q.left) / u; if (r.tiles) { const j = tiles().findIndex(z => e.clientX - q.left >= (z.x - L.b.rnd_vibe.x) * u && e.clientX - q.left < (z.x - L.b.rnd_vibe.x + z.w + 1) * u); if (j >= 0) change('vibe', STYLES[j][0]); } else step(r.k, x < L.b['rnd_' + r.k].w - 61 ? -1 : 1); });
+    const x = (e.clientX - q.left) / u; if (r.tiles) { const j = tiles().findIndex(z => e.clientX - q.left >= (z.x - L.b.rnd_vibe.x) * u && e.clientX - q.left < (z.x - L.b.rnd_vibe.x + z.w + 1) * u); if (j >= 0) change('vibe', STYLES[j][0]); } else { const w = L.b['rnd_' + r.k].w, l = r.of; if (x > w - 24) step(r.k, 1); else if (x > w - 126 && x < w - 101) step(r.k, -1); else if (x >= w - 101) step(r.k, say(opt, r.k) === l[l.length - 1] ? -9 : 1); } });   // (an arrow, or the word between them: the next, and round; its name does nothing)
   $('rndseed').addEventListener('change', typed); $('rndseed').addEventListener('focus', () => $('rndseed').select()); $('rndseed').addEventListener('paste', () => setTimeout(typed)); $('rndseed').addEventListener('input', () => { told = null; });
 
   dlg.addEventListener('focusin', () => { if (told && !doing) told = told.ok ? told : null; draw(); }); dlg.addEventListener('focusout', () => draw());
-  const under = e => { const id = e.target.id; if (!UI.by.mouse || !els[id]) return null; if (id === 'rnd_vibe') { const x = e.offsetX / u + L.b.rnd_vibe.x, y = e.offsetY / u + L.b.rnd_vibe.y, j = tiles().findIndex(z => x >= z.x && x < z.x + z.w && y >= z.y); return j < 0 ? null : 'tile' + j; } if (/^rnd_/.test(id)) return id + (e.offsetX / u < L.b[id].w - 61 ? '<' : '>'); return id; };
+  const under = e => { const id = e.target.id; if (!UI.by.mouse || !els[id]) return null; if (id === 'rnd_vibe') { const x = e.offsetX / u + L.b.rnd_vibe.x, y = e.offsetY / u + L.b.rnd_vibe.y, j = tiles().findIndex(z => x >= z.x && x < z.x + z.w && y >= z.y); return j < 0 ? null : 'tile' + j; } if (/^rnd_/.test(id)) { const x = e.offsetX / u, w = L.b[id].w; return id + (x > w - 24 ? '>' : x > w - 126 && x < w - 101 ? '<' : ''); } return id; };
   dlg.addEventListener('pointermove', e => { const h = under(e); if (h === hot) return; hot = h; if (hot && told) told = null; draw(); }); dlg.addEventListener('pointerleave', () => { if (hot) { hot = null; draw(); } });
   UI.by.change(() => { if (!UI.by.mouse) hot = null; draw(); });
   dlg.addEventListener('pointerdown', e => { if (e.target.tagName === 'BUTTON') { down = e.target.id; draw(); } }); for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { if (down) { down = null; draw(); } }, true);
@@ -221,9 +230,11 @@
   const there = () => typeof view !== 'undefined' && !!view && !!view.previewView && !window.stuntsPicker && !window.stuntsBox && !document.getElementById('setup');
   function open() {
     if (dlg.open || !there() || document.querySelector('dialog[open]')) return; const o = K.current(); if (!o.data) return;
-    was = { name: o.name, data: o.data }; told = null; down = null; hot = null; UI.face(); fitBox(); dlg.showModal(); past = []; at = -1; kept = false; add(make(newSeed())); turn(0, 'rndnew'); requestAnimationFrame(run);
+    was = { name: o.name, data: o.data }; told = null; down = null; hot = null; UI.face(); fitBox(); dlg.showModal(); beside(true);
+    // (the ones made before are still there, the last one looked at up again; the choices as last made here, not a code's)
+    if (cur()) { Object.assign(opt, cur().asked); up(); } else add(make(newSeed())); turn(0, 'rndnew'); requestAnimationFrame(run);
   }
-  async function close() { if (!dlg.open) return; dlg.close(); clearTimeout(wait); if (!kept && was) { const w = was; while (busy) await new Promise(q => setTimeout(q, 20)); if (there()) await K.show(w.name, w.data); } }
+  async function close() { if (!dlg.open) return; dlg.close(); beside(false); view.asideAt = null; clearTimeout(wait); if (was) { const w = was; was = null; while (busy) await new Promise(q => setTimeout(q, 20)); if (there()) await K.show(w.name, w.data); } }
   opener.el.addEventListener('click', () => { pads = {}; open(); });
   dlg.addEventListener('cancel', e => { e.preventDefault(); close(); }); addEventListener('resize', () => { if (dlg.open) { fitBox(); draw(); } });
   let out = false; dlg.addEventListener('pointerdown', e => { out = e.target === dlg; }); dlg.addEventListener('click', e => { const o = out; out = false; if (e.target === dlg && o) close(); });   // (a click beside it closes it)
@@ -232,7 +243,7 @@
   function move(d) { const l = stops(), i = l.indexOf(focus()); $(l[(i + d + l.length) % l.length]).focus(); }
   const PAIR = ['rndprev', 'rndnext', 'rndnew', 'rnduse', 'rndrace', 'rndx'];
   // (up and down go from line to line: the two arrows by the map are one, the buttons under it another)
-  function line(d) { const l = [['rndtab' + page], ...ROWS[page].map(r => r.of ? ['rnd_' + r.k] : ['rndseed', 'rndcode']), ['rndprev', 'rndnext'], ['rndnew', 'rnduse', 'rndrace', 'rndx']], i = l.findIndex(q => q.includes(focus())), n = l[(i + d + l.length) % l.length]; $(n[0]).focus(); }
+  function line(d) { const l = [['rndtab' + page], ...ROWS[page].map(r => r.of ? ['rnd_' + r.k] : ['rndseed', 'rndcode']), ...(page ? [['rndback']] : []), ...(past.length > 1 ? [['rndprev', 'rndnext']] : []), ['rndnew', 'rnduse', 'rndrace', 'rndx']], i = l.findIndex(q => q.includes(focus())), n = l[(i + d + l.length) % l.length]; $(n[0]).focus(); }
   function across(d) { const id = focus(); if (/^rndtab/.test(id)) return turn(page ? 0 : 1); if (/^rnd_/.test(id)) return step(id.slice(4), d); for (const g of [['rndseed', 'rndcode'], PAIR.slice(0, 2), PAIR.slice(2)]) { const i = g.indexOf(id); if (i >= 0) return void $(g[(i + d + g.length) % g.length]).focus(); } }
   const swallow = new Set();
   addEventListener('keyup', e => { if (swallow.delete(e.code)) { e.stopImmediatePropagation(); if (!/^(INPUT|BUTTON)$/.test(e.target.tagName)) e.preventDefault(); } }, true);
@@ -252,8 +263,8 @@
     if (!dlg.open) { going = null; if (hit('n') && there() && !document.querySelector('dialog[open]')) { UI.by.keys(); open(); } pads = q; return; }
     if (hit('u')) line(-1); if (hit('d')) line(1); if (hit('l')) across(-1); if (hit('r')) across(1); if (hit('p')) turn(page ? 0 : 1); if (hit('n') && !doing) another();
     // (what leaves the box, as the button is let go: held on, it was a key for the game)
-    if (hit('a') && !doing) { const id = focus(); if (/^(rnduse|rndrace|rndx)$/.test(id)) going = id; else if (/^rnd_/.test(id)) step(id.slice(4), 1); else if (act[id]) act[id](); } if (hit('x')) going = 'rndx';
+    if (hit('a') && !doing) { const id = focus(); if (/^(rnduse|rndrace|rndx)$/.test(id)) going = id; else if (/^rnd_/.test(id)) step(id.slice(4), 1); else if (id === 'rndseed') another(); else if (act[id]) act[id](); } if (hit('x')) going = 'rndx';
     if (going && !q.a && !q.x) { const g = going; going = null; act[g](); } pads = q;
   }
-  const loop = now => { requestAnimationFrame(loop); const on = there(); opener.place(on, 0, 1, 0); padIn(now); }; requestAnimationFrame(loop);
+  const loop = now => { requestAnimationFrame(loop); const on = there(); window.stuntsRndNeed = opener.need; opener.place(on, 0, 1, 0, K.opener.need); padIn(now); }; requestAnimationFrame(loop);
 })();

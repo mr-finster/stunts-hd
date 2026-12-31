@@ -1262,7 +1262,7 @@
     }
     // (for the Random track box, trkrnd.js: the map, the track on the menu, files in; show: a track on the menu that is no file yet; race: off with it)
     const told2 = async (name, data) => { queue.push({ name, data }); pump(); while (queue.length || sending || Atomics.load(IB, 0) !== Atomics.load(IB, 1)) await sleep(15); };
-    window.StuntsTracks = { chart, SIDE, piece, current, addFiles, exists, dpad, fileOf: f => saved[f] || (window.stuntsBoot && stuntsBoot.files && stuntsBoot.files[f]) || null, validTrk, noScenery, show: (name, data) => told2(name, { show: data }), race: () => told2('RACE', 'race') };
+    window.StuntsTracks = { opener, chart, SIDE, piece, current, addFiles, exists, dpad, fileOf: f => saved[f] || (window.stuntsBoot && stuntsBoot.files && stuntsBoot.files[f]) || null, validTrk, noScenery, show: (name, data) => told2(name, { show: data }), race: () => told2('RACE', 'race') };
     // files dropped on the page (above): while the box or the track menu is up, taken in here, its question and answers with them
     window.trkDrop = list => {
       if (!dlg.open) { if (!(view && view.previewView) || window.stuntsPicker || document.querySelector('dialog[open]') || document.getElementById('setup')) return false; open(1); }
@@ -1312,6 +1312,6 @@
       was = now;
     }
     // shown on the track menu (its 3D overview up); looked at every frame, so it doesn't jump as the menu comes up
-    const loop = () => { requestAnimationFrame(loop); opener.place(typeof view !== 'undefined' && !!view && !!view.previewView && !window.stuntsPicker && !document.getElementById('setup'), 0); padIn(); }; requestAnimationFrame(loop);
+    const loop = () => { requestAnimationFrame(loop); opener.place(typeof view !== 'undefined' && !!view && !!view.previewView && !window.stuntsPicker && !document.getElementById('setup'), 0, 0, 0, window.stuntsRndNeed || 0); padIn(); }; requestAnimationFrame(loop);
   }
 })();

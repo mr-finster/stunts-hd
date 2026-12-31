@@ -292,11 +292,11 @@ const StuntsUI = (() => {
   function opener(id, word, ic, tip, code) {   // (code: the key that does the same; a pad's own sign for it stands in the picture's place while you play with one)
     const b = button(word, { id, icon: ic, tip, code }), el = b.el; el.style.position = 'fixed'; el.style.zIndex = 5; el.style.display = 'none'; document.body.appendChild(el);
     let put = '';
-    function place(on, y, n = 0, least = 0) {
+    function place(on, y, n = 0, least = 0, as = 0) {   // (as: as wide as this at least, where two stand together)
       const d = on ? 'block' : 'none'; if (el.style.display !== d) { el.style.display = d; b.off(); }
       if (!on || !ready()) return;
       const r = document.getElementById('screen').getBoundingClientRect(), hr = document.getElementById('gl').getBoundingClientRect(), g = hr.width ? hr : r, mg = g.height * 0.04;
-      const w = Math.max(least, b.need), side = innerWidth - g.right, dpr = devicePixelRatio || 1; let u = whole(Math.max(1.6, r.height / 285));
+      const w = Math.max(least, as, b.need), side = innerWidth - g.right, dpr = devicePixelRatio || 1; let u = whole(Math.max(1.6, r.height / 285));
       // (a little smaller where that lets it stand in the black beside the picture)
       if (side < w * u + 1) { const v = Math.floor((side - 2) / w * dpr) / dpr; if (v >= Math.max(1.6, u * 0.6)) u = v; }
       // (over the picture on the Options screen, a 16:10 or a 4:3 window: smaller, clear of the game's box)
@@ -309,7 +309,7 @@ const StuntsUI = (() => {
       const k = top + ',' + right; if (k === put) return; put = k;
       el.style.top = `max(${top}px, env(safe-area-inset-top))`; el.style.right = `max(${right}px, env(safe-area-inset-right))`;
     }
-    return { el, place };
+    return { el, place, get need() { return b.need; } };
   }
 
   // ---- a piece of the page's laid over the game's own picture, in its dots (320 x 200 of them) and its letters, with buttons in

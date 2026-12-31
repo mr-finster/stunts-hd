@@ -3049,8 +3049,10 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       this.domeEased = false;   // (its own sky colours: the next race's are put straight in, not eased from these)
       if (this.marks) { const X = this.marks; X.n = 0; X.head = 0; X.last.clear(); X.g.setDrawRange(0, 0); X.mesh.visible = false; }   // (no tyre marks from the last race)
       if (this.pvT0 == null) { this.pvT0 = this.pvLast = now; this.pvAuto = 0; this.pvZoom = this.pvZoomTo = 1; this.pvHov = this.pvHovTo = 0; this.pvEl = this.pvElTo = null; this.pvDragAt = null; this.pvDragT = 0; }
-      const k = this.wide || 1, cx = (B.x0 + B.x1) / 2, cz = (B.z0 + B.z1) / 2;
-      const r = Math.max(2500, Math.hypot(B.x1 - B.x0, B.z1 - B.z0) / 2 + 600);
+      const k = this.wide || 1, box = this.asideAt || B, to = [(box.x0 + box.x1) / 2, (box.z0 + box.z1) / 2, Math.max(this.asideAt ? 5000 : 2500, Math.hypot(box.x1 - box.x0, box.z1 - box.z0) / 2 + 600)];
+      // (asideAt: where the road lies, with a random track up: looked at, not the middle of all the land. The eye goes over to it)
+      if (!this.pvAt || !this.asideAt && !this.pvAside) this.pvAt = to; else { const q = 1 - Math.exp(-Math.min(100, now - this.pvLast) / 220); this.pvAt = this.pvAt.map((v, i) => v + (to[i] - v) * q); }
+      const [cx, cz, r] = this.pvAt;
       // looking down el, the frame's centre a little below the view axis: more sky above, the horizon in view
       // the track midway between the title and the buttons, the skyline above it; as close as fits the frame's
       // width (the whole canvas, widescreen too) and the space between title and buttons
@@ -3074,14 +3076,16 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       if (!drag) this.pvAuto += dt * 0.00008;   // (turning on its own whenever it is not held)
       const ease = 1 - Math.exp(-dt / 180);
       this.pvHov += (this.pvHovTo - this.pvHov) * ease; this.pvEl += (this.pvElTo - this.pvEl) * ease;
-      const el = this.pvEl;
+      const el = this.pvEl + (this.pvAside || 0) * .2;   // (and seen a little more from above beside a box)
       this.pvZoom = (this.pvZoom || 1) + ((this.pvZoomTo || 1) - (this.pvZoom || 1)) * ease;
-      const dist = zoom * this.pvZoom * Math.max(2 * r * f / (4 / 3) / k / 1.5, 2 * r * Math.sin(el) * f / 0.8);
+      // (asideTo: the share of the picture's width that a box of the page's covers at its right, trkrnd.js: the track stands in the middle of the rest, a little further off)
+      const aside = this.pvAside = (this.pvAside || 0) + ((this.asideTo || 0) - (this.pvAside || 0)) * ease;
+      const dist = zoom * this.pvZoom / (1 - aside * .45) * Math.max(2 * r * f / (4 / 3) / k / 1.5, 2 * r * Math.sin(el) * f / 0.8);
       const az = 0.7 + this.pvAuto + this.pvHov;
       const eye = new T.Vector3(cx + Math.sin(az) * Math.cos(el) * dist, B.y1 * 0.5 + Math.sin(el) * dist, cz + Math.cos(az) * Math.cos(el) * dist);
       const target = new T.Vector3(cx, B.y1 * 0.3, cz);
       this.cam.projectionMatrix.set(
-        f / (4 / 3) / k, 0, 0, 0,
+        f / (4 / 3) / k, 0, aside, 0,
         0, f, shift, 0,
         0, 0, (FAR + NEAR) / (NEAR - FAR), 2 * FAR * NEAR / (NEAR - FAR),
         0, 0, -1, 0);
