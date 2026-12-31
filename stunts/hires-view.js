@@ -1168,7 +1168,8 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
     }
 
     // The height at c of the road that leads there from the car at p, followed step by step: not that of a bridge over it, nor of
-    // one it has jumped off. null: it doesn't lead there
+    // one it has jumped off. Where it ends before c, its height at that edge (a car landed on a ramp after a gap, the camera still over
+    // the gap: it is up by the time it comes to the edge, no hop there). null: no road under the car
     roadBack(p, c) {
       const E = Math.hypot(c.x - p.x, c.z - p.z) + 80; let L = this.backNear;
       if (!L || L.ver !== this.worldVer || L.E < E - 20 || Math.max(Math.abs(L.x - p.x), Math.abs(L.y - p.y), Math.abs(L.z - p.z)) > 60) {
@@ -1178,14 +1179,16 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
           const P = this.facesOf(e);
           for (let i = 0; i < P.length; i += 9) { let on = true; for (let k = 0; k < 3 && on; k++) on = Math.min(P[i + k], P[i + 3 + k], P[i + 6 + k]) < c0[k] + E + 60 && Math.max(P[i + k], P[i + 3 + k], P[i + 6 + k]) > c0[k] - E - 60 - (k === 1 ? 600 : 0); if (!on) continue;
             const bx = P[i + 3] - P[i], by = P[i + 4] - P[i + 1], bz = P[i + 5] - P[i + 2], cx = P[i + 6] - P[i], cy = P[i + 7] - P[i + 1], cz = P[i + 8] - P[i + 2], d = bx * cz - bz * cx;
-            if (Math.abs(d) > 0.6 * Math.hypot(by * cz - bz * cy, d, bx * cy - by * cx)) L.t.push([P[i], P[i + 1], P[i + 2], bx, by, bz, cx, cy, cz, d]); }   // (what can be driven on)
+            if (Math.abs(d) > 0.6 * Math.hypot(by * cz - bz * cy, d, bx * cy - by * cx)) L.t.push([P[i], P[i + 1], P[i + 2], bx, by, bz, cx, cy, cz, d, Math.min(0, bx, cx) + P[i], Math.max(0, bx, cx) + P[i], Math.min(0, bz, cz) + P[i + 2], Math.max(0, bz, cz) + P[i + 2]]); }   // (what can be driven on)
         } }
       }
-      const over = (x, z, lo, hi) => { let g = lo <= 0 && hi >= 0 ? 0 : null; for (const [ax, ay, az, bx, by, bz, cx, cy, cz, d] of L.t) { const u = ((x - ax) * cz - (z - az) * cx) / d, v = (bx * (z - az) - bz * (x - ax)) / d; if (u < -0.01 || v < -0.01 || u + v > 1.01) continue; const y = ay + by * u + cy * v; if (y >= lo && y <= hi && (g == null || y > g)) g = y; } return g; };
-      let g = over(p.x, p.z, 0, p.y + 24); if (g == null) return null;   // (what is under the car, in the air as well: no hop of the camera as it lands)
-      const n = Math.max(1, Math.ceil(Math.hypot(c.x - p.x, c.z - p.z) / 25)); let ok = true;
-      for (let i = 1; i <= n; i++) { const y = over(p.x + (c.x - p.x) * i / n, p.z + (c.z - p.z) * i / n, g - 25, g + 25); ok = y != null; if (ok) g = y; }
-      return ok ? g : null;
+      const x0 = Math.min(p.x, c.x) - 1, x1 = Math.max(p.x, c.x) + 1, z0 = Math.min(p.z, c.z) - 1, z1 = Math.max(p.z, c.z) + 1, t = L.t.filter(q => q[10] < x1 && q[11] > x0 && q[12] < z1 && q[13] > z0);
+      const over = (k, lo, hi) => { const x = p.x + (c.x - p.x) * k, z = p.z + (c.z - p.z) * k; let g = lo <= 0 && hi >= 0 ? 0 : null; for (const [ax, ay, az, bx, by, bz, cx, cy, cz, d] of t) { const u = ((x - ax) * cz - (z - az) * cx) / d, v = (bx * (z - az) - bz * (x - ax)) / d; if (u < -0.01 || v < -0.01 || u + v > 1.01) continue; const y = ay + by * u + cy * v; if (y >= lo && y <= hi && (g == null || y > g)) g = y; } return g; };
+      let g = over(0, 0, p.y + 24); if (g == null) return null;   // (what is under the car, in the air as well: no hop of the camera as it lands)
+      const n = Math.max(1, Math.ceil(Math.hypot(c.x - p.x, c.z - p.z) / 25)); let last = 0;
+      for (let i = 1; i <= n; i++) { const y = over(i / n, g - 25, g + 25); if (y != null) { g = y; last = i; } }
+      if (last < n) for (let a = last / n, b = (last + 1) / n, i = 0; i < 5; i++) { const m = (a + b) / 2, y = over(m, g - 25, g + 25); if (y != null) { g = y; a = m; } else b = m; }
+      return g;
     }
 
     // How far under point p, against the car's up, the drawn road lies (less than 0: over it): the topmost face turned that way
@@ -1362,7 +1365,7 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
       cp.set(p.x + Math.sin(yaw) * F.dist, p.y + F.h, p.z + Math.cos(yaw) * F.dist);
       // (clear of the road it came along, as the game keeps it on the lower half of a ramp: on the upper half its place is under the
       // road, going down, and there was nothing but the dark inside of the ramp to see)
-      let up = F.h; if (!loop && !F.sw && M[5] > 0.5 && !this.atLoop(M, 520)) { const g = this.roadBack(p, cp); if (g != null && cp.y < g + CAM_OVER) { cp.y = g + CAM_OVER; up = cp.y - p.y; } }
+      let up = F.h; if (!loop && !F.sw && M[5] > 0.5 && !this.atLoop(M)) { const g = this.roadBack(p, cp); if (g != null && cp.y < g + CAM_OVER) { cp.y = g + CAM_OVER; up = cp.y - p.y; } }
       // and it looks at the car from wherever that is, as the game's does (at the point CHASE_UP over it, never tipped to the
       // side): the angle worked out from the two places drawn, not eased on its own. Eased apart from the camera's place (it was,
       // from the game's whole steps of 1/1024 of a turn, 14 pixels of a 4758 wide picture each) it was late or early by turns,
@@ -1392,9 +1395,9 @@ ${LIT ? '  if (a <= 0.0) { gl_FragColor = vec4(0.0); return; }   // (the sky bet
 
     // (that turn is for a loop, a pipe or a corkscrew only: a car coming down nose first from a long jump is as steep, and the camera
     // swung to the side just before it landed)
-    atLoop(W, r = 640) {
+    atLoop(W) {
       if (!this.loops || this.loops.ver !== this.worldVer) { this.loops = { ver: this.worldVer, at: [] }; for (const [ptr, l] of this.wkey) if (/^(loop|vcor|pipe|pip2|spip|hpip)$/.test(this.shapeName(ptr) || '')) this.loops.at.push(...l); }
-      return this.loops.at.some(e => Math.abs(e.x - W[3]) < r && Math.abs(-e.z - W[11]) < r);
+      return this.loops.at.some(e => Math.abs(e.x - W[3]) < 520 && Math.abs(-e.z - W[11]) < 520);
     }
 
     // Over the top of a loop the car's heading turns about in one frame as it passes the upright, and the game's camera with
