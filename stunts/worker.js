@@ -134,7 +134,7 @@ onmessage = async e => {
     // (why: Let's Drive on a track that can't be raced went straight to the editor without a word, and what is wrong was told only by its C key, which
     // nothing speaks of: pressed for you, once, as soon as the editor runs, see input_checking below)
     { const tm = StuntsCode.P.run_tracks_menu; StuntsCode.P.run_tracks_menu = function (r, m, P, e) { why = !!m.rw(r.ss, (r.sp + 4) & 0xFFFF); return tm(r, m, P, e); }; }
-    StuntsCode.P.load_tracks_menu_shapes = function (r, m, P, e) { if (inEd && e) { jump = e; return; } nameWas = null; inEd = true; postMessage({ type: 'editor', on: true, at: (r.ss << 4) + ((r.sp - 2) & 0xFFFF) }); edBp = (r.sp - 2) & 0xFFFF; goes = false; try { do { jump = 0; ed(r, m, P, e); e = jump; } while (jump); } finally { if (pc.mem[nameAt()]) nameBack(); nameWas = null; inEd = why = false; postMessage({ type: 'editor', on: false }); } }; }
+    StuntsCode.P.load_tracks_menu_shapes = function (r, m, P, e) { if (inEd && e) { jump = e; return; } nameWas = null; inEd = true; show = null; race = 0; postMessage({ type: 'editor', on: true, at: (r.ss << 4) + ((r.sp - 2) & 0xFFFF) }); edBp = (r.sp - 2) & 0xFFFF; goes = false; try { do { jump = 0; ed(r, m, P, e); e = jump; } while (jump); } finally { if (pc.mem[nameAt()]) nameBack(); nameWas = null; inEd = why = false; postMessage({ type: 'editor', on: false }); } }; }
   // (and leaving it with a track that can't be raced asks first: nobody thinks it done till Let's Drive. The game's own check and its own words, as its C key has
   // them (seg009, loc_2B3EA), in its own box, with two buttons more. Asked where the editor has just made up its mind to end (its variable at [bp-188h] 0) and
   // takes what keys are left over: put back to 1 there it goes on, with all as it was, and by that C key's own way, its box left out, to the place of the fault)
@@ -165,7 +165,10 @@ onmessage = async e => {
   // (up: the same in the shared header (hires-capture.js), there as soon as the screen is: the message came a picture late, and the screen in 4:3)
   { const om = StuntsCode.P.run_option_menu, up = v => { if (scene) Atomics.store(new Int32Array(scene), 5, v); };
     if (om) StuntsCode.P.run_option_menu = function (r, m, P, e) { up(1); postMessage({ type: 'options', on: true }); try { return om(r, m, P, e); } finally { up(0); postMessage({ type: 'options', on: false }); } }; }
-  const tellPrefs = () => { const a = new Uint8Array(GC); for (let i = 0; i < GC; i++) a[i] = pc.rb(StuntsCode.DSEG, CFG(StuntsCode.SYM) + i); postMessage({ type: 'prefs', data: a }); };
+  const tellPrefs = () => { const a = new Uint8Array(GC); for (let i = 0; i < GC; i++) a[i] = pc.rb(StuntsCode.DSEG, CFG(StuntsCode.SYM) + i);
+    // (a random track only looked at, no file of that name: the one before it is what the next visit begins with, not a name it can't find)
+    { let n = ''; for (let i = 13; i < 21 && a[i]; i++) n += String.fromCharCode(a[i]); const f = n.toUpperCase() + '.TRK'; if (fed && fed.name === n.toUpperCase() && !pc.saved[f] && !pc.files[f]) a.set(fed.before, 13); }
+    postMessage({ type: 'prefs', data: a }); };
   for (const name of ['run_car_menu', 'run_opponent_menu', 'run_tracks_menu', 'draw_track_preview']) {   // (the preview: a track was chosen)
     const f = StuntsCode.P[name];
     StuntsCode.P[name] = function (r, m, P, e) { const ret = f(r, m, P, e); tellPrefs(); return ret; };
@@ -184,8 +187,8 @@ onmessage = async e => {
     }; }
   // files dropped on the page arrive through a shared inbox (the worker never returns to its event loop):
   // Int32 [0] the page's count, [1] the worker's, [2] the data's length (-1: delete the file; -2: the track the track menu
-  // takes next, see below; -3: restart, -4: rewind; -5: the track menu shows this track, its bytes in the data, no file; -6: it is raced); the name (16 bytes) at 16, data at 32
-  let pick = null, restartAt = 0, rewindAsk = 0, show = null, feed = null, race = 0;
+  // takes next, see below; -3: restart, -4: rewind; -5: the track menu shows this track, its bytes in the data, no file; -6: it is raced; -7: from the main menu to the track menu); the name (16 bytes) at 16, data at 32
+  let pick = null, restartAt = 0, rewindAsk = 0, show = null, feed = null, race = 0, trackMenu = false, fed = null, mainBp = -1, toTracks = false;   // (trackMenu: its own loop is up, not the editor or the list of files it opens: only there are -5 and -6 taken, or they came into force later, over an edited track; fed: the track shown without a file, and the name that was there before)
   if (inbox) {
     const IB = new Int32Array(inbox, 0, 4), IU = new Uint8Array(inbox), hook0 = pc.hook;
     pc.hook = now => {
@@ -202,8 +205,8 @@ onmessage = async e => {
         }
         else if (IB[2] === -4) rewindAsk++;   // (Q: a second back, see below)
         else if (IB[2] === -2) pick = { name: name.toUpperCase(), t: Date.now() };
-        else if (IB[2] === -5) show = { name: name.toUpperCase(), data: IU.slice(32, 32 + 1802) };
-        else if (IB[2] === -6) race = Date.now();
+        else if (IB[2] === -7) toTracks = mainBp >= 0;
+        else if (IB[2] === -5 || IB[2] === -6) { if (!trackMenu || inEd) { /* (too late: the menu is gone) */ } else if (IB[2] === -6) race = Date.now(); else show = { name: name.toUpperCase(), data: IU.slice(32, 32 + 1802) }; }
         else if (IB[2] < 0) delete pc.saved[name.toUpperCase()]; else pc.saved[name.toUpperCase()] = IU.slice(32, 32 + IB[2]);
         Atomics.store(IB, 1, want); Atomics.notify(IB, 1);
       }
@@ -367,33 +370,35 @@ onmessage = async e => {
   { const fsd = StuntsCode.P.do_fileselect_dialog; if (fsd) StuntsCode.P.do_fileselect_dialog = function (r, m, P, e) {
     const buf = pc.rw(r.ss, (r.sp + 6) & 0xFFFF), ext = pc.rw(r.ss, (r.sp + 8) & 0xFFFF), D = StuntsCode.DSEG;
     let x = ''; for (let i = 0; i < 4; i++) x += String.fromCharCode(pc.mem[(D << 4) + ext + i] | 0x20);
-    if (feed && x === '.trk') { for (let i = 0; i < 9; i++) pc.wb(D, buf + i, i < feed.name.length ? feed.name.charCodeAt(i) : 0); nameWas = null; m.ret(r, 4, 0); r.ax = 1; return; }   // (a random track to be shown: below)
+    if (feed && x === '.trk') { let n = ''; for (let i = 0; i < 9; i++) n += String.fromCharCode(pc.rb(D, buf + i)); if (!fed || fed.name !== n.replace(/\0.*/s, '')) fed = { before: pc.mem.slice((D << 4) + buf, (D << 4) + buf + 9) }; fed.name = feed.name; for (let i = 0; i < 9; i++) pc.wb(D, buf + i, i < feed.name.length ? feed.name.charCodeAt(i) : 0); nameWas = null; m.ret(r, 4, 0); r.ax = 1; return; }   // (a random track to be shown: below)
     if (pick && Date.now() - pick.t < 3000 && x === '.trk' && /^[A-Z0-9_\-]{1,8}$/.test(pick.name)) {
       for (let i = 0; i < 9; i++) pc.wb(D, buf + i, i < pick.name.length ? pick.name.charCodeAt(i) : 0);
       pick = null; nameWas = null; m.ret(r, 4, 0); r.ax = 1; return;
     }
+    const wasMenu = trackMenu; trackMenu = false; show = null; race = 0;
     // (the click that opened it, held a moment longer, chose the first line of the list before it was seen)
     pc.mouseHold = true;
-    postMessage({ type: 'filebox', on: x }); try { const ret = fsd(r, m, P, e); if ((r.ax & 0xFF) && x === '.trk') nameWas = null; return ret; } finally { postMessage({ type: 'filebox', on: '' }); }   // (for the page's Import box, the editor's tabs and a phone's Cancel, qol.js)
+    postMessage({ type: 'filebox', on: x }); try { const ret = fsd(r, m, P, e); if ((r.ax & 0xFF) && x === '.trk') nameWas = null; return ret; } finally { trackMenu = wasMenu; postMessage({ type: 'filebox', on: '' }); }   // (for the page's Import box, the editor's tabs and a phone's Cancel, qol.js)
   }; }
   // A random track (trkrnd.js) on the track menu: shown as any track is, its sky, its overview and its name, by the menu's own way for a track just picked,
   // with no file: while the menu waits for a key it is told that More Tracks was pressed, its list answers at once (above), and what it then reads are the
   // bytes the page sent. And raced: the menu left as by Esc, and the main menu told that Let's Drive was chosen
   { const P0 = StuntsCode.P, D = StuntsCode.DSEG, tm = P0.run_tracks_menu, ic = P0.input_checking, mh = P0.mouse_multi_hittest, fr = P0.file_read_fatal, rm = P0.run_menu; let bp = -1, hit = -1;
     if (tm && ic && mh && fr && rm) {
-      P0.run_tracks_menu = function (r, m, P, e) { const was = bp; bp = (r.sp - 2) & 0xFFFF; try { return tm(r, m, P, e); } finally { bp = was; feed = null; hit = -1; } };
+      P0.run_tracks_menu = function (r, m, P, e) { const was = bp; bp = (r.sp - 2) & 0xFFFF; trackMenu = true; show = null; race = 0; try { return tm(r, m, P, e); } finally { bp = was; trackMenu = false; show = feed = null; hit = -1; } };
       P0.input_checking = function (r, m, P, e) {
-        const ret = ic(r, m, P, e); if (r.bp !== bp || inEd) return ret;
-        if (race) { if (Date.now() - race < 5000) { r.ax = 0x1B; hit = 0xFF; } else race = 0; }
-        else if (show) { feed = show; show = null; r.ax = 0x0D; hit = 0; }
+        const ret = ic(r, m, P, e); if (toTracks && r.bp === mainBp) { toTracks = false; r.ax = 0x0D; hit = 3; return ret; } if (r.bp !== bp || inEd) return ret;
+        // (first the track last sent, then the race on it)
+        if (show) { feed = show; show = null; r.ax = 0x0D; hit = 0; }
+        else if (race) { if (Date.now() - race < 5000) { r.ax = 0x1B; hit = 0xFF; } else race = 0; }
         return ret;
       };
-      P0.mouse_multi_hittest = function (r, m, P, e) { const ret = mh(r, m, P, e); if (hit >= 0 && r.bp === bp) { r.ax = hit; hit = -1; } return ret; };
+      P0.mouse_multi_hittest = function (r, m, P, e) { const ret = mh(r, m, P, e); if (hit >= 0 && (r.bp === bp || r.bp === mainBp)) { r.ax = hit; hit = -1; } return ret; };
       P0.file_read_fatal = function (r, m, P, e) {
         if (!feed) return fr(r, m, P, e); const f = feed, off = pc.rw(r.ss, (r.sp + 6) & 0xFFFF), seg = pc.rw(r.ss, (r.sp + 8) & 0xFFFF); feed = null;
         for (let i = 0; i < 1802; i++) pc.wb(seg, (off + i) & 0xFFFF, f.data[i]); m.ret(r, 4, 0); r.ax = off; r.dx = seg; postMessage({ type: 'shown', name: f.name });
       };
-      P0.run_menu = function (r, m, P, e) { if (race && Date.now() - race < 5000) { race = 0; m.ret(r, 4, 0); r.ax = 0; return; } race = 0; return rm(r, m, P, e); };
+      P0.run_menu = function (r, m, P, e) { if (race && Date.now() - race < 5000) { race = 0; m.ret(r, 4, 0); r.ax = 0; return; } race = 0; toTracks = false; mainBp = (r.sp - 2) & 0xFFFF; try { return rm(r, m, P, e); } finally { mainBp = -1; hit = -1; } };
     } }
   { const sf = StuntsCode.P.do_savefile_dialog; if (sf) StuntsCode.P.do_savefile_dialog = function (r, m, P, e) {
     if (inEd && (!nameWas || !pc.mem[nameAt()])) nameWas = pc.mem.slice(nameAt(), nameAt() + 9);   // (no name: "New" took it away, and none is to come back)

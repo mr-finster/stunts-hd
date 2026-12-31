@@ -14,7 +14,7 @@
   const SOME = w => [['auto', 'Auto', 'As many ' + w + ' as the style likes.'], ['none', 'None', 'No ' + w + ' at all.'], ['some', 'Some', 'At least one of them, where there is room.'], ['lots', 'Lots', 'As many ' + w + ' as fit.']];
   const ROWS = [
     [{ k: 'vibe', label: 'Style', of: STYLES, tiles: true },
-      { k: 'size', label: 'Size', of: [['short', 'Short', 'A quick lap, well under a minute.'], ['medium', 'Medium', 'A lap of about a minute.'], ['long', 'Long', 'A lap of a minute and a half or so.'], ['huge', 'Huge', 'All over the map. Pack a lunch.']] },
+      { k: 'size', label: 'Size', of: [['short', 'Short', 'A quick one, a minute and a bit.'], ['medium', 'Medium', 'Two minutes or so.'], ['long', 'Long', 'Three to four minutes a lap.'], ['huge', 'Huge', 'All over the map, five minutes or more. Pack a lunch.']] },
       { k: 'level', label: 'Difficulty', of: [['easy', 'Easy', 'Wide corners and a gentle road.'], ['medium', 'Medium', 'Some tight corners, some surprises.'], ['hard', 'Hard', 'Tight corners and wild roads.']] },
       { k: 'seed', label: 'Seed' }],
     [{ k: 'jumps', label: 'Jumps', of: SOME('jumps') }, { k: 'loops', label: 'Loops', of: SOME('loops and corkscrews') }, { k: 'pipes', label: 'Tunnels, pipes', of: SOME('tunnels and pipes') }, { k: 'hills', label: 'Hills', of: SOME('hills') }, { k: 'lakes', label: 'Lakes', of: SOME('lakes') },
@@ -45,10 +45,10 @@
     const g = G(Object.assign({ seed }, q)); if (!g) return null;
     // (a copy of the game without that sky, Stunts 1.0 has no Alpine: under another; the game would stop at it)
     for (let i = 4; i >= 0 && K.noScenery(g.data); i--) g.data[900] = i;
-    return { seed, o: q, asked: Object.assign({}, o), g, map: K.chart(g.data) };
+    const d = g.data.slice(); d.fill(0, 0, 900); return { seed, o: q, asked: Object.assign({}, o), g, map: K.chart(g.data), land: K.chart(d) };
   }
   function add(t) { if (!t) return tell(false, 'No track came of that. Try another seed.'); if (past.length > 29) past.shift(); past.push(t); at = past.length - 1; up(); }   // (always at the end: none is lost by going back)
-  function up() { t0 = performance.now(); look(); const e = $('rndseed'); if (document.activeElement !== e || UI.dev.kind === 'pad') e.value = cur().seed; clearTimeout(wait); wait = setTimeout(shown, 90); draw(); }
+  function up() { t0 = performance.now(); fresh = t0; look(); const e = $('rndseed'); if (document.activeElement !== e || UI.dev.kind === 'pad') e.value = cur().seed; clearTimeout(wait); wait = setTimeout(shown, 90); draw(); }
   function look() { const r = cur().g.route, X = r.map(q => q[0]), Y = r.map(q => q[1]); view.asideAt = { x0: Math.min(...X) * 1024, x1: (Math.max(...X) + 1) * 1024, z0: -(Math.max(...Y) + 1) * 1024, z1: -Math.min(...Y) * 1024 }; }   // (where the road is: the 3D view goes there)
   // (on the track menu behind: the last one chosen, when the game has taken the one before)
   let busy = false, again = false;
@@ -56,6 +56,9 @@
     if (busy) { again = true; return; } busy = true;
     try { do { again = false; const t = cur(); if (t && dlg.open) await K.show(t.seed.slice(0, 8), t.g.data); } while (again); } finally { busy = false; }
   }
+  // the track of the day: the same for everyone, its style, size and difficulty by the date where you are (its seed: 1JAN27)
+  function today(d = new Date()) { const seed = d.getDate() + 'JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC'.substr(d.getMonth() * 3, 3) + d.getFullYear() % 100, o = Object.assign({}, DEF); let n = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5; o.vibe = STYLES[n % 6][0]; o.size = ['medium', 'long', 'short', 'medium', 'long'][n % 5]; o.level = ['medium', 'easy', 'medium', 'hard'][n % 4]; return { seed, o }; }
+  const isToday = t => { const d = today(); return t.seed === d.seed && same(t.o, d.o); };
   const change = (k, v) => { if (opt[k] === v) return; opt[k] = v; store('stunts-rnd', JSON.stringify(opt)); told = null; add(make(cur().seed)); };
   const another = () => { told = null; add(make(newSeed())); };
 
@@ -80,7 +83,7 @@
   const inn = document.createElement('div'), art = UI.sheet(), c = art.c; inn.className = 'in'; inn.appendChild(art.cv);
   const els = {}, $ = id => els[id], mk = (id, tag, label) => { const e = document.createElement(tag); if (tag === 'button') e.type = 'button'; e.id = id; e.setAttribute('aria-label', label); els[id] = e; inn.appendChild(e); return e; };
   PAGES.forEach((n, i) => mk('rndtab' + i, 'button', n)); ROWS.flat().forEach(r => { if (r.of) mk('rnd_' + r.k, 'button', r.label); else mk('rndseed', 'input', 'The seed: type a word, or paste a code'); }); mk('rndback', 'button', 'All to Auto');
-  for (const [id, l] of [['rndcode', 'Copy code'], ['rndprev', 'The track before'], ['rndnext', 'The track after'], ['rndnew', 'Another'], ['rnduse', 'Keep it'], ['rndrace', 'Race it'], ['rndx', 'Close']]) mk(id, 'button', l);
+  for (const [id, l] of [['rndday', 'Track of the day'], ['rndcode', 'Copy code'], ['rndprev', 'The track before'], ['rndnext', 'The track after'], ['rndnew', 'Another'], ['rnduse', 'Keep it'], ['rndrace', 'Race it'], ['rndx', 'Close']]) mk(id, 'button', l);
   { const e = $('rndseed'); e.type = 'text'; e.maxLength = 28; e.spellcheck = false; for (const [k, v] of [['autocomplete', 'off'], ['autocapitalize', 'characters'], ['autocorrect', 'off'], ['enterkeyhint', 'done']]) e.setAttribute(k, v); }
   const msg = document.createElement('p'); msg.id = 'rndmsg'; msg.setAttribute('role', 'status'); inn.appendChild(msg); dlg.appendChild(inn); document.body.appendChild(dlg);
   for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) dlg.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
@@ -94,7 +97,7 @@
     const th = Math.max(side ? 18 : 18, t); PAGES.forEach((_, i) => { b['rndtab' + i] = { x: X + i * 126, y, w: 124, h: th }; }); y += th + 4;
     // (the choices: the style's pictures, then lines; on the second page lines alone, the same height in all)
     const ph = side ? 50 : 63, H = ph + 3 * rh; l.body = { x: X, y, w, h: H }; b.rnd_vibe = { x: X, y, w, h: ph }; b.rnd_size = { x: X, y: y + ph, w, h: rh }; b.rnd_level = { x: X, y: y + ph + rh, w, h: rh };
-    const sy = y + ph + 2 * rh; l.seed = { x: X, y: sy, w, h: rh }; b.rndcode = { x: X + w - 56, y: sy + 1, w: 54, h: rh - 2 }; b.rndseed = { x: X + 42, y: sy + 1, w: w - 42 - 60, h: rh - 2 };
+    const sy = y + ph + 2 * rh; l.seed = { x: X, y: sy, w, h: rh }; b.rndcode = { x: X + w - 56, y: sy + 1, w: 54, h: rh - 2 }; b.rndday = { x: X + w - 56 - 42, y: sy + 1, w: 40, h: rh - 2 }; b.rndseed = { x: X + 40, y: sy + 1, w: w - 40 - 100, h: rh - 2 };
     ROWS[1].forEach((r, i) => { const a = Math.round(H * i / 7), z = Math.round(H * (i + 1) / 7); b['rnd_' + r.k] = { x: X, y: y + a, w, h: z - a }; }); { const a = Math.round(H * 6 / 7); b.rndback = { x: X + w - 72, y: y + a + 1, w: 70, h: H - a - 2 }; l.back = y + a; } y += H + 4;
     const m = MAP + 2, bh = Math.max(16, t);
     if (side) {
@@ -132,14 +135,21 @@
     dot(0, hz, land, w, h - hz); const road = { rally: '#b07840', winter: '#a8e4f8' }[k] || '#50505c';
     for (let y = hz; y < h; y++) { const f = (y - hz + .5) / (h - hz), bend = k === 'speed' ? (1 - f) * (1 - f) * w * .34 : k === 'rally' ? Math.sin(f * 5) * w * .12 : k === 'classic' ? (1 - f) * (1 - f) * w * -.16 : 0, r = Math.max(1, Math.round(f * w * (k === 'city' ? .42 : .3))), m = Math.round(w / 2 + bend);
       if (k === 'speed') dot(m - r - 1, y, (y >> 1) & 1 ? '#e03030' : WH, 2 * r + 2, 1); dot(m - r, y, road, 2 * r, 1); if (k !== 'rally' && k !== 'winter' && ((y - hz) >> 1) & 1) dot(m, y, YEL); }
-    if (k === 'stunts') { const cx = w >> 1, cy = hz - 2, R = Math.round(h * .36); for (let a = 0; a < 90; a++) { const s = Math.sin(a / 45 * Math.PI), q = Math.cos(a / 45 * Math.PI); dot(Math.round(cx + s * R * .86), Math.round(cy + q * R), '#30303c', 3, 2); dot(Math.round(cx + s * R * .86), Math.round(cy + q * R), a % 4 < 2 ? '#e8e8f0' : '#a0a0b0', 2, 1); } }
+    if (k === 'stunts') {   // (a car in the air between two ramps)
+      const g = h - 5, up = Math.round(h * .3), a = Math.round(w * .36); dot(0, hz, land, w, h - hz); dot(0, g, '#50505c', w, 5); for (let x = 1; x < w; x += 6) dot(x, g + 2, YEL, 3, 1);
+      for (const m of [0, 1]) for (let x = 0; x < a; x++) { const t = Math.round(up * (x + 1) / a), X0 = m ? w - 1 - x : x; dot(X0, g - t, '#c89878', 1, t); dot(X0, g - t, '#38383f', 1, 2); if (x === a - 2 || x === a - 6) dot(X0, g - t + 2, '#8c5c44', 1, t - 2); }
+      const cx = (w >> 1) - 4, cy = g - up - Math.round(h * .24); dot(cx + 2, cy, '#ff5050', 5, 2); dot(cx + 3, cy, '#a8e0ff', 3, 1); dot(cx, cy + 2, '#e02020', 9, 2); dot(cx + 1, cy + 4, '#101010', 2, 2); dot(cx + 6, cy + 4, '#101010', 2, 2);
+      for (const [x, y] of [[-3, 3], [-6, 5], [-9, 8]]) dot(cx + x, cy + y, WH, 2, 1);
+    }
     if (k === 'classic') { const x = Math.round(w * .72); dot(x, hz - 6, '#1c6a1c', 3, 6); dot(x - 1, hz - 4, '#1c6a1c', 5, 3); dot(x + 1, hz, '#5a3818', 1, 1); }
     if (k === 'rally') for (const [x, y] of [[4, 2], [6, 4], [8, 1], [3, 5]]) dot(Math.round(w * .62) + x, h - 9 + y, '#d8b080', 2, 1);
   }
   const say = (o, k) => row(k).of.find(q => q[0] === o[k]) || row(k).of[0], many = (n, one, more = one + 's') => n + ' ' + (n === 1 ? one : more);
+  // (about how long a lap takes: seconds a square of road, measured with the game's own opponents on 76 of them)
+  const lap = t => { const s = Math.round(t.g.length * { classic: 1.74, stunts: 1.6, speed: 1.4, rally: 1.75, winter: 1.95, city: 1.62 }[t.o.vibe] / 5) * 5; return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const facts = t => { const w = t.g.words; return [[w.jumps, 'jump'], [w.loops, 'loop'], [w.corkscrews, 'corkscrew'], [w.pipes, 'pipe'], [w.tunnels, 'tunnel'], [w.banks, 'banked bend'], [w.bridges, 'bridge'], [w.crossings, 'crossing']].filter(q => q[0]).map(q => many(...q)); };
   function tell(ok, t) { told = { ok, t }; msg.textContent = ''; msg.textContent = t; draw(); }
-  const HELP = { rndtab0: 'What kind of track it is.', rndtab1: 'More or less of what you like.', rndseed: 'Type a word, or paste a friend\'s code. The same seed and choices make the same track.', rndcode: 'Copies a short code of this track to send to a friend.', rndprev: 'Back to the track before this one.', rndnext: 'On to the track after this one.',
+  const HELP = { rndtab0: 'What kind of track it is.', rndtab1: 'More or less of what you like.', rndseed: 'Type a word, or paste a friend\'s code. The same seed and choices make the same track.', rndday: 'The track of the day, the same one for everybody. A new one every midnight.', rndcode: 'Copies a short code of this track to send to a friend.', rndprev: 'Back to the track before this one.', rndnext: 'On to the track after this one.',
     rndnew: 'Makes another track with the same choices.', rnduse: 'Saves it on your list of tracks, and back to the menu.', rndrace: 'Saves it on your list and starts the race.', rndx: 'Back to the menu and the track that was there. These are kept till you leave the page.', rndback: 'Every extra as the style likes it.' };
   const focus = () => document.activeElement && document.activeElement.id;
   function draw() {
@@ -157,23 +167,23 @@
       } else if (r.of) {
         const o = say(opt, r.k), n = r.of.indexOf(o), x1 = q.x + q.w - 13, x0 = x1 - 104; p.text(o[1], (x0 + 8 + x1) >> 1, y, r.k !== 'size' && r.k !== 'level' && !n ? '#c8c8c8' : YEL, def, '#000', 'center'); const lit = m && hot && hot.startsWith(id) ? hot.slice(-1) : '';
         p.arrow(x0, y, -1, n > 0 ? lit === '<' ? YEL : COL.greenLight : '#525252'); p.arrow(x1, y, 1, n < r.of.length - 1 ? lit === '>' ? YEL : COL.greenLight : '#525252');
-      } else { p.display(b.rndseed); p.press(b.rndcode, 'Copy code', { down: down === 'rndcode' }); }
+      } else { p.display(b.rndseed); p.press(b.rndday, 'Today', { down: down === 'rndday' }); p.press(b.rndcode, 'Copy code', { down: down === 'rndcode' }); }
       if (r.of && !m && me === id) p.mark(q);
     });
     if (page) { p.rule(L.body.x + 1, L.back - 1, L.body.w - 2); p.text(set() ? set() + ' of 6 set' : 'All as the style likes', L.body.x + 4, L.back + ((L.body.y + L.body.h - L.back - 8) >> 1), '#d8d8d8', sl, '#000'); p.press(b.rndback, 'All to Auto', { down: down === 'rndback' }); }
-    p.display(L.map); c.drawImage(t.map.cv, L.map.x + 1, L.map.y + 1); car();
+    p.display(L.map); chartUp();
     // (beside the map: its name, how long, what is in it)
     const s = L.say, f = facts(t), name = t.seed.slice(0, 8), land = t.map.land; p.text(name, s.x, s.y, YEL, def, '#000');
-    if (L.side) { const n = Math.floor((L.h - s.y - 16) / 10), l = [land, t.g.length + ' squares', ...f]; (l.length <= n ? l : lines([land, t.g.length + ' squares', ...f].join(', '), s.w, sl)).slice(0, n).forEach((q, i) => p.text(q, s.x, s.y + 12 + i * 10, WH, sl, '#000')); }
+    if (L.side) { const n = Math.floor((L.h - s.y - 16) / 10), l = [land, 'About ' + lap(t), ...f]; (l.length <= n ? l : lines([land, 'About ' + lap(t), ...f].join(', '), s.w, sl)).slice(0, n).forEach((q, i) => p.text(q, s.x, s.y + 12 + i * 10, WH, sl, '#000')); }
     else {
-      p.text(land + ', ' + t.g.length + ' squares of road', s.x, s.y + 13, '#d8d8d8', sl, '#000'); const col = Math.ceil(Math.max(...f.map(q => long(q, sl)), 40)) + 8, two = col * 2 - 8 <= s.w ? col : s.w >> 1, room = Math.floor((b.rndprev.y - s.y - 28) / 10);
+      p.text((isToday(t) ? 'Today\'s track' : land) + ', about ' + lap(t) + ' a lap', s.x, s.y + 13, '#d8d8d8', sl, '#000'); const col = Math.ceil(Math.max(...f.map(q => long(q, sl)), 40)) + 8, two = col * 2 - 8 <= s.w ? col : s.w >> 1, room = Math.floor((b.rndprev.y - s.y - 28) / 10);
       if (f.length > room * 2) lines(f.join(', '), s.w, sl).slice(0, room).forEach((q, i) => p.text(q, s.x, s.y + 27 + i * 10, WH, sl, '#000')); else f.forEach((q, i) => p.text(q, s.x + (i & 1) * two, s.y + 27 + (i >> 1) * 10, WH, sl, '#000')); if (!f.length) p.text('An open road', s.x, s.y + 27, WH, sl, '#000');
       if (past.length > 1) p.text((at + 1) + ' of ' + past.length, s.x + s.w / 2, b.rndprev.y + ((b.rndprev.h - 8) >> 1), '#d8d8d8', sl, '#000', 'center');
     }
     const but = (id, w, green, off) => { p.press(b[id], off ? '' : w, { green, down: down === id }); if (off && w) p.text(w, b[id].x + b[id].w / 2, b[id].y + ((b[id].h - 9) >> 1) + 1, '#a8a8a8', sl, 0, 'center'); };
     if (past.length > 1) for (const [id, d, ok] of [['rndprev', -1, at > 0], ['rndnext', 1, at < past.length - 1]]) { but(id, ''); const q = b[id]; p.arrow(q.x + ((q.w - 8) >> 1), q.y + ((q.h - 8) >> 1) + (down === id ? 1 : 0), d, ok ? WH : '#5c5c5c'); }
     but('rndnew', 'Another'); { const s = pad && UI.dev.sign('KeyR'), q = b.rndnew; if (s && !L.side) UI.dev.draw(p, s, q.x + 4, q.y + ((q.h - 11) >> 1) + (down === 'rndnew' ? 1 : 0)); } but('rnduse', 'Keep it'); but('rndrace', 'Race it', true); but('rndx', 'Close');
-    for (const id of ['rndtab' + page, 'rndseed', 'rndcode', 'rndback', 'rndprev', 'rndnext', 'rndnew', 'rnduse', 'rndrace', 'rndx']) if (!m && me === id && !$(id).hidden) p.ring(b[id], id === 'rndseed' ? 1 : 2);
+    for (const id of ['rndtab' + page, 'rndseed', 'rndday', 'rndcode', 'rndback', 'rndprev', 'rndnext', 'rndnew', 'rnduse', 'rndrace', 'rndx']) if (!m && me === id && !$(id).hidden) p.ring(b[id], id === 'rndseed' ? 1 : 2);
     if (m && hot && b[hot] && !$(hot).hidden && !/^rnd_/.test(hot)) p.hover(b[hot], hot === 'rndseed' ? 1 : 2);
     const q = L.lcd; p.display(q); let y = q.y + 3;
     if (told) { if (told.ok != null) p.icon(told.ok ? 'tick' : 'cross', q.x + 5, y + (told.ok ? 1 : 0), told.ok ? COL.greenLight : '#ff4040'); const k = told.ok == null ? 5 : 18; lines(told.t, q.w - k - 6, sl).slice(0, L.n).forEach((z, i) => p.text(z, q.x + k, y + i * 10, told.ok ? COL.greenLight : YEL, sl)); }
@@ -185,20 +195,26 @@
     let id = UI.by.mouse ? hot : me; if (id && /^tile/.test(id)) return STYLES[+id.slice(4)][2]; if (id && /[<>]$/.test(id)) id = id.slice(0, -1);
     if (id && /^rnd_/.test(id)) { const k = id.slice(4); return say(opt, k)[2]; } const h = HELP[id] || say(opt, 'vibe')[2]; return typeof h === 'function' ? h() : h;
   }
-  // (the car, going round the map: about a lap in ten seconds)
+  // (the map: a new one's road runs out from the start, in half a second; then its scenery, and the car going round, about a lap in ten seconds)
+  const DRAW = 550; let fresh = 0; const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  function chartUp() {
+    const t = cur(), q = calm.matches ? 1 : (performance.now() - fresh) / DRAW, X = L.map.x + 1, Y = L.map.y + 1; if (q >= 1) { c.drawImage(t.map.cv, X, Y); return car(); }
+    c.drawImage(t.land.cv, X, Y); const r = t.g.route, n = Math.ceil(r.length * q); for (let i = 0; i < n; i++) { const x = r[i][0] * 3, y = r[i][1] * 3; c.drawImage(t.map.cv, x, y, 3, 3, X + x, Y + y, 3, 3); }
+    const [x, y] = r[n - 1]; box(X + x * 3, Y + y * 3, 3, 3, WH);
+  }
   function car() {
-    const t = cur(), r = t.g.route, n = r.length, f = ((performance.now() - t0) / 1000 * Math.max(8, n / 10)) % n, i = Math.floor(f), a = r[i], z = r[(i + 1) % n], q = f - i, x = L.map.x + 1 + Math.round((a[0] + (z[0] - a[0]) * q + .5) * 3 - .5), y = L.map.y + 1 + Math.round((a[1] + (z[1] - a[1]) * q + .5) * 3 - .5);
+    const t = cur(), r = t.g.route, n = r.length, f = (Math.max(0, performance.now() - t0 - DRAW) / 1000 * Math.max(8, n / 10)) % n, i = Math.floor(f), a = r[i], z = r[(i + 1) % n], q = f - i, x = L.map.x + 1 + Math.round((a[0] + (z[0] - a[0]) * q + .5) * 3 - .5), y = L.map.y + 1 + Math.round((a[1] + (z[1] - a[1]) * q + .5) * 3 - .5);
     box(x - 2, y - 2, 5, 5, '#000'); box(x - 1, y - 1, 3, 3, '#ff3030'); box(x, y - 1, 1, 1, '#ffb0b0');
   }
-  let last = 0; function run(now) { if (!dlg.open) return; requestAnimationFrame(run); if (now - last < 40 || !L || !cur() || !UI.ready()) return; last = now; c.drawImage(cur().map.cv, L.map.x + 1, L.map.y + 1); car(); }
+  let last = 0; function run(now) { if (!dlg.open) return; requestAnimationFrame(run); if (now - last < 40 || !L || !cur() || !UI.ready()) return; last = now; chartUp(); }
 
   // ---- chosen
   const set = () => ROWS[1].filter(r => opt[r.k] !== 'auto').length;   // (how many of the extras are not the style's own)
-  const stops = () => ['rndtab' + page, ...ROWS[page].flatMap(r => r.of ? ['rnd_' + r.k] : ['rndseed', 'rndcode']), ...(page ? ['rndback'] : []), ...(past.length > 1 ? ['rndprev', 'rndnext'] : []), 'rndnew', 'rnduse', 'rndrace', 'rndx'];
-  function turn(i, to) { page = i; told = null; hot = null; ROWS.forEach((l, j) => { for (const r of l) for (const id of r.of ? ['rnd_' + r.k] : ['rndseed', 'rndcode']) $(id).hidden = j !== i; }); $('rndback').hidden = !i; $(to || 'rndtab' + i).focus(); draw(); }
+  const stops = () => ['rndtab' + page, ...ROWS[page].flatMap(r => r.of ? ['rnd_' + r.k] : ['rndseed', 'rndday', 'rndcode']), ...(page ? ['rndback'] : []), ...(past.length > 1 ? ['rndprev', 'rndnext'] : []), 'rndnew', 'rnduse', 'rndrace', 'rndx'];
+  function turn(i, to) { page = i; told = null; hot = null; ROWS.forEach((l, j) => { for (const r of l) for (const id of r.of ? ['rnd_' + r.k] : ['rndseed', 'rndday', 'rndcode']) $(id).hidden = j !== i; }); $('rndback').hidden = !i; $(to || 'rndtab' + i).focus(); draw(); }
   function step(k, d) { const l = row(k).of, i = l.findIndex(q => q[0] === opt[k]), n = k === 'vibe' ? (i + d + l.length) % l.length : Math.max(0, Math.min(l.length - 1, i + d)); change(k, l[n][0]); }
   function hop(d) { if (at + d < 0 || at + d >= past.length) return tell(null, d < 0 ? 'This is the first one.' : 'This is the last one. Another makes a new one.'); at += d; told = null; Object.assign(opt, cur().asked); up(); }
-  function typed() {   // (the seed's box: a code, or a word)
+  function typed() { if (doing) return;   // (the seed's box: a code, or a word)
     const v = $('rndseed').value, q = uncode(v), s = bare(v); if (q) { Object.assign(opt, q.o); add(make(q.seed)); $('rndseed').value = q.seed; return tell(true, 'That was a code. Here is the track.'); }
     if (/\bR\d-/i.test(v)) return tell(false, 'Not a code I know. Copy all of it.');   // (another version's, or part of one) if (!s) { $('rndseed').value = cur().seed; return; } $('rndseed').value = s; if (s !== cur().seed) { told = null; add(make(s)); }
   }
@@ -207,11 +223,12 @@
     const t = cur(), base = t.seed.slice(0, 8); let n = base; const is = f => { const d = K.fileOf(f); return !!d && d.length === t.g.data.length && t.g.data.every((v, i) => v === d[i]); };
     for (let i = 2; K.exists(n + '.TRK') && !is(n + '.TRK'); i++) n = base.slice(0, 8 - String(i).length) + i;
     const r = await K.addFiles([new File([t.g.data], n + '.TRK')], async () => true, true); if (r.full.length) { tell(false, 'No room for it: this browser\'s store is full.'); return null; } if (!r.added.length) { tell(false, 'It could not be added.'); return null; }
-    was = null; clearTimeout(wait); while (busy) await new Promise(q => setTimeout(q, 20)); await K.show(n, t.g.data); return { n, stays: r.kept };
+    was = back = null; clearTimeout(wait); while (busy) await new Promise(q => setTimeout(q, 20)); await K.show(n, t.g.data); return { n, stays: r.kept };
   }
   let doing = false;
   async function take(race) { if (doing) return; doing = true; try { const k = await keep(); if (!k) return; close(); if (race) await K.race(); else if (window.qolSay) qolSay(k.n + ' is on your list of tracks' + (k.stays ? '' : '. Gone when you close the page')); } finally { doing = false; } }
   const act = { rndtab0: () => turn(0), rndtab1: () => turn(1), rndprev: () => hop(-1), rndnext: () => hop(1), rndnew: another, rnduse: () => take(false), rndrace: () => take(true), rndx: () => close(),
+    rndday() { const d = today(), i = past.findIndex(isToday); if (i >= 0) { at = i; Object.assign(opt, cur().asked); up(); } else { Object.assign(opt, d.o); add(make(d.seed)); } tell(true, 'The track of the day. Everybody has this one today.'); },
     async rndcode() { const s = code(cur()); try { await navigator.clipboard.writeText(s); tell(true, 'Copied: ' + s); } catch (_) { const e = $('rndseed'); e.value = s; e.focus(); e.select(); tell(null, coarse.matches ? 'Here it is: hold a finger on it, then Copy.' : 'Here it is, marked: press Ctrl+C, or Cmd+C on a Mac.'); } },
     rndback() { if (!set()) return tell(null, 'They all are already.'); for (const r of ROWS[1]) opt[r.k] = 'auto'; store('stunts-rnd', JSON.stringify(opt)); told = null; add(make(cur().seed)); } };
   for (const id in act) $(id).addEventListener('click', () => { if (!doing) act[id](); });
@@ -227,29 +244,34 @@
   dlg.addEventListener('pointerdown', e => { if (e.target.tagName === 'BUTTON') { down = e.target.id; draw(); } }); for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { if (down) { down = null; draw(); } }, true);
 
   // ---- opened and closed
-  const there = () => typeof view !== 'undefined' && !!view && !!view.previewView && !window.stuntsPicker && !window.stuntsBox && !document.getElementById('setup');
+  const there = () => typeof view !== 'undefined' && !!view && !!view.previewView && !window.stuntsPicker && !window.stuntsBox && !window.stuntsEditor && !document.getElementById('setup');
+  // (from the main menu too: over to the track menu, and the box opens there; one random race after another)
+  const main = () => typeof ends !== 'undefined' && ends.at === 4 && !window.stuntsBox && !window.stuntsOptions && !document.getElementById('loading') && !document.getElementById('setup') && !document.querySelector('dialog[open]'); let coming = 0;
+  const come = () => { if (performance.now() - coming < 4000) return; coming = performance.now(); K.menu(); };
   function open() {
     if (dlg.open || !there() || document.querySelector('dialog[open]')) return; const o = K.current(); if (!o.data) return;
-    was = { name: o.name, data: o.data }; told = null; down = null; hot = null; UI.face(); fitBox(); dlg.showModal(); beside(true);
+    was = back || { name: o.name, data: o.data }; told = null; down = null; hot = null; UI.face(); fitBox(); dlg.showModal(); beside(true);
     // (the ones made before are still there, the last one looked at up again; the choices as last made here, not a code's)
     if (cur()) { Object.assign(opt, cur().asked); up(); } else add(make(newSeed())); turn(0, 'rndnew'); requestAnimationFrame(run);
   }
-  async function close() { if (!dlg.open) return; dlg.close(); beside(false); view.asideAt = null; clearTimeout(wait); if (was) { const w = was; was = null; while (busy) await new Promise(q => setTimeout(q, 20)); if (there()) await K.show(w.name, w.data); } }
+  // (back: the track that is on its way back; opened again meanwhile, it is still the one to go back to, not the random one the game yet shows)
+  let back = null; const eq = (a, b) => a.name === b.name && !!a.data && a.data.every((v, i) => v === b.data[i]);
+  async function close() { if (!dlg.open) return; dlg.close(); beside(false); view.asideAt = null; clearTimeout(wait); if (was) { const w = back = was; was = null; while (busy) await new Promise(q => setTimeout(q, 20)); if (!dlg.open && there()) await K.show(w.name, w.data); for (let i = 0; i < 150 && back === w && !dlg.open && !eq(K.current(), w); i++) await new Promise(q => setTimeout(q, 20)); if (back === w && !dlg.open) back = null; } }
   opener.el.addEventListener('click', () => { pads = {}; open(); });
-  dlg.addEventListener('cancel', e => { e.preventDefault(); close(); }); addEventListener('resize', () => { if (dlg.open) { fitBox(); draw(); } });
-  let out = false; dlg.addEventListener('pointerdown', e => { out = e.target === dlg; }); dlg.addEventListener('click', e => { const o = out; out = false; if (e.target === dlg && o) close(); });   // (a click beside it closes it)
+  dlg.addEventListener('cancel', e => { e.preventDefault(); if (!doing) close(); }); addEventListener('resize', () => { if (dlg.open) { fitBox(); draw(); } });
+  let out = false; dlg.addEventListener('pointerdown', e => { out = e.target === dlg; }); dlg.addEventListener('click', e => { const o = out; out = false; if (e.target === dlg && o && !doing) close(); });   // (a click beside it closes it)
 
   // ---- the keys: while it is up they are its own, and none reach the game
   function move(d) { const l = stops(), i = l.indexOf(focus()); $(l[(i + d + l.length) % l.length]).focus(); }
   const PAIR = ['rndprev', 'rndnext', 'rndnew', 'rnduse', 'rndrace', 'rndx'];
   // (up and down go from line to line: the two arrows by the map are one, the buttons under it another)
-  function line(d) { const l = [['rndtab' + page], ...ROWS[page].map(r => r.of ? ['rnd_' + r.k] : ['rndseed', 'rndcode']), ...(page ? [['rndback']] : []), ...(past.length > 1 ? [['rndprev', 'rndnext']] : []), ['rndnew', 'rnduse', 'rndrace', 'rndx']], i = l.findIndex(q => q.includes(focus())), n = l[(i + d + l.length) % l.length]; $(n[0]).focus(); }
-  function across(d) { const id = focus(); if (/^rndtab/.test(id)) return turn(page ? 0 : 1); if (/^rnd_/.test(id)) return step(id.slice(4), d); for (const g of [['rndseed', 'rndcode'], PAIR.slice(0, 2), PAIR.slice(2)]) { const i = g.indexOf(id); if (i >= 0) return void $(g[(i + d + g.length) % g.length]).focus(); } }
+  function line(d) { const l = [['rndtab' + page], ...ROWS[page].map(r => r.of ? ['rnd_' + r.k] : ['rndseed', 'rndday', 'rndcode']), ...(page ? [['rndback']] : []), ...(past.length > 1 ? [['rndprev', 'rndnext']] : []), ['rndnew', 'rnduse', 'rndrace', 'rndx']], i = l.findIndex(q => q.includes(focus())), n = l[(i + d + l.length) % l.length]; $(n[0]).focus(); }
+  function across(d) { const id = focus(); if (/^rndtab/.test(id)) return turn(page ? 0 : 1); if (/^rnd_/.test(id)) return step(id.slice(4), d); for (const g of [['rndseed', 'rndday', 'rndcode'], PAIR.slice(0, 2), PAIR.slice(2)]) { const i = g.indexOf(id); if (i >= 0) return void $(g[(i + d + g.length) % g.length]).focus(); } }
   const swallow = new Set();
   addEventListener('keyup', e => { if (swallow.delete(e.code)) { e.stopImmediatePropagation(); if (!/^(INPUT|BUTTON)$/.test(e.target.tagName)) e.preventDefault(); } }, true);
   addEventListener('keydown', e => {
-    const k = e.code; if (!dlg.open) { if (k !== 'KeyR' || e.repeat || e.ctrlKey || e.altKey || e.metaKey || typing() || !there() || document.querySelector('dialog[open]')) return; swallow.add(k); e.stopImmediatePropagation(); e.preventDefault(); open(); return; }
-    e.stopImmediatePropagation(); swallow.add(k); if (e.isComposing) return; const ed = document.activeElement, mark = ed.tagName === 'INPUT', mod = e.shiftKey || e.ctrlKey || e.metaKey || e.altKey, no = () => e.preventDefault();
+    const k = e.code; if (!dlg.open) { if (k !== 'KeyR' || e.repeat || e.ctrlKey || e.altKey || e.metaKey || typing() || !(there() || main()) || document.querySelector('dialog[open]')) return; swallow.add(k); e.stopImmediatePropagation(); e.preventDefault(); if (there()) open(); else come(); return; }
+    e.stopImmediatePropagation(); swallow.add(k); if (e.isComposing) return; if (doing) { e.preventDefault(); return; } const ed = document.activeElement, mark = ed.tagName === 'INPUT', mod = e.shiftKey || e.ctrlKey || e.metaKey || e.altKey, no = () => e.preventDefault();
     if (k === 'Escape') { no(); if (!e.repeat) close(); } else if (k === 'Tab') { no(); move(e.shiftKey ? -1 : 1); } else if (k === 'PageUp' || k === 'PageDown') { no(); if (!e.repeat) turn(page ? 0 : 1); }
     else if (/^Arrow(Up|Down)$/.test(k) && !mod) { no(); line(k === 'ArrowDown' ? 1 : -1); }
     else if (/^Arrow(Left|Right)$/.test(k) && !mod) { const d = k === 'ArrowRight' ? 1 : -1; if (mark && ed.value && !(d < 0 ? ed.selectionEnd === 0 : ed.selectionStart === ed.value.length || ed.selectionStart === 0 && ed.selectionEnd === ed.value.length)) return; no(); across(d); }
@@ -260,11 +282,11 @@
   function padIn(now) {
     const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null; if (!gp) return; const P = UI.dev.PAD.menu, dp = K.dpad(gp), b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), x = gp.axes[0] || 0, y = gp.axes[1] || 0;
     const q = { u: dp.u || y < -.6, d: dp.d || y > .6, l: dp.l || x < -.6, r: dp.r || x > .6, a: b(0), x: b(1) || b(9), n: b(P.KeyR), p: b(P.PageUp) || b(P.PageDown) }, hit = k => q[k] && pads[k] === false;
-    if (!dlg.open) { going = null; if (hit('n') && there() && !document.querySelector('dialog[open]')) { UI.by.keys(); open(); } pads = q; return; }
-    if (hit('u')) line(-1); if (hit('d')) line(1); if (hit('l')) across(-1); if (hit('r')) across(1); if (hit('p')) turn(page ? 0 : 1); if (hit('n') && !doing) another();
+    if (!dlg.open) { going = null; if (hit('n') && !document.querySelector('dialog[open]')) { if (there()) { UI.by.keys(); open(); } else if (main()) come(); } pads = q; return; }
+    if (doing) { pads = q; return; } if (hit('u')) line(-1); if (hit('d')) line(1); if (hit('l')) across(-1); if (hit('r')) across(1); if (hit('p')) turn(page ? 0 : 1); if (hit('n') && !doing) another();
     // (what leaves the box, as the button is let go: held on, it was a key for the game)
     if (hit('a') && !doing) { const id = focus(); if (/^(rnduse|rndrace|rndx)$/.test(id)) going = id; else if (/^rnd_/.test(id)) step(id.slice(4), 1); else if (id === 'rndseed') another(); else if (act[id]) act[id](); } if (hit('x')) going = 'rndx';
     if (going && !q.a && !q.x) { const g = going; going = null; act[g](); } pads = q;
   }
-  const loop = now => { requestAnimationFrame(loop); const on = there(); window.stuntsRndNeed = opener.need; opener.place(on, 0, 1, 0, K.opener.need); padIn(now); }; requestAnimationFrame(loop);
+  const loop = now => { requestAnimationFrame(loop); const on = there(); if (coming && on && view.previewShown) { coming = 0; open(); } else if (coming && now - coming > 5000) coming = 0; if (dlg.open && !doing && (window.stuntsEditor || window.stuntsPicker)) { was = null; dlg.close(); beside(false); view.asideAt = null; clearTimeout(wait); } window.stuntsRndNeed = opener.need; opener.place(on, 0, 1, 0, K.opener.need); padIn(now); }; requestAnimationFrame(loop);
 })();

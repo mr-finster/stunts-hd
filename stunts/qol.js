@@ -220,7 +220,7 @@
       const { name, data } = queue.shift();
       while (Atomics.load(IB, 0) !== Atomics.load(IB, 1)) await sleep(20);   // (the worker has taken the last one: one file at a time)
       IU.fill(0, 16, 32); for (let i = 0; i < name.length; i++) IU[16 + i] = name.charCodeAt(i);
-      if (data === 'restart') IB[2] = -3; else if (data === 'rewind') IB[2] = -4; else if (data === 'pick') IB[2] = -2; else if (data === 'race') IB[2] = -6; else if (data && data.show) { IU.set(data.show, 32); IB[2] = -5; } else if (data) { IU.set(data, 32); IB[2] = data.length; } else IB[2] = -1;   // (-1: the file is deleted; -2: the track menu takes this track next; -5: shows this one, no file; -6: races it)
+      if (data === 'restart') IB[2] = -3; else if (data === 'rewind') IB[2] = -4; else if (data === 'pick') IB[2] = -2; else if (data === 'race') IB[2] = -6; else if (data === 'tracks') IB[2] = -7; else if (data && data.show) { IU.set(data.show, 32); IB[2] = -5; } else if (data) { IU.set(data, 32); IB[2] = data.length; } else IB[2] = -1;   // (-1: the file is deleted; -2: the track menu takes this track next; -5: shows this one, no file; -6: races it)
       Atomics.add(IB, 0, 1);
     }
     sending = false;
@@ -1262,7 +1262,7 @@
     }
     // (for the Random track box, trkrnd.js: the map, the track on the menu, files in; show: a track on the menu that is no file yet; race: off with it)
     const told2 = async (name, data) => { queue.push({ name, data }); pump(); while (queue.length || sending || Atomics.load(IB, 0) !== Atomics.load(IB, 1)) await sleep(15); };
-    window.StuntsTracks = { opener, chart, SIDE, piece, current, addFiles, exists, dpad, fileOf: f => saved[f] || (window.stuntsBoot && stuntsBoot.files && stuntsBoot.files[f]) || null, validTrk, noScenery, show: (name, data) => told2(name, { show: data }), race: () => told2('RACE', 'race') };
+    window.StuntsTracks = { opener, chart, SIDE, piece, current, addFiles, exists, dpad, fileOf: f => saved[f] || (window.stuntsBoot && stuntsBoot.files && stuntsBoot.files[f]) || null, validTrk, noScenery, show: (name, data) => told2(name, { show: data }), race: () => told2('RACE', 'race'), menu: () => told2('TRACKS', 'tracks') };
     // files dropped on the page (above): while the box or the track menu is up, taken in here, its question and answers with them
     window.trkDrop = list => {
       if (!dlg.open) { if (!(view && view.previewView) || window.stuntsPicker || document.querySelector('dialog[open]') || document.getElementById('setup')) return false; open(1); }
