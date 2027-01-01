@@ -7,7 +7,7 @@
 // whoever writes a shader by them writes it with them (StuntsLight.use). With the game's own light (hour 'original') a weather brings midday's (hires-view.js, setHour)
 'use strict';
 (function (root) {
-  const T = root.THREE, LI = root.StuntsLight, ASKED = (/[?&]weather=(clear|cloudy|rain|fog|snow|storm)\b/.exec(root.location ? root.location.search : '') || [])[1];
+  const T = root.THREE, LI = root.StuntsLight, NO3D = /[?&]noclouds3d\b/.test(root.location ? root.location.search : ''), ASKED = (/[?&]weather=(clear|cloudy|rain|fog|snow|storm)\b/.exec(root.location ? root.location.search : '') || [])[1];
   if (!T || !LI) return;
   // By weather, by hour: what differs from the clear hour's colours (hires-light.js, HOURS). An hour not listed here (dusk, night)
   // is worked out from its own clear sky: see other. k: how fast the horizon's colour gives way overhead (the clear sky's: 4)
@@ -357,12 +357,13 @@ void main() {
     const w = WX[W.name], cam = view.camPos;
     U.weT.value = now / 1000 % 3600; U.weEye.value.copy(cam);
     W.land(view);
-    // the clouds' second layer: larger, flatter, closer together
-    if (w.deck && root.StuntsClouds) {
+    // the clouds' second layer: larger, flatter, closer together. Solid as the first, so with Clouds with depth off there is none: only the game's flat ones
+    const deck = !!w.deck && !!root.StuntsClouds && root.stuntsFx.sky3d && !NO3D;
+    if (deck) {
       const of = W.name + !!view.clouds3; if (W.deckOf !== of) { W.deckOf = of; const l = sheet(view, W.name); W.deck.list = l; }
       W.deck.update(cam, now / 1000, view.domeMat.uniforms.horizon.value, view.cam);
     }
-    if (W.deck) W.deck.show(!!w.deck);
+    if (W.deck) W.deck.show(deck);
     W.falls(view, now, clock);
   };
   // What falls round the camera, and the lightning: in a race, and on the track screen (its clock the display's)

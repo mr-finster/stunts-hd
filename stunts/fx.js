@@ -56,8 +56,7 @@
       { label: 'Water reflections', k: 'refl', cost: 2, text: 'Water mirrors sky, track and cars.', url: /[?&]norefl\b/, forced: false, lite: () => !FX.full, held: () => low() >= 1 },
       { label: 'Moving water', k: 'waves', cost: 1, text: 'Small waves run over the water.',
         note: () => { const p = SU.wants(FX), plain = !view.hourCan() || p.hour === 'original' && p.weather === 'clear'; return FX.waves && plain && (!FX.refl || low() >= 1 || /[?&]norefl\b/.test(Q)) ? 'Needs Water reflections on.' : ''; } },   // (by an hour's light, or in a weather, they show in the sky and the light on the water too)
-      { label: 'Clouds with depth', k: 'sky3d', cost: 1, text: 'Solid clouds that move past as you drive.', url: /[?&]noclouds3d\b/, forced: false,
-        note: () => !FX.sky3d && view.hourCan() && (StuntsWeather.WX[StuntsWeather.want(FX)] || {}).deck ? L.small ? 'This weather keeps its own.' : 'This weather keeps clouds of its own.' : '' },
+      { label: 'Clouds with depth', k: 'sky3d', cost: 1, text: 'Solid clouds that move past as you drive.', url: /[?&]noclouds3d\b/, forced: false },
     ] },
     { name: 'Action', icon: 'crash', text: 'What happens as you drive and crash.', rows: [
       { label: 'HD explosions', k: 'boom', cost: 1, text: 'Fire and smoke in full detail. Off: the game\'s own.', then: () => { Atomics.store(ogI, 3, FX.boom ? 0 : 1); if (view.raceView && view.boomFx && Object.values(view.boomFx.cars || {}).some(Boolean)) Atomics.add(ogI, 2, 1); } },   // (off: the original's own, hires-capture.js; after a crash the paused picture asked for once more, as H does)
