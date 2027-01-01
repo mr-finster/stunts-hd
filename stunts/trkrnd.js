@@ -270,7 +270,7 @@
   const DRAW = 550; let fresh = 0; const calm = matchMedia('(prefers-reduced-motion: reduce)');
   function chartUp() {
     const t = cur(), q = calm.matches ? 1 : (performance.now() - fresh) / DRAW, X = L.map.x + 1, Y = L.map.y + 1; if (q >= 1) { c.drawImage(t.map.cv, X, Y); return car(); }
-    c.drawImage(t.land.cv, X, Y); const r = t.g.route, n = Math.ceil(r.length * q); for (let i = 0; i < n; i++) { const x = r[i][0] * 3, y = r[i][1] * 3; c.drawImage(t.map.cv, x, y, 3, 3, X + x, Y + y, 3, 3); }
+    c.drawImage(t.land.cv, X, Y); const r = t.g.route, n = Math.max(1, Math.ceil(r.length * q)); for (let i = 0; i < n; i++) { const x = r[i][0] * 3, y = r[i][1] * 3; c.drawImage(t.map.cv, x, y, 3, 3, X + x, Y + y, 3, 3); }
     const [x, y] = r[n - 1]; box(X + x * 3, Y + y * 3, 3, 3, WH);
   }
   function car() {
