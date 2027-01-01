@@ -84,17 +84,20 @@
     #trkrnd ::selection { background: ${COL.blue}; color: ${WH}; }
     #rndmsg { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }`;
   document.head.appendChild(css);
-  if (!UI.ICON.dice) UI.ICON.dice = ['.###########.', '#...........#', '#.##.....##.#', '#.##.....##.#', '#...........#', '#....###....#', '#....###....#', '#....###....#', '#...........#', '#.##.....##.#', '#.##.....##.#', '#...........#', '.###########.'];
-  Object.assign(UI.ICON, {   // (what is in a track, and on the second page what there can be more or less of)
-    r_jumps: ['.....###.....', '...#######...', '....#...#....', '.............', '...#.....#...', '..##.....##..', '.###.....###.', '####.....####'],
-    r_loops: ['...#####...', '..##...##..', '.##.....##.', '.#.......#.', '.#.......#.', '.##.....##.', '..##...##..', '...#####...', '###########'],
-    r_pipes: ['..#########..', '.###########.', '#####...#####', '####.....####', '###.......###', '###.......###', '###.......###', '###.......###'],
-    r_hills: ['.............', '........#....', '...#...###...', '..###.#####..', '.###########.', '#############', '#############'],
-    r_lakes: ['.##...##...##', '#..#.#..#.#..', '....#....#...', '.............', '.##...##...##', '#..#.#..#.#..', '....#....#...'],
-    r_place: ['....###....', '..#######..', '.#########.', '.#########.', '..#######..', '....###....', '.....#.....', '.....#.....', '...#####...'],
-    r_time: ['...###...', '.##...##.', '.#..#..#.', '#...#...#', '#...###.#', '#.......#', '.#.....#.', '.##...##.', '...###...'],
-    pencil: ['......##.', '.....####', '....#.##.', '...#.#.#.', '..#.#.#..', '.#.#.#...', '.##.#....', '.###.....', '#........'],
-  });
+  if (!UI.ICON.dice) UI.ICON.dice = ['.###########.', '#############', '##..#####..##', '##..#####..##', '#############', '#####...#####', '#####...#####', '#####...#####', '#############', '##..#####..##', '##..#####..##', '#############', '.###########.'];
+  // ---- small pictures of the things on a track, a letter a colour, lit from the left and edged in black (what a button does is a white sign of the kit's, UI.ICON)
+  const INK = { r: '#f03c3c', d: '#a01c1c', b: '#a8e0ff', k: '#101010', t: '#d8a070', s: '#98643c', l: '#ffe4bc', w: '#ffffff', g: '#a0a0ac', y: '#ffe040', o: '#c88c20', p: '#ff9c9c', G: '#5cb84c', h: '#a4ec90', D: '#2a7c30', E: '#185828', B: '#3070e0', c: '#a0d0ff', n: '#7c4c2c', i: '#c0d4f0' };
+  const CAR = ['....rrrrr....', '...rbbrbbr...', '.rrrrrrrrrrr.', 'rrrrrrrrrrrry', 'ddkkdddddkkdd', '..kk.....kk..'];
+  const PART = {
+    jumps: ['...........rrr...', '..........rbbbr..', '........rrrrrrrrr', '........rggrrrggr', '.....l...gg...gg.', '....lts..........', '...ltts..........', '..lttts..........', '.ltttts..........', 'lttttts..........'],
+    loops: ['....wwwwwww....', '...ww.....gg...', '..ww.......gg..', '..ww.......gg..', '..ww.......gg..', '...ww.....gg...', '....ww...gg....', '.....ww.gg.....', 'wwwwwwwggwwwwww'],
+    pipes: ['....lllll....', '..lltttttss..', '.llttkkkttss.', '.lttkkkkktts.', 'lltkkkkkkktss', 'lltkykkkyktss', 'lltkkkkkkktss', 'lltkkkkkkktss'],
+    hills: ['..........hh....', '.........hhGG...', '...hhh..hhGGGG..', '..hhGGGhhGGGGGD.', '.hhGGGGGGGGGGGD.', 'hhGGGGGGGGGGGGDD'],
+    lakes: ['.....cccccc.....', '...ccBBBBBBBB...', '.cBBBcccBBBBBBB.', 'cBBBBBBBBBBccBBB', '.BBBBccBBBBBBBB.', '...BBBBBBBBBB...'],
+    place: ['...hhhG...', '.hhhGGGGG.', '.hhGGGGGD.', 'hhGGGGGGDD', '.GGGGGGDD.', '..GGGDDD..', '....nn....', '....nn....', '...nnnn...'],
+    time: ['..wwwww..', '.wwwkwww.', 'wwwwkwwwg', 'wwwwkwwwg', 'wwwwkkkwg', 'wwwwwwwwg', 'wwwwwwwgg', '.wwwwwgg.', '..ggggg..'],
+    pencil: ['......pp.', '.....gppp', '....yygpp', '...yyyog.', '..yyyoo..', '.yyyoo...', '.lyoo....', '.llo.....', 'k........'] };
+  const part = (k, x, y, edge = '#000') => { const q = PART[k], on = (i, j) => q[j] && q[j][i] && q[j][i] !== '.'; for (let j = -1; j <= q.length; j++) for (let i = -1; i <= q[0].length; i++) if (on(i, j)) box(x + i, y + j, 1, 1, INK[q[j][i]]); else if (edge && (on(i - 1, j) || on(i + 1, j) || on(i, j - 1) || on(i, j + 1))) box(x + i, y + j, 1, 1, edge); };
   const opener = UI.opener('rndbtn', 'Random', 'dice', 'Random track (R)', 'KeyR', 'Random track'); K.row = [K.bin, opener, K.opener];
   K.random = s => { const q = uncode(s), t = q && make(q.seed, q.o, q.want); return t ? { name: free(t.want, t.g.data), data: t.g.data } : null; };   // (for Import's paste box)
   const dlg = document.createElement('dialog'); dlg.id = 'trkrnd'; dlg.setAttribute('aria-label', 'Random track');
@@ -144,26 +147,43 @@
 
   // ---- drawn. The styles' pictures: a bit of road under each one's sky, and what it is known for
   const { box, round } = art;
-  const PIC = { classic: ['#3f8ee8', '#a8d4ff', '#75bf62', '#2f7c2a'], stunts: ['#3c50c8', '#f0a878', '#8c5c50', '#3c8a34'], speed: ['#5868d8', '#ffd890', '#c08850', '#a88848'], rally: ['#4a90d8', '#d8ecff', '#6c9c48', '#4c7c2c'], winter: ['#6c8cc0', '#dce8f8', '#f4f8ff', '#3c7c44'], city: ['#2c3c78', '#d08088', '#3c4468', '#4c5058'], any: ['#202040', '#5050a0', '#303060', '#282850'] };
+  // all seven the same way: a sky in bands, a ridge with the light on its crest, land, and the road coming to you from the middle, its lines longer the nearer they are
+  const PIC = { classic: ['#3f8ee8', '#b8dcff', '#75bf62', '#338a30'], stunts: ['#3c50c8', '#f8a878', '#9c6454', '#3c8a34'], speed: ['#4868d8', '#ffdc98', '#c88c54', '#b89450'], rally: ['#4a90d8', '#d8ecff', '#80a850', '#5c8834'], winter: ['#5c80bc', '#dce8f8', '#b0c8e8', '#f0f4fc'], city: ['#24306c', '#e08c88', '#343c60', '#6c7078'], any: ['#202050', '#5050a8', '#30306c', '#282858'] };
   const mixc = (a, b, f) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - f) + parseInt(b.slice(i, i + 2), 16) * f).toString(16).padStart(2, '0')).join('');
+  const SPOT = {
+    cloud: ['...www....', '.wwwwwww..', 'wwwwwwwwww'],
+    sun: ['..yyy..', '.yyyyy.', 'yyyyyyy', 'yyyyyyy', 'yyyyyyy', '.yyyyy.', '..yyy..'],
+    bush: ['..hhG..', '.hGGGD.', 'GGGGDDD'], rock: ['..lt..', '.lttts', 'ltttss'],
+    pine: ['...D...', '..DDE..', '..DDE..', '.DDDEE.', '..DDE..', '.DDDEE.', 'DDDDEEE', '...n...'],
+    snowy: ['...w...', '..wwi..', '..DDE..', '.wwwii.', '..DDE..', '.wwwwi.', 'DDDDEEE', '...n...'],
+    lamp: ['yy..', '..g.', '..g.', '..g.', '..g.', '..g.', '..g.'], lamp2: ['..yy', '.g..', '.g..', '.g..', '.g..', '.g..', '.g..'],
+    ask: ['..yyyyy..', '.yyyyyyy.', 'yyy...yyy', 'yy.....yy', '......yyy', '.....yyy.', '....yyy..', '....yy...', '....yy...', '.........', '....yy...', '....yy...'] };
   function picture(k, X, Y, w, h) {
-    const [top, low, hill, land] = PIC[k], hz = Math.round(h * .55), dot = (x, y, col, a = 1, b = 1) => { const x1 = Math.max(0, x), y1 = Math.max(0, y), x2 = Math.min(w, x + a), y2 = Math.min(h, y + b); if (x2 > x1 && y2 > y1) box(X + x1, Y + y1, x2 - x1, y2 - y1, col); };
-    for (let y = 0; y < hz; y++) for (let x = 0; x < w; x++) dot(x, y, mixc(top, low, Math.min(4, Math.floor(y / hz * 4 + [.125, .625, .875, .375][(x & 1) + 2 * (y & 1)])) / 4));
-    if (k === 'any') { dot(0, 0, '#34347c', w, h); for (let i = 0; i < 9; i++) dot((i * 11 + 3) % w, (i * 7 + 2) % h, '#7878d0'); ['.#####.', '##...##', '##...##', '....##.', '...##..', '...##..', '.......', '...##..', '...##..'].forEach((r, j) => { [...r].forEach((q, i) => { if (q === '#') { dot((w >> 1) - 3 + i + 1, (h >> 1) - 4 + j + 1, '#000'); } }); }); ['.#####.', '##...##', '##...##', '....##.', '...##..', '...##..', '.......', '...##..', '...##..'].forEach((r, j) => { [...r].forEach((q, i) => { if (q === '#') dot((w >> 1) - 3 + i, (h >> 1) - 4 + j, YEL); }); }); return; }
-    for (let x = 0; x < w; x++) { const f = x / w, t = k === 'winter' ? Math.round(h * .32 * Math.max(Math.abs(((f * 2.1 + .2) % 1) - .5) * 2, .25)) : k === 'city' ? [4, 4, 7, 7, 7, 3, 9, 9, 9, 5, 5, 8, 8, 6, 6][Math.floor(f * 15)] : Math.round(h * .14 * (Math.sin(f * 7 + 1) * .5 + .8)); dot(x, hz - t, hill, 1, t); if (k === 'winter') dot(x, hz - t + 4, '#7c94b8', 1, Math.max(0, t - 4)); }
-    if (k === 'city') for (let y = hz - 8; y < hz; y += 2) for (let x = 1; x < w; x += 2) if ((x * 7 + y * 5) % 3 === 0 && [4, 4, 7, 7, 7, 3, 9, 9, 9, 5, 5, 8, 8, 6, 6][Math.floor(x / w * 15)] > hz - y) dot(x, y, '#ffe88c');
-    dot(0, hz, land, w, h - hz); const road = { rally: '#b07840', winter: '#a8e4f8' }[k] || '#50505c';
-    for (let y = hz; y < h; y++) { const f = (y - hz + .5) / (h - hz), bend = k === 'speed' ? (1 - f) * (1 - f) * w * .34 : k === 'rally' ? Math.sin(f * 5) * w * .12 : k === 'classic' ? (1 - f) * (1 - f) * w * -.16 : 0, r = Math.max(1, Math.round(f * w * (k === 'city' ? .42 : .3))), m = Math.round(w / 2 + bend);
-      if (k === 'speed') dot(m - r - 1, y, (y >> 1) & 1 ? '#e03030' : WH, 2 * r + 2, 1); dot(m - r, y, road, 2 * r, 1); if (k !== 'rally' && k !== 'winter' && ((y - hz) >> 1) & 1) dot(m, y, YEL); }
-    if (k === 'stunts') {   // (a car in the air between two ramps)
-      const g = h - 5, up = Math.round(h * .3), a = Math.round(w * .36); dot(0, hz, land, w, h - hz); dot(0, g, '#50505c', w, 5); for (let x = 1; x < w; x += 6) dot(x, g + 2, YEL, 3, 1);
-      for (const m of [0, 1]) for (let x = 0; x < a; x++) { const t = Math.round(up * (x + 1) / a), X0 = m ? w - 1 - x : x; dot(X0, g - t, '#c89878', 1, t); dot(X0, g - t, '#38383f', 1, 2); if (x === a - 2 || x === a - 6) dot(X0, g - t + 2, '#8c5c44', 1, t - 2); }
-      const cx = (w >> 1) - 4, cy = g - up - Math.round(h * .24); dot(cx + 2, cy, '#ff5050', 5, 2); dot(cx + 3, cy, '#a8e0ff', 3, 1); dot(cx, cy + 2, '#e02020', 9, 2); dot(cx + 1, cy + 4, '#101010', 2, 2); dot(cx + 6, cy + 4, '#101010', 2, 2);
-      for (const [x, y] of [[-3, 3], [-6, 5], [-9, 8]]) dot(cx + x, cy + y, WH, 2, 1);
+    const [top, low, hill, land] = PIC[k], hz = Math.round(h * .52), dot = (x, y, col, a = 1, b = 1) => { const x1 = Math.max(0, x), y1 = Math.max(0, y), x2 = Math.min(w, x + a), y2 = Math.min(h, y + b); if (x2 > x1 && y2 > y1) box(X + x1, Y + y1, x2 - x1, y2 - y1, col); };
+    const put = (q, x, y, one) => q.forEach((r, j) => [...r].forEach((z, i) => { if (z !== '.') dot(x + i, y + j, one || INK[z]); })), at = f => Math.round(w * f);
+    for (let y = 0; y < (k === 'any' ? h : hz); y++) dot(0, y, mixc(top, low, Math.floor(y / (k === 'any' ? h : hz) * 8) / 7), w);
+    if (k === 'any') { for (const [x, y] of [[.12, .1], [.8, .07], [.5, .16], [.88, .36], [.1, .46], [.84, .66], [.14, .78], [.6, .9]]) dot(at(x), Math.round(h * y), '#c0c0ff'); const x = (w - 9) >> 1, y = (h - 12) >> 1; put(SPOT.ask, x + 1, y + 1, '#000'); put(SPOT.ask, x, y); return; }
+    if (k === 'classic') { put(SPOT.cloud, at(.5), at(.2)); put(SPOT.cloud, at(-.1), at(.42)); } if (k === 'rally') put(SPOT.cloud, at(.1), at(.24)); if (k === 'speed') put(SPOT.sun, at(.14), hz - 13);
+    // (the ridge; the city's is its buildings, with lights on)
+    const TALL = [7, 7, 7, 7, 12, 12, 12, 12, 9, 9, 9, 6, 6, 6, 15, 15, 15, 15, 15, 8, 8, 8, 12, 12, 12, 12, 7, 7, 7, 10, 10, 10, 10];
+    for (let x = 0; x < w; x++) { const f = x / w, t = k === 'city' ? TALL[Math.floor(f * 33)] : Math.round(h * ({ winter: .1, speed: .07 }[k] || .11) * (Math.sin(f * 7 + ({ stunts: 2.4, speed: 3.6, rally: 4.4, winter: .6 }[k] || 1)) * .45 + .9)); dot(x, hz - t, hill, 1, t); dot(x, hz - t, k === 'winter' ? WH : mixc(hill, '#ffffff', k === 'city' ? .2 : .35)); }
+    if (k === 'city') for (let y = hz - 13; y < hz - 1; y += 2) for (let x = 1; x < w; x++) { const q = Math.floor(x / w * 33), t = TALL[q]; if (t > hz - y + 1 && TALL[q - 1] === t && TALL[q + 1] === t && (x * 7 + y * 3) % 5 < 2) dot(x, y, '#ffe070'); }
+    dot(0, hz, land, w, h - hz); dot(0, hz, mixc(land, '#000000', k === 'winter' ? .08 : .18), w, 1);
+    if (k === 'stunts') {   // (a car in the air between two ramps, from the side)
+      const g = h - 5, up = Math.round(h * .24), a = at(.33); dot(0, g, '#585864', w, 5); dot(0, g, '#8c8c98', w, 1);
+      for (const m of [0, 1]) for (let x = 0; x < a; x++) { const t = Math.round(up * (x + 1) / a), X0 = m ? w - 1 - x : x; dot(X0, g - t, m ? '#b47c50' : '#c89060', 1, t); dot(X0, g - t, INK.l); if (x === a - 1) dot(X0, g - t, m ? INK.l : INK.s, 1, t); }
+      put(CAR, (w - 13) >> 1, g - up - Math.round(h * .2)); return;
     }
-    if (k === 'classic') { const x = Math.round(w * .72); dot(x, hz - 6, '#1c6a1c', 3, 6); dot(x - 1, hz - 4, '#1c6a1c', 5, 3); dot(x + 1, hz, '#5a3818', 1, 1); }
-    if (k === 'winter') for (const x of [.1, .24, .8, .93]) { const X0 = Math.round(w * x); dot(X0 - 2, hz + 5, '#14501c', 5, 2); dot(X0 - 1, hz + 3, '#14501c', 3, 2); dot(X0, hz + 1, WH, 1, 2); }
-    if (k === 'rally') for (const [x, y] of [[4, 2], [6, 4], [8, 1], [3, 5]]) dot(Math.round(w * .62) + x, h - 9 + y, '#d8b080', 2, 1);
+    const road = { rally: '#b47c44', winter: '#a4d0ec' }[k] || '#50505c', side = { rally: '#94602c', winter: '#d0e4f4', city: '#9ca0a8' }[k] || '#7c7c88', n = h - hz - 1;
+    for (let y = hz + 1; y < h; y++) {
+      const f = (y - hz - .5) / n, r = Math.max(.5, f * w * (k === 'city' ? .36 : .28)), m = w / 2 + w * ({ classic: -.2, speed: .3, rally: 0, winter: .12 }[k] || 0) * (1 - f) * (1 - f) + (k === 'rally' ? Math.sin(f * 5.4) * w * .13 : 0), a = Math.round(m - r), b = Math.round(m + r), far = Math.floor(2.6 / (f + .16)) & 1, kerb = Math.floor(6 / (f + .2)) & 1;
+      dot(a, y, road, b - a); if (b - a > 3) { const e = Math.max(1, Math.round(f * (k === 'speed' ? 2.4 : 1.4))), col = k === 'speed' ? kerb ? '#e83838' : WH : side; dot(a - (k === 'speed' ? e : 0), y, col, e); dot(b - (k === 'speed' ? 0 : e), y, col, e); }
+      if (k !== 'rally' && k !== 'winter' && far && b - a > 2) dot(Math.round(m - .5), y, YEL, f > .6 ? 2 : 1);
+      if (k === 'rally' && b - a > 6) for (const q of [-.35, .35]) dot(Math.round(m + r * q - .5), y, '#9c6834');   // (ruts)
+    }
+    if (k === 'classic') put(PART.place, at(.66), hz - 5); if (k === 'speed') { put(SPOT.rock, at(.06), hz + 7); put(SPOT.rock, at(.84), h - 9); }
+    if (k === 'rally') { put(SPOT.bush, at(.02), hz + 4); put(SPOT.bush, at(.8), h - 9); put(SPOT.pine, at(.78), hz - 5); } if (k === 'city') { put(SPOT.lamp2, at(.04), hz + 6); put(SPOT.lamp, at(.86), hz + 6); }
+    if (k === 'winter') { put(SPOT.snowy, at(.02), hz - 3); put(SPOT.snowy, at(.79), hz - 4); put(SPOT.snowy, at(-.03), hz + 9); put(SPOT.snowy, at(.84), hz + 10); for (const [x, y] of [[.1, .08], [.42, .05], [.74, .11], [.26, .2], [.58, .24], [.9, .28], [.06, .32], [.4, .37], [.72, .4]]) dot(at(x), Math.round(h * y), WH); }
   }
   const say = (o, k) => row(k).of.find(q => q[0] === o[k]) || row(k).of[0], many = (n, one, more = one + 's') => n + ' ' + (n === 1 ? one : more);
   // (about how long a lap takes: seconds a square of road, measured with the game's own opponents on 76 of them)
@@ -181,24 +201,24 @@
     const plate = q => p.sunk({ x: q.x - 1, y: q.y - 1, w: q.w + 2, h: q.h + 2 }, COL.plate); plate(L.body); if (L.card) plate(L.card);
     ROWS[page].forEach((r, i) => {
       const id = 'rnd_' + r.k, q = b[id], y = q.y + ((q.h - 8) >> 1); if (i) p.rule(q.x + 1, q.y - 1, q.w - 2); if (!m && me === id) box(q.x, q.y, q.w, q.h, COL.focus);
-      if (r.tiles) tiles().forEach((z, j) => { const on = r.of[j][0] === opt.vibe, h = z.h - 11; round(z.x, z.y, z.w, z.h, on ? WH : '#000', 1); box(z.x + 1, z.y + 1, z.w - 2, z.h - 2, on ? COL.green : '#444'); picture(r.of[j][0], z.x + 1, z.y + 1, z.w - 2, h); p.text(r.of[j][1], z.x + z.w / 2, z.y + h + 2, on ? WH : '#d4d4d4', sl, on ? COL.greenDark : 0, 'center'); if (m && hot === 'tile' + j) p.hover(z, 1); });
+      if (r.tiles) tiles().forEach((z, j) => { const on = r.of[j][0] === opt.vibe, h = z.h - 11; round(z.x, z.y, z.w, z.h, on ? WH : '#000', 1); box(z.x + 1, z.y + 1, z.w - 2, z.h - 2, on ? COL.green : '#444'); picture(r.of[j][0], z.x + 1, z.y + 1, z.w - 2, h); p.text(r.of[j][1], z.x + z.w / 2 - (long(r.of[j][1], sl) > z.w - 4 ? 1 : 0), z.y + h + 2, on ? WH : '#d4d4d4', sl, on ? COL.greenDark : 0, 'center'); if (m && hot === 'tile' + j) p.hover(z, 1); });
       else {
-        const pic = 'r_' + r.k, k = UI.ICON[pic]; if (k) p.icon(pic, q.x + 5 + ((13 - k[0].length) >> 1), q.y + ((q.h - k.length) >> 1), WH, '#000'); p.text(r.label, q.x + (k ? 24 : 5), y, WH, def, '#000');
+        const k = PART[r.k]; if (k) part(r.k, q.x + 5 + ((17 - k[0].length) >> 1), q.y + ((q.h - k.length) >> 1)); p.text(r.label, q.x + (k ? 28 : 5), y, WH, def, '#000');
         const o = say(opt, r.k), n = r.of.indexOf(o), x1 = q.x + q.w - 13, x0 = x1 - 104; p.text(o[1], (x0 + 8 + x1) >> 1, y, page && !n ? '#c8c8c8' : YEL, def, '#000', 'center'); const lit = m && hot && hot.startsWith(id) ? hot.slice(-1) : '';
         p.arrow(x0, y, -1, n > 0 ? lit === '<' ? YEL : COL.greenLight : '#525252'); p.arrow(x1, y, 1, n < r.of.length - 1 ? lit === '>' ? YEL : COL.greenLight : '#525252');
       }
       if (!m && me === id) p.mark(q);
     });
     // ---- the track: its name, in a black box to type in
-    p.display(L.map); chartUp(); { const q = b.rndname; if (L.lab) p.text('Name', L.lab.x, q.y + ((q.h - 8) >> 1), WH, def, '#000'); p.display(q); if (me !== 'rndname') p.icon('pencil', q.x + q.w - 14, q.y + ((q.h - 9) >> 1), COL.tealDim); }
+    p.display(L.map); chartUp(); { const q = b.rndname; if (L.lab) p.text('Name', L.lab.x, q.y + ((q.h - 8) >> 1), WH, def, '#000'); p.display(q); if (me !== 'rndname') part('pencil', q.x + q.w - 14, q.y + ((q.h - 9) >> 1), 0); }
     if (told) {
       const q = L.msg, k = told.ok == null ? 5 : 18, l = lines(told.t, q.w - k - 5, sl).slice(0, Math.floor((q.h - 4) / 10)), h = l.length * 10 + 6, y = q.y + Math.max(0, L.side ? q.h - h : (q.h - h) >> 1); p.display({ x: q.x, y, w: q.w, h });
       if (told.ok != null) p.icon(told.ok ? 'tick' : 'cross', q.x + 5, y + 4, told.ok ? COL.greenLight : '#ff4040'); l.forEach((z, i) => p.text(z, q.x + k, y + 4 + i * 10, told.ok ? COL.greenLight : YEL, sl));
     } else {
       // (where it is and how long a lap takes; under it what is on it: a picture each, and how many)
-      const s = L.say, w = t.g.words, a = opt.vibe === 'any' ? say(t.o, 'vibe')[1] + ', ' + t.map.land : t.map.land, x = s.x + long(a, sl) + 9; p.text(a, s.x, s.y + 1, WH, sl, '#000'); p.icon('r_time', x, s.y, '#d8d8d8', '#000'); p.text(lap(t), x + 12, s.y + 1, WH, sl, '#000');
-      const l = [['jumps', w.jumps], ['loops', w.loops + w.corkscrews], ['pipes', w.pipes + w.tunnels]].filter(q => q[1]), wide = l.reduce((n, q) => n + UI.ICON['r_' + q[0]][0].length + 3 + long(String(q[1]), sl), 0), gap = Math.min(14, Math.floor((s.w - wide) / Math.max(1, l.length - 1))); let at = s.x;
-      for (const [k, n] of l) { const r = UI.ICON['r_' + k]; p.icon('r_' + k, at, s.y + 16 + ((9 - r.length) >> 1), YEL, '#000'); at += r[0].length + 3; p.text(String(n), at, s.y + 17, WH, sl, '#000'); at += long(String(n), sl) + gap; }
+      const s = L.say, w = t.g.words, a = opt.vibe === 'any' ? say(t.o, 'vibe')[1] + ', ' + t.map.land : t.map.land, x = s.x + long(a, sl) + 9; p.text(a, s.x, s.y + 1, WH, sl, '#000'); part('time', x + 1, s.y); p.text(lap(t), x + 14, s.y + 1, WH, sl, '#000');
+      const l = [['jumps', w.jumps], ['loops', w.loops + w.corkscrews], ['pipes', w.pipes + w.tunnels]].filter(q => q[1]), wide = l.reduce((n, q) => n + PART[q[0]][0].length + 4 + long(String(q[1]), sl), 0), gap = Math.min(14, Math.floor((s.w - wide) / Math.max(1, l.length - 1))); let at = s.x;
+      for (const [k, n] of l) { const r = PART[k]; part(k, at + 1, s.y + 16 + ((9 - r.length) >> 1)); at += r[0].length + 4; p.text(String(n), at, s.y + 17, WH, sl, '#000'); at += long(String(n), sl) + gap; }
     }
     { const e = $('rndfacts'), f = facts(t); if (e.title !== f) { e.title = f; e.setAttribute('aria-label', f); } }
     for (const [id, d, ok] of [['rndprev', -1, at > 0], ['rndnext', 1, at < past.length - 1]]) { const q = b[id]; p.press(q, '', { down: ok && down === id }); p.arrow(q.x + ((q.w - 8) >> 1), q.y + ((q.h - 8) >> 1) + (ok && down === id ? 1 : 0), d, ok ? WH : '#5c5c5c'); $(id).setAttribute('aria-disabled', !ok); }
