@@ -14,7 +14,7 @@ smooth at any refresh rate, the original game's own code and physics underneath.
 <p align="center">
   <a href="https://stunts-recomp.pages.dev/">Play in your browser</a> ·
   <a href="https://github.com/mr-finster/stunts-hd/releases/latest">Download</a> ·
-  <a href="https://youtu.be/93pgOQf5fAo">Trailer</a> ·
+  <a href="https://youtu.be/-K3rg_czeVo">Trailer</a> ·
   <a href="#before-and-now">Before and now</a> ·
   <a href="#status">Status</a> ·
   <a href="#accuracy">Accuracy</a> ·
