@@ -126,7 +126,7 @@ worker.onmessage = e => {
   if (m.type === 'menu' || m.type === 'race') window.stuntsRun = m.type === 'race';   // (inside the game's race routine: qol.js, driving)
   if (m.type === 'restarted') window.stuntsRestarted = (window.stuntsRestarted || 0) + 1;   // (R got through: qol.js, restart)
   if (m.type === 'files') window.stockNames = new Set(m.names);
-  if (m.type === 'font') { hud.def = m.def; hud.led = m.led; hud.slim = m.slim; }   // (slim: the narrow letters of the game's credits, for the Effects menu's longer lines, fx.js)
+  if (m.type === 'font') { hud.def = m.def; hud.led = m.led; hud.slim = m.slim; window.stuntsShapes = m.shapes; }   // (shapes: the 3D pieces' files, trkrnd.js; slim: the narrow letters of the game's credits, for the Effects menu's longer lines, fx.js)
   if (m.type === 'hud') { hud.d = m; hud.at = performance.now(); }
 };
 // High-resolution 3D: the worker records what the original renderer was asked to draw each frame

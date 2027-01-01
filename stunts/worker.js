@@ -24,7 +24,7 @@ onmessage = async e => {
     const names = [...new Set([...html.matchAll(/href="([^"?/]+\.(?:trk|rpl))"/gi)].map(m => decodeURIComponent(m[1])))];
     await Promise.all(names.map(async n => { const r = await fetch('tracks/' + encodeURIComponent(n)); if (r.ok) files[n.toUpperCase()] = new Uint8Array(await r.arrayBuffer()); }));
   } catch (_) {}
-  postMessage({ type: 'font', def: files['FONTDEF.FNT'], led: files['FONTLED.FNT'], slim: files['FONTN.FNT'] });
+  postMessage({ type: 'font', def: files['FONTDEF.FNT'], led: files['FONTLED.FNT'], slim: files['FONTN.FNT'], shapes: Object.fromEntries(['GAME1.P3S', 'GAME2.P3S', 'SDMAIN.PVS', 'GAME1.3SH', 'GAME2.3SH', 'SDMAIN.VSH'].filter(n => files[n]).map(n => [n, files[n]])) });   // (shapes: for the Random track box's pictures; the developer copy's files are known only here)
   postMessage({ type: 'files', names: Object.keys(files) });   // (the game's own files: the page's import/export knows which names are taken)   // (the page's race display draws with the game's fonts)
   if (gate) Atomics.wait(new Int32Array(gate), 0, 0, 60000);   // (all read in; the page is still making its shaders, behind its loading screen: main.js)
   const k = new Int32Array(keys);

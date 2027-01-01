@@ -94,7 +94,8 @@
   const part = (k, x, y, edge = '#000') => { const q = PART[k], on = (i, j) => q[j] && q[j][i] && q[j][i] !== '.'; for (let j = -1; j <= q.length; j++) for (let i = -1; i <= q[0].length; i++) if (on(i, j)) box(x + i, y + j, 1, 1, INK[q[j][i]]); else if (edge && (on(i - 1, j) || on(i + 1, j) || on(i, j - 1) || on(i, j + 1))) box(x + i, y + j, 1, 1, edge); };
   // the game's own pieces, its 3D shapes (GAME1.P3S, GAME2.P3S) in its own colours, each in a small scene w by h dots: made once for each size. A shape (parseShape, data.js): 4 bytes (how many
   // corners, faces, paint jobs), the corners, 8 bytes a face, then the faces: a kind, its flags, a colour a paint job, its corners
-  const files = {}, file = n => { if (!(n in files)) { files[n] = null; try { const f = K.fileOf(n), u = f && StuntsExe.unpackFile(f); if (u) { const v = new DataView(u.buffer, u.byteOffset, u.length), k = v.getUint16(4, true), q = files[n] = {};
+  const files = {}, file = n => { if (!files[n]) { files[n] = null; try { const own = q => K.fileOf(q) || (window.stuntsShapes || {})[q], f = own(n), u = f ? StuntsExe.unpackFile(f) : own(n.replace('P3S', '3SH').replace('PVS', 'VSH'));   // (packed, or already unpacked, as the game takes both)
+    if (u) { const v = new DataView(u.buffer, u.byteOffset, u.length), k = v.getUint16(4, true), q = files[n] = {};
     for (let i = 0; i < k; i++) q[String.fromCharCode(...u.subarray(6 + i * 4, 10 + i * 4)).replace(/\0+$/, '')] = u.subarray(6 + k * 8 + v.getUint32(6 + k * 4 + i * 4, true)); } } catch (_) {} } return files[n]; };
   const shape = n => { const b = (file('GAME1.P3S') || {})[n] || (file('GAME2.P3S') || {})[n]; if (!b) return null; const v = new DataView(b.buffer, b.byteOffset), nv = b[0], nf = b[1];
     for (const head of [3, 4]) {   // (Stunts 1.0's have no fourth byte. Read the other way, no piece of a later version makes sense, so this one comes first)
@@ -114,7 +115,7 @@
   const shots = new Map(); function shot(key, w, h) {
     const id = key + w + 'x' + h; if (shots.has(id)) return shots.get(id); let out = null;
     const [what, yaw] = SEEN[key], V = [], F = [], G = [], cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(TILT), sp = Math.sin(TILT);
-    for (const [n, x, z, turn, big = 1, fat = 1] of what) { const q = typeof n === 'string' ? shape(n) : n; if (!q) { shots.set(id, null); return null; } const at = V.length, [c, d] = [[1, 0], [0, 1], [-1, 0], [0, -1]][turn];
+    for (const [n, x, z, turn, big = 1, fat = 1] of what) { const q = typeof n === 'string' ? shape(n) : n; if (!q) return null; const at = V.length, [c, d] = [[1, 0], [0, 1], [-1, 0], [0, -1]][turn];
       for (const [a, b, e] of q.P) { const X = (a * c + e * d) * big * fat + x * 1024, Z = (e * c - a * d) * big * fat + z * 1024, Y = b * big, p = X * cy + Z * sy, g = Z * cy - X * sy; if (Y < 40) G.push(g * sp); V.push([p, Y * cp, g * cp - Y * sp, g * sp]); }
       for (const [m, l] of q.F) F.push([typeof m === 'string' ? [1, 3, 5].map(i => parseInt(m.slice(i, i + 2), 16)) : paint(m), l.map(i => i + at)]); }
     // (as large as it will go: a long flat piece is drawn less deep, rather than smaller, to keep its far end in front of the horizon. G: how far back things touch the ground)
@@ -254,7 +255,8 @@
       const l = [['jumps', w.jumps], ['loops', w.loops], ['corks', w.corkscrews], ['spirals', w.spirals], ['pipes', w.pipes], ['banks', w.banks], ['bridges', w.bridges], ['slaloms', w.slaloms], ['tunnels', w.tunnels], ['cross', w.crossings], ['blvds', w.boulevards], ['chicanes', w.chicanes]].filter(q => q[1]).sort((a, b) => b[1] - a[1]).slice(0, 6), H = s.h - 10;
       for (let i = 0; i < 6; i++) { const [k, n] = l[i] || [], at = i % 3, X = s.x + Math.round(at * (s.w + 2) / 3), W = s.x + Math.round((at + 1) * (s.w + 2) / 3) - 2 - X, y = s.y + 12 + (i > 2 ? Math.ceil(H / 2) : 0), h = (i > 2 ? Math.floor(H / 2) : Math.ceil(H / 2)) - 2; 
         if (!k) { round(X, y, W, h, '#3e3e3e', 1); round(X + 1, y + 1, W - 1, h - 1, '#8e8e8e', 1); round(X + 1, y + 1, W - 2, h - 2, '#585858', 1); continue; }   // (nothing for this place: a hollow in the stone)
-        if (!scene(k, X, y, W, h)) p.display({ x: X, y, w: W, h }); const q = String(n), z = long(q, sl) + 3; box(X + W - z - 1, y + h - 10, z, 9, '#000'); p.text(q, X + W - z + 1, y + h - 9, YEL, sl); }
+        if (!scene(k, X, y, W, h)) { p.display({ x: X, y, w: W, h }); p.text({ jumps: 'Jump', loops: 'Loop', corks: 'Cork', spirals: 'Spiral', pipes: 'Pipe', banks: 'Bank', bridges: 'Bridge', slaloms: 'Slalom', tunnels: 'Tunnel', cross: 'Cross', blvds: 'Avenue', chicanes: 'S-bend' }[k], X + 3, y + 2, COL.teal, sl); }   // (no pictures in this copy: a word)
+        const q = String(n), z = long(q, sl) + 3; box(X + W - z - 1, y + h - 10, z, 9, '#000'); p.text(q, X + W - z + 1, y + h - 9, YEL, sl); }
     }
     { const e = $('rndfacts'), f = facts(t); if (e.title !== f) { e.title = f; e.setAttribute('aria-label', f); } }
     for (const [id, d, ok] of [['rndprev', -1, at > 0], ['rndnext', 1, at < past.length - 1]]) { const q = b[id]; p.press(q, '', { down: ok && down === id }); p.arrow(q.x + ((q.w - 8) >> 1), q.y + ((q.h - 8) >> 1) + (ok && down === id ? 1 : 0), d, ok ? WH : '#5c5c5c'); $(id).setAttribute('aria-disabled', !ok); }

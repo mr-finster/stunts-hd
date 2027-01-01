@@ -37,7 +37,12 @@ echo "== desktop apps"
 (cd desktop && npm install --no-audit --no-fund && npm run dist)
 # (only now, with the apps built: the site leads to them)
 echo "== the site goes up"
-npx wrangler pages deploy dist --project-name stunts-recomp
+npx wrangler pages deploy dist --project-name stunts-recomp --branch main
+# (and it is the one that is live: each build has its own number. Cloudflare once took a build and went on showing the old one)
+NEW=$(grep -o 'stuntsBuild *= *["'"'"'][0-9a-f]*' dist/stunts/index.html | head -1 | grep -o '[0-9a-f]*$'); LIVE=
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do LIVE=$(curl -s "https://stunts-recomp.pages.dev/stunts/?check=$i" | grep -o 'stuntsBuild *= *["'"'"'][0-9a-f]*' | head -1 | grep -o '[0-9a-f]*$' || true); [ "$LIVE" = "$NEW" ] && break; sleep 10; done
+[ -n "$NEW" ] && [ "$LIVE" = "$NEW" ] || { echo "THE WEBSITE IS NOT THE NEW ONE: it shows build $LIVE, this is $NEW. Look at what wrangler said above. The release page is as it was"; exit 1; }
+echo "the website is live with build $NEW"
 echo "== GitHub release"
 if [ -n "$HOT" ]; then
   # (the source first, then the files one by one over the old ones, then the notes; run again if it stops on the way)
