@@ -73,7 +73,7 @@ Left, version 1.5.24. Right, version 1.6.0. The same screens in the same window,
 
 <a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-scores.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-scores.jpg" alt="A score screen, before and now" width="100%"></a>
 
-**A new track whenever you like.** Press <kbd>R</kbd> on the track screen for Random track. Pick a style, a size and how hard it should be, and the track is there in 3D as you choose. Type your name and it makes your own track, race the track of the day, or send a friend a link to the very one you just drove. The game's own check has passed every kind of them, and its opponents test drove hundreds.
+**A new track whenever you like.** Press <kbd>R</kbd> on the track screen for Random track. Pick a style, a size and how hard it should be, and the track is there in 3D as you choose. Give it a name, save it to your list, or send a friend a link to the very same one. The game's own check has passed every kind of them, and its opponents test drove hundreds.
 
 <a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/random-track.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/random-track.jpg" alt="The Random track box on the track screen, a new track in 3D beside it" width="100%"></a>
 
@@ -223,7 +223,7 @@ Keys are named as on a US keyboard, by their place. On a French one gear up is t
 The keys show at the race's start and dim after a few seconds; they light up again when one of them changes something, or
 when the mouse moves, and can be clicked.
 
-<kbd>I</kbd> in the track menu opens Import / Export.
+<kbd>I</kbd> in the track menu opens Share, where tracks go out and come in. The bin beside it deletes a track of your own.
 
 ### Gamepad
 
@@ -236,7 +236,7 @@ The buttons are named as on an Xbox pad. The game shows the signs of your own, b
 | LT or B | Brake | Back (B) | To Done (B) |
 | RB, LB | Gear up, down (manual gearbox) | Pages of a menu | Next or last page of pieces |
 | X | Camera | Random track, in the track or main menu. Camera, in a replay | To the map or to the pieces |
-| Y | Rewind (hold) | Import / Export, in the track menu | Track or Terrain |
+| Y | Rewind (hold) | Share, in the track menu | Track or Terrain |
 | View (Back, Select) | Start again | HD mode or OG mode | HD mode or OG mode |
 | Menu (Start) | Race menu | Choose | Check the track |
 | D-pad up | HD mode or OG mode | | |

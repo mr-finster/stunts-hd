@@ -382,7 +382,7 @@
             <li><b>Unlimited draw distance,</b> car shadows, tyre marks, water reflections and ripples.</li>
             <li><b>Light and weather</b> of your choice: sunset, night, rain, snow and more, in the Effects menu (<kbd>E</kbd>).</li>
             <li><b>Ghost car:</b> race your best lap, kept for every track.</li>
-            <li><b>Random tracks</b> in six styles, with a track of the day and a link to send to a friend. Press <kbd>R</kbd> in the track menu.</li>
+            <li><b>Random tracks</b> in six styles, each with a link to send to a friend. Press <kbd>R</kbd> in the track menu.</li>
             <li><b>Share tracks:</b> Import/Export in the track menu, as a short code or a <code>.TRK</code> file.</li>
             <li><b>3D track preview:</b> drag to turn it, scroll to zoom.</li>
             <li><b>Instant restart</b> with <kbd>R</kbd>, and your camera kept from race to race.</li>
@@ -498,8 +498,9 @@
             <li>Driving down a ramp, the chase camera stays above the road.</li>
             <li>Dropping in a track you already have no longer wipes its best times.</li>
             <li>Pressing R just after the finish no longer saves your high score without a name.</li>
-            <li><b>Random track</b> in the track menu, or <kbd>R</kbd> there and in the main menu (thanks for the idea, vrbandwagon!). Six styles, four sizes, how hard, and how much of what. The track shows in 3D as you choose. Your name makes your own track, everybody gets the same track of the day, and Send copies a link that opens the very same track for a friend.</li>
-            <li>The lakes on the small map in Import / Export have their shores the right way round.</li>
+            <li><b>Random track</b> in the track menu, or <kbd>R</kbd> there and in the main menu (thanks for the idea, vrbandwagon!). Six styles, four sizes, how hard, and how much of what. The track shows in 3D as you choose. Every track gets a name, which you can change. Save puts it on your list, and Send copies a link that opens the very same track for a friend.</li>
+            <li>Import / Export is called <b>Share</b> now. Send a track or add one, and it keeps its name on the way. A bin beside it deletes a track of your own.</li>
+            <li>The lakes on the small map there have their shores the right way round.</li>
             <li>MT-32 music works in 4D Sports Driving of February 1991 too. The game stopped with an error there (thanks, vrbandwagon!).</li>
             <li>The desktop app finds your two MT-32 ROM files in the Stunts folder, or in the zip with the game.</li>
             <li>If the MT-32 can't play, the game goes on and tells you.</li>
@@ -508,7 +509,7 @@
             <li>A track that can't be raced says why. Leaving the editor with one asks first, Keep Editing or Exit Editor, and Let's Drive, which only opened the editor without a word, tells the reason with it. Check track, below the editor's pieces (C, or Menu on a gamepad), tells you at any time.</li>
             <li>The track editor. F1 to F10 are its ten pages of pieces again (F6 to F10 were the page's own), a held arrow key goes on over the map, a click on Load held a moment too long no longer picks the first track, Esc in Save leaves the track's name as it was, and on a phone Save and Load have a Cancel button.</li>
             <li>Driving with the mouse, chosen in the game's Options, works.</li>
-            <li>Every menu works with the arrow keys alone, and so with a gamepad, up from the track menu's buttons to Import / Export, down past Done in the Options to Effects, Wheel and Controls, up from the track editor's pieces to its tabs. Your files and this welcome page too.</li>
+            <li>Every menu works with the arrow keys alone, and so with a gamepad, up from the track menu's buttons to Random and Share, down past Done in the Options to Effects, Wheel and Controls, up from the track editor's pieces to its tabs. Your files and this welcome page too.</li>
             <li>The replay of a crash shows the wreck where it lay. The HD look could throw it to another place than in the race.</li>
             <li>R starts the race again on a slow or busy computer too. A key pressed as the picture stood still was lost, or left you in the replay panel.</li>
             <li>The dashboard (D) stays as you set it when a race is started again; R turned it off, for the next races too.</li>

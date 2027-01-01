@@ -7,7 +7,7 @@
 //                  files on the page
 //   gamepad        stick or d-pad steers (partly, by how far), RT/A accelerate, LT/B brake, RB/LB gear
 //                  up/down, X camera, Y rewind, Start menu, Back restart, d-pad up HD, down dashboard, a stick pressed in: the
-//                  ghost, the Effects menu (fx.js): all of them in UI.dev.PAD, ui.js; in menus: d-pad, A, B; Y on the track menu: Import / Export; where the game asks for a name a small keyboard
+//                  ghost, the Effects menu (fx.js): all of them in UI.dev.PAD, ui.js; in menus: d-pad, A, B; Y on the track menu: Share; where the game asks for a name a small keyboard
 //                  comes up on the screen: A types, X takes a letter away, Menu is Enter, Y puts it away and back
 //   touch          on a phone or tablet: buttons over the race (steer, gas, brake, gears, camera, rewind, restart,
 //                  menu, HD); menus and the replay are tapped; where the game asks for a name (a high score, saving or
@@ -220,7 +220,7 @@
       const { name, data } = queue.shift();
       while (Atomics.load(IB, 0) !== Atomics.load(IB, 1)) await sleep(20);   // (the worker has taken the last one: one file at a time)
       IU.fill(0, 16, 32); for (let i = 0; i < name.length; i++) IU[16 + i] = name.charCodeAt(i);
-      if (data === 'restart') IB[2] = -3; else if (data === 'rewind') IB[2] = -4; else if (data === 'pick') IB[2] = -2; else if (data === 'race') IB[2] = -6; else if (data === 'tracks') IB[2] = -7; else if (data && data.show) { IU.set(data.show, 32); IB[2] = -5; } else if (data) { IU.set(data, 32); IB[2] = data.length; } else IB[2] = -1;   // (-1: the file is deleted; -2: the track menu takes this track next; -5: shows this one, no file; -6: races it)
+      if (data === 'restart') IB[2] = -3; else if (data === 'rewind') IB[2] = -4; else if (data === 'pick') IB[2] = -2; else if (data === 'tracks') IB[2] = -7; else if (data && data.show) { IU.set(data.show, 32); IB[2] = -5; } else if (data) { IU.set(data, 32); IB[2] = data.length; } else IB[2] = -1;   // (-1: the file is deleted; -2: the track menu takes this track next; -5: shows this one, no file)
       Atomics.add(IB, 0, 1);
     }
     sending = false;
@@ -370,7 +370,7 @@
     let at = -1, set = '', list = [], from = 0;   // (which of the buttons; whose they are; from: -1 come in from the list's first line, 1 from its last)
     const seen = e => e && e.getClientRects().length > 0, mark = () => list.forEach((e, i) => { if (i === at) e.dataset.on = '1'; else delete e.dataset.on; });
     const where = () => document.querySelector('dialog[open], #setup') || window.stuntsFilebox || files.up ? '' : window.stuntsOptions ? 'opt' : window.stuntsBox ? '' : window.stuntsEditor ? 'ed' : view && view.previewView ? 'map' : '';
-    const of = w => [...document.querySelectorAll(w === 'map' ? '#trkbtn, #rndbtn' : w === 'opt' ? '#optmore button' : '#edtabs button')].filter(seen).map(e => [e, e.getBoundingClientRect()]).sort(([, a], [, b]) => a.top - b.top || a.left - b.left).map(a => a[0]);   // (as they stand: line by line)
+    const of = w => [...document.querySelectorAll(w === 'map' ? '#trkbin, #trkbtn, #rndbtn' : w === 'opt' ? '#optmore button' : '#edtabs button')].filter(seen).map(e => [e, e.getBoundingClientRect()]).sort(([, a], [, b]) => a.top - b.top || a.left - b.left).map(a => a[0]);   // (as they stand: line by line)
     const next = d => { const r = list[at].getBoundingClientRect(), l = list.map((e, i) => [i, e.getBoundingClientRect()]).filter(([, q]) => (q.top - r.top) * d > 4).sort(([, a], [, b]) => (a.top - b.top) * d || Math.abs(a.left - r.left) - Math.abs(b.left - r.left)); return l.length ? l[0][0] : -1; };   // (the one below it, 1, or above, -1: the box can have two lines)
     const off = () => { at = -1; mark(); list = []; set = ''; };
     // (the Options list is a box of the game's itself: whether it is that one, and not another over it, line says)
@@ -395,7 +395,7 @@
           if (c === 'ArrowUp' || c === 'ArrowDown') { const on = set === 'opt' && (c === 'ArrowDown' ? from > 0 : from < 0), up = c === 'ArrowUp' && set !== 'opt'; if (!up) off(); return !on; }   // (from the list's end on to its start: the game's own step)
           return false;
         }
-        if (w === 'map') return c === 'ArrowUp' && go(w, 0);
+        if (w === 'map') return c === 'ArrowUp' && go(w, of(w)[0] && of(w)[0].id === 'trkbin' ? 1 : 0);   // (not onto the bin: that is a step to the left)
         if (w === 'ed') return c === 'ArrowUp' && beside() && go(w, 0);
         if (w === 'opt' && (c === 'ArrowDown' || c === 'ArrowUp')) { const l = line(); return c === 'ArrowDown' ? l > 0 && go(w, 0, 1) : l < 0 && go(w, 0, -1); }
         return false;
@@ -920,20 +920,22 @@
         padding: 0 calc(var(--u) * 5); font: calc(var(--u) * 8)/calc(var(--u) * 10) stunts-slim, ui-monospace, Menlo, monospace; letter-spacing: 0; color: ${COL.teal}; caret-color: ${YEL};
         touch-action: manipulation; user-select: text; -webkit-user-select: text; -webkit-text-size-adjust: none; text-size-adjust: none; }
       #trkio textarea { word-break: break-all; clip-path: inset(0 0 var(--u) 0); }
+      #trkio #trkout { left: 0; top: 0; width: 1px; height: 1px; clip-path: inset(50%); }
       #trkio .in > input { text-transform: uppercase; color: ${YEL}; }
       #trkio ::placeholder { color: ${COL.tealDim}; opacity: 1; text-transform: none; }
       #trkio ::selection { background: ${COL.blue}; color: ${WH}; }
       #trkask { position: absolute; inset: 0; }
+      #trkio.only .in { visibility: hidden; } #trkio.only #trkask { visibility: visible; }
       #trkio.asked .in > textarea, #trkio.asked .in > input { opacity: .5; }
       #trkask canvas { position: absolute !important; }
       #trkmsg { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }`;
     document.head.appendChild(css);
-    const opener = UI.opener('trkbtn', 'Import / Export', 'swap', 'Take this track out, or bring one in (I)', 'KeyI');
-    const dlg = document.createElement('dialog'); dlg.id = 'trkio'; dlg.setAttribute('aria-label', 'Import and export tracks');
-    dlg.innerHTML = `<div class="in"><div role="tablist"><button id="trktab0" type="button" role="tab" aria-label="Export this track"></button><button id="trktab1" type="button" role="tab" aria-label="Import a track"></button></div>
-      <textarea id="trkout" readonly spellcheck="false" aria-label="The code of this track"></textarea><button id="trkcopy" type="button">Copy code</button><button id="trkdl" type="button">Save as a file</button><button id="trkdel" type="button">Delete track</button>
-      <textarea id="trkin" placeholder="Paste a track's code here" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Paste a track's code here"></textarea><button id="trkpaste" type="button">Paste code</button>
-      <input id="trknm" type="text" maxlength="8" placeholder="Name" spellcheck="false" autocomplete="off" autocapitalize="characters" autocorrect="off" enterkeyhint="done" aria-label="Its name: up to 8 letters and numbers"><button id="trkadd" type="button">Add track</button><button id="trkup" type="button">Open a file</button>
+    const opener = UI.opener('trkbtn', 'Share', 'swap', 'Share, import or export (I)', 'KeyI', 'Share'), bin = UI.opener('trkbin', '', 'bin', 'Delete this track', '', 'Delete this track'); bin.away = () => bin.el.style.display === 'none';   // (bin: for a track of your own on the menu)
+    const dlg = document.createElement('dialog'); dlg.id = 'trkio'; dlg.setAttribute('aria-label', 'Share tracks');
+    dlg.innerHTML = `<div class="in"><div role="tablist"><button id="trktab0" type="button" role="tab" aria-label="Send this track"></button><button id="trktab1" type="button" role="tab" aria-label="Add a track"></button></div>
+      <textarea id="trkout" readonly tabindex="-1" spellcheck="false" aria-label="The message with this track in it"></textarea><button id="trkcopy" type="button">Copy</button><button id="trkdl" type="button">Save file</button>
+      <textarea id="trkin" placeholder="Paste here" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Paste your friend's message here"></textarea><button id="trkpaste" type="button">Paste</button><button id="trkup" type="button">Open file</button>
+      <input id="trknm" type="text" maxlength="8" spellcheck="false" autocomplete="off" autocapitalize="characters" autocorrect="off" enterkeyhint="done" aria-label="Its name, up to 8 letters and numbers"><button id="trkadd" type="button">Add</button><button id="trkback" type="button">Cancel</button>
       <button id="trkx" type="button">Close</button><p id="trkmsg" role="status"></p>
       <div id="trkask" role="alertdialog" hidden><button id="trkno" type="button">Cancel</button><button id="trkyes" type="button"></button></div></div>
       <input type="file" id="trkfile" accept=".trk,.TRK" multiple hidden>`;
@@ -1012,25 +1014,20 @@
     // ---- where things stand, in dots; u: a dot's size on the page ----
     // tall: as the Effects menu; wide: a phone on its side, the map beside all the rest. t: a finger's width, in dots
     let u = 2, L = null, lastW = 0;
-    const OUT = ['trkcopy', 'trkout', 'trkdl', 'trkdel'], IN = ['trkpaste', 'trkin', 'trknm', 'trkadd', 'trkup'], WORDS = ['Export this track', 'Import a track'];
+    // what each page has: Send; Add, first a message pasted or a file opened, then, a track in hand, its name and Add
+    const SETS = [['trkcopy', 'trkdl'], ['trkpaste', 'trkup', 'trkin'], ['trknm', 'trkadd', 'trkback']], WORDS = ['Send', 'Add'], now = () => SETS[page ? got.d ? 2 : 1 : 0];
     function layout(t, side) {
-      const W = side ? 300 : 204, X = side ? 5 : 7, w = W - 2 * X, l = { side, w: W, b: {} }, b = l.b, h = Math.max(16, t); let y = side ? 5 : 6;
+      const W = side ? 260 : 204, X = side ? 5 : 7, w = W - 2 * X, l = { side, w: W, b: {} }, b = l.b, h = Math.max(16, t); let y = side ? 5 : 6;
       if (!side) { l.title = { x: X, y, w, h: 13 }; y += 17; }
       const th = Math.max(side ? 28 : 29, t), cw = side ? Math.max(20, t) + 2 : 0, tw = Math.floor((w - cw - 2) / 2);
       b.trktab0 = { x: X, y, w: tw, h: th }; b.trktab1 = { x: X + tw + 2, y, w: tw, h: th }; if (side) b.trkx = { x: X + w - cw + 2, y, w: cw - 2, h: th }; y += th + 4;
-      const x0 = X + 3, m = MAP + 2, bw = side ? 46 : 42, py = side ? y + 3 : y + 41, rx = x0 + m + 4, rw = X + w - 3 - rx, cx = side ? rx : x0, end = py + m + (side ? 1 : 0);   // (py: the map's top; rx: the column beside it)
-      l.body = { x: X, y, w, h: end + 3 - y }; l.map = { x: x0, y: py, w: m, h: m };
-      b.trkout = b.trkin = { x: cx, y: y + 3, w: X + w - 3 - cx - bw - 3, h: 35 }; b.trkcopy = b.trkpaste = { x: X + w - 3 - bw, y: y + 3, w: bw, h: 35 };
-      l.say = { x: rx + 1, y: side ? y + 41 : py + 1, w: rw - 1 };   // (the track's name and what it is)
-      if (side) {
-        const k = (rw - 3) >> 1; b.trkdel = { x: rx, y: end - h, w: k, h }; b.trkdl = { x: rx + k + 3, y: end - h, w: rw - k - 3, h };
-        const r = Math.min(h + 4, Math.floor((end - y - 40 - 2) / 2)); b.trknm = { x: rx, y: y + 40, w: k, h: r }; b.trkadd = { x: rx + k + 3, y: y + 40, w: rw - k - 3, h: r }; b.trkup = { x: rx, y: end - r, w: rw, h: r };
-      } else {
-        const r = Math.max(15, Math.min(t, 24)), a = Math.max(18, Math.min(t, 26)); b.trknm = { x: rx, y: py + (t > 18 ? 0 : 10), w: rw, h: r }; b.trkadd = { x: rx, y: b.trknm.y + r + 3, w: rw, h: a }; b.trkup = { x: rx, y: end - h, w: rw, h }; b.trkdl = { x: rx, y: end - h, w: rw, h };
-        l.or = b.trkup.y - 11 > b.trkadd.y + a ? b.trkup.y - 11 : 0;
-      }
-      y = end + 3 + 4; const n = side ? 2 : 3; l.lcd = { x: X, y, w, h: n * 10 + 5 }; l.n = n; y += l.lcd.h;
-      if (!side) { y += 4; b.trkdel = { x: X, y, w: 70, h }; b.trkx = { x: X + w - 52, y, w: 52, h }; y += h + 7; } else y += 5;
+      const x0 = X + 3, m = MAP + 2, py = y + 3, rx = x0 + m + 4, rw = X + w - 3 - rx, end = py + m;   // (the map, and the column beside it)
+      l.body = { x: X, y, w, h: end + 3 - y }; l.map = b.trkin = { x: x0, y: py, w: m, h: m }; l.say = { x: rx + 1, y: py + 1, w: rw - 1 };   // (say: the track's name and what it is)
+      const at = (id, y, h) => { b[id] = { x: rx, y, w: rw, h }; }, r = Math.min(h, 25), a = Math.max(20, r), top = py + ((m - 2 * a - 16) >> 1);
+      at('trkdl', end - h, h); at('trkcopy', end - 2 * h - 3, h); at('trkpaste', top, a); l.or = top + a + 4; at('trkup', top + a + 16, a);
+      at('trknm', py + 11, r); at('trkadd', py + 11 + r + 3, r); at('trkback', end - r, r);
+      y = end + 3 + 4; const n = 2; l.lcd = { x: X, y, w, h: n * 10 + 5 }; l.n = n; y += l.lcd.h;
+      if (!side) { y += 4; b.trkx = { x: X, y, w, h }; y += h + 7; } else y += 5;
       l.h = y; return l;
     }
     function fitBox() {
@@ -1045,8 +1042,7 @@
       if (!best) { const v = Math.max(1, Math.min(1.5, (ww - 12) / 204)); best = [v, layout(touch ? Math.ceil(34 / v) : 0, ww > 320 * v)]; }   // (no room for all of it: it scrolls)
       [u, L] = best; art.size(L.w, L.h, u); dlg.style.setProperty('--u', u + 'px'); dlg.classList.toggle('tall', tall);
       const set = (e, b) => { e.style.left = b.x * u + 'px'; e.style.top = b.y * u + 'px'; e.style.width = b.w * u + 'px'; e.style.height = b.h * u + 'px'; };
-      for (const id in L.b) { const b = L.b[id]; set($(id), id === 'trkin' || id === 'trkout' ? { ...b, y: b.y + 3, h: b.h - 5 } : b); }   // (the codes' boxes: three whole lines)
-      $('trknm').placeholder = !L.side && L.b.trknm.y > L.map.y ? '' : 'Name';
+      for (const id in L.b) { const b = L.b[id]; set($(id), id === 'trkin' ? { ...b, y: b.y + 5, h: 81 } : b); }   // (the message's box: eight whole lines)
       L.set = set;
     }
 
@@ -1054,11 +1050,10 @@
     let page = 0, cur = null, got = {}, map = null, seen = null, told = null, hot = null, down = null, busy = false;   // (cur: the track on the menu; got: what the code pasted in is; map: the picture up now; told: what became of the last deed)
     const mine = () => !!cur && !!cur.name && (load('stunts:' + cur.name + '.TRK') != null || !!saved[cur.name + '.TRK']), bare = v => v.toUpperCase().replace(/[^A-Z0-9_\-]/g, '').slice(0, 8);
     const HELP = {
-      trktab0: 'Take this track out: as a code to send to a friend, or as a file.', trktab1: 'Bring a track in: from a code you were sent, or from a file.',
-      trkcopy: 'Copies the code. A friend pastes it in under Import.', trkout: 'The whole track, written as a code.', trkdl: () => 'Saves ' + (cur && cur.name || 'the track') + '.TRK, a file for any copy of Stunts.',
-      trkdel: () => mine() ? 'Takes this track off your list. It asks first.' : 'Only for tracks of your own. This one came with the game.',
-      trkpaste: 'Takes the code you have copied.', trkin: 'Paste the code of a track in here.', trknm: 'Its name on your list: up to 8 letters and numbers.', trkadd: 'Puts the track on your list, and on the menu.',
-      trkup: () => 'Adds .TRK files, one or more.' + (coarse.matches ? '' : ' You can drop them here too.'), trkx: 'Back to the track menu.',
+      trktab0: 'Send this track to a friend.', trktab1: 'Add a track you were sent.',
+      trkcopy: 'Copies it. Paste it in a message to a friend.', trkdl: 'A .TRK file, for any copy of Stunts.',
+      trkpaste: 'Copy your friend\'s message first.', trkin: 'The whole message, as it was sent.', trkup: () => 'One .TRK file or more.' + (coarse.matches ? '' : ' Dropping them here works too.'),
+      trknm: 'Type another name if you like.', trkadd: 'Puts it on your list.', trkback: 'Not this one.', trkx: 'Back to the track menu.',
     };
     // (ok: true done, false not, null neither; heard by screen readers too)
     function tell(ok, t) { told = { ok, t }; $('trkmsg').textContent = ''; $('trkmsg').textContent = t; draw(); }
@@ -1066,22 +1061,21 @@
     const mapOf = d => { if (!seen || seen.d !== d) seen = { d, ...chart(d) }; return seen; };
     function draw() {
       if (!dlg.open || !L || !UI.ready()) return;
-      const p = art, def = UI.wide(), sl = UI.slim(), b = L.b, at = document.activeElement && document.activeElement.id, ids = ['trktab0', 'trktab1', ...(page ? IN : OUT), 'trkx'];
-      c.clearRect(0, 0, L.w, L.h); p.panel(0, 0, L.w, L.h); if (L.title) p.title(L.title, 'Import / Export');
+      const p = art, def = UI.wide(), sl = UI.slim(), b = L.b, at = document.activeElement && document.activeElement.id, ids = ['trktab0', 'trktab1', ...now(), 'trkx'];
+      c.clearRect(0, 0, L.w, L.h); p.panel(0, 0, L.w, L.h); if (L.title) p.title(L.title, 'Share');
       WORDS.forEach((w, i) => p.tab(b['trktab' + i], w, i ? 'in' : 'out', page === i));
       p.sunk({ x: L.body.x - 1, y: L.body.y - 1, w: L.body.w + 2, h: L.body.h + 2 }, COL.plate);
       const d = page ? got.d : cur && cur.data; map = d ? mapOf(d) : null;
-      p.display(L.map); if (map) c.drawImage(map.cv, L.map.x + 1, L.map.y + 1); else lines(page ? got.bad ? 'No track in this code' : 'The track shows here first' : 'No track', 70, sl).forEach((s, i, a) => p.text(s, L.map.x + L.map.w / 2, L.map.y + 46 - a.length * 5 + i * 10, COL.tealDim, sl, 0, 'center'));
-      p.display(page ? b.trkin : b.trkout); if (page) p.display(b.trknm);
+      p.display(L.map); if (map) c.drawImage(map.cv, L.map.x + 1, L.map.y + 1); else if (!page) lines('No track', 70, sl).forEach((s, i, a) => p.text(s, L.map.x + L.map.w / 2, L.map.y + 46 - a.length * 5 + i * 10, COL.tealDim, sl, 0, 'center'));
       const { x, y, w } = L.say, of = map ? [map.land + (L.side ? ', ' : ''), map.n + ' pieces' + (L.side ? ', ' : ''), map.stunts ? map.stunts + (map.stunts > 1 ? ' stunts' : ' stunt') : 'No stunts'] : [];
       if (!page) {
         p.text(cur && cur.name || 'No track', x, y, YEL, def, '#000');
-        if (L.side) { if (map) p.text(of.join(''), x, y + 13, WH, sl, '#000'); } else { of.forEach((s, i) => { if (y + 24 + i * 10 < b.trkdl.y - 1) p.text(s, x, y + 14 + i * 10, WH, sl, '#000'); }); if (map && y + 58 < b.trkdl.y) p.text(mine() ? 'One of your own' : 'From the game', x, y + 46, '#c8c8c8', sl, '#000'); }
-      } else { if (!L.side && b.trknm.y > L.map.y) p.text('Name', x, y, WH, sl, '#000'); if (L.or) p.text('or from a file', x + w / 2, L.or, '#c8c8c8', sl, '#000', 'center'); }
-      const dark = id => /^trk(in|out|nm)$/.test(id), but = (id, words, green) => p.press(b[id], words, { green, down: down === id });
-      if (page) { but('trkpaste', ['Paste', 'code']); but('trkadd', 'Add track', true); but('trkup', 'Open a file'); }
-      else { but('trkcopy', ['Copy', 'code'], true); but('trkdl', 'Save as a file'); but('trkdel', 'Delete track'); if (!mine()) p.text('Delete track', b.trkdel.x + b.trkdel.w / 2, b.trkdel.y + ((b.trkdel.h - 9) >> 1) + 1 + (down === 'trkdel' ? 1 : 0), '#a8a8a8', sl, 0, 'center'); }   // (greyed: not one of yours)
-      but('trkx', L.side ? '' : 'Close', true); if (L.side) p.icon('cross', b.trkx.x + ((b.trkx.w - 8) >> 1), b.trkx.y + ((b.trkx.h - 8) >> 1), WH, COL.greenDark);
+        if (L.side) { if (map) p.text(of.join(''), x, y + 13, WH, sl, '#000'); } else of.forEach((s, i) => { if (y + 24 + i * 10 < b.trkcopy.y) p.text(s, x, y + 14 + i * 10, WH, sl, '#000'); });
+      } else if (got.d) { p.text('Name', x, y, WH, sl, '#000'); p.display(b.trknm); } else p.text('or', x + w / 2, L.or, '#c8c8c8', sl, '#000', 'center');
+      const dark = id => /^trk(in|nm)$/.test(id), but = (id, words, green) => p.press(b[id], words, { green, down: down === id });
+      if (page && got.d) { but('trkadd', 'Add', true); but('trkback', 'Cancel'); } else if (page) { but('trkpaste', 'Paste', true); but('trkup', 'Open file'); }
+      else { but('trkcopy', 'Copy', true); but('trkdl', 'Save file'); }
+      but('trkx', L.side ? '' : 'Close', L.side); if (L.side) p.icon('cross', b.trkx.x + ((b.trkx.w - 8) >> 1), b.trkx.y + ((b.trkx.h - 8) >> 1), WH, COL.greenDark);
       if (UI.by.mouse) { if (hot && !ask.up && ids.includes(hot)) p.hover(b[hot], dark(hot) ? 1 : 2); } else if (ids.includes(at)) p.ring(b[at], dark(at) ? 1 : 2);   // (never both)
       // (the display: what became of the last deed, else what the thing chosen does and what is up with it)
       const q = L.lcd; p.display(q); let yy = q.y + 3;
@@ -1089,7 +1083,7 @@
         if (told.ok != null) p.icon(told.ok ? 'tick' : 'cross', q.x + 5, yy + (told.ok ? 1 : 0), told.ok ? COL.greenLight : '#ff4040');
         const k = told.ok == null ? 5 : 18; for (const s of lines(told.t, q.w - k - 6, sl).slice(0, L.n)) { p.text(s, q.x + k, yy, told.ok ? COL.greenLight : YEL, sl); yy += 10; }
       } else {
-        const id = hot && ids.includes(hot) ? hot : ids.includes(at) ? at : 'trktab' + page, h = HELP[id], n = page && (id === 'trkin' || id === 'trknm' || id === 'trkadd') ? note() : '';
+        const id = hot && ids.includes(hot) ? hot : ids.includes(at) ? at : 'trktab' + page, h = HELP[id], n = page && (got.bad || id === 'trknm' || id === 'trkadd') ? note() : '';
         const a = lines(typeof h === 'function' ? h() : h, q.w - 11, sl).map(s => [s, COL.teal]).concat(n ? lines(n, q.w - 11, sl).map(s => [s, YEL]) : []);
         for (const [s, col] of n && a.length > L.n ? a.filter(v => v[1] === YEL).slice(0, L.n) : a.slice(0, L.n)) { p.text(s, q.x + 5, yy, col, sl); yy += 10; }
       }
@@ -1098,12 +1092,13 @@
       for (const i of [0, 1]) $('trktab' + i).setAttribute('aria-selected', page === i);
     }
     // (what is up with the code and the name, as they are typed)
-    const note = () => { const n = bare($('trknm').value); return got.bad || (n && exists(n + '.TRK') ? n + ' is taken: it asks before it replaces it.' : got.d ? 'The code is good.' : ''); };
+    const note = () => { const n = bare($('trknm').value); return got.bad || (n && exists(n + '.TRK') ? 'You have ' + n + ' already. It asks before it takes its place.' : ''); };
 
     // ---- chosen ----
-    const shown = () => { const ids = ['trktab' + page, ...(page ? ['trkin', 'trkpaste', 'trknm', 'trkadd', 'trkup'] : ['trkout', 'trkcopy', 'trkdl', 'trkdel']), 'trkx']; return ids; };
+    const shown = () => { return ['trktab' + page, ...now(), 'trkx']; };
+    const stage = () => { const on = now(); for (const q of SETS) for (const id of q) $(id).hidden = q !== on; };
     function turn(i, to) {
-      page = i; told = null; if (!UI.by.mouse) hot = null; for (const [q, on] of [[OUT, !i], [IN, i]]) for (const id of q) $(id).hidden = !on;
+      page = i; told = null; if (!UI.by.mouse) hot = null; stage();
       $(to || 'trktab' + i).focus(); draw();
     }
     // (an arrow key or the d-pad: the nearest thing that way; off the end of the box, its other end)
@@ -1148,15 +1143,15 @@
     const replaceAsk = l => question('Replace?', ['You already have ' + names(l) + '. The new one takes its place, and the old best times go.'], 'Replace');
 
     // ---- opened and closed ----
-    const refresh = () => { cur = current(); $('trkout').value = ''; if (cur.data) encode(cur.data).then(v => { $('trkout').value = v; }); $('trkout').placeholder = cur.data ? '' : 'No track to take out.'; };
+    const refresh = () => { cur = current(); $('trkout').value = ''; if (cur.data) encode(cur.data).then(v => { $('trkout').value = 'Stunts HD track ' + (cur.name ? cur.name + ' ' : '') + v; }); };
     function open(i = 0) {
       if (dlg.open || document.querySelector('dialog[open]')) return;
       refresh(); got = {}; $('trkin').value = ''; $('trknm').value = ''; busy = false; ask.up = false; $('trkask').hidden = true; down = null;
       UI.face(); fitBox(); letGo();
       dlg.showModal(); turn(i, i ? 'trkpaste' : 'trkcopy');
     }
-    const close = () => { if (dlg.open) dlg.close(); };
-    opener.el.addEventListener('click', () => { was = {}; open(); });   // (was: the pad's A that pressed it is no press in here, padIn)
+    const close = () => { if (dlg.open) dlg.close(); dlg.classList.remove('only'); };
+    opener.el.addEventListener('click', () => { was = {}; dlg.classList.remove('only'); open(); });   // (was: the pad's A that pressed it is no press in here, padIn)
     dlg.addEventListener('close', () => answered(false));
     dlg.addEventListener('cancel', e => { e.preventDefault(); if (ask.up) answered(false); else close(); });
     addEventListener('resize', () => {
@@ -1165,6 +1160,8 @@
       if (coarse.matches && innerWidth === lastW && /^(TEXTAREA|INPUT)$/.test(e.tagName)) { e.scrollIntoView({ block: 'center' }); return; }
       fitBox(); draw(); ask.draw();
     });
+    // (the bin on the menu: the question at once, and the box shut again after it)
+    bin.el.addEventListener('click', async () => { was = {}; dlg.classList.add('only'); open(); if (!dlg.open) return; await act.trkdel(); dlg.classList.remove('only'); if (!told || told.ok === true || told.ok == null) { const t = told; close(); if (t && t.ok) say(t.t); } });
     // (a click beside it, on the track, closes it; not a text selection that began inside it and ended out there)
     let downOut = false; dlg.addEventListener('pointerdown', e => { downOut = e.target === dlg; });
     dlg.addEventListener('click', e => { const out = downOut; downOut = false; if (e.target === dlg && out && !ask.up) close(); });   // (forgotten each time, as in fx.js)
@@ -1173,8 +1170,11 @@
     const act = {
       trktab0: () => turn(0), trktab1: () => turn(1), trkx: close,
       async trkcopy() {
-        const o = $('trkout'); if (!o.value) return tell(false, 'There is no track here to copy.');
-        try { await navigator.clipboard.writeText(o.value); tell(true, 'Copied. Paste it in a message to a friend.'); } catch (_) { o.focus(); o.select(); tell(null, coarse.matches ? 'The code is marked: hold a finger on it, then Copy.' : 'The code is marked: press Ctrl+C, or Cmd+C on a Mac.'); }
+        const o = $('trkout'), done = () => tell(true, 'Copied. Paste it in a message to a friend.'); if (!o.value) return tell(false, 'There is no track here to copy.');
+        try { await navigator.clipboard.writeText(o.value); return done(); } catch (_) {}
+        // (a browser that won't: the older way; or it lies there marked, for the keys)
+        o.focus(); o.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (_) {} if (ok || coarse.matches) { $('trkcopy').focus(); return ok ? done() : tell(false, 'This browser would not copy it. Save file works.'); }
+        tell(null, 'Now press Ctrl+C, or Cmd+C on a Mac.');
       },
       trkdl() {
         if (!cur || !cur.data) return tell(false, 'There is no track here to save.');
@@ -1186,29 +1186,30 @@
         const f = cur && cur.name ? cur.name + '.TRK' : '', n = cur && cur.name;
         if (!mine()) return tell(false, 'Only your own tracks can be deleted. ' + (n ? n + ' came with the game.' : ''));
         const stock = !!window.stockNames && stockNames.has(f);
-        if (!await question('Delete?', [n + ' and its best times will be gone.' + (stock ? ' The game\'s own ' + n + ' comes back.' : '')], 'Delete')) { $('trkdel').focus(); return tell(null, 'Nothing changed. ' + n + ' is still there.'); }
+        if (!await question('Delete?', [n + ' and its best times will be gone.' + (stock ? ' The game\'s own ' + n + ' comes back.' : '')], 'Delete')) return tell(null, '');
         // (its high scores go with it; a stock track of the same name, hidden by yours, comes back)
         forget(f); const h = n + '.HIG'; if (load('stunts:' + h) != null || saved[h]) forget(h);
         pump();
         files.list();
-        $('trkx').focus(); tell(true, stock ? 'Deleted. The game\'s own ' + n + ' is back.' : 'Deleted ' + n + '.'); follow(null);
+        tell(true, stock ? 'Deleted. The game\'s own ' + n + ' is back.' : 'Deleted ' + n + '.'); follow(null);
       },
       async trkpaste() {
         let t = null; try { t = await navigator.clipboard.readText(); } catch (_) {}
-        if (t == null) { $('trkin').focus(); return tell(null, UI.dev.kind === 'pad' ? 'A gamepad may not take what you copied: click or tap Paste code.' : coarse.matches ? 'Hold a finger on the black box, then Paste.' : 'Now press Ctrl+V, or Cmd+V on a Mac.'); }
+        if (t == null) { $('trkin').focus(); return tell(null, UI.dev.kind === 'pad' ? 'A gamepad may not take what you copied: click or tap Paste.' : coarse.matches ? 'Hold a finger on the black box, then Paste.' : 'Now press Ctrl+V, or Cmd+V on a Mac.'); }
         if (!t.trim()) return tell(false, 'You have not copied anything yet.');
-        $('trkin').value = t; await read(); if (got.d) $('trknm').focus(); tell(!!got.d, got.bad || 'That is a track. Name it, then Add track.');
+        $('trkin').value = t; await read(); if (got.bad) tell(false, got.bad);
       },
       async trkadd() {
         await read(); const n = bare($('trknm').value);
-        if (!got.d) { $('trkin').focus(); return tell(false, got.bad || 'First paste a code, or open a file.'); }
+        if (!got.d) { $('trkin').focus(); return tell(false, got.bad || 'First paste a message, or open a file.'); }
         if (!n) { $('trknm').focus(); return tell(false, 'It needs a name first.'); }
         await bring([new File([got.d], n + '.TRK')]);
       },
+      trkback() { got = {}; $('trkin').value = ''; $('trknm').value = ''; stage(); $('trkpaste').focus(); draw(); },
       // (track files from the computer, checked as pasted codes are, added under their own names)
       trkup() { if (navigator.userActivation && !navigator.userActivation.isActive) return tell(null, 'A gamepad may not open files: click or tap it, or press Enter.'); $('trkfile').click(); },
     };
-    for (const id in act) $(id).addEventListener('click', () => { if (!busy) act[id](); });
+    for (const id in act) if ($(id)) $(id).addEventListener('click', () => { if (!busy) act[id](); });   // (trkdel: the bin's, on the menu)
     $('trkfile').addEventListener('change', () => { const l = [...$('trkfile').files]; $('trkfile').value = ''; if (l.length) bring(l); });
     // files in, however they came: asked first where a name is taken, then the new track is put on the menu
     async function bring(list) {
@@ -1217,7 +1218,9 @@
         const r = await addFiles(list, replaceAsk, true), t = r.added.find(n => n.endsWith('.TRK')), nm = names(r.added), no = r.bad.length + (r.bad.length > 1 ? ' files are not tracks.' : ' file is not a track.');
         if (!dlg.open) return r.added.length ? say('Added ' + nm) : undefined;
         if (t) { got = {}; $('trkin').value = ''; $('trknm').value = ''; }
-        $(r.added.length ? 'trkx' : page ? 'trkadd' : 'trkcopy').focus();
+        stage(); $(r.added.length ? 'trkx' : now()[page && got.d ? 1 : 0]).focus();
+        // (all well: the box is done with, and the track is on the menu)
+        if (r.added.length && !r.full.length && !r.bare.length && !r.bad.length && r.kept) { close(); say(nm + ' added'); if (t) follow(t); return; }
         if (r.full.length) tell(false, 'No room for it: this browser\'s store is full.');
         else if (r.added.length) tell(true, 'Added ' + nm + '.' + (r.bare.length ? ' ' + r.bare.length + ' left out: its scenery is not in your copy.' : r.bad.length ? ' ' + no : !r.kept ? ' This browser keeps nothing: it is gone when you close the page.' : t ? ' It is on the menu now.' : ''));
         else if (r.bare.length) tell(false, 'Its scenery, ' + r.bare[0] + ', is not in your copy of the game.');
@@ -1227,12 +1230,17 @@
       } finally { busy = false; }
     }
     // the code, read as it comes in: its map up at once, and a name offered
-    let nth = 0;
+    // (or a random track's, trkrnd.js: alone, or in the message its box sends; it has a name of its own)
+    let nth = 0, offered = '';
     async function read() {
-      const t = $('trkin').value, n = ++nth, d = t.trim() ? await decode(t) : null; if (n !== nth) return;
-      got = !t.trim() ? {} : !d || d.length !== TRK ? { bad: 'Not a track\'s code. Copy all of it, from its first letter to its last.' } : !validTrk(d) ? { bad: 'Not a track the game can drive on.' } : noScenery(d) ? { bad: 'Its scenery, ' + noScenery(d) + ', is not in your copy of the game.' } : { d };
+      const t = $('trkin').value, n = ++nth, st = /ST1\.[\s\S]*/i.exec(t), r = st || !window.StuntsTracks.random ? null : window.StuntsTracks.random(t), d = r ? r.data : t.trim() ? await decode(st ? st[0] : t) : null; if (n !== nth) return;
+      got = !t.trim() ? {} : !d || d.length !== TRK ? { bad: 'No track in that. Copy the whole message.' } : !validTrk(d) ? { bad: 'Not a track the game can drive on.' } : noScenery(d) ? { bad: 'Its scenery, ' + noScenery(d) + ', is not in your copy of the game.' } : { d };
+      if ($('trknm').value === offered) $('trknm').value = '';   // (not a name you typed: this code's own)
+      // (its own name came with it; with a number, where you have another of that name)
+      const own = r ? r.name : ((/track ([A-Z0-9_\-]{1,8}) ST1\./i.exec(t) || [])[1] || '').toUpperCase();
+      if (got.d && own && !$('trknm').value) { let n = own; for (let i = 2; exists(n + '.TRK'); i++) n = own.slice(0, 8 - String(i).length) + i; $('trknm').value = n; }
       if (got.d && !$('trknm').value) for (let i = 1; i < 100; i++) if (!exists('TRACK' + i + '.TRK')) { $('trknm').value = 'TRACK' + i; break; }
-      told = null; draw();
+      offered = $('trknm').value; told = null; const had = $('trknm').hidden; stage(); if (got.d && had && page) $(coarse.matches ? 'trkadd' : 'trknm').focus(); draw();
     }
     $('trkin').addEventListener('input', read);
     $('trknm').addEventListener('input', () => { told = null; draw(); });
@@ -1260,9 +1268,9 @@
       for (let i = 0; i < 100 && dlg.open; i++) { await sleep(100); const q = current(); if (q.name + '.TRK' === name && q.data) { await sleep(200); break; } }
       if (dlg.open) { refresh(); draw(); }
     }
-    // (for the Random track box, trkrnd.js: the map, the track on the menu, files in; show: a track on the menu that is no file yet; race: off with it)
+    // (for the Random track box, trkrnd.js: the map, the track on the menu, files in; show: a track on the menu that is no file yet. It adds: row, its button and this one; random, a track from its code)
     const told2 = async (name, data) => { queue.push({ name, data }); pump(); while (queue.length || sending || Atomics.load(IB, 0) !== Atomics.load(IB, 1)) await sleep(15); };
-    window.StuntsTracks = { opener, chart, SIDE, piece, current, addFiles, exists, dpad, fileOf: f => saved[f] || (window.stuntsBoot && stuntsBoot.files && stuntsBoot.files[f]) || null, validTrk, noScenery, show: (name, data) => told2(name, { show: data }), race: () => told2('RACE', 'race'), menu: () => told2('TRACKS', 'tracks') };
+    window.StuntsTracks = { opener, bin, chart, SIDE, piece, current, addFiles, exists, dpad, fileOf: f => saved[f] || (window.stuntsBoot && stuntsBoot.files && stuntsBoot.files[f]) || null, validTrk, noScenery, show: (name, data) => told2(name, { show: data }), menu: () => told2('TRACKS', 'tracks') };
     // files dropped on the page (above): while the box or the track menu is up, taken in here, its question and answers with them
     window.trkDrop = list => {
       if (!dlg.open) { if (!(view && view.previewView) || window.stuntsPicker || document.querySelector('dialog[open]') || document.getElementById('setup')) return false; open(1); }
@@ -1306,12 +1314,13 @@
       else {
         if (hit('u')) move(0, -1); if (hit('d')) move(0, 1); for (const [q, d] of [['l', -1], ['r', 1]]) if (hit(q)) { if (/^trktab/.test(id)) turn(page ? 0 : 1); else move(d, 0); }
         if (hit('p')) turn(page ? 0 : 1);
-        if (hit('a') && !busy) { if (id === 'trkx') going = true; else { const f = act[{ trkout: 'trkcopy', trkin: 'trkpaste', trknm: 'trkadd' }[id] || id]; if (f) f(); } } if (hit('x')) going = true;
+        if (hit('a') && !busy) { if (id === 'trkx') going = true; else { const f = act[{ trkin: 'trkpaste', trknm: 'trkadd' }[id] || id]; if (f) f(); } } if (hit('x')) going = true;
         if (going && !now.a && !now.x) { going = false; close(); }
       }
       was = now;
     }
+    let seenAt = -1e4, yours = false;   // (yours: the track on the menu is one of your own; looked up now and then)
     // shown on the track menu (its 3D overview up); looked at every frame, so it doesn't jump as the menu comes up
-    const loop = () => { requestAnimationFrame(loop); opener.place(typeof view !== 'undefined' && !!view && !!view.previewView && !window.stuntsPicker && !document.getElementById('setup') && !document.querySelector('#trkrnd[open]'), 0, 0, 0, window.stuntsRndNeed || 0); padIn(); }; requestAnimationFrame(loop);
+    const loop = () => { requestAnimationFrame(loop); const on = typeof view !== 'undefined' && !!view && !!view.previewView && !window.stuntsPicker && !document.getElementById('setup') && !document.querySelector('#trkrnd[open], #trkio[open]'), row = window.StuntsTracks.row; if (on && performance.now() - seenAt > 400) { seenAt = performance.now(); const q = current(); yours = !!q.name && (load('stunts:' + q.name + '.TRK') != null || !!saved[q.name + '.TRK']); } bin.place(on && yours, row); opener.place(on, row); padIn(); }; requestAnimationFrame(loop);
   }
 })();

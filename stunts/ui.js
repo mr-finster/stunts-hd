@@ -16,12 +16,14 @@
 //   StuntsUI.dots(fits, min, max)  the dot size rule, for a menu: the largest size (in the page's px) that fits; see there
 //   StuntsUI.whole(px)           the same for something small on the picture: that size, to the screen's nearest whole pixels
 //   StuntsUI.sheet()             a painter with a canvas of its own (cv, to put in the page) and size(w, h, u), in dots, u px a dot
-//   StuntsUI.opener(id, word, icon, tip, code)  a button that opens one of the page's menus, at the top right of the picture: { el, place(on,
-//                                y, n, least) }: on: whether it is there now; y: how far down, in the game's own pixels; n: how
-//                                many of its like come before it; least: its width at least, in dots, for a few of one size. Call place each frame; it draws only when something changed
+//   StuntsUI.opener(id, word, icon, tip, code, full)  a small button that opens one of the page's menus, at the top right of the picture: { el, place(on,
+//                                row) }: on: whether it is there now; row: all that stand there side by side, left to right, itself too (left out: alone).
+//                                one with no word is its picture alone; away(): true while another of the row is not there.
+//                                full: its whole name, where the word is a short one. Call place each frame; it draws only when something changed
 //   StuntsUI.button(word, o)     a button of the page's own, painting itself: raised, pressed in, yellow under the mouse, red with the keys on it;
-//                                o: { id, icon, green, tip, code }: { el, need: its least width in dots, at(w, h, u, x, y): so many dots large, u px a
-//                                dot, at x, y in dots of what it stands in (left out: placed by its own style); say(word): another word }
+//                                o: { id, icon, green, tip, code, full }: { el, need: its least width in dots, at(w, h, u, x, y): so many dots large, u px a
+//                                dot, at x, y in dots of what it stands in (left out: placed by its own style; narrower than it needs: its picture
+//                                alone); say(word): another word }
 //   StuntsUI.by                  what is in use: { mouse: true while it is the mouse, false for the keys, a pad, a finger; keys(): a pad or a wheel says it is; change(f): f
 //                                called when it is another one now }. One mark at a time, in every menu: yellow under the mouse, or red where the keys are
 //   StuntsUI.inlay(id)           a piece laid over the game's own picture, in its dots and letters, with buttons in it (the track editor's tabs)
@@ -92,6 +94,7 @@ const StuntsUI = (() => {
     glasses: ['#############', '##...###...##', '#.....#.....#', '#.....#.....#', '##...###...##', '.#####.#####.'],
     less: ['...#.......', '..##.......', '.##########', '###########', '.##########', '..##.......', '...#.......'],   // (a letter taken away)
     keys: ['###############', '#.............#', '#.#.#.#.#.#.#.#', '#.............#', '#.#.#.#.#.#.#.#', '#.............#', '#.#.#######.#.#', '#.............#', '###############'],
+    bin: ['....###....', '###########', '...........', '.#########.', '.#.#.#.#.#.', '.#.#.#.#.#.', '.#.#.#.#.#.', '.#.#.#.#.#.', '.#.#.#.#.#.', '.#########.'],   // (throw it away)
     files: ['###########.', '#..#####.##.', '#..#####.###', '#..#####..##', '#.........##', '#.........##', '#.#######.##', '#.#.....#.##', '#.#######.##', '#.#.....#.##', '############'],
     up: ['....#....', '...###...', '..#####..', '.###.###.', '###...###', '##.....##'], down: ['##.....##', '###...###', '.###.###.', '..#####..', '...###...', '....#....'],
   };
@@ -257,19 +260,21 @@ const StuntsUI = (() => {
   const coarse = matchMedia('(pointer: coarse)'), made = new Map(); by.change(() => made.forEach((f, el) => { if (el.isConnected) f(); else made.delete(el); }));
   // (the game's letters end at ~; a dash or a times sign from the page would be read out of the middle of another letter)
   const plain = s => String(s).replace(/\u00d7/g, 'x').replace(/\u00b0/g, ' degrees').replace(/[\u2018\u2019]/g, "'").replace(/[^\n -~]/g, '');
-  function button(word, { id, icon: ic, green, tip, code } = {}) {
-    const el = document.createElement('button'), a = sheet(), pic = ic && ICON[ic]; if (id) el.id = id; el.type = 'button'; if (tip) el.title = tip; el.setAttribute('aria-label', word); el.appendChild(a.cv);
+  function button(word, { id, icon: ic, green, tip, code, full } = {}) {
+    const el = document.createElement('button'), a = sheet(), pic = ic && ICON[ic]; if (id) el.id = id; el.type = 'button'; if (tip) el.title = tip; el.setAttribute('aria-label', full || word); el.appendChild(a.cv);
     el.style.cssText = 'position: absolute; padding: 0; border: 0; background: none; outline: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent';
     let over = false, down = false, drawn = '', w = 0, h = 0, u = 0; made.set(el, draw);
     for (const [ev, f] of [['pointerenter', e => { over = e.pointerType !== 'touch'; }], ['pointerleave', () => { over = down = false; }], ['pointerdown', () => { down = true; }], ['pointerup', () => { down = false; }], ['pointercancel', () => { down = false; }], ['focus', () => {}], ['blur', () => {}]]) el.addEventListener(ev, e => { f(e); draw(); });
     for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) el.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
+    const need = () => word ? long(word, slim()) + (pic ? 33 : 14) : 24;
     function draw() {
       if (!w || !ready()) return; const foc = !by.mouse && (el.matches(':focus-visible') || !!el.dataset.on), lit = by.mouse && over, sg = code && dev.kind === 'pad' ? dev.sign(code) : null, k = [word, w, h, u, lit, down, foc, sg && sg.t].join(); if (k === drawn) return; drawn = k;
       a.size(w, h, u); const f = down ? 1 : 0, sh = green ? GD : K, n = pic ? 20 : 0;
-      if (pic) { a.button(0, 0, w, h, green, down); if (sg) dev.draw(a, sg, 7 + ((13 - sg.w) >> 1), ((h - 11) >> 1) + f, false, false); else a.icon(ic, 7 + ((13 - pic[0].length) >> 1), ((h - pic.length) >> 1) + f, WH, sh); a.text(word, 6 + n, ((h - 8) >> 1) + f, WH, slim(), sh); } else a.press({ x: 0, y: 0, w, h }, word, { green, down });
+      if (pic && (!word || w < need())) { a.button(0, 0, w, h, green, down); if (sg) dev.draw(a, sg, (w - sg.w) >> 1, ((h - 11) >> 1) + f, false, false); else a.icon(ic, (w - pic[0].length) >> 1, ((h - pic.length) >> 1) + f, WH, sh); }   // (no room for the word)
+      else if (pic) { a.button(0, 0, w, h, green, down); if (sg) dev.draw(a, sg, 7 + ((13 - sg.w) >> 1), ((h - 11) >> 1) + f, false, false); else a.icon(ic, 7 + ((13 - pic[0].length) >> 1), ((h - pic.length) >> 1) + f, WH, sh); a.text(word, 6 + n, ((h - 8) >> 1) + f, WH, slim(), sh); } else a.press({ x: 0, y: 0, w, h }, word, { green, down });
       if (foc) a.band({ x: 0, y: 0, w, h }, 0, 2, 2, 1, COL.red); else if (lit) a.hover({ x: 0, y: 0, w, h });
     }
-    return { el, get need() { return long(word, slim()) + (pic ? 33 : 14); }, off() { over = down = false; }, say(s) { word = s; el.setAttribute('aria-label', s); draw(); },
+    return { el, get need() { return need(); }, off() { over = down = false; }, say(s) { word = s; el.setAttribute('aria-label', full || s); draw(); },
       at(w2, h2, u2, x, y) { w = w2; h = h2; u = u2; if (x != null) { el.style.left = x * u + 'px'; el.style.top = y * u + 'px'; } draw(); } };
   }
 
@@ -287,29 +292,31 @@ const StuntsUI = (() => {
     return api;
   }
 
-  // ---- the buttons that open the page's menus: stone, a picture and a word, one under the other at the top right of the
-  // picture (its margin, 4% of the height, as the "(H) HD MODE" has at the top left); for a finger, 40 px high at least
-  function opener(id, word, ic, tip, code) {   // (code: the key that does the same; a pad's own sign for it stands in the picture's place while you play with one)
-    const b = button(word, { id, icon: ic, tip, code }), el = b.el; el.style.position = 'fixed'; el.style.zIndex = 5; el.style.display = 'none'; document.body.appendChild(el);
+  // ---- the buttons that open the page's menus: small, stone, a picture and a word, side by side at the top right of the picture, level with the
+  // "(H) HD mode" at its top left and with letters of its size; for a finger, 40 px high at least. On the track menu (the one they are for) there
+  // is a free strip there: right of the track's name and FASTEST TIME, which end at 212 of the game's 320, and above the record's line, at 28 of 200
+  const FREE = { x: 212, y: 28 };
+  function opener(id, word, ic, tip, code, full) {   // (code: the key that does the same; a pad's own sign for it stands in the picture's place while you play with one)
+    const b = button(word, { id, icon: ic, tip, code, full }), el = b.el; el.style.position = 'fixed'; el.style.zIndex = 5; el.style.display = 'none'; document.body.appendChild(el);
     let put = '';
-    function place(on, y, n = 0, least = 0, as = 0) {   // (as: as wide as this at least, where two stand together)
+    function place(on, row) {
       const d = on ? 'block' : 'none'; if (el.style.display !== d) { el.style.display = d; b.off(); }
-      if (!on || !ready()) return;
-      const r = document.getElementById('screen').getBoundingClientRect(), hr = document.getElementById('gl').getBoundingClientRect(), g = hr.width ? hr : r, mg = g.height * 0.04;
-      const w = Math.max(least, as, b.need), side = innerWidth - g.right, dpr = devicePixelRatio || 1; let u = whole(Math.max(1.6, r.height / 285));
-      // (a little smaller where that lets it stand in the black beside the picture)
-      if (side < w * u + 1) { const v = Math.floor((side - 2) / w * dpr) / dpr; if (v >= Math.max(1.6, u * 0.6)) u = v; }
-      // (over the picture on the Options screen, a 16:10 or a 4:3 window: smaller, clear of the game's box)
-      if (least && !coarse.matches && side < w * u + 1 && g.top < 18 * u + 8) u = Math.max(1, Math.floor(u * 0.7 * dpr) / dpr);
-      const h = Math.max(18, coarse.matches ? Math.ceil(40 / u) : 0);
-      let top = Math.round(g.top + mg * 0.6 + y * r.height / 200 + n * (h + 4) * u), right = Math.round(side + mg);
-      // (black beside the picture or over it, a phone's: there, clear of what the game shows; over it side by side)
-      if (side >= w * u + 1) right = Math.round((side - w * u) / 2); else if (g.top >= h * u + 8) { top = Math.round(g.top - h * u - 6); const per = Math.max(1, Math.floor((g.width - mg) / ((w + 4) * u))); top -= Math.floor(n / per) * Math.round((h + 4) * u); right += Math.round(n % per * (w + 4) * u); }
-      b.at(w, h, u);   // (drawn only when something changed)
-      const k = top + ',' + right; if (k === put) return; put = k;
-      el.style.top = `max(${top}px, env(safe-area-inset-top))`; el.style.right = `max(${right}px, env(safe-area-inset-right))`;
+      if (!on || !ready()) return; row = row || [api];
+      const r = document.getElementById('screen').getBoundingClientRect(), hr = document.getElementById('gl').getBoundingClientRect(), g = hr.width ? hr : r, mg = g.height * 0.04, side = innerWidth - g.right, dpr = devicePixelRatio || 1;
+      row = row.filter(o => o === api || !o.away || !o.away()); const n = row.length, i = row.indexOf(api), need = Math.max(...row.map(o => o.need)), high = u => Math.max(18, coarse.matches ? Math.ceil(40 / u) : 0), wide1 = (o, w) => o.need <= 24 ? Math.max(24, coarse.matches ? Math.ceil(40 / u) : 0) : w, all = (w, u) => (row.reduce((s, o) => s + wide1(o, w) + 3, 0) - 3) * u;
+      let u = whole(Math.max(1.6, r.height / 360)), w = need, top, right; const small = dpr > 1.5 ? Math.ceil(1.25 * dpr) / dpr : 1.5, over = g.top >= high(u) * u + 8, beside = side >= all(w, u) + 8;
+      if (beside) { top = Math.round(g.top + mg * 0.8); right = Math.round((side - all(w, u)) / 2); }   // (black beside the picture: in the middle of it)
+      else {
+        // (the strip: all of one size, smaller dots until they fit, then the pictures alone. Over the picture, in the black of an upright phone: its whole width)
+        right = Math.round(side + Math.min(mg * 0.8, 24)); const wide = innerWidth - right - (over ? g.left + 8 : r.left + FREE.x * r.width / 320), deep = over ? 1e9 : r.top + FREE.y * r.height / 200 - g.top - 2;
+        const fits = (w, u) => all(w, u) <= wide && high(u) * u <= deep; const st = dpr > 1.5 ? 1 / dpr : .25; while (!fits(w, u) && u - st >= small) u -= st; if (!fits(w, u)) { w = Math.max(24, coarse.matches ? Math.ceil(40 / u) : 0); }
+        const h = high(u) * u; top = over ? Math.round(g.top - h - 6) : Math.round(g.top + Math.max(0, Math.min(mg * 0.8, deep - h)));
+      }
+      const mine = wide1(api, w); b.at(mine, high(u), u);   // (drawn only when something changed)
+      const k = top + ',' + right + ',' + u + ',' + w + ',' + i + ',' + n; if (k === put) return; put = k;
+      el.style.top = `max(${top}px, env(safe-area-inset-top))`; el.style.right = `calc(max(${right}px, env(safe-area-inset-right)) + ${row.slice(i + 1).reduce((s, o) => s + wide1(o, w) + 3, 0) * u}px)`;
     }
-    return { el, place, get need() { return b.need; } };
+    const api = { el, place, get need() { return b.need; } }; return api;
   }
 
   // ---- a piece of the page's laid over the game's own picture, in its dots (320 x 200 of them) and its letters, with buttons in
