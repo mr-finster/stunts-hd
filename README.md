@@ -81,11 +81,11 @@ Left, version 1.5.24. Right, version 1.6.0. The same screens in the same window,
 
 **Making and sharing tracks.** The track screen has light and weather too, the editor has its terrain in plain view, and a track goes to a friend as a short code.
 
-<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-track.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-track.jpg" alt="The track screen, before and now at sunset" width="100%"></a>
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-tracks.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-tracks.jpg" alt="The track screen, before and now at sunset" width="100%"></a>
 
 <a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-editor.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-editor.jpg" alt="The track editor, before and now" width="100%"></a>
 
-<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-import.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-import.jpg" alt="Import and Export, before and now" width="100%"></a>
+<a href="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-share.jpg"><img src="https://raw.githubusercontent.com/mr-finster/stunts-hd/media/v1.6.0/ba-share.jpg" alt="Import and Export, before and now" width="100%"></a>
 
 **The menus.** Nearly every effect has its own switch, and the hours and weathers a little picture each.
 

@@ -499,6 +499,7 @@
             <li>Dropping in a track you already have no longer wipes its best times.</li>
             <li>Pressing R just after the finish no longer saves your high score without a name.</li>
             <li><b>Random track</b> in the track menu, or <kbd>R</kbd> there and in the main menu (thanks for the idea, vrbandwagon!). Six styles, four sizes, how hard, and how much of what. The track shows in 3D as you choose. Every track gets a name, which you can change. Save puts it on your list, and Send copies a link that opens the very same track for a friend.</li>
+            <li>A track with a short name such as EVIL shows its name in the track menu. Four letters of some widths were taken for the race clock.</li>
             <li>Import / Export is called <b>Share</b> now. Send a track or add one, and it keeps its name on the way. A bin beside it deletes a track of your own.</li>
             <li>The lakes on the small map there have their shores the right way round.</li>
             <li>MT-32 music works in 4D Sports Driving of February 1991 too. The game stopped with an error there (thanks, vrbandwagon!).</li>
