@@ -28,7 +28,7 @@ if [ -n "$SHOWN" ]; then
   for p in $SHOWN; do git cat-file -e "FETCH_HEAD:$p" 2>/dev/null || { echo "$p is not on the branch media (the README or the release page shows it): nothing released"; exit 1; }; done
 fi
 # (the welcome page's film is the file itself: the one of v1.6.0 has this sum; a newer film, its own)
-[ "$(shasum -a 256 stunts/media/trailer.mp4 | cut -c1-64)" = 3dc920fe7a007228a574a769735c4b75203ee4499d2bed96c25537a2d87b8983 ] || { echo "stunts/media/trailer.mp4 is not the film of v1.6.0: unpack stunts-media-1.6.0.zip into stunts/media (or, for a newer film, put its sum in here). Nothing released"; exit 1; }
+[ "$(shasum -a 256 stunts/media/trailer.mp4 | cut -c1-64)" = 0330bff8c587b78456e5f301a89cb56d3b3a9afad4fe3fb7c4f7775c5cbd56e3 ] || { echo "stunts/media/trailer.mp4 is not the film of v1.6.0: unpack stunts-media-1.6.0-trailer.zip into stunts/media (or, for a newer film, put its sum in here). Nothing released"; exit 1; }
 if grep -n WifwNFpG96o README.md stunts/setup.js; then echo "the trailer of v1.5.24 is still linked there: put the new one's address in, commit, and run this again. Nothing released"; exit 1; fi
 echo "== site"
 python3 stunts/tools/site.py
