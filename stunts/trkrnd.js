@@ -104,7 +104,7 @@
   const inn = document.createElement('div'), art = UI.sheet(), c = art.c; inn.className = 'in'; inn.appendChild(art.cv);
   const els = {}, $ = id => els[id], mk = (id, tag, label) => { const e = document.createElement(tag); if (tag === 'button') e.type = 'button'; e.id = id; e.setAttribute('aria-label', label); els[id] = e; inn.appendChild(e); return e; };
   PAGES.forEach((n, i) => mk('rndtab' + i, 'button', n)); ROWS.flat().forEach(r => mk('rnd_' + r.k, 'button', r.label)); mk('rndname', 'input', 'The track\'s name. Type another to rename it'); mk('rndfacts', 'p', '').setAttribute('role', 'img');
-  for (const [id, l, t = l] of [['rndprev', 'The track before'], ['rndnew', 'New track', 'New track (R)'], ['rndnext', 'The track after'], ['rnduse', 'Save it', 'Save it on your list of tracks'], ['rndsend', 'Send it to a friend', 'Send a friend a link to it'], ['rndx', 'Close']]) mk(id, 'button', l).title = t;
+  for (const [id, l, t = l] of [['rndprev', 'The track before'], ['rndnew', 'New track', 'New track (R)'], ['rndnext', 'The track after'], ['rnduse', 'Save it', 'Save it on your list of tracks'], ['rndsend', 'Send it to a friend', 'Send a friend a link to it'], ['rndx', 'Back', 'Back to the track you had, nothing saved']]) mk(id, 'button', l).title = t;
   { const e = $('rndname'); e.type = 'text'; e.maxLength = 8; e.title = 'Rename it'; e.spellcheck = false; for (const [k, v] of [['autocomplete', 'off'], ['autocapitalize', 'characters'], ['autocorrect', 'off'], ['enterkeyhint', 'done']]) e.setAttribute(k, v); }
   const hold = mk('rndhold', 'textarea', 'The link'); hold.readOnly = true; hold.tabIndex = -1;
   const msg = document.createElement('p'); msg.id = 'rndmsg'; msg.setAttribute('role', 'status'); inn.appendChild(msg); dlg.appendChild(inn); document.body.appendChild(dlg);
@@ -201,7 +201,7 @@
     const plate = q => p.sunk({ x: q.x - 1, y: q.y - 1, w: q.w + 2, h: q.h + 2 }, COL.plate); plate(L.body); if (L.card) plate(L.card);
     ROWS[page].forEach((r, i) => {
       const id = 'rnd_' + r.k, q = b[id], y = q.y + ((q.h - 8) >> 1); if (i) p.rule(q.x + 1, q.y - 1, q.w - 2); if (!m && me === id) box(q.x, q.y, q.w, q.h, COL.focus);
-      if (r.tiles) tiles().forEach((z, j) => { const on = r.of[j][0] === opt.vibe, h = z.h - 11; round(z.x, z.y, z.w, z.h, on ? WH : '#000', 1); box(z.x + 1, z.y + 1, z.w - 2, z.h - 2, on ? COL.green : '#444'); picture(r.of[j][0], z.x + 1, z.y + 1, z.w - 2, h); p.text(r.of[j][1], z.x + z.w / 2 - (long(r.of[j][1], sl) > z.w - 4 ? 1 : 0), z.y + h + 2, on ? WH : '#d4d4d4', sl, on ? COL.greenDark : 0, 'center'); if (m && hot === 'tile' + j) p.hover(z, 1); });
+      if (r.tiles) tiles().forEach((z, j) => { const on = r.of[j][0] === opt.vibe, h = z.h - 11; round(z.x, z.y, z.w, z.h, on ? WH : '#000', 1); box(z.x + 1, z.y + 1, z.w - 2, z.h - 2, on ? COL.green : '#444'); picture(r.of[j][0], z.x + 1, z.y + 1, z.w - 2, h); p.text(r.of[j][1], z.x + Math.max(1, (z.w - long(r.of[j][1], sl)) >> 1), z.y + h + 2, on ? WH : '#d4d4d4', sl, on ? COL.greenDark : 0); if (m && hot === 'tile' + j) p.hover(z, 1); });
       else {
         const k = PART[r.k]; if (k) part(r.k, q.x + 5 + ((17 - k[0].length) >> 1), q.y + ((q.h - k.length) >> 1)); p.text(r.label, q.x + (k ? 28 : 5), y, WH, def, '#000');
         const o = say(opt, r.k), n = r.of.indexOf(o), x1 = q.x + q.w - 13, x0 = x1 - 104; p.text(o[1], (x0 + 8 + x1) >> 1, y, page && !n ? '#c8c8c8' : YEL, def, '#000', 'center'); const lit = m && hot && hot.startsWith(id) ? hot.slice(-1) : '';
@@ -223,7 +223,7 @@
     { const e = $('rndfacts'), f = facts(t); if (e.title !== f) { e.title = f; e.setAttribute('aria-label', f); } }
     for (const [id, d, ok] of [['rndprev', -1, at > 0], ['rndnext', 1, at < past.length - 1]]) { const q = b[id]; p.press(q, '', { down: ok && down === id }); p.arrow(q.x + ((q.w - 8) >> 1), q.y + ((q.h - 8) >> 1) + (ok && down === id ? 1 : 0), d, ok ? WH : '#5c5c5c'); $(id).setAttribute('aria-disabled', !ok); }
     { const q = b.rndnew, dn = down === 'rndnew', word = q.w > 44, n = word ? 13 + 5 + long('New', sl) : 13, x = q.x + ((q.w - n) >> 1), f = dn ? 1 : 0, s = pad && UI.dev.sign('KeyR'); p.press(q, '', { down: dn }); if (s) UI.dev.draw(p, s, x + 1, q.y + ((q.h - 11) >> 1) + f); else p.icon('dice', x, q.y + ((q.h - 13) >> 1) + f, WH, '#000'); if (word) p.text('New', x + 18, q.y + ((q.h - 8) >> 1) + f, WH, sl, '#000'); }
-    for (const [id, w] of [['rnduse', 'Save'], ['rndsend', 'Send'], ['rndx', 'Close']]) p.press(b[id], w, { green: id === 'rnduse', down: down === id });
+    for (const [id, w] of [['rnduse', 'Save'], ['rndsend', 'Send'], ['rndx', 'Back']]) p.press(b[id], w, { green: id === 'rnduse', down: down === id });
     for (const id of ['rndtab' + page, ...CARD, ...FOOT]) if (!m && me === id) p.ring(b[id], id === 'rndname' ? 1 : 2);
     if (m && hot && b[hot] && !/^rnd_|^rndfacts/.test(hot)) p.hover(b[hot], hot === 'rndname' ? 1 : 2);
     for (const i of [0, 1]) $('rndtab' + i).setAttribute('aria-selected', page === i); for (const r of ROWS.flat()) { const o = say(opt, r.k), z = r.tiles && hot && /^tile/.test(hot) ? STYLES[+hot.slice(4)] : o, e = $('rnd_' + r.k), l = r.label + ', ' + o[1] + '. ' + o[2]; if (e.title !== z[2]) e.title = z[2]; if (e.getAttribute('aria-label') !== l) e.setAttribute('aria-label', l); }
