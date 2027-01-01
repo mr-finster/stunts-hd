@@ -11,7 +11,7 @@
 //   StuntsUI.ready()             whether the game has sent its letters yet; until then a text draws nothing, all else does
 //   StuntsUI.wide(), .slim()     its alphabets (null before that): wide of its messages, for names; slim of its credits, for
 //                                longer lines and buttons. Both: 8 dots high, 10 from line to line. Ask each time you draw
-//   StuntsUI.long(s, f)          how many dots long s is in alphabet f
+//   StuntsUI.long(s, f)          how many dots long s is in alphabet f; inked(s): the first dot the slim one draws of it, and the one past the last
 //   StuntsUI.lines(s, w, f)      s in lines of at most w dots, broken between words (a longer word: on a line of its own)
 //   StuntsUI.dots(fits, min, max)  the dot size rule, for a menu: the largest size (in the page's px) that fits; see there
 //   StuntsUI.whole(px)           the same for something small on the picture: that size, to the screen's nearest whole pixels
@@ -111,6 +111,10 @@ const StuntsUI = (() => {
     let m = known.get(f); if (!m || m.size > 500) known.set(f, m = new Map());   // (a clock's are new ones each time: not kept for ever)
     let w = m.get(s); if (w === undefined) m.set(s, w = f === slim() ? run(NONE, f, s, 0, 8, '0,0,0') : s.split(' ').reduce((w, q) => w + run(NONE, f, q, 0, 8, '0,0,0') + 2 + GAP, -2 - GAP));
     return w;
+  }
+  // (the dots a slim word really fills, from where it is put: its first and the one past its last; long is where the next letter would stand, and a little short)
+  const seen = new Map(); function inked(s) {
+    const f = slim(); if (!f || !s) return [0, 0]; let q = seen.get(s); if (q) return q; let a = 1e9, b = -1e9; run({ fillRect(x, y, w) { a = Math.min(a, x); b = Math.max(b, x + w); } }, f, s, 0, 8, '0,0,0'); q = b > a ? [a, b] : [0, long(s, f)]; seen.set(s, q); return q;
   }
   function lines(s, w, f) { const out = []; let l = ''; for (const word of s.split(' ')) { const t = l ? l + ' ' + word : word; if (l && long(t, f) > w) { out.push(l); l = word; } else l = t; } if (l) out.push(l); return out; }
 
@@ -266,12 +270,13 @@ const StuntsUI = (() => {
     let over = false, down = false, drawn = '', w = 0, h = 0, u = 0; made.set(el, draw);
     for (const [ev, f] of [['pointerenter', e => { over = e.pointerType !== 'touch'; }], ['pointerleave', () => { over = down = false; }], ['pointerdown', () => { down = true; }], ['pointerup', () => { down = false; }], ['pointercancel', () => { down = false; }], ['focus', () => {}], ['blur', () => {}]]) el.addEventListener(ev, e => { f(e); draw(); });
     for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'click']) el.addEventListener(ev, e => e.stopPropagation());   // (not the game's mouse)
-    const need = () => word ? long(word, slim()) + (pic ? 33 : 14) : 24;
+    // (a picture and its word stand in the middle together, five dots apart, measured by what is drawn of them; a pad's sign in the picture's place does the same)
+    const ink = pic ? [Math.min(...pic.map(q => q.indexOf('#')).filter(q => q >= 0)), Math.max(...pic.map(q => q.lastIndexOf('#'))) + 1] : [0, 0], need = () => word ? inked(word)[1] - inked(word)[0] + (pic ? Math.max(11, ink[1] - ink[0]) + 19 : 14) : 24;
     function draw() {
       if (!w || !ready()) return; const foc = !by.mouse && (el.matches(':focus-visible') || !!el.dataset.on), lit = by.mouse && over, sg = code && dev.kind === 'pad' ? dev.sign(code) : null, k = [word, w, h, u, lit, down, foc, sg && sg.t].join(); if (k === drawn) return; drawn = k;
-      a.size(w, h, u); const f = down ? 1 : 0, sh = green ? GD : K, n = pic ? 20 : 0;
+      a.size(w, h, u); const f = down ? 1 : 0, sh = green ? GD : K;
       if (pic && (!word || w < need())) { a.button(0, 0, w, h, green, down); if (sg) dev.draw(a, sg, (w - sg.w) >> 1, ((h - 11) >> 1) + f, false, false); else a.icon(ic, (w - pic[0].length) >> 1, ((h - pic.length) >> 1) + f, WH, sh); }   // (no room for the word)
-      else if (pic) { a.button(0, 0, w, h, green, down); if (sg) dev.draw(a, sg, 7 + ((13 - sg.w) >> 1), ((h - 11) >> 1) + f, false, false); else a.icon(ic, 7 + ((13 - pic[0].length) >> 1), ((h - pic.length) >> 1) + f, WH, sh); a.text(word, 6 + n, ((h - 8) >> 1) + f, WH, slim(), sh); } else a.press({ x: 0, y: 0, w, h }, word, { green, down });
+      else if (pic) { const iw = sg ? sg.w : ink[1] - ink[0], [t0, t1] = inked(word), x = Math.floor((w - iw - 5 - t1 + t0) / 2); a.button(0, 0, w, h, green, down); if (sg) dev.draw(a, sg, x, ((h - 11) >> 1) + f, false, false); else a.icon(ic, x - ink[0], ((h - pic.length) >> 1) + f, WH, sh); a.text(word, x + iw + 5 - t0, ((h - 8) >> 1) + f, WH, slim(), sh); } else a.press({ x: 0, y: 0, w, h }, word, { green, down });
       if (foc) a.band({ x: 0, y: 0, w, h }, 0, 2, 2, 1, COL.red); else if (lit) a.hover({ x: 0, y: 0, w, h });
     }
     return { el, get need() { return need(); }, off() { over = down = false; }, say(s) { word = s; el.setAttribute('aria-label', full || s); draw(); },
@@ -429,5 +434,5 @@ const StuntsUI = (() => {
     } catch (_) {}
     return 'stunts-slim';
   }
-  return { COL, ICON, ready, wide, slim, long, lines, dots, whole, painter, sheet, by, button, sign, plain, opener, inlay, option, listBox, face, dev };
+  return { COL, ICON, ready, wide, slim, long, inked, lines, dots, whole, painter, sheet, by, button, sign, plain, opener, inlay, option, listBox, face, dev };
 })();

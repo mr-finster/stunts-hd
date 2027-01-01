@@ -18,8 +18,8 @@
     [{ k: 'vibe', label: 'Style', of: STYLES, tiles: true },
       { k: 'size', label: 'Size', of: [['short', 'Short', 'A quick one, about a minute and a half.'], ['medium', 'Medium', 'A bit over two minutes a lap.'], ['long', 'Long', 'Nearly four minutes a lap.'], ['huge', 'Huge', 'All over the map, five minutes or more. Pack a lunch.']] },
       { k: 'level', label: 'Difficulty', of: [['easy', 'Easy', 'Wide corners and a gentle road.'], ['medium', 'Medium', 'Some tight corners, some surprises.'], ['hard', 'Hard', 'Tight corners and wild roads.']] }],
-    [{ k: 'jumps', label: 'Jumps', of: SOME('jumps') }, { k: 'loops', label: 'Loops', of: SOME('loops and corkscrews') }, { k: 'pipes', label: 'Tunnels', of: SOME('tunnels and pipes') }, { k: 'hills', label: 'Hills', of: SOME('hills') }, { k: 'lakes', label: 'Lakes', of: SOME('lakes') },
-      { k: 'place', label: 'Place', of: [['auto', 'Auto', 'Where the style is at home.'], ['desert', 'Desert', 'Red rocks and cactuses.'], ['tropics', 'Tropics', 'Palms and green hills.'], ['alpine', 'Alpine', 'Snowy peaks and pines.'], ['city', 'City', 'A skyline and offices.'], ['country', 'Country', 'Barns, windmills and trees.']] }]];
+    [{ k: 'jumps', label: 'Jumps', of: SOME('jumps') }, { k: 'loops', label: 'Loops', of: SOME('loops and corkscrews') }, { k: 'pipes', label: 'Pipes', of: SOME('pipes and tunnels') }, { k: 'hills', label: 'Hills', of: SOME('hills') }, { k: 'lakes', label: 'Lakes', of: SOME('lakes') },
+      { k: 'place', label: 'Scenery', of: [['auto', 'Auto', 'Where the style is at home.'], ['desert', 'Desert', 'Red rocks and cactuses.'], ['tropics', 'Tropics', 'Palms and green hills.'], ['alpine', 'Alpine', 'Snowy peaks and pines.'], ['city', 'City', 'A skyline and offices.'], ['country', 'Country', 'Barns, windmills and trees.']] }]];
   const PAGES = ['Style', 'Extras'], DEF = { vibe: 'classic', size: 'medium', level: 'medium', jumps: 'auto', loops: 'auto', pipes: 'auto', hills: 'auto', lakes: 'auto', place: 'auto' }, KEYS = Object.keys(DEF), row = k => ROWS.flat().find(r => r.k === k), has = (k, v) => row(k).of.some(q => q[0] === v);
   const store = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
   const opt = Object.assign({}, DEF); try { const o = JSON.parse(localStorage.getItem('stunts-rnd')) || {}; for (const k of KEYS) if (has(k, o[k])) opt[k] = o[k]; } catch (_) {}
@@ -84,20 +84,52 @@
     #trkrnd ::selection { background: ${COL.blue}; color: ${WH}; }
     #rndmsg { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }`;
   document.head.appendChild(css);
-  if (!UI.ICON.dice) UI.ICON.dice = ['.###########.', '#############', '##..#####..##', '##..#####..##', '#############', '#####...#####', '#####...#####', '#####...#####', '#############', '##..#####..##', '##..#####..##', '#############', '.###########.'];
-  // ---- small pictures of the things on a track, a letter a colour, lit from the left and edged in black (what a button does is a white sign of the kit's, UI.ICON)
-  const INK = { r: '#f03c3c', d: '#a01c1c', b: '#a8e0ff', k: '#101010', t: '#d8a070', s: '#98643c', l: '#ffe4bc', w: '#ffffff', g: '#a0a0ac', y: '#ffe040', o: '#c88c20', p: '#ff9c9c', G: '#5cb84c', h: '#a4ec90', D: '#2a7c30', E: '#185828', B: '#3070e0', c: '#a0d0ff', n: '#7c4c2c', i: '#c0d4f0' };
+  if (!UI.ICON.dice) UI.ICON.dice = ['.#######.', '#########', '##.###.##', '#########', '####.####', '#########', '##.###.##', '#########', '.#######.'];
+  // ---- small pictures: of the pieces, the track editor's own, out of your copy of the game (below); the clock and the pencil a letter a colour, edged in black (what a button does is a white sign of the kit's, UI.ICON)
+  const INK = { r: '#f03c3c', d: '#a01c1c', b: '#a8e0ff', k: '#101010', t: '#d8a070', s: '#98643c', l: '#ffe4bc', w: '#ffffff', g: '#a0a0ac', y: '#ffe040', o: '#c88c20', p: '#ff9c9c', G: '#5cc84c', h: '#a4ec90', D: '#38983c', n: '#7c4c2c', i: '#b8cce8' };
   const CAR = ['....rrrrr....', '...rbbrbbr...', '.rrrrrrrrrrr.', 'rrrrrrrrrrrry', 'ddkkdddddkkdd', '..kk.....kk..'];
   const PART = {
-    jumps: ['...........rrr...', '..........rbbbr..', '........rrrrrrrrr', '........rggrrrggr', '.....l...gg...gg.', '....lts..........', '...ltts..........', '..lttts..........', '.ltttts..........', 'lttttts..........'],
-    loops: ['....wwwwwww....', '...ww.....gg...', '..ww.......gg..', '..ww.......gg..', '..ww.......gg..', '...ww.....gg...', '....ww...gg....', '.....ww.gg.....', 'wwwwwwwggwwwwww'],
-    pipes: ['....lllll....', '..lltttttss..', '.llttkkkttss.', '.lttkkkkktts.', 'lltkkkkkkktss', 'lltkykkkyktss', 'lltkkkkkkktss', 'lltkkkkkkktss'],
-    hills: ['..........hh....', '.........hhGG...', '...hhh..hhGGGG..', '..hhGGGhhGGGGGD.', '.hhGGGGGGGGGGGD.', 'hhGGGGGGGGGGGGDD'],
-    lakes: ['.....cccccc.....', '...ccBBBBBBBB...', '.cBBBcccBBBBBBB.', 'cBBBBBBBBBBccBBB', '.BBBBccBBBBBBBB.', '...BBBBBBBBBB...'],
-    place: ['...hhhG...', '.hhhGGGGG.', '.hhGGGGGD.', 'hhGGGGGGDD', '.GGGGGGDD.', '..GGGDDD..', '....nn....', '....nn....', '...nnnn...'],
     time: ['..wwwww..', '.wwwkwww.', 'wwwwkwwwg', 'wwwwkwwwg', 'wwwwkkkwg', 'wwwwwwwwg', 'wwwwwwwgg', '.wwwwwgg.', '..ggggg..'],
     pencil: ['......pp.', '.....gppp', '....yygpp', '...yyyog.', '..yyyoo..', '.yyyoo...', '.lyoo....', '.llo.....', 'k........'] };
   const part = (k, x, y, edge = '#000') => { const q = PART[k], on = (i, j) => q[j] && q[j][i] && q[j][i] !== '.'; for (let j = -1; j <= q.length; j++) for (let i = -1; i <= q[0].length; i++) if (on(i, j)) box(x + i, y + j, 1, 1, INK[q[j][i]]); else if (edge && (on(i - 1, j) || on(i + 1, j) || on(i, j - 1) || on(i, j + 1))) box(x + i, y + j, 1, 1, edge); };
+  // the game's own pieces, its 3D shapes (GAME1.P3S, GAME2.P3S) in its own colours, each in a small scene w by h dots: made once for each size. A shape (parseShape, data.js): 4 bytes (how many
+  // corners, faces, paint jobs), the corners, 8 bytes a face, then the faces: a kind, its flags, a colour a paint job, its corners
+  const files = {}, file = n => { if (!(n in files)) { files[n] = null; try { const f = K.fileOf(n), u = f && StuntsExe.unpackFile(f); if (u) { const v = new DataView(u.buffer, u.byteOffset, u.length), k = v.getUint16(4, true), q = files[n] = {};
+    for (let i = 0; i < k; i++) q[String.fromCharCode(...u.subarray(6 + i * 4, 10 + i * 4)).replace(/\0+$/, '')] = u.subarray(6 + k * 8 + v.getUint32(6 + k * 4 + i * 4, true)); } } catch (_) {} } return files[n]; };
+  const shape = n => { const b = (file('GAME1.P3S') || {})[n] || (file('GAME2.P3S') || {})[n]; if (!b) return null; const v = new DataView(b.buffer, b.byteOffset), nv = b[0], nf = b[1];
+    for (const head of [3, 4]) {   // (Stunts 1.0's have no fourth byte. Read the other way, no piece of a later version makes sense, so this one comes first)
+      const P = [], F = []; let o = head, ok = true; for (let i = 0; i < nv; i++, o += 6) P.push([v.getInt16(o, true), v.getInt16(o + 2, true), v.getInt16(o + 4, true)]); o += nf * 8;
+      for (let i = 0; i < nf && ok; i++) { const t = b[o], m = b[o + 2], n = t === 11 ? 2 : t === 12 ? 6 : t < 1 || t > 12 ? 0 : t, l = [...b.subarray(o + 2 + b[2], o + 2 + b[2] + n)]; o += 2 + b[2] + n; ok = n > 0 && l.every(q => q < nv); if (t > 2 && t < 11) F.push([m, l]); }
+      if (ok && F.length) return { P, F };
+    } return null; };
+  const paint = m => { const p = (file('SDMAIN.PVS') || {})['!pal'], mc = view.rw(view.rw(StuntsCode.SYM.material_clrlist_ptr_cpy) + m * 2) & 255; return p ? [0, 1, 2].map(i => Math.round(p[16 + mc * 3 + i] * 255 / 63)) : [136, 136, 136]; };
+  // (what stands in each: a shape, where, in squares, how far it is turned and how large; then the turn it is seen from. All from one height, under one horizon: what touches the ground
+  // touches it in front of the horizon, and only what is tall stands up into the sky. A hill and a lake are laid here, in the game's colours)
+  const HILL = { P: [[-1700, 0, -600], [1700, 0, -600], [1700, 0, 600], [-1700, 0, 600], [-800, 900, -250], [700, 900, -250], [700, 900, 250], [-800, 900, 250]], F: [['#a4f49c', [4, 5, 6, 7]], ['#6cd06c', [0, 1, 5, 4]], ['#3c943c', [1, 2, 6, 5]], ['#88e080', [3, 0, 4, 7]]] };
+  const LAKE = { P: [[-1700, 0, -400], [-1000, 0, -1100], [800, 0, -1200], [1800, 0, -500], [1700, 0, 500], [700, 0, 1100], [-900, 0, 1000], [-1800, 0, 400]], F: [['#3c90ff', [0, 1, 2, 3, 4, 5, 6, 7]]] };
+  const PALM = { P: [[-45, 0, 0], [45, 0, 0], [75, 620, 0], [5, 620, 0], [40, 640, 0], [-330, 560, 0], [-250, 790, 0], [410, 560, 0], [330, 790, 0], [-130, 960, 0], [210, 960, 0], [-380, 400, 0], [460, 400, 0]], F: [['#b06428', [0, 1, 2, 3]], ['#58c828', [4, 5, 6]], ['#78e040', [4, 8, 7]], ['#98f060', [4, 9, 10]], ['#48a820', [5, 11, 6]], ['#58c828', [7, 8, 12]]] };   // (the game's own is too thin to be seen so small)
+  const WOOD = [['tree', 0, 0, 0, 1, 1.3], ['tree', .26, .05, 0, .8, 1.3], ['tree', -.26, .05, 0, .8, 1.3]], TILT = .2, SKY = .46;   // (the last: how much thicker than it is, the thin ones, to be seen so small)
+  const SEEN = { jumps: [[['sram', 0, 0, 0], ['sram', .1, 1.25, 2]], 1.95], loops: [[['loop', 0, 0, 0]], 2.5], corks: [[['vcor', 0, 0, 0]], -.5], banks: [[['btur', 0, 0, 0]], 3.4], pipes: [[['pipe', 0, 0, 0]], .42], bridges: [[['elrd', 0, 0, 0]], .85], tunnels: [[['tunn', 0, 0, 0]], 1.05], spirals: [[['lco0', 0, 0, 0]], 3.4], slaloms: [[['road', 0, 0, 0], ['barr', 0, 0, 0]], .5], blvds: [[['wroa', 0, 0, 0]], .3], chicanes: [[['chi2', 0, 0, 0]], -.42], cross: [[['inte', 0, 0, 0]], .3], hills: [[[HILL, 0, 0, 0]], .2], lakes: [[[LAKE, 0, 0, 0], ['boat', -.1, .1, 0, 2]], .1],
+    auto: [WOOD, .3], alpine: [WOOD, .3], desert: [[['cact', 0, 0, 0, 1, 2.2], ['cact', .3, .05, 0, .8, 2.2], ['cact', -.3, .05, 0, .7, 2.2]], .3], tropics: [[[PALM, 0, 0, 0], [PALM, .62, 0, 0, .85], [PALM, -.6, 0, 0, .8]], 0], city: [[['offi', 0, 0, 0], ['offi', .66, .1, 0, .8], ['offi', -.6, .1, 0, .7]], .5], country: [[['barn', 0, 0, 0], ['tree', .5, 0, 0, 1, 1.3], ['tree', -.5, .1, 0, .9, 1.3]], .6] };
+  const shots = new Map(); function shot(key, w, h) {
+    const id = key + w + 'x' + h; if (shots.has(id)) return shots.get(id); let out = null;
+    const [what, yaw] = SEEN[key], V = [], F = [], G = [], cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(TILT), sp = Math.sin(TILT);
+    for (const [n, x, z, turn, big = 1, fat = 1] of what) { const q = typeof n === 'string' ? shape(n) : n; if (!q) { shots.set(id, null); return null; } const at = V.length, [c, d] = [[1, 0], [0, 1], [-1, 0], [0, -1]][turn];
+      for (const [a, b, e] of q.P) { const X = (a * c + e * d) * big * fat + x * 1024, Z = (e * c - a * d) * big * fat + z * 1024, Y = b * big, p = X * cy + Z * sy, g = Z * cy - X * sy; if (Y < 40) G.push(g * sp); V.push([p, Y * cp, g * cp - Y * sp, g * sp]); }
+      for (const [m, l] of q.F) F.push([typeof m === 'string' ? [1, 3, 5].map(i => parseInt(m.slice(i, i + 2), 16)) : paint(m), l.map(i => i + at)]); }
+    // (as large as it will go: a long flat piece is drawn less deep, rather than smaller, to keep its far end in front of the horizon. G: how far back things touch the ground)
+    const used = [...new Set(F.flatMap(f => f[1]))], xs = used.map(i => V[i][0]), x0 = Math.min(...xs), x1 = Math.max(...xs), foot = Math.max(1, Math.round(h * .1)), hz = Math.round(h * SKY); let k = 0, deep = 1, y0 = 0;
+    for (let d = 1; d > .2; d -= .05) { const ys = used.map(i => V[i][1] + V[i][3] * d), lo = Math.min(...ys), n = Math.min((w - 4) / (x1 - x0), (h - foot - 1) / (Math.max(...ys) - lo), (h - foot - hz - 1) / Math.max(1, Math.max(...G) * d - lo)); if (n > k * 1.01) { k = n; deep = d; y0 = lo; } }
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'), im = g.createImageData(w, h), D = im.data, zb = new Float32Array(w * h).fill(1e9), put = (o, c) => { D[o * 4] = c[0]; D[o * 4 + 1] = c[1]; D[o * 4 + 2] = c[2]; D[o * 4 + 3] = 255; };
+    for (let y = 0; y < h; y++) { const f = Math.floor(y / hz * 4) / 4, c = y < hz ? [104 + 88 * f, 176 + 48 * f, 255] : y === hz ? [36, 104, 34] : [46, 132, 42]; for (let x = 0; x < w; x++) put(y * w + x, c); }
+    F.forEach(([c, l], n) => { const v = l.map(i => [(V[i][0] - (x0 + x1) / 2) * k + w / 2, h - foot - (V[i][1] + V[i][3] * deep - y0) * k, V[i][2]]);
+      for (let t = 1; t < v.length - 1; t++) { const a = v[0], b = v[t], d = v[t + 1], A = (b[0] - a[0]) * (d[1] - a[1]) - (d[0] - a[0]) * (b[1] - a[1]); if (Math.abs(A) < .01) continue;
+        for (let y = Math.max(0, Math.floor(Math.min(a[1], b[1], d[1]))); y < Math.min(h, Math.max(a[1], b[1], d[1])); y++) for (let x = Math.max(0, Math.floor(Math.min(a[0], b[0], d[0]))); x < Math.min(w, Math.max(a[0], b[0], d[0])); x++) {
+          const p = x + .5, q = y + .5, i = ((b[0] - p) * (d[1] - q) - (d[0] - p) * (b[1] - q)) / A, j = ((d[0] - p) * (a[1] - q) - (a[0] - p) * (d[1] - q)) / A; if (i < 0 || j < 0 || i + j > 1) continue;
+          const z = i * a[2] + j * b[2] + (1 - i - j) * d[2] - n * .02, o = y * w + x; if (z < zb[o]) { zb[o] = z; put(o, c); } } } });
+    g.putImageData(im, 0, 0); out = cv; shots.set(id, out); return out;
+  }
+  const scene = (key, x, y, w, h) => { const q = shot(key, w - 2, h - 2); if (!q) return false; round(x, y, w, h, '#000', 1); c.drawImage(q, x + 1, y + 1); return true; };
   const opener = UI.opener('rndbtn', 'Random', 'dice', 'Random track (R)', 'KeyR', 'Random track'); K.row = [K.bin, opener, K.opener];
   K.random = s => { const q = uncode(s), t = q && make(q.seed, q.o, q.want); return t ? { name: free(t.want, t.g.data), data: t.g.data } : null; };   // (for Import's paste box)
   const dlg = document.createElement('dialog'); dlg.id = 'trkrnd'; dlg.setAttribute('aria-label', 'Random track');
@@ -118,16 +150,16 @@
     if (!side) { l.title = { x: X, y, w, h: 13 }; y += 17; }
     const th = Math.max(18, t); PAGES.forEach((_, i) => { const k = (w - 2) / 2; b['rndtab' + i] = { x: X + i * (k + 2), y, w: k, h: th }; }); y += th + 4;
     // (what you choose: the style's pictures, then lines; on the second page lines alone. Both pages one height; on its side as high as the track beside it leaves)
-    const nh = Math.max(16, t), card = side ? nh + 3 + m + 3 + 26 + 6 + bh : Math.max(m, nh + 31 + bh), H = side ? card - th - 4 - 4 - bh : Math.max(96, 6 * Math.min(24, t)), ph = Math.min(H - 2 * Math.max(18, t), side ? 64 : 72), rh = (H - ph) / 2;
+    const nh = Math.max(16, t), card = side ? nh + 3 + m + 3 + 40 + 5 + bh : Math.max(m, nh + 44 + bh), H = side ? card - th - 4 - 4 - bh : Math.max(96, 6 * Math.min(24, t)), ph = Math.min(H - 2 * Math.max(18, t), side ? 64 : 72), rh = (H - ph) / 2;
     l.body = { x: X, y, w, h: H }; b.rnd_vibe = { x: X, y, w, h: ph }; b.rnd_size = { x: X, y: y + ph, w, h: Math.floor(rh) }; b.rnd_level = { x: X, y: y + ph + Math.floor(rh), w, h: Math.ceil(rh) };
     ROWS[1].forEach((r, i) => { const a = Math.round(H * i / 6), z = Math.round(H * (i + 1) / 6); b['rnd_' + r.k] = { x: X, y: y + a, w, h: z - a }; }); y += H + 4;
     // (the track: its name, what is in it, and the way to others, beside its map; on its side over and under it)
     const nav = (x, y, n) => { const a = Math.max(20, Math.min(28, t)); let at = x; for (const [id, q] of [['rndprev', a], ['rndnew', n - 2 * a - 4], ['rndnext', a]]) { b[id] = { x: at, y, w: q, h: bh }; at += q + 2; } };
     if (side) {
-      const x = X + w + 6, n = 112; b.rndname = { x, y: 5, w: n, h: nh }; l.map = { x: x + ((n - m) >> 1), y: 5 + nh + 3, w: m, h: m }; const q = l.map.y + m + 3; l.say = { x, y: q, w: n, h: 26 }; l.msg = { x, y: q - 32, w: n, h: 58 }; nav(x, q + 32, n); l.h = 5 + card + 5;
+      const x = X + w + 6, n = 112; b.rndname = { x, y: 5, w: n, h: nh }; l.map = { x: x + ((n - m) >> 1), y: 5 + nh + 3, w: m, h: m }; const q = l.map.y + m + 3; l.say = { x, y: q, w: n, h: 40 }; l.msg = { x, y: q - 18, w: n, h: 58 }; nav(x, q + 45, n); l.h = 5 + card + 5;
     } else {
       l.card = { x: X, y, w, h: card + 6 }; l.map = { x: X + 3, y: y + 3 + ((card - m) >> 1), w: m, h: m }; const x = X + m + 10, n = X + w - 3 - x, lab = 42; l.lab = { x, y: y + 3 }; b.rndname = { x: x + lab, y: y + 3, w: n - lab, h: nh }; nav(x, y + 3 + card - bh, n);
-      const q = y + 3 + nh, z = b.rndnew.y - q; l.say = { x, y: q + ((z - 26) >> 1), w: n, h: 26 }; l.msg = { x, y: q + 3, w: n, h: z - 6 }; y += card + 10;
+      const q = y + 3 + nh, z = b.rndnew.y - q, k = Math.min(56, z - 4); l.say = { x, y: q + ((z - k) >> 1), w: n, h: k }; l.msg = { x, y: q + 3, w: n, h: z - 6 }; y += card + 10;
     }
     const k = (w - 4) / 3, fy = side ? l.h - 5 - bh : y; FOOT.forEach((id, i) => { const a = Math.round(i * (k + 2)); b[id] = { x: X + a, y: fy, w: Math.round(i * (k + 2) + k) - a, h: bh }; }); if (!side) l.h = y + bh + 7;
     b.rndfacts = l.say; return l;
@@ -153,9 +185,11 @@
   const SPOT = {
     cloud: ['...www....', '.wwwwwww..', 'wwwwwwwwww'],
     sun: ['..yyy..', '.yyyyy.', 'yyyyyyy', 'yyyyyyy', 'yyyyyyy', '.yyyyy.', '..yyy..'],
-    bush: ['..hhG..', '.hGGGD.', 'GGGGDDD'], rock: ['..lt..', '.lttts', 'ltttss'],
-    pine: ['...D...', '..DDE..', '..DDE..', '.DDDEE.', '..DDE..', '.DDDEE.', 'DDDDEEE', '...n...'],
-    snowy: ['...w...', '..wwi..', '..DDE..', '.wwwii.', '..DDE..', '.wwwwi.', 'DDDDEEE', '...n...'],
+    rock: ['..lt..', '.lttts', 'ltttss'], bush: ['...G...', '..GGD..', '.GGGDD.'],
+    // (the game's tree: two flat sides to a point, one of them lit)
+    tree: ['....G....', '....GD...', '...GGD...', '...GGDD..', '..GGGDD..', '..GGGDDD.', '.GGGGDDD.', '.GGGGDDDD', 'GGGGGDDDD', '....n....', '....n....'],
+    pine: ['...G...', '...GD..', '..GGD..', '..GGDD.', '.GGGDD.', '.GGGDDD', 'GGGGDDD', '...n...'],
+    snowy: ['...w...', '...wi..', '..wwi..', '..wwii.', '.GGGDD.', '.GGGDDD', 'GGGGDDD', '...n...'],
     lamp: ['yy..', '..g.', '..g.', '..g.', '..g.', '..g.', '..g.'], lamp2: ['..yy', '.g..', '.g..', '.g..', '.g..', '.g..', '.g..'],
     ask: ['..yyyyy..', '.yyyyyyy.', 'yyy...yyy', 'yy.....yy', '......yyy', '.....yyy.', '....yyy..', '....yy...', '....yy...', '.........', '....yy...', '....yy...'] };
   function picture(k, X, Y, w, h) {
@@ -181,7 +215,7 @@
       if (k !== 'rally' && k !== 'winter' && far && b - a > 2) dot(Math.round(m - .5), y, YEL, f > .6 ? 2 : 1);
       if (k === 'rally' && b - a > 6) for (const q of [-.35, .35]) dot(Math.round(m + r * q - .5), y, '#9c6834');   // (ruts)
     }
-    if (k === 'classic') put(PART.place, at(.66), hz - 5); if (k === 'speed') { put(SPOT.rock, at(.06), hz + 7); put(SPOT.rock, at(.84), h - 9); }
+    if (k === 'classic') put(SPOT.tree, at(.68), hz - 6); if (k === 'speed') { put(SPOT.rock, at(.06), hz + 7); put(SPOT.rock, at(.84), h - 9); }
     if (k === 'rally') { put(SPOT.bush, at(.02), hz + 4); put(SPOT.bush, at(.8), h - 9); put(SPOT.pine, at(.78), hz - 5); } if (k === 'city') { put(SPOT.lamp2, at(.04), hz + 6); put(SPOT.lamp, at(.86), hz + 6); }
     if (k === 'winter') { put(SPOT.snowy, at(.02), hz - 3); put(SPOT.snowy, at(.79), hz - 4); put(SPOT.snowy, at(-.03), hz + 9); put(SPOT.snowy, at(.84), hz + 10); for (const [x, y] of [[.1, .08], [.42, .05], [.74, .11], [.26, .2], [.58, .24], [.9, .28], [.06, .32], [.4, .37], [.72, .4]]) dot(at(x), Math.round(h * y), WH); }
   }
@@ -189,7 +223,7 @@
   // (about how long a lap takes: seconds a square of road, measured with the game's own opponents on 76 of them)
   const lap = t => { const s = Math.round(t.g.length * { classic: 1.74, stunts: 1.6, speed: 1.4, rally: 1.75, winter: 1.95, city: 1.62 }[t.o.vibe] / 5) * 5; return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   // (what is in it, in words: for who cannot see the pictures, and under the mouse)
-  const facts = t => { const w = t.g.words; return [say(t.o, 'vibe')[1], t.map.land, 'about ' + lap(t) + ' a lap', ...[[w.jumps, 'jump'], [w.loops, 'loop'], [w.corkscrews, 'corkscrew'], [w.pipes, 'pipe'], [w.tunnels, 'tunnel'], [w.banks, 'banked bend'], [w.bridges, 'bridge'], [w.crossings, 'crossing']].filter(q => q[0]).map(q => many(...q))].join(', '); };
+  const facts = t => { const w = t.g.words; return [say(t.o, 'vibe')[1], t.map.land, 'about ' + lap(t) + ' a lap', ...[[w.jumps, 'jump'], [w.loops, 'loop'], [w.corkscrews, 'corkscrew'], [w.spirals, 'spiral'], [w.slaloms, 'slalom'], [w.boulevards, 'boulevard'], [w.chicanes, 'chicane'], [w.pipes, 'pipe'], [w.tunnels, 'tunnel'], [w.banks, 'banked bend'], [w.bridges, 'bridge'], [w.crossings, 'crossing']].filter(q => q[0]).map(q => many(...q))].join(', '); };
   // (a word on the last deed, over the facts for some seconds: none of them is there all the time)
   let hush = 0; function tell(ok, t) { told = { ok, t }; msg.textContent = ''; msg.textContent = t; clearTimeout(hush); hush = setTimeout(() => { told = null; draw(); }, 6000); draw(); }
   const focus = () => document.activeElement && document.activeElement.id;
@@ -201,9 +235,9 @@
     const plate = q => p.sunk({ x: q.x - 1, y: q.y - 1, w: q.w + 2, h: q.h + 2 }, COL.plate); plate(L.body); if (L.card) plate(L.card);
     ROWS[page].forEach((r, i) => {
       const id = 'rnd_' + r.k, q = b[id], y = q.y + ((q.h - 8) >> 1); if (i) p.rule(q.x + 1, q.y - 1, q.w - 2); if (!m && me === id) box(q.x, q.y, q.w, q.h, COL.focus);
-      if (r.tiles) tiles().forEach((z, j) => { const on = r.of[j][0] === opt.vibe, h = z.h - 11; round(z.x, z.y, z.w, z.h, on ? WH : '#000', 1); box(z.x + 1, z.y + 1, z.w - 2, z.h - 2, on ? COL.green : '#444'); picture(r.of[j][0], z.x + 1, z.y + 1, z.w - 2, h); p.text(r.of[j][1], z.x + Math.max(1, (z.w - long(r.of[j][1], sl)) >> 1), z.y + h + 2, on ? WH : '#d4d4d4', sl, on ? COL.greenDark : 0); if (m && hot === 'tile' + j) p.hover(z, 1); });
+      if (r.tiles) tiles().forEach((z, j) => { const on = r.of[j][0] === opt.vibe, h = z.h - 11; round(z.x, z.y, z.w, z.h, on ? WH : '#000', 1); box(z.x + 1, z.y + 1, z.w - 2, z.h - 2, on ? COL.green : '#444'); picture(r.of[j][0], z.x + 1, z.y + 1, z.w - 2, h); p.text(r.of[j][1], z.x + Math.floor((z.w - UI.inked(r.of[j][1])[1] - UI.inked(r.of[j][1])[0] + 1) / 2), z.y + h + 2, on ? WH : '#d4d4d4', sl, on ? COL.greenDark : 0); if (m && hot === 'tile' + j) p.hover(z, 1); });
       else {
-        const k = PART[r.k]; if (k) part(r.k, q.x + 5 + ((17 - k[0].length) >> 1), q.y + ((q.h - k.length) >> 1)); p.text(r.label, q.x + (k ? 28 : 5), y, WH, def, '#000');
+        const k = page && scene(r.k === 'place' ? opt.place : r.k, q.x + 3, q.y + 1, 34, q.h - 3); p.text(r.label, q.x + (k ? 44 : 5), y, WH, def, '#000');
         const o = say(opt, r.k), n = r.of.indexOf(o), x1 = q.x + q.w - 13, x0 = x1 - 104; p.text(o[1], (x0 + 8 + x1) >> 1, y, page && !n ? '#c8c8c8' : YEL, def, '#000', 'center'); const lit = m && hot && hot.startsWith(id) ? hot.slice(-1) : '';
         p.arrow(x0, y, -1, n > 0 ? lit === '<' ? YEL : COL.greenLight : '#525252'); p.arrow(x1, y, 1, n < r.of.length - 1 ? lit === '>' ? YEL : COL.greenLight : '#525252');
       }
@@ -215,18 +249,20 @@
       const q = L.msg, k = told.ok == null ? 5 : 18, l = lines(told.t, q.w - k - 5, sl).slice(0, Math.floor((q.h - 4) / 10)), h = l.length * 10 + 6, y = q.y + Math.max(0, L.side ? q.h - h : (q.h - h) >> 1); p.display({ x: q.x, y, w: q.w, h });
       if (told.ok != null) p.icon(told.ok ? 'tick' : 'cross', q.x + 5, y + 4, told.ok ? COL.greenLight : '#ff4040'); l.forEach((z, i) => p.text(z, q.x + k, y + 4 + i * 10, told.ok ? COL.greenLight : YEL, sl));
     } else {
-      // (where it is and how long a lap takes; under it what is on it: a picture each, and how many)
-      const s = L.say, w = t.g.words, a = opt.vibe === 'any' ? say(t.o, 'vibe')[1] + ', ' + t.map.land : t.map.land, x = s.x + long(a, sl) + 9; p.text(a, s.x, s.y + 1, WH, sl, '#000'); part('time', x + 1, s.y); p.text(lap(t), x + 14, s.y + 1, WH, sl, '#000');
-      const l = [['jumps', w.jumps], ['loops', w.loops + w.corkscrews], ['pipes', w.pipes + w.tunnels]].filter(q => q[1]), wide = l.reduce((n, q) => n + PART[q[0]][0].length + 4 + long(String(q[1]), sl), 0), gap = Math.min(14, Math.floor((s.w - wide) / Math.max(1, l.length - 1))); let at = s.x;
-      for (const [k, n] of l) { const r = PART[k]; part(k, at + 1, s.y + 16 + ((9 - r.length) >> 1)); at += r[0].length + 4; p.text(String(n), at, s.y + 17, WH, sl, '#000'); at += long(String(n), sl) + gap; }
+      // (where it is, and how long a lap takes at the other end of the line; under it what there is most of, six at most, and how many of each)
+      const s = L.say, w = t.g.words, a = opt.vibe === 'any' ? say(t.o, 'vibe')[1] + ', ' + t.map.land : t.map.land, tm = lap(t), x = s.x + s.w - UI.inked(tm)[1] - 1; p.text(a, s.x + 1, s.y + 1, WH, sl, '#000'); p.text(tm, x, s.y + 1, WH, sl, '#000'); part('time', x - 13, s.y);
+      const l = [['jumps', w.jumps], ['loops', w.loops], ['corks', w.corkscrews], ['spirals', w.spirals], ['pipes', w.pipes], ['banks', w.banks], ['bridges', w.bridges], ['slaloms', w.slaloms], ['tunnels', w.tunnels], ['cross', w.crossings], ['blvds', w.boulevards], ['chicanes', w.chicanes]].filter(q => q[1]).sort((a, b) => b[1] - a[1]).slice(0, 6), H = s.h - 10;
+      for (let i = 0; i < 6; i++) { const [k, n] = l[i] || [], at = i % 3, X = s.x + Math.round(at * (s.w + 2) / 3), W = s.x + Math.round((at + 1) * (s.w + 2) / 3) - 2 - X, y = s.y + 12 + (i > 2 ? Math.ceil(H / 2) : 0), h = (i > 2 ? Math.floor(H / 2) : Math.ceil(H / 2)) - 2; 
+        if (!k) { round(X, y, W, h, '#3e3e3e', 1); round(X + 1, y + 1, W - 1, h - 1, '#8e8e8e', 1); round(X + 1, y + 1, W - 2, h - 2, '#585858', 1); continue; }   // (nothing for this place: a hollow in the stone)
+        if (!scene(k, X, y, W, h)) p.display({ x: X, y, w: W, h }); const q = String(n), z = long(q, sl) + 3; box(X + W - z - 1, y + h - 10, z, 9, '#000'); p.text(q, X + W - z + 1, y + h - 9, YEL, sl); }
     }
     { const e = $('rndfacts'), f = facts(t); if (e.title !== f) { e.title = f; e.setAttribute('aria-label', f); } }
     for (const [id, d, ok] of [['rndprev', -1, at > 0], ['rndnext', 1, at < past.length - 1]]) { const q = b[id]; p.press(q, '', { down: ok && down === id }); p.arrow(q.x + ((q.w - 8) >> 1), q.y + ((q.h - 8) >> 1) + (ok && down === id ? 1 : 0), d, ok ? WH : '#5c5c5c'); $(id).setAttribute('aria-disabled', !ok); }
-    { const q = b.rndnew, dn = down === 'rndnew', word = q.w > 44, n = word ? 13 + 5 + long('New', sl) : 13, x = q.x + ((q.w - n) >> 1), f = dn ? 1 : 0, s = pad && UI.dev.sign('KeyR'); p.press(q, '', { down: dn }); if (s) UI.dev.draw(p, s, x + 1, q.y + ((q.h - 11) >> 1) + f); else p.icon('dice', x, q.y + ((q.h - 13) >> 1) + f, WH, '#000'); if (word) p.text('New', x + 18, q.y + ((q.h - 8) >> 1) + f, WH, sl, '#000'); }
+    { const q = b.rndnew, dn = down === 'rndnew', word = q.w > 44, n = word ? 9 + 5 + UI.inked('New')[1] - UI.inked('New')[0] : 9, x = q.x + ((q.w - n) >> 1), f = dn ? 1 : 0, s = pad && UI.dev.sign('KeyR'); p.press(q, '', { down: dn }); if (s) UI.dev.draw(p, s, x - 1, q.y + ((q.h - 11) >> 1) + f); else p.icon('dice', x, q.y + ((q.h - 9) >> 1) + f, WH, '#000'); if (word) p.text('New', x + 14 - UI.inked('New')[0], q.y + ((q.h - 8) >> 1) + f, WH, sl, '#000'); }
     for (const [id, w] of [['rnduse', 'Save'], ['rndsend', 'Send'], ['rndx', 'Back']]) p.press(b[id], w, { green: id === 'rnduse', down: down === id });
     for (const id of ['rndtab' + page, ...CARD, ...FOOT]) if (!m && me === id) p.ring(b[id], id === 'rndname' ? 1 : 2);
     if (m && hot && b[hot] && !/^rnd_|^rndfacts/.test(hot)) p.hover(b[hot], hot === 'rndname' ? 1 : 2);
-    for (const i of [0, 1]) $('rndtab' + i).setAttribute('aria-selected', page === i); for (const r of ROWS.flat()) { const o = say(opt, r.k), z = r.tiles && hot && /^tile/.test(hot) ? STYLES[+hot.slice(4)] : o, e = $('rnd_' + r.k), l = r.label + ', ' + o[1] + '. ' + o[2]; if (e.title !== z[2]) e.title = z[2]; if (e.getAttribute('aria-label') !== l) e.setAttribute('aria-label', l); }
+    for (const i of [0, 1]) $('rndtab' + i).setAttribute('aria-pressed', page === i); for (const r of ROWS.flat()) { const o = say(opt, r.k), z = r.tiles && hot && /^tile/.test(hot) ? STYLES[+hot.slice(4)] : o, e = $('rnd_' + r.k), l = r.label + ', ' + o[1] + '. ' + o[2]; if (e.title !== z[2]) e.title = z[2]; if (e.getAttribute('aria-label') !== l) e.setAttribute('aria-label', l); }
   }
   // (the map: a new one's road runs out from the start, in half a second; then its scenery, and the car going round, about a lap in ten seconds)
   const DRAW = 550; let fresh = 0; const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -257,9 +293,9 @@
   async function keep() {
     const t = cur(), n = t.name = free(t.want, t.g.data);
     const r = await K.addFiles([new File([t.g.data], n + '.TRK')], async () => true, true); if (r.full.length) { tell(false, 'No room. This browser\'s store is full.'); return null; } if (!r.added.length) { tell(false, 'It could not be added.'); return null; }
-    was = back = null; clearTimeout(wait); while (busy) await new Promise(q => setTimeout(q, 20)); await K.show(n, t.g.data); return { n, stays: r.kept };
+    t.kept = true; was = back = null; clearTimeout(wait); while (busy) await new Promise(q => setTimeout(q, 20)); await K.show(n, t.g.data); return { n, stays: r.kept };
   }
-  let doing = false;
+  let doing = false, stale = false;   // (stale: the window has changed under the name, as a phone's keyboard came and went)
   async function save() { if (doing) return; typed(); doing = true; try { const k = await keep(); if (!k) return; close(); if (window.qolSay) qolSay(k.n + ' saved' + (k.stays ? '' : '. Gone when you close the page')); } finally { doing = false; } }
   const act = { rndtab0: () => turn(0), rndtab1: () => turn(1), rndprev: () => hop(-1), rndnext: () => hop(1), rndnew: another, rnduse: save, rndx: () => close(),
     async rndsend() {
@@ -275,7 +311,7 @@
   for (const r of ROWS.flat()) $('rnd_' + r.k).addEventListener('click', e => { if (doing) return; const q = $('rnd_' + r.k).getBoundingClientRect();
     if (!e.detail) return step(r.k, r.k === 'vibe' || say(opt, r.k) !== r.of[r.of.length - 1] ? 1 : -9);   // (Enter: the next, and round)
     const x = (e.clientX - q.left) / u; if (r.tiles) { const j = tiles().findIndex(z => e.clientX - q.left >= (z.x - L.b.rnd_vibe.x) * u && e.clientX - q.left < (z.x - L.b.rnd_vibe.x + z.w + 1) * u); if (j >= 0) change('vibe', STYLES[j][0]); } else { const w = L.b['rnd_' + r.k].w, l = r.of; if (x > w - 24) step(r.k, 1); else if (x > w - 126 && x < w - 101) step(r.k, -1); else if (x >= w - 101) step(r.k, say(opt, r.k) === l[l.length - 1] ? -9 : 1); } });   // (an arrow, or the word between them: the next, and round; its name does nothing)
-  { const e = $('rndname'); e.addEventListener('change', typed); e.addEventListener('focus', () => e.select()); e.addEventListener('blur', typed);
+  { const e = $('rndname'); e.addEventListener('change', typed); e.addEventListener('focus', () => e.select()); e.addEventListener('blur', () => { typed(); if (stale) { stale = false; fitBox(); draw(); } });
     e.addEventListener('input', q => { if (q.isComposing) return; const v = bare(e.value); if (v !== e.value.toUpperCase()) { const a = Math.max(0, e.selectionStart - (e.value.length - v.length)); e.value = v; e.setSelectionRange(a, a); } });   // (only what a name can have)
     e.addEventListener('paste', q => { const c = q.clipboardData && uncode(q.clipboardData.getData('text')); if (c) { q.preventDefault(); friend(c); e.value = cur().name; } }); }   // (a friend's message, pasted here all the same)
 
@@ -291,22 +327,22 @@
   const main = () => typeof ends !== 'undefined' && ends.at === 4 && !window.stuntsBox && !window.stuntsOptions && !document.getElementById('loading') && !document.getElementById('setup') && !document.querySelector('dialog[open]'); let coming = 0;
   const come = () => { if (performance.now() - coming < 4000) return; coming = performance.now(); K.menu(); };
   function open() {
-    if (dlg.open || !there() || document.querySelector('dialog[open]')) return; const o = K.current(); if (!o.data) return;
+    if (dlg.open || !there() || document.querySelector('dialog[open]')) return; if (K.moving()) { later = performance.now(); return; } later = 0; const o = K.current();   // (the menu is on its way to a track just added, or from one deleted: after that) if (!o.data) return;
     was = back || { name: o.name, data: o.data }; told = null; down = null; hot = null; UI.face(); fitBox(); dlg.showModal(); beside(true);
     // (the ones made before are still there, the last one looked at up again; the choices as last made here, not a code's)
     const q = sent && uncode(sent), had = !!sent; sent = '';
     // (out of the address: a reload would open it again)
     if (had) try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])track=[^&]*&?/, '$1').replace(/[?&]$/, '') + location.hash); } catch (_) {}
-    if (q) friend(q); else if (cur()) { Object.assign(opt, cur().asked); up(); } else add(make(newSeed())); turn(0, q ? 'rnduse' : 'rndnew');
+    if (q) friend(q); else if (cur() && !cur().kept) { Object.assign(opt, cur().asked); up(); } else add(make(newSeed())); turn(0, q ? 'rnduse' : 'rndnew');
     if (q) tell(true, 'From a friend.'); else if (had) tell(false, 'That link is broken. Here is another.'); requestAnimationFrame(run);
   }
   // (back: the track that is on its way back; opened again meanwhile, it is still the one to go back to, not the random one the game yet shows)
-  let back = null; const eq = (a, b) => a.name === b.name && !!a.data && a.data.every((v, i) => v === b.data[i]);
+  let back = null, later = 0; const eq = (a, b) => a.name === b.name && !!a.data && a.data.every((v, i) => v === b.data[i]);
   async function close() { if (!dlg.open) return; dlg.close(); beside(false); view.asideAt = null; clearTimeout(wait); if (was) { const w = back = was; was = null; while (busy) await new Promise(q => setTimeout(q, 20)); if (!dlg.open && there()) await K.show(w.name, w.data); for (let i = 0; i < 150 && back === w && !dlg.open && !eq(K.current(), w); i++) await new Promise(q => setTimeout(q, 20)); if (back === w && !dlg.open) back = null; } }
   opener.el.addEventListener('click', () => { pads = {}; open(); });
   dlg.addEventListener('cancel', e => { e.preventDefault(); if (!doing) close(); }); addEventListener('resize', () => { if (!dlg.open) return;
     // (a phone's keyboard come up under the name: nothing moved about, only the name kept in sight)
-    if (coarse.matches && innerWidth === lastW && focus() === 'rndname') return void $('rndname').scrollIntoView({ block: 'center' }); fitBox(); draw(); });
+    if (coarse.matches && innerWidth === lastW && focus() === 'rndname') { stale = true; return void $('rndname').scrollIntoView({ block: 'center' }); } fitBox(); draw(); });
   // (beside it: dragged, the 3D track turns, as it does with the box shut; a click there closes the box, as in the other menus)
   let out = null; const turnIt = (e, b) => { const r = document.getElementById('screen').getBoundingClientRect(); view.pointer = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, t: performance.now(), b }; };
   dlg.addEventListener('pointerdown', e => { out = e.target === dlg ? [e.clientX, e.clientY, false] : null; if (out) { dlg.setPointerCapture(e.pointerId); turnIt(e, 1); } });
@@ -342,5 +378,6 @@
     if (going && !q.a && !q.x) { const g = going; going = null; act[g](); } pads = q;
   }
   const loop = now => { requestAnimationFrame(loop); const on = there(); if (coming && on && view.previewShown) { coming = 0; open(); } else if (coming && now - coming > 5000) coming = 0; if (dlg.open && !doing && (window.stuntsEditor || window.stuntsPicker)) { was = null; dlg.close(); beside(false); view.asideAt = null; clearTimeout(wait); } if (sent && !coming && main() && UI.ready()) come();
+    if (later && now - later > 8000) later = 0; if (later && !K.moving()) open();
     opener.place(on && !document.querySelector('dialog[open]'), K.row); padIn(now); }; requestAnimationFrame(loop);
 })();

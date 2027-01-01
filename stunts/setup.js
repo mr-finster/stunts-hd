@@ -383,7 +383,7 @@
             <li><b>Light and weather</b> of your choice: sunset, night, rain, snow and more, in the Effects menu (<kbd>E</kbd>).</li>
             <li><b>Ghost car:</b> race your best lap, kept for every track.</li>
             <li><b>Random tracks</b> in six styles, each with a link to send to a friend. Press <kbd>R</kbd> in the track menu.</li>
-            <li><b>Share tracks:</b> Import/Export in the track menu, as a short code or a <code>.TRK</code> file.</li>
+            <li><b>Share tracks:</b> Share in the track menu, as a short message or a <code>.TRK</code> file.</li>
             <li><b>3D track preview:</b> drag to turn it, scroll to zoom.</li>
             <li><b>Instant restart</b> with <kbd>R</kbd>, and your camera kept from race to race.</li>
             <li><b>A cleaner HUD</b> with the track's record, and the original's music and sounds on a richer sound card, or as the AdLib played them in 1990.</li>
@@ -424,7 +424,7 @@
             <span><kbd>V</kbd></span><span>3D for glasses in a race: red and cyan, side by side, off</span>
             <span><kbd>D</kbd></span><span>Dashboard on and off</span>
             <span><kbd>E</kbd></span><span>Effects menu: ray tracing, weather, looks, speed, sound</span>
-            <span><kbd>I</kbd></span><span>Import or export a track (in the track menu)</span>
+            <span><kbd>I</kbd></span><span>Share, send or add a track (in the track menu)</span>
             <span><kbd>R</kbd></span><span>Restart the race, or a random track (in the track or main menu)</span>
             <span><kbd>Q</kbd> (hold)</span><span>Rewind the race</span>
             <span><kbd>Esc</kbd></span><span>Race menu: replays, restart, quit</span>

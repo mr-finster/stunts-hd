@@ -420,7 +420,9 @@
     const idt = P.intro_draw_text;
     if (opts.hud) P.intro_draw_text = function (r, m, PP, e) {
       const sp = r.sp, str = pc.rw(r.ss, sp + 4), x = pc.rw(r.ss, sp + 6);
-      if (str === S.resID_byte1 && x === 0x8C && !pc.rb(D, S.dashb_toggle) && !pc.rb(D, S.game_replay_mode)) {
+      // (the same buffer and place hold a track's name of four letters or so, EVIL, on the track menu: that one has no colon in it)
+      const clock = () => { for (let i = 0; i < 12; i++) { const c = pc.rb(D, str + i); if (c === 58) return true; if (!c) break; } return false; };
+      if (str === S.resID_byte1 && x === 0x8C && !pc.rb(D, S.dashb_toggle) && !pc.rb(D, S.game_replay_mode) && clock()) {
         const st = S.state + 0x152;
         opts.hud({ frame: pc.rw(D, S.state + 320), fps: (S.framespersec != null && pc.rw(D, S.framespersec)) || 20, mph: Math.round(pc.rw(D, st + VO.cs(0x2C)) / 256), gear: pc.rb(D, st + VO.cs(0xBE)), cam: pc.rb(D, S.cameramode) });   // (issue 10: a version without the frame-rate choice runs 20 a second)
         pc.ret(r, 4, 0); return;

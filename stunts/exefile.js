@@ -13,13 +13,14 @@
   function unpackFile(b) {
     let n = 1, at = 0;
     if (b[0] & 0x80) { n = b[0] & 0x7F; at = 4; }
-    for (let k = 0; k < n; k++) { b = b[at] === 1 ? rle(b.subarray(at)) : b[at] === 2 ? vle(b.subarray(at)) : null; at = 0; if (!b) return null; }
+    for (let k = 0; k < n; k++) { const q = b.subarray(at); b = q[0] === 1 ? rle(q) : q[0] === 2 ? vle(q) : null; if (q[0] === 2 && k < n - 1 && !(b && (b[0] === 1 || b[0] === 2))) b = vle(q, true); at = 0; if (!b) return null; }
     return b;
   }
   const packed = b => b && (b[0] === 1 || b[0] === 2 || ((b[0] & 0x80) && (b[4] === 1 || b[4] === 2)));
   // VLE: canonical Huffman codes, read from the top bit; byte 4: the longest code (bit 7: each byte is added to the one
   // before), then how many codes of each length, then the symbols in code order
-  function vle(src) {
+  // (rev: Stunts 1.0's own files have their bits from the lowest up. Nothing in them says so, but what comes out then is no pass of the packer's)
+  function vle(src, rev) {
     const len = src[1] | src[2] << 8 | src[3] << 16, levels = src[4] & 0x7F, delta = src[4] & 0x80, out = new Uint8Array(len);
     const first = [], end = [], base = [];
     let p = 5 + levels, code = 0, sym = 0;
@@ -29,7 +30,7 @@
     for (let o = 0; o < len; o++) {
       let c = 0, L = 0, v;
       for (;;) {
-        c = c << 1 | (src[p + (bit >> 3)] >> (7 - (bit & 7)) & 1); bit++; L++;
+        c = c << 1 | (src[p + (bit >> 3)] >> (rev ? bit & 7 : 7 - (bit & 7)) & 1); bit++; L++;
         if (L > levels) return null;
         if (c < end[L]) { v = syms[base[L] + c - first[L]]; break; }
       }

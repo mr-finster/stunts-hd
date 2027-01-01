@@ -119,7 +119,7 @@ Left, version 1.5.24. Right, version 1.6.0. The same screens in the same window,
 | Track editor, More Tracks, custom `.TRK` tracks | Working |
 | Add-on cars (e.g. the ZakStunts pack) | Working |
 | Random tracks, by style, size and difficulty | Working |
-| Ghost car, track sharing (Import/Export, or a link to a random track) | Working |
+| Ghost car, track sharing (Share in the track menu, or a link to a random track) | Working |
 | Keyboard, touch (phones and tablets) | Working |
 | Gamepads (Xbox, PlayStation, Nintendo, Steam Deck), with their own buttons shown and rumble | Working |
 | Logitech wheels with force feedback | Working in Chrome and Edge |

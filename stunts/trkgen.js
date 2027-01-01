@@ -95,7 +95,7 @@
   }
   // (of a few tracks made, the best: what was asked for is there, more than one kind of thing to drive, few tight corners on each other's heels)
   function worth(t, o) {
-    const w = t.words, have = { jumps: w.jumps, loops: w.loops + w.corkscrews, pipes: w.pipes + w.tunnels }, V = VIBES[o.vibe]; let s = 0;
+    const q = t.words, w = { ...q, corkscrews: q.corkscrews + q.spirals }, have = { jumps: w.jumps, loops: w.loops + w.corkscrews, pipes: w.pipes + w.tunnels }, V = VIBES[o.vibe]; let s = 0;
     for (const k of ['jumps', 'loops', 'pipes']) { const n = { none: 0, some: 1, lots: { short: 2, medium: 3, long: 4, huge: 5 }[o.size] }[o[k]]; if (n) s -= 6 * Math.max(0, n - have[k]); }
     if (o.jumps === 'auto' && V.jump >= 3 && !w.jumps) s -= 3; if (o.loops === 'auto' && V.loop >= 5 && !have.loops) s -= 3;
     if (o.jumps === 'auto') s += Math.min(w.jumps, { short: 1, medium: 2, long: 2, huge: 3 }[o.size]) * Math.min(2, V.jump * .5);
@@ -110,7 +110,7 @@
     const V = mixed(o), K = LEVELS[o.level], want = SIZES[o.size], p = loop(r, want, o.size === 'short' ? 1 : o.size === 'medium' ? 2 : 4, V.straight); if (!p) return null;
     const n = p.length, el = new Uint8Array(900), land = new Uint8Array(900), seen = new Map(), plain = new Set(), bends = new Set(), span = new Set(), P = i => p[(i + 4 * n) % n], W = i => { const a = P(i), b = P(i + 1); return b[0] > a[0] ? R : b[0] < a[0] ? L : b[1] > a[1] ? D : U; };
     p.forEach((c, i) => { const z = at(c[0], c[1]); seen.set(z, (seen.get(z) || []).concat(i)); });
-    const taken = z => seen.has(z) || el[z], words = { jumps: 0, loops: 0, corkscrews: 0, pipes: 0, banks: 0, bridges: 0, tunnels: 0, crossings: 0 };
+    const taken = z => seen.has(z) || el[z], words = { jumps: 0, loops: 0, corkscrews: 0, pipes: 0, banks: 0, bridges: 0, tunnels: 0, crossings: 0, spirals: 0, slaloms: 0, boulevards: 0, chicanes: 0 };   // (how many of each: for the box to show)
     // what each square of the way is: null still to do
     const did = new Array(n).fill(null), I = i => (i + 4 * n) % n, set = (i, v) => { const c = P(i); el[at(c[0], c[1])] = v; did[I(i)] = v; }, lock = i => { did[I(i)] = -1; };
     const big = (x, y, v) => { el[at(x, y)] = v; el[at(x + 1, y)] = 0xFF; el[at(x, y - 1)] = 0xFE; el[at(x + 1, y - 1)] = 0xFD; };   // (x, y: its lower left square)
@@ -134,7 +134,7 @@
         // (two squares by two: this turn's two squares and the two after them; the way on starts one further)
         const c2 = P(i + 2), q2 = [a[0] + DX[d], a[1] + DY[d]]; if (free(i + 2) && !taken(at(q2[0], q2[1])) && !turnAt(i + 2)) {
           const y = Math.max(a[1], c2[1]), xx = Math.min(a[0], c2[0]); let v; if (up) { const downRight = (d === D) === (step === R); v = downRight ? 0x3c : 0x3e; } else { const rightDown = (d === R) === (step === D); v = rightDown ? 0x3d : 0x3f; }
-          big(xx, y, v); for (let j = i; j < i + 3; j++) { lock(j); bends.add(at(...P(j))); } continue;
+          big(xx, y, v); words.chicanes++; for (let j = i; j < i + 3; j++) { lock(j); bends.add(at(...P(j))); } continue;
         }
       }
       if (wide(i) && (r() >= V.tight * K.tight || ahead(i))) {
@@ -178,12 +178,12 @@
           const a = P(s(i + K.run)), b = P(s(i + K.run + 1)); let hand = r() < .5 ? 0 : 1, ok = false;
           for (let t = 0; t < 2 && !ok; t++, hand ^= 1) { const e = (d + (hand ? 3 : 1)) % 4, z = [a, b].map(c => [c[0] + DX[e], c[1] + DY[e]]); if (z.every(c => inside(c[0], c[1], 0) && !taken(at(c[0], c[1])))) { ok = true; go(K.run); const all = [a, b, ...z]; big(Math.min(...all.map(c => c[0])), Math.max(...all.map(c => c[1])), SPIN[hand][d]); lock(s(i++)); lock(s(i++)); break; } }
           if (!ok) { go(1); continue; }
-          for (let q = r.int(0, Math.min(3, left() - 3)); q > 0; q--) set(s(i++), v ? 0x22 : 0x23); set(s(i++), RAMP[(d + 2) % 4]); go(2); words.corkscrews++;
+          for (let q = r.int(0, Math.min(3, left() - 3)); q > 0; q--) set(s(i++), v ? 0x22 : 0x23); set(s(i++), RAMP[(d + 2) % 4]); go(2); words.spirals++;
         }
         else if (k === 'pipe') { go(Math.max(1, out())); const q = r.int(1, Math.min(4, left() - 2)); set(s(i++), PIPE[d]); for (let j = 0; j < q; j++) set(s(i++), (j && j < q - 1 && r() < K.rough ? 0x53 : 0x44) + (v ? 0 : 1)); set(s(i++), PIPE[(d + 2) % 4]); words.pipes++; }
         else if (k === 'tunnel') { go(out()); for (let q = r.int(2, Math.min(5, left())); q > 0; q--) set(s(i++), v ? 0x42 : 0x43); words.tunnels++; if (left()) go(1); }
-        else if (k === 'slalom') { go(3); set(s(i++), v ? 0x73 : 0x74); go(1); }
-        else if (k === 'blvd') { const q = r.int(2, Math.min(8, left() - 2)); set(s(i++), BLVD[d]); for (let j = 0; j < q; j++) set(s(i++), v ? 0x6d : 0x6e); set(s(i++), BLVD[(d + 2) % 4]); }
+        else if (k === 'slalom') { go(3); set(s(i++), v ? 0x73 : 0x74); go(1); words.slaloms++; }
+        else if (k === 'blvd') { const q = r.int(2, Math.min(8, left() - 2)); set(s(i++), BLVD[d]); for (let j = 0; j < q; j++) set(s(i++), v ? 0x6d : 0x6e); set(s(i++), BLVD[(d + 2) % 4]); words.boulevards++; }
         else if (k === 'bridge') { const q = r.int(1, Math.min(6, left() - 4)), t = r.of([RAMP, BRIDGE, SOLID]), mid = t === SOLID ? 0x63 : t === BRIDGE ? 0x67 : 0x22; set(s(i++), t[d]); for (let j = 0; j < q; j++) { const c = P(s(i)); if (mid === 0x67) span.add(at(c[0], c[1])); set(s(i++), mid + (v ? 0 : 1)); } set(s(i++), t[(d + 2) % 4]); words.bridges++; go(2); }
       }
     }

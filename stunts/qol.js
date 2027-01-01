@@ -1150,6 +1150,8 @@
       UI.face(); fitBox(); letGo();
       dlg.showModal(); turn(i, i ? 'trkpaste' : 'trkcopy');
     }
+    // (and with a pad: once its button is let go; held on, it was the game's next press)
+    const letUp = async () => { for (let i = 0; i < 60 && [...(navigator.getGamepads ? navigator.getGamepads() : [])].some(g => g && g.connected && [0, 1, 9].some(b => g.buttons[b] && g.buttons[b].pressed)); i++) await sleep(50); await sleep(30); };
     const close = () => { if (dlg.open) dlg.close(); dlg.classList.remove('only'); };
     opener.el.addEventListener('click', () => { was = {}; dlg.classList.remove('only'); open(); });   // (was: the pad's A that pressed it is no press in here, padIn)
     dlg.addEventListener('close', () => answered(false));
@@ -1161,7 +1163,7 @@
       fitBox(); draw(); ask.draw();
     });
     // (the bin on the menu: the question at once, and the box shut again after it)
-    bin.el.addEventListener('click', async () => { was = {}; dlg.classList.add('only'); open(); if (!dlg.open) return; await act.trkdel(); dlg.classList.remove('only'); if (!told || told.ok === true || told.ok == null) { const t = told; close(); if (t && t.ok) say(t.t); } });
+    bin.el.addEventListener('click', async () => { was = {}; dlg.classList.add('only'); open(); if (!dlg.open) return; await act.trkdel(); const t = told; if (!t || t.ok !== false) { await letUp(); close(); if (t && t.ok) say(t.t); } });
     // (a click beside it, on the track, closes it; not a text selection that began inside it and ended out there)
     let downOut = false; dlg.addEventListener('pointerdown', e => { downOut = e.target === dlg; });
     dlg.addEventListener('click', e => { const out = downOut; downOut = false; if (e.target === dlg && out && !ask.up) close(); });   // (forgotten each time, as in fx.js)
@@ -1200,7 +1202,7 @@
         $('trkin').value = t; await read(); if (got.bad) tell(false, got.bad);
       },
       async trkadd() {
-        await read(); const n = bare($('trknm').value);
+        const n = bare($('trknm').value); await read();   // (the name as it was when Add was pressed: a key after it changes nothing)
         if (!got.d) { $('trkin').focus(); return tell(false, got.bad || 'First paste a message, or open a file.'); }
         if (!n) { $('trknm').focus(); return tell(false, 'It needs a name first.'); }
         await bring([new File([got.d], n + '.TRK')]);
@@ -1220,9 +1222,9 @@
         if (t) { got = {}; $('trkin').value = ''; $('trknm').value = ''; }
         stage(); $(r.added.length ? 'trkx' : now()[page && got.d ? 1 : 0]).focus();
         // (all well: the box is done with, and the track is on the menu)
-        if (r.added.length && !r.full.length && !r.bare.length && !r.bad.length && r.kept) { close(); say(nm + ' added'); if (t) follow(t); return; }
+        if (r.added.length && !r.full.length && !r.bare.length && !r.bad.length && r.kept) { await letUp(); close(); say(nm + ' added'); if (t) follow(t); return; }
         if (r.full.length) tell(false, 'No room for it: this browser\'s store is full.');
-        else if (r.added.length) tell(true, 'Added ' + nm + '.' + (r.bare.length ? ' ' + r.bare.length + ' left out: its scenery is not in your copy.' : r.bad.length ? ' ' + no : !r.kept ? ' This browser keeps nothing: it is gone when you close the page.' : t ? ' It is on the menu now.' : ''));
+        else if (r.added.length) tell(true, 'Added ' + nm + '.' + (r.taken.length ? ' Your ' + names(r.taken) + ' is as it was.' : r.bare.length ? ' ' + r.bare.length + ' left out: its scenery is not in your copy.' : r.bad.length ? ' ' + no : !r.kept ? ' This browser keeps nothing: it is gone when you close the page.' : t ? ' It is on the menu now.' : ''));
         else if (r.bare.length) tell(false, 'Its scenery, ' + r.bare[0] + ', is not in your copy of the game.');
         else if (r.taken.length) tell(null, 'Nothing changed. Your ' + names(r.taken) + ' is as it was.');
         else tell(false, list.length > 1 ? 'None of these files is a track.' : 'That file is not a track of the game.');
@@ -1232,8 +1234,13 @@
     // the code, read as it comes in: its map up at once, and a name offered
     // (or a random track's, trkrnd.js: alone, or in the message its box sends; it has a name of its own)
     let nth = 0, offered = '';
+    // (the code in a message: as it stands, or broken over lines by what sent it, and with words after it: its pieces put together until they are a track)
+    async function pick(t) {
+      const at = /ST1\./i.exec(t), l = at ? t.slice(at.index + 4).split(/\s+/).map(q => q.replace(/[^\w-]/g, '')).filter(Boolean).slice(0, 80) : []; let c = 'ST1.';
+      for (const q of l) { c += q; const d = c.length < 24 ? null : await decode(c); if (d && d.length === TRK) return d; } return null;
+    }
     async function read() {
-      const t = $('trkin').value, n = ++nth, st = /ST1\.[\s\S]*/i.exec(t), r = st || !window.StuntsTracks.random ? null : window.StuntsTracks.random(t), d = r ? r.data : t.trim() ? await decode(st ? st[0] : t) : null; if (n !== nth) return;
+      const t = $('trkin').value, n = ++nth, st = /ST1\./i.test(t), r = st || !window.StuntsTracks.random ? null : window.StuntsTracks.random(t), d = r ? r.data : t.trim() ? await (st ? pick(t) : decode(t)) : null; if (n !== nth) return;
       got = !t.trim() ? {} : !d || d.length !== TRK ? { bad: 'No track in that. Copy the whole message.' } : !validTrk(d) ? { bad: 'Not a track the game can drive on.' } : noScenery(d) ? { bad: 'Its scenery, ' + noScenery(d) + ', is not in your copy of the game.' } : { d };
       if ($('trknm').value === offered) $('trknm').value = '';   // (not a name you typed: this code's own)
       // (its own name came with it; with a number, where you have another of that name)
@@ -1243,7 +1250,8 @@
       offered = $('trknm').value; told = null; const had = $('trknm').hidden; stage(); if (got.d && had && page) $(coarse.matches ? 'trkadd' : 'trknm').focus(); draw();
     }
     $('trkin').addEventListener('input', read);
-    $('trknm').addEventListener('input', () => { told = null; draw(); });
+    $('trknm').addEventListener('input', e => { const q = $('trknm'), v = bare(q.value); if (!e.isComposing && v !== q.value.toUpperCase()) { const a = Math.max(0, q.selectionStart - (q.value.length - v.length)); q.value = v; q.setSelectionRange(a, a); } told = null; draw(); });
+    $('trkout').addEventListener('copy', () => setTimeout(() => { if (document.activeElement === $('trkout')) { $('trkcopy').focus(); tell(true, 'Copied. Paste it in a message to a friend.'); } }));
     let fresh = false;   // (all of the name offered marked, to be typed over: again after the click that went in, which would leave the caret at its end)
     $('trknm').addEventListener('focus', () => { $('trknm').select(); fresh = true; }); $('trknm').addEventListener('click', () => { if (fresh) setTimeout(() => $('trknm').select()); fresh = false; });
     $('trknm').addEventListener('keydown', () => { fresh = false; });
@@ -1251,9 +1259,13 @@
     // with no picker shown: the worker is told the name (its picker then answers with it, unseen) and More Tracks is
     // pressed (the game's own mouse, at the button); the game loads the track as if picked. The box stays up: the track
     // comes in beside it, and then under Export
-    async function follow(name) {
+    const fileOf = f => saved[f] || (window.stuntsBoot && stuntsBoot.files && stuntsBoot.files[f]) || null;
+    let moving = 0; async function follow(name) { const n = ++moving; try { await go(name); } finally { if (n === moving) moving = 0; } }
+    async function go(name) {
       if (!name) name = [...new Set([...(window.stockNames || []), ...Object.keys(saved)])].filter(n => /^[A-Z0-9_\-]{1,8}\.TRK$/.test(n)).sort()[0];   // (a longer name is the game's list's to show, not the pick's)
-      if (!name) return;
+      if (!name) return; const there = async () => { for (let i = 0; i < 80 && !window.stuntsEditor; i++) { await sleep(50); const q = current(); if (q.name + '.TRK' === name && q.data) { await sleep(200); break; } } if (dlg.open) { refresh(); draw(); } };   // (the menu's 3D view is away for a moment meanwhile)
+      // (its bytes are here: the menu is given them straight, as Random's Save does)
+      const d = fileOf(name); if (d && d.length === TRK) { await told2(name.replace(/\.TRK$/, ''), { show: d }); return there(); }
       queue.push({ name: name.replace(/\.TRK$/, ''), data: 'pick' }); pump();
       while (queue.length || sending || Atomics.load(IB, 0) !== Atomics.load(IB, 1)) await sleep(20);
       await sleep(150);
@@ -1265,12 +1277,11 @@
         await sleep(120); pointer.downInMenu = true; Atomics.store(mouseI, 3, 1);
         await sleep(150); Atomics.store(mouseI, 3, 0); pointer.downInMenu = false;
       } finally { pointer.fake = false; }
-      for (let i = 0; i < 100 && dlg.open; i++) { await sleep(100); const q = current(); if (q.name + '.TRK' === name && q.data) { await sleep(200); break; } }
-      if (dlg.open) { refresh(); draw(); }
+      await there();
     }
     // (for the Random track box, trkrnd.js: the map, the track on the menu, files in; show: a track on the menu that is no file yet. It adds: row, its button and this one; random, a track from its code)
     const told2 = async (name, data) => { queue.push({ name, data }); pump(); while (queue.length || sending || Atomics.load(IB, 0) !== Atomics.load(IB, 1)) await sleep(15); };
-    window.StuntsTracks = { opener, bin, chart, SIDE, piece, current, addFiles, exists, dpad, fileOf: f => saved[f] || (window.stuntsBoot && stuntsBoot.files && stuntsBoot.files[f]) || null, validTrk, noScenery, show: (name, data) => told2(name, { show: data }), menu: () => told2('TRACKS', 'tracks') };
+    window.StuntsTracks = { opener, bin, moving: () => !!moving || busy, chart, SIDE, piece, current, addFiles, exists, dpad, fileOf, validTrk, noScenery, show: (name, data) => told2(name, { show: data }), menu: () => told2('TRACKS', 'tracks') };
     // files dropped on the page (above): while the box or the track menu is up, taken in here, its question and answers with them
     window.trkDrop = list => {
       if (!dlg.open) { if (!(view && view.previewView) || window.stuntsPicker || document.querySelector('dialog[open]') || document.getElementById('setup')) return false; open(1); }
@@ -1321,6 +1332,6 @@
     }
     let seenAt = -1e4, yours = false;   // (yours: the track on the menu is one of your own; looked up now and then)
     // shown on the track menu (its 3D overview up); looked at every frame, so it doesn't jump as the menu comes up
-    const loop = () => { requestAnimationFrame(loop); const on = typeof view !== 'undefined' && !!view && !!view.previewView && !window.stuntsPicker && !document.getElementById('setup') && !document.querySelector('#trkrnd[open], #trkio[open]'), row = window.StuntsTracks.row; if (on && performance.now() - seenAt > 400) { seenAt = performance.now(); const q = current(); yours = !!q.name && (load('stunts:' + q.name + '.TRK') != null || !!saved[q.name + '.TRK']); } bin.place(on && yours, row); opener.place(on, row); padIn(); }; requestAnimationFrame(loop);
+    const loop = () => { requestAnimationFrame(loop); const on = typeof view !== 'undefined' && !!view && !!view.previewView && !window.stuntsPicker && !window.stuntsBox && !window.stuntsEditor && !document.getElementById('setup') && !document.querySelector('dialog[open]'), row = window.StuntsTracks.row; if (on && performance.now() - seenAt > 400) { seenAt = performance.now(); const q = current(); yours = !!q.name && (load('stunts:' + q.name + '.TRK') != null || !!saved[q.name + '.TRK']); } bin.place(on && yours, row); opener.place(on, row); padIn(); }; requestAnimationFrame(loop);
   }
 })();
