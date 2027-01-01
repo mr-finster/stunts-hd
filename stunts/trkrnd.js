@@ -28,7 +28,7 @@
   const ONE = 'WILD MAD HOT FAST BIG OLD RED COOL BOLD LOUD EPIC ODD TINY ICY SLY FLAT HIGH LOW LAZY EASY MEAN KEEN GOLD BLUE DARK SUN MOON STAR RUSH ZOOM TURBO NITRO MEGA SUPER LUCKY CRAZY DIZZY RUSTY DUSTY FUNKY'.split(' ');
   const TWO = 'FOX GOAT LOOP BEND RUN HILL MOOSE BEAR WOLF CAT DOG OWL CROW TOAD FROG CRAB HARE LYNX PUMA BULL RAM BEE ANT DUCK SWAN HAWK LAP LANE ROAD PASS PEAK CAPE BAY ROCK MILE DASH SPIN DRIFT TWIST FLIP'.split(' ');
   const pick = l => l[Math.floor(Math.random() * l.length)];
-  function newSeed() { for (;;) { const s = pick(ONE) + pick(TWO); if (s.length <= 8 && !K.exists(s + '.TRK')) return s; } }
+  function newSeed() { for (;;) { const s = pick(ONE) + pick(TWO); if (s.length <= 8 && s !== 'REDBULL' && !K.exists(s + '.TRK')) return s; } }
   const bare = s => s.normalize('NFD').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
   // (the code: R1, a digit for each choice, the extras' only as far as one differs, the seed; and its name, if it is another one)
   const code = t => { const d = KEYS.map(k => row(k).of.findIndex(q => q[0] === t.o[k])).join(''); return 'R1-' + d.slice(0, 3) + d.slice(3).replace(/0+$/, '') + '-' + t.seed + (t.name === t.seed.slice(0, 8) ? '' : '-' + t.name); };
