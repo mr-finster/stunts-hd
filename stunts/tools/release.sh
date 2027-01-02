@@ -47,7 +47,19 @@ echo "== GitHub release"
 if [ -n "$HOT" ]; then
   # (the source first, then the files one by one over the old ones, then the notes; run again if it stops on the way)
   git push origin main
-  gh release upload "v$V" desktop/out/*.zip desktop/out/*.tar.gz desktop/out/*.AppImage --repo mr-finster/stunts-hd --clobber
+  # (an old file is taken off before its new one goes up, so a fault of GitHub's in between leaves a gap: five of the seven downloads
+  # were gone for a while. One at a time, each tried again, and told at the end if one is still not there in full)
+  MISS=
+  for f in desktop/out/*.zip desktop/out/*.tar.gz desktop/out/*.AppImage; do
+    n=$(basename "$f"); size=$(wc -c < "$f" | tr -d ' '); OK=
+    for i in 1 2 3 4 5; do
+      echo "$n"
+      if gh release upload "v$V" "$f" --repo mr-finster/stunts-hd --clobber && [ "$(gh api "repos/mr-finster/stunts-hd/releases/tags/v$V" --jq ".assets[] | select(.name == \"$n\" and .state == \"uploaded\") | .size" || true)" = "$size" ]; then OK=1; break; fi
+      echo "  that did not work, once more in a moment ($i of 5)"; sleep $((i * 5))
+    done
+    [ -n "$OK" ] || MISS="$MISS $n"
+  done
+  [ -z "$MISS" ] || { echo "THESE DOWNLOADS ARE NOT ON THE RELEASE PAGE:$MISS. The website is up. Run this again in a few minutes: sh stunts/tools/release.sh hotfix"; exit 1; }
   gh release edit "v$V" --repo mr-finster/stunts-hd --notes "$NOTES"
   echo "== done: https://github.com/mr-finster/stunts-hd/releases/tag/v$V"; exit 0
 fi
