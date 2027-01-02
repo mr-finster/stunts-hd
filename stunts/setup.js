@@ -476,6 +476,7 @@
             <li>Cars stand on the road. They hung a little over it, more after each landing, and their shadows began short of the tyres.</li>
             <li>Other versions of the game run too (thanks, brummilab!). Stunts 1.0 (October 1990) and 4D Sports Driving, the European release (December 1990 and February 1991). A first version, so tell me what goes wrong. Open the zip (in the app, or the folder) as you would Stunts 1.1's. Each plays as its original did, quirks included.</li>
             <li>From the replay straight back to driving (thanks, vrbandwagon and foops!). Backspace, or B on a gamepad, goes on from where you stopped. If you wound the replay back, the game asks first.</li>
+            <li>Touch: a tap on Restart says that it wants to be held for a moment. It did nothing before, and looked broken.</li>
             <li>M turns on steering with the mouse, as in the original, and M again now goes back to the keys. A message says which. The lists of keys have M, and P for a pause.</li>
             <li>3D for glasses, a first version. Press V in a race for red and cyan, again for side by side (3D televisions and headsets), again for off.</li>
             <li>Gamepads and the Steam Deck. The signs in the game are those of what you play with, the keyboard's letters or your own pad's buttons (Xbox, PlayStation, Nintendo, Steam Deck), and Controls, new under Options, lists what each one does. In the track editor a line of them stands below the pieces.</li>

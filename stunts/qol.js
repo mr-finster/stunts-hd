@@ -636,7 +636,7 @@
       // (restart: held for a moment, not tapped, so a slip of the finger doesn't throw the race away; the key itself is
       // sent once the hold is long enough)
       const HOLD = code === 'KeyR' ? 450 : 0; let held = 0, sent = false;
-      const up = (e, really) => { if (e.pointerId !== id) return; id = null; clearTimeout(held); b.classList.remove('down'); const s = sent; sent = false; const r = really && b.getBoundingClientRect(); if (s) press(code, false, !!r && e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom); paint(); };   // (really: let go of on it, not slid off; Effects asks)
+      const up = (e, really) => { if (e.pointerId !== id) return; id = null; clearTimeout(held); b.classList.remove('down'); const s = sent; sent = false; const r = really && b.getBoundingClientRect(); const in_ = !!r && e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom; if (s) press(code, false, in_); else if (HOLD && in_) say('Hold Restart to start again'); paint(); };   // (really: let go of on it, not slid off; Effects asks)
       ups.push(() => { if (id != null) up({ pointerId: id }); });
       b.addEventListener('pointerdown', e => {
         e.preventDefault(); e.stopPropagation();   // (not the game's mouse: main.js listens on the window)
