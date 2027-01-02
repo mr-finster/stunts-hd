@@ -1,6 +1,8 @@
 // Comforts around the original game, all on the page (the game itself is untouched):
 //   R              restart the race at once (the Replay Menu's "Re-Start Driving", no menus shown)
 //   Q (hold)       rewind the race, a second at a time (the Replay Menu's wind back and "Continue Driving")
+//   Backspace      from the replay's panel (Esc) back to driving, where the race stopped (the Replay Menu's "Continue Driving"); B on a pad
+//   M              steering by the mouse, as in the original, and with M again back to the keys (there Ctrl+K)
 //   Alt+Enter, F   fullscreen (F: not while typing a name)
 //   F9 / F7 / F8   mute, volume down / up (remembered)
 //   F6             your files (saved replays and tracks): download them (on a phone: Files, on the Options screen); drop .TRK / .RPL
@@ -187,6 +189,21 @@
     } finally { restarting = false; }
   }
 
+  // ---- from the replay's panel back to driving, at once: the worker is told, Esc asks the game for its Replay Menu, and that answers
+  // "Continue Driving" unseen (worker.js). panel: it stands there, and nothing else of the game's or the page's is up
+  const panel = () => !!IB && !!view && !!view.raceView && !!window.stuntsRun && !restarting && r8(S.game_replay_mode) === 2 && !window.stuntsPaused && !window.stuntsBox && !window.stuntsFilebox && !typing() && !document.querySelector('dialog[open]');
+  let going2 = false, fromB = false;
+  async function driveOn() {
+    if (going2 || !panel()) return; going2 = true;
+    try { queue.push({ name: 'DRIVE', data: 'drive' }); pump(); while (queue.length || sending || Atomics.load(IB, 0) !== Atomics.load(IB, 1)) await sleep(10); await tap('Escape', 40); await sleep(300); } finally { going2 = false; }
+  }
+
+  // ---- steering by the mouse (M) or the keys: the original turns the one on with M, the other with Ctrl+K, and said so in a box that is gone at
+  // once. M again is Ctrl+K here, and what steers is told whenever it changes in a race, whichever key did it
+  const byMouse = () => S.byte_3B8F2 != null && r8(S.byte_3B8F2) === 1;
+  async function keysSteer() { send('ControlLeft', true); send('KeyK', true); await sleep(60); send('KeyK', false); send('ControlLeft', false); }
+  { let was = null; setInterval(() => { const on = view && view.raceView && window.stuntsRun ? byMouse() : null; if (on !== null && was !== null && on !== was) say(on ? 'Mouse steering on, M again for the keys' : 'Mouse steering off'); was = on; }, 100); }
+
   // ---- rewind (Q, held): the race back a second a press, on while held; the worker winds it back the game's own way
   // (see worker.js). The seconds rewound show in the race display (racehud.js: "(Q) Rewound") until the race is left or
   // started again
@@ -220,7 +237,7 @@
       const { name, data } = queue.shift();
       while (Atomics.load(IB, 0) !== Atomics.load(IB, 1)) await sleep(20);   // (the worker has taken the last one: one file at a time)
       IU.fill(0, 16, 32); for (let i = 0; i < name.length; i++) IU[16 + i] = name.charCodeAt(i);
-      if (data === 'restart') IB[2] = -3; else if (data === 'rewind') IB[2] = -4; else if (data === 'pick') IB[2] = -2; else if (data === 'tracks') IB[2] = -7; else if (data && data.show) { IU.set(data.show, 32); IB[2] = -5; } else if (data) { IU.set(data, 32); IB[2] = data.length; } else IB[2] = -1;   // (-1: the file is deleted; -2: the track menu takes this track next; -5: shows this one, no file)
+      if (data === 'restart') IB[2] = -3; else if (data === 'rewind') IB[2] = -4; else if (data === 'pick') IB[2] = -2; else if (data === 'tracks') IB[2] = -7; else if (data === 'drive') IB[2] = -8; else if (data && data.show) { IU.set(data.show, 32); IB[2] = -5; } else if (data) { IU.set(data, 32); IB[2] = data.length; } else IB[2] = -1;   // (-1: the file is deleted; -2: the track menu takes this track next; -5: shows this one, no file)
       Atomics.add(IB, 0, 1);
     }
     sending = false;
@@ -411,6 +428,8 @@
     let mine = false;
     if (window.stuntsEditor && /^F([6-9]|10)$/.test(e.code)) return false;   // (in the track editor F1 to F10 are its pages of pieces)
     if (e.code === 'KeyR' && !e.ctrlKey && !e.altKey && !e.metaKey && !(typeof typing === 'function' && typing()) && (driving() || restarting)) { if (down && !e.repeat) restart(); mine = true; }
+    else if (e.code === 'Backspace' && !e.ctrlKey && !e.altKey && !e.metaKey && (panel() || going2)) { if (down && !e.repeat) driveOn(); mine = true; }   // (in the replay: back to driving)
+    else if (e.code === 'KeyM' && !e.ctrlKey && !e.altKey && !e.metaKey && byMouse() && (driving() || panel())) { if (down && !e.repeat) keysSteer(); mine = true; }   // (M with the mouse steering: the keys again)
     else if (e.code === 'Enter' && e.altKey) { if (down && !e.repeat) { fullscreen(); } mine = true; }
     else if (e.code === 'KeyF' && !(typeof typing === 'function' && typing()) && !e.altKey && !e.ctrlKey && !e.metaKey && !(e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) && !document.querySelector('#trkio[open], #trkrnd[open]') && !document.getElementById('setup')) {   // (F: fullscreen anywhere in the game; not while a name or a code is being typed, in the game or in the page's boxes)
       if (down && !e.repeat) { fullscreen(); } mine = true;
@@ -500,7 +519,7 @@
     }
     const mode = driving() || rwHeld ? 'race' : 'menu';   // (Y held: winding back runs as a replay does)
     const PAD = UI.dev.PAD, on = (c, m = mode) => [].concat(PAD[m][c]).some(n => n > 11 ? [dp.u, dp.d, dp.l, dp.r][n - 12] : b(n));   // (which button is which key's: ui.js, for the signs too)
-    if (mode !== padMode) { pad.release(); padMode = mode; stale.clear(); if (mode === 'race' && (dp.u || dp.d)) dSteer = 1 / 0; for (const i of mode === 'menu' ? [0, 1, 2, 3, 4, 5, 6, 7, 8] : [2, 3, 4, 5, 8, 9, 10]) if (gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.3)) stale.add(i); }   // (the gas still held as the race ends is no Enter on the results; Start is: it opens the panel and its menu in one. And the button that ended a pause only did that: Start held on opened the race menu too, X took another camera. The pedals held on do drive)
+    if (mode !== padMode) { pad.release(); padMode = mode; stale.clear(); if (mode === 'race' && (dp.u || dp.d)) dSteer = 1 / 0; for (const i of mode === 'menu' ? [0, 1, 2, 3, 4, 5, 6, 7, 8] : [2, 3, 4, 5, 8, 9, 10, ...fromB ? [1] : []]) if (gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.3)) stale.add(i); }   // (the gas still held as the race ends is no Enter on the results; Start is: it opens the panel and its menu in one. And the button that ended a pause only did that: Start held on opened the race menu too, X took another camera. The pedals held on do drive)
     if (mode === 'race') {
       // steering by how far the stick is pushed: the game turns the wheel while a key is held and centres it
       // when let go, so the key is held until the car's steering angle (playerstate.car_steeringAngle) reaches
@@ -522,6 +541,7 @@
       // (the track editor: Menu checks the track, the game's own C. Held on as the answer comes up, it would shut it at once)
       if (window.stuntsEditor && !window.stuntsBox && !window.stuntsFilebox && !typing() && on('KeyC', 'ed')) { stale.add(PAD.ed.KeyC); tap('KeyC'); }
       const now = { ArrowLeft: dp.l || x < -0.6, ArrowRight: dp.r || x > 0.6, ArrowUp: dp.u || y < -0.6, ArrowDown: dp.d || y > 0.6, Enter: !window.stuntsPaused && on('Enter'), Escape: !window.stuntsPaused && on('Escape') }, ed = !!window.stuntsEditor && !window.stuntsBox && !window.stuntsFilebox;
+      if (now.Escape && !held9.has('Escape') && !eaten.has('Escape') && !files.up && panel()) { eaten.add('Escape'); fromB = true; setTimeout(() => { fromB = false; }, 1500); driveOn(); }   // (B in the replay: back to driving, and held on it is no brake there)
       for (const c in now) {   // (first the page's own buttons and its box of files, see reach; what they take the game never sees)
         if (!now[c]) { eaten.delete(c); pad.set(c, false); continue; } if (eaten.has(c)) continue;
         if (!pad.down.get(c) && !held9.has(c) && (files.up ? files.byKey(c) : reach.press(c))) { eaten.add(c); continue; }

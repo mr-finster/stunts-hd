@@ -12,10 +12,10 @@ const StuntsControls = (() => {
     { mode: 'race', head: 'In a race', rows: [
       ['Accelerate', ['ArrowUp'], ['up']], ['Brake', ['ArrowDown'], ['down']], ['Steer', ['ArrowLeft', 'ArrowRight'], ['left', 'right']], ['Gears up, down', ['Space', 'Enter'], ['A', 'Z'], ['KeyA', 'KeyZ']],
       ['Camera', ['KeyC'], ['C']], ['Rewind (hold)', ['KeyQ'], ['Q']], ['Start again', ['KeyR'], ['R']], ['Dashboard', ['KeyD'], ['D']], ['1990 / HD look', ['KeyH'], ['H']], ['Ghost', ['KeyG'], ['G']],
-      ['Watch opponent', ['KeyT'], ['T']], ['Effects', ['KeyE'], ['E']], ['Race menu', ['Escape'], ['Esc']] ] },
+      ['Watch opponent', ['KeyT'], ['T']], ['Effects', ['KeyE'], ['E']], ['Pause', ['KeyP'], ['P']], ['Mouse steering', ['KeyM'], ['M']], ['Race menu', ['Escape'], ['Esc']] ] },
     { mode: 'menu', head: 'In the menus', rows: [
       ['Move', ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'], ['Arrows']], ['Choose', ['Enter'], ['Enter']], ['Back', ['Escape'], ['Esc']], ['Pages of a menu', ['PageUp', 'PageDown'], []], ['1990 / HD look', ['KeyH'], ['H']], ['Effects', ['KeyE'], ['E']],
-      ['Share tracks', ['KeyI'], ['I']], ['Random track', ['KeyR'], ['R']], ['Camera in replays', ['KeyC'], ['C']], ['Full screen', ['KeyF'], ['F']] ] },
+      ['Share tracks', ['KeyI'], ['I']], ['Random track', ['KeyR'], ['R']], ['Camera in replays', ['KeyC'], ['C']], ['Replay to driving', ['DriveOn'], ['Backspace'], ['Backspace']], ['Full screen', ['KeyF'], ['F']] ] },
     { mode: 'ed', head: 'In the track editor', rows: [
       ['Map or pieces', ['Space'], ['Space']], ['Page of pieces', ['NumpadSubtract', 'NumpadAdd'], ['F1-F10'], ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10']], ['Track or Terrain', ['Terrain'], ['Shift+F1'], ['ShiftLeft', 'ShiftRight']], ['Check the track', ['KeyC'], ['C']], ['To Done', ['Escape'], []] ] },
   ];

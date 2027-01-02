@@ -187,8 +187,8 @@ onmessage = async e => {
     }; }
   // files dropped on the page arrive through a shared inbox (the worker never returns to its event loop):
   // Int32 [0] the page's count, [1] the worker's, [2] the data's length (-1: delete the file; -2: the track the track menu
-  // takes next, see below; -3: restart, -4: rewind; -5: the track menu shows this track, its bytes in the data, no file; -7: from the main menu to the track menu); the name (16 bytes) at 16, data at 32
-  let pick = null, restartAt = 0, rewindAsk = 0, show = null, feed = null, trackMenu = false, fed = null, mainBp = -1, toTracks = false;   // (trackMenu: its own loop is up, not the editor or the list of files it opens: only there is -5 taken, or it came into force later, over an edited track; fed: the track shown without a file, and the name that was there before)
+  // takes next, see below; -3: restart, -4: rewind; -5: the track menu shows this track, its bytes in the data, no file; -7: from the main menu to the track menu; -8: the Replay Menu answers Continue Driving); the name (16 bytes) at 16, data at 32
+  let pick = null, restartAt = 0, driveAt = 0, rewindAsk = 0, show = null, feed = null, trackMenu = false, fed = null, mainBp = -1, toTracks = false;   // (trackMenu: its own loop is up, not the editor or the list of files it opens: only there is -5 taken, or it came into force later, over an edited track; fed: the track shown without a file, and the name that was there before)
   if (inbox) {
     const IB = new Int32Array(inbox, 0, 4), IU = new Uint8Array(inbox), hook0 = pc.hook;
     pc.hook = now => {
@@ -204,6 +204,7 @@ onmessage = async e => {
           if (inRun && (c === 1 || c === 2)) pc.wb(Dr, St + GS.game_3F6autoLoadEvalFlag, 4);
         }
         else if (IB[2] === -4) rewindAsk++;   // (Q: a second back, see below)
+        else if (IB[2] === -8) driveAt = Date.now();   // (from the replay's panel back to driving, see show_dialog)
         else if (IB[2] === -2) pick = { name: name.toUpperCase(), t: Date.now() };
         else if (IB[2] === -7) toTracks = mainBp >= 0;
         else if (IB[2] === -5) { if (trackMenu && !inEd) show = { name: name.toUpperCase(), data: IU.slice(32, 32 + 1802) }; }
@@ -268,6 +269,11 @@ onmessage = async e => {
       // (og[4]: the dashboard as this menu is shown, plus 1: after Continue Driving, which turns it on as the original's
       // does, the page puts back what the menu's Display Options left, main.js)
       if (menu) Atomics.store(oI, 4, pc.rb(StuntsCode.DSEG, StuntsCode.SYM.dashb_toggle) + 1);
+      // (Backspace on the page, or B on a pad: "Continue Driving" (3) at once, unseen. The game's own rules stand: wound back, it asks itself before
+      // the rest is dropped; where the menu has that line greyed (after a crash), or the race is over and has its evaluation, the menu comes up as ever.
+      // Its seventh argument: which lines are greyed, a word each)
+      const quick = driveAt && Date.now() - driveAt < 4000; if (menu) driveAt = 0;
+      if (menu && quick) { const g = pc.rw(r.ss, (sp + 18) & 0xFFFF), grey = i => pc.rw(r.ss, (g + 2 * i) & 0xFFFF) !== 0; if (!grey(3) && grey(1)) { m.ret(r, 4, 0); r.ax = 3; return; } }
       // (its eight arguments as given: it writes the menu's centred place over the two that ask for it, -1, and shown
       // again from those it came out shifted)
       const args = []; for (let i = 0; i < 8; i++) args.push(pc.rw(r.ss, (sp + 4 + i * 2) & 0xFFFF));

@@ -211,7 +211,10 @@ Stunts has a lively community, and other projects take different routes. All but
 | <kbd>E</kbd> | Effects menu (ray tracing, weather, looks, speed, sound) |
 | <kbd>R</kbd> | Restart the race. In the track menu or the main menu, Random track |
 | <kbd>Q</kbd> (hold) | Rewind the race, a second at a time (a rewound race says so) |
+| <kbd>P</kbd> | Pause, any key to go on |
+| <kbd>M</kbd> | Steer with the mouse, and back to the keys |
 | <kbd>Esc</kbd> | Race menu (replays, restart, quit) |
+| <kbd>Backspace</kbd> | From the replay (after Esc) back to driving, where the race stopped |
 | <kbd>F</kbd> | Fullscreen |
 | <kbd>F10</kbd> | Screenshot, a PNG at your display's resolution |
 | <kbd>F6</kbd> | Your saved tracks and replays, to save a copy |

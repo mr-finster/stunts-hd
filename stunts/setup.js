@@ -427,7 +427,10 @@
             <span><kbd>I</kbd></span><span>Share, send or add a track (in the track menu)</span>
             <span><kbd>R</kbd></span><span>Restart the race, or a random track (in the track or main menu)</span>
             <span><kbd>Q</kbd> (hold)</span><span>Rewind the race</span>
+            <span><kbd>P</kbd></span><span>Pause, any key to go on</span>
+            <span><kbd>M</kbd></span><span>Steer with the mouse, and back to the keys</span>
             <span><kbd>Esc</kbd></span><span>Race menu: replays, restart, quit</span>
+            <span><kbd>Backspace</kbd></span><span>From the replay back to driving</span>
             <span><kbd>F</kbd></span><span>Fullscreen</span>
             <span><kbd>F10</kbd></span><span>Screenshot (PNG at your display's resolution)</span>
             <span><kbd>F7</kbd> <kbd>F8</kbd> <kbd>F9</kbd></span><span>Volume down, up, sound off and on (not in the track editor)</span>
@@ -472,6 +475,8 @@
             <li>The chase camera holds steady. The car no longer slides from side to side at each touch of the wheel, and in a loop the camera swings smoothly round with it. After a crash against a ramp it no longer stands inside the ramp.</li>
             <li>Cars stand on the road. They hung a little over it, more after each landing, and their shadows began short of the tyres.</li>
             <li>Other versions of the game run too (thanks, brummilab!). Stunts 1.0 (October 1990) and 4D Sports Driving, the European release (December 1990 and February 1991). A first version, so tell me what goes wrong. Open the zip (in the app, or the folder) as you would Stunts 1.1's. Each plays as its original did, quirks included.</li>
+            <li>From the replay straight back to driving (thanks, vrbandwagon and foops!). Backspace, or B on a gamepad, goes on from where you stopped. If you wound the replay back, the game asks first.</li>
+            <li>M turns on steering with the mouse, as in the original, and M again now goes back to the keys. A message says which. The lists of keys have M, and P for a pause.</li>
             <li>3D for glasses, a first version. Press V in a race for red and cyan, again for side by side (3D televisions and headsets), again for off.</li>
             <li>Gamepads and the Steam Deck. The signs in the game are those of what you play with, the keyboard's letters or your own pad's buttons (Xbox, PlayStation, Nintendo, Steam Deck), and Controls, new under Options, lists what each one does. In the track editor a line of them stands below the pieces.</li>
             <li>Import / Export made anew. A map shows the track before you add it, and it works with a finger, the keys or a gamepad (I or Y in the track menu). A track file the game could not drive on is refused.</li>
